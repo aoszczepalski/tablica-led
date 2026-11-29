@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Mapa świata - klimat, pory roku, dzień i noc</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1a1a1a}
+a{color:#ffb000}a:hover{color:#ffd060}
+.led{position:relative}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,rgba(0,0,0,0) 2.4px,#050505 3.3px) 0 0/8px 8px}
+.nite{background-image:url(/_blob/224768aa52c887f061b2dcc951f9ffec);background-size:1024px 512px;image-rendering:pixelated}
+</style>
+</helmet>
+<div style="width: 1072px; height: 560px; box-sizing: border-box; padding: 24px; background: #151515; border-radius: 12px; font-family: 'Silkscreen', monospace">
+<div class="led" style="width: 1024px; height: 512px; background: #0b0b0b; overflow: hidden; color: #f2f2f2">
+<sc-if value="{{m1}}" hint-placeholder-val="{{ false }}"><img src="/_blob/2f99cfc7ed2a658bf65dfed6e0a71b4b" alt="Mapa świata w styczniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m2}}" hint-placeholder-val="{{ false }}"><img src="/_blob/1ac84c3457742f01050e8a11d0cca3d1" alt="Mapa świata w lutym" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m3}}" hint-placeholder-val="{{ false }}"><img src="/_blob/4f67c29d8be428c1e2b542627fc85ac3" alt="Mapa świata w marcu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m4}}" hint-placeholder-val="{{ false }}"><img src="/_blob/79e240db035364ab5ddd70e4054acc4b" alt="Mapa świata w kwietniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m5}}" hint-placeholder-val="{{ false }}"><img src="/_blob/c164252d8bb4f6189a418861921fe7f3" alt="Mapa świata w maju" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m6}}" hint-placeholder-val="{{ false }}"><img src="/_blob/b27bad743d36ba9bbf2c935aac6a068d" alt="Mapa świata w czerwcu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m7}}" hint-placeholder-val="{{ false }}"><img src="/_blob/b91e7f20e1cc0cae7bd680c0578069d6" alt="Mapa świata w lipcu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m8}}" hint-placeholder-val="{{ false }}"><img src="/_blob/f6c86ad28cb29ff4f7f0017399b643a9" alt="Mapa świata w sierpniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m9}}" hint-placeholder-val="{{ false }}"><img src="/_blob/f8e63c7854c0ca2557a7942d0aa0ef51" alt="Mapa świata we wrześniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m10}}" hint-placeholder-val="{{ false }}"><img src="/_blob/997560142c84222f1047c67d3cd2648b" alt="Mapa świata w październiku" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m11}}" hint-placeholder-val="{{ true }}"><img src="/_blob/1e35e6d7d8de09636a57ae57ea5dd46f" alt="Mapa świata w listopadzie" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m12}}" hint-placeholder-val="{{ false }}"><img src="/_blob/234a3d57905631b6f3e2f21feb23da5f" alt="Mapa świata w grudniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<div style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; display: flex">
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="128">
+<div style="width: 8px; height: 512px; display: flex; flex-direction: column">
+<div class="nite" style="height: {{c.nT}}; background-position: {{c.pT}}"></div>
+<div style="height: {{c.tT}}; background: rgba(0,0,12,0.5)"></div>
+<div style="flex: 1"></div>
+<div style="height: {{c.tB}}; background: rgba(0,0,12,0.5)"></div>
+<div class="nite" style="height: {{c.nB}}; background-position: {{c.pB}}"></div>
+</div>
+</sc-for>
+</div>
+<div style="position: absolute; left: {{sun.x}}; top: {{sun.y}}; width: 24px; height: 24px; border-radius: 50%; background: #ffe066; box-shadow: 0 0 18px #ffd23f"></div>
+<sc-for list="{{cities}}" as="m" hint-placeholder-count="4">
+<div style="position: absolute; left: {{m.x}}; top: {{m.y}}; width: 8px; height: 8px; background: #ffffff; box-shadow: 0 0 8px #ffffff"></div>
+<div style="position: absolute; left: {{m.lx}}; top: {{m.ly}}; padding: 0 8px; background: #050505; font-size: 22px; line-height: 32px; white-space: nowrap; color: {{m.col}}; text-shadow: 0 0 6px {{m.col}}">{{m.txt}}</div>
+</sc-for>
+<div style="position: absolute; left: 16px; top: 280px; padding: 8px 16px; background: #050505; display: flex; flex-direction: column">
+<span style="font-size: 64px; line-height: 72px; font-weight: 700; color: #5ab4ff; text-shadow: 0 0 8px rgba(90,180,255,0.6)">{{clock}}</span>
+<span style="font-size: 24px; line-height: 32px; color: #8a8a8a">WARSZAWA {{date}}</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"godzina":{"editor":"enum","options":["teraz","06:00","09:00","12:00","15:42","18:00","22:00"],"default":"15:42"},"miesiac":{"editor":"enum","options":["teraz","styczen","luty","marzec","kwiecien","maj","czerwiec","lipiec","sierpien","wrzesien","pazdziernik","listopad","grudzien"],"default":"teraz"},"$preview":{"width":1072,"height":560}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.timer = setInterval(() => this.forceUpdate(), 60000); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  renderVals() {
+    const now = new Date();
+    const pick = this.props.godzina ?? '15:42';
+    let wm;
+    if (pick === 'teraz') {
+      const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+      const g = (t) => parseInt((p.find((x) => x.type === t) || {}).value, 10);
+      wm = (g('hour') % 24) * 60 + g('minute');
+    } else {
+      const [h, m] = pick.split(':').map(Number);
+      wm = h * 60 + m;
+    }
+    const names = ['styczen', 'luty', 'marzec', 'kwiecien', 'maj', 'czerwiec', 'lipiec', 'sierpien', 'wrzesien', 'pazdziernik', 'listopad', 'grudzien'];
+    const mp = this.props.miesiac ?? 'teraz';
+    const mon = mp === 'teraz' ? now.getMonth() : names.indexOf(mp);
+    const day = mp === 'teraz' ? now.getDate() : 15;
+    const summer = mon >= 3 && mon <= 9;
+    const utc = wm - (summer ? 120 : 60);
+    const doy = Math.floor((new Date(now.getFullYear(), mon, day) - new Date(now.getFullYear(), 0, 0)) / 86400000);
+    const rad = Math.PI / 180;
+    const dec = -23.44 * Math.cos(2 * Math.PI / 365 * (doy + 10));
+    const sunLon = ((-(utc / 60 - 12) * 15) + 540) % 360 - 180;
+    const tw = Math.sin(-6 * rad);
+    const cols = [];
+    for (let i = 0; i < 128; i++) {
+      const H = (-180 + (i + 0.5) * 2.8125 - sunLon) * rad;
+      const k = [];
+      for (let j = 0; j < 64; j++) {
+        const lat = (90 - (j + 0.5) * 2.8125) * rad;
+        const s = Math.sin(lat) * Math.sin(dec * rad) + Math.cos(lat) * Math.cos(dec * rad) * Math.cos(H);
+        k.push(s < tw ? 2 : (s < 0 ? 1 : 0));
+      }
+      let a = 0; while (a < 64 && k[a] === 2) a++;
+      let b = a; while (b < 64 && k[b] === 1) b++;
+      let c = 63; while (c >= b && k[c] === 2) c--;
+      let d = c; while (d >= b && k[d] === 1) d--;
+      const nB = 63 - c, tB = c - d;
+      const x = -i * 8;
+      cols.push({ nT: a * 8 + 'px', tT: (b - a) * 8 + 'px', tB: tB * 8 + 'px', nB: nB * 8 + 'px', pT: x + 'px 0px', pB: x + 'px ' + (-(64 - nB) * 8) + 'px' });
+    }
+    const pos = (lon, lat) => [Math.floor((lon + 180) / 2.8125) * 8, Math.floor((90 - lat) / 2.8125) * 8];
+    const fmt = (x) => { const v = ((x % 1440) + 1440) % 1440; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+    const C = [
+      { n: 'NY', lon: -74, lat: 40.7, off: -360, side: 'L', col: '#ff9f43' },
+      { n: 'LON', lon: -0.1, lat: 51.5, off: -60, side: 'L', col: '#5ab4ff' },
+      { n: 'WAW', lon: 21, lat: 52.2, off: 0, side: 'R', col: '#ffd23f' },
+      { n: 'TKY', lon: 139.7, lat: 35.7, off: summer ? 420 : 480, side: 'L', col: '#ff6b9a' }
+    ];
+    const cities = C.map((c) => {
+      const [x, y] = pos(c.lon, c.lat);
+      const txt = c.n + ' ' + fmt(wm + c.off);
+      const w = txt.length * 18 + 16;
+      return { x: x + 'px', y: y + 'px', txt, col: c.col, lx: (c.side === 'R' ? x + 16 : x - w - 8) + 'px', ly: (y - 12) + 'px' };
+    });
+    const [sx, sy] = pos(sunLon, dec);
+    const out = { cols, cities, sun: { x: (sx - 8) + 'px', y: (sy - 8) + 'px' }, clock: fmt(wm), date: String(day).padStart(2, '0') + '.' + String(mon + 1).padStart(2, '0') };
+    for (let m = 0; m < 12; m++) out['m' + (m + 1)] = m === mon;
+    return out;
+  }
+}
+</script>
+</body>
+</html>

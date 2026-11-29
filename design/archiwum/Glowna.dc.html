@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Ekran główny - sesje, rentowności, pasek</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1a1a1a}
+a{color:#ffb000}a:hover{color:#ffd060}
+.led{position:relative}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,rgba(0,0,0,0) 2.4px,#050505 3.3px) 0 0/8px 8px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tape{animation:tick 60s linear infinite}
+</style>
+</helmet>
+<div style="width: 1072px; height: 560px; box-sizing: border-box; padding: 24px; background: #151515; border-radius: 12px; font-family: 'Silkscreen', monospace">
+<div class="led" style="width: 1024px; height: 512px; box-sizing: border-box; padding: 8px 16px; background: #0b0b0b; overflow: hidden; display: flex; flex-direction: column; color: #f2f2f2; text-shadow: 0 0 6px rgba(255,255,255,0.3)">
+<div style="height: 64px; display: flex; align-items: center; gap: 24px">
+<span style="font-size: 48px; font-weight: 700; color: #5ab4ff; text-shadow: 0 0 8px rgba(90,180,255,0.6)">{{clock}}</span>
+<span style="font-size: 32px; color: #8a8a8a; text-shadow: none">GPW</span>
+<div style="width: 24px; height: 24px; border-radius: 50%; background: {{gpw.col}}; box-shadow: 0 0 8px {{gpw.col}}"></div>
+<span style="font-size: 34px; font-weight: 700; color: {{gpw.col}}; text-shadow: 0 0 6px {{gpw.col}}">{{gpw.txt}}</span>
+</div>
+<div style="height: 64px; display: flex; align-items: center; justify-content: space-between">
+<sc-for list="{{mkts}}" as="m" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="position: relative; width: 56px; height: 40px; display: flex; flex-direction: column; background: {{m.flag.bg}}">
+<sc-for list="{{m.flag.stripes}}" as="s" hint-placeholder-count="2"><div style="flex: 1; background: {{s}}"></div></sc-for>
+<sc-if value="{{m.flag.canton}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 0; top: 0; width: 24px; height: 24px; background: #2b46c8"></div></sc-if>
+<sc-if value="{{m.flag.dot}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 20px; top: 12px; width: 16px; height: 16px; border-radius: 50%; background: {{m.flag.dot}}"></div></sc-if>
+<sc-if value="{{m.flag.cross}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 24px; top: 0; width: 8px; height: 40px; background: #e4002b"></div><div style="position: absolute; left: 0; top: 16px; width: 56px; height: 8px; background: #e4002b"></div></sc-if>
+</div>
+<div style="width: 24px; height: 24px; border-radius: 50%; background: {{m.col}}; box-shadow: 0 0 8px {{m.col}}"></div>
+<span style="font-size: 36px">{{m.time}}</span>
+</div>
+</sc-for>
+</div>
+<div style="height: 8px; background: #2a2a2a; margin: 0 -16px"></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<div style="height: 64px; display: flex; align-items: center; gap: 16px; font-size: 40px">
+<div style="position: relative; width: 56px; height: 40px; display: flex; flex-direction: column; flex-shrink: 0; background: {{r.flag.bg}}">
+<sc-for list="{{r.flag.stripes}}" as="s" hint-placeholder-count="2"><div style="flex: 1; background: {{s}}"></div></sc-for>
+<sc-if value="{{r.flag.canton}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 0; top: 0; width: 24px; height: 24px; background: #2b46c8"></div></sc-if>
+<sc-if value="{{r.flag.dot}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 20px; top: 12px; width: 16px; height: 16px; border-radius: 50%; background: {{r.flag.dot}}"></div></sc-if>
+<sc-if value="{{r.flag.cross}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 24px; top: 0; width: 8px; height: 40px; background: #e4002b"></div><div style="position: absolute; left: 0; top: 16px; width: 56px; height: 8px; background: #e4002b"></div></sc-if>
+</div>
+<span style="width: 72px; font-weight: 700">{{r.code}}</span>
+<span style="font-size: 24px; color: #8a8a8a; text-shadow: none">ST</span>
+<span style="width: 136px; text-align: right; color: #ffb000; text-shadow: 0 0 6px rgba(255,170,0,0.5)">{{r.st}}</span>
+<div style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{r.stA.flat}}" hint-placeholder-val="{{ false }}"><div style="width: 24px; height: 8px; background: #8a8a8a"></div></sc-if>
+<sc-if value="{{r.stA.move}}" hint-placeholder-val="{{ true }}"><svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true" style="transform: {{r.stA.rot}}"><polygon points="16,0 32,24 0,24" fill="{{r.stA.col}}"></polygon></svg></sc-if>
+</div>
+<span style="font-size: 24px; color: #8a8a8a; text-shadow: none; margin-left: 16px">10Y</span>
+<span style="width: 136px; text-align: right; font-weight: 700">{{r.y}}</span>
+<div style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{r.yA.flat}}" hint-placeholder-val="{{ false }}"><div style="width: 24px; height: 8px; background: #8a8a8a"></div></sc-if>
+<sc-if value="{{r.yA.move}}" hint-placeholder-val="{{ true }}"><svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true" style="transform: {{r.yA.rot}}"><polygon points="16,0 32,24 0,24" fill="{{r.yA.col}}"></polygon></svg></sc-if>
+</div>
+<span style="flex: 1; text-align: right; color: {{r.yA.col}}; text-shadow: 0 0 6px {{r.yA.col}}">{{r.d}}</span>
+</div>
+</sc-for>
+<div style="height: 8px; background: #2a2a2a; margin: 8px -16px 0"></div>
+<div style="flex: 1; display: flex; align-items: center; overflow: hidden; white-space: nowrap; margin: 0 -16px">
+<div class="tape" style="display: inline-flex; gap: 64px; font-size: 48px; line-height: 64px; padding-left: 16px">
+<sc-for list="{{tape}}" as="t" hint-placeholder-count="13">
+<span style="display: inline-flex; gap: 20px"><span style="font-weight: 700; color: #5ab4ff; text-shadow: 0 0 6px rgba(90,180,255,0.5)">{{t.n}}</span><span>{{t.v}}</span><span style="color: {{t.c}}; text-shadow: 0 0 6px {{t.c}}">{{t.ch}}</span></span>
+</sc-for>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"godzina":{"editor":"enum","options":["teraz","08:45","12:42","15:42","16:55","17:02","22:10"],"default":"15:42"},"$preview":{"width":1072,"height":560}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.timer = setInterval(() => this.forceUpdate(), 15000); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  renderVals() {
+    const G = '#39ff6a', Y = '#ffc400', R = '#ff3b2f';
+    const pick = this.props.godzina ?? '15:42';
+    let wm, weekend = false;
+    if (pick === 'teraz') {
+      const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false }).formatToParts(new Date());
+      const g = (t) => (p.find((x) => x.type === t) || {}).value;
+      wm = parseInt(g('hour'), 10) % 24 * 60 + parseInt(g('minute'), 10);
+      weekend = g('weekday') === 'Sat' || g('weekday') === 'Sun';
+    } else {
+      const [h, m] = pick.split(':').map(Number);
+      wm = h * 60 + m;
+    }
+    const fmt = (x) => { const v = ((x % 1440) + 1440) % 1440; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+    const loc = (off) => ((wm + off) % 1440 + 1440) % 1440;
+    const inR = (x, a, b) => x >= a && x < b;
+    let gpw;
+    if (weekend) gpw = { txt: 'SESJA ZAMKNIETA', col: R };
+    else if (inR(wm, 510, 540)) gpw = { txt: 'PRZED OTWARCIEM', col: Y };
+    else if (inR(wm, 540, 1010)) gpw = { txt: 'NOTOWANIA CIAGLE', col: G };
+    else if (inR(wm, 1010, 1020)) gpw = { txt: 'PRZED ZAMKNIECIEM', col: Y };
+    else if (inR(wm, 1020, 1025)) gpw = { txt: 'DOGRYWKA', col: Y };
+    else gpw = { txt: 'SESJA ZAMKNIETA', col: R };
+    const ny = loc(-360), lon = loc(-60), tk = loc(480);
+    const st = (open, half) => weekend ? R : (open ? G : (half ? Y : R));
+    const F = {
+      PL: { stripes: ['#ffffff', '#e4002b'] },
+      US: { stripes: ['#e4002b', '#ffffff', '#e4002b', '#ffffff', '#e4002b'], canton: true },
+      EZ: { stripes: [], bg: '#2b46c8', dot: '#ffcc00' },
+      GB: { stripes: [], bg: '#2b46c8', cross: true },
+      JP: { stripes: [], bg: '#ffffff', dot: '#e4002b' }
+    };
+    const mkts = [
+      { flag: F.US, time: fmt(ny), col: st(inR(ny, 570, 960), inR(ny, 240, 570) || inR(ny, 960, 1200)) },
+      { flag: F.GB, time: fmt(lon), col: st(inR(lon, 480, 990), inR(lon, 470, 480) || inR(lon, 990, 995)) },
+      { flag: F.JP, time: fmt(tk), col: st(inR(tk, 540, 690) || inR(tk, 750, 930), inR(tk, 690, 750)) }
+    ];
+    const arrow = (d) => d === 0 ? { flat: true, move: false, col: '#8a8a8a', rot: 'none' } : { flat: false, move: true, col: d > 0 ? G : R, rot: d > 0 ? 'none' : 'rotate(180deg)' };
+    const rows = [
+      { code: 'PL', st: '4.00', sd: 0, y: '5.21', yd: -0.18 },
+      { code: 'US', st: '3.75', sd: -0.25, y: '4.12', yd: 0.06 },
+      { code: 'EZ', st: '2.00', sd: 0, y: '2.68', yd: 0.04 },
+      { code: 'GB', st: '3.75', sd: -0.25, y: '4.45', yd: -0.09 }
+    ].map((r) => ({ ...r, flag: F[r.code], stA: arrow(r.sd), yA: arrow(r.yd), d: (r.yd > 0 ? '+' : '') + r.yd.toFixed(2) }));
+    const tape0 = [
+      ['SPX', '6812', 0.31], ['NASDAQ', '23950', 0.52], ['BTC', '91200', -1.24], ['WIG', '112450', 0.84],
+      ['DAX', '24110', -0.22], ['STOXX600', '571.2', 0.12], ['NIKKEI', '49800', 0.65], ['EURUSD', '1.1620', -0.08],
+      ['EURPLN', '4.2350', 0.03], ['USDPLN', '3.6450', 0.11], ['ZLOTO', '4120', 0.44], ['SREBRO', '51.20', 1.10], ['ROPA', '63.40', 1.05]
+    ].map(([n, v, c]) => ({ n, v, ch: (c > 0 ? '+' : '') + c.toFixed(2) + '%', c: c > 0 ? G : (c < 0 ? R : '#8a8a8a') }));
+    return { clock: fmt(wm), gpw, mkts, rows, tape: tape0.concat(tape0) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Mapa swiata z zegarami i ISS</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1a1a1a}
+a{color:#ffb000}a:hover{color:#ffd060}
+.led{position:relative}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,rgba(0,0,0,0) 2.6px,#050505 3.4px) 0 0/8px 8px}
+.p{position:absolute;height:8px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.nite{background-image:url(/_blob/224768aa52c887f061b2dcc951f9ffec);background-size:1024px 512px;image-rendering:pixelated}
+</style>
+</helmet>
+<div style="width: 1072px; height: 560px; box-sizing: border-box; padding: 24px; background: #151515; border-radius: 12px">
+<div class="led" style="width: 1024px; height: 512px; background: #0b0b0b; overflow: hidden">
+<sc-if value="{{m1}}" hint-placeholder-val="{{ false }}"><img src="/_blob/2f99cfc7ed2a658bf65dfed6e0a71b4b" alt="Mapa świata w styczniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m2}}" hint-placeholder-val="{{ false }}"><img src="/_blob/1ac84c3457742f01050e8a11d0cca3d1" alt="Mapa świata w lutym" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m3}}" hint-placeholder-val="{{ false }}"><img src="/_blob/4f67c29d8be428c1e2b542627fc85ac3" alt="Mapa świata w marcu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m4}}" hint-placeholder-val="{{ false }}"><img src="/_blob/79e240db035364ab5ddd70e4054acc4b" alt="Mapa świata w kwietniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m5}}" hint-placeholder-val="{{ false }}"><img src="/_blob/c164252d8bb4f6189a418861921fe7f3" alt="Mapa świata w maju" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m6}}" hint-placeholder-val="{{ false }}"><img src="/_blob/b27bad743d36ba9bbf2c935aac6a068d" alt="Mapa świata w czerwcu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m7}}" hint-placeholder-val="{{ false }}"><img src="/_blob/b91e7f20e1cc0cae7bd680c0578069d6" alt="Mapa świata w lipcu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m8}}" hint-placeholder-val="{{ false }}"><img src="/_blob/f6c86ad28cb29ff4f7f0017399b643a9" alt="Mapa świata w sierpniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m9}}" hint-placeholder-val="{{ false }}"><img src="/_blob/f8e63c7854c0ca2557a7942d0aa0ef51" alt="Mapa świata we wrześniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m10}}" hint-placeholder-val="{{ false }}"><img src="/_blob/997560142c84222f1047c67d3cd2648b" alt="Mapa świata w październiku" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m11}}" hint-placeholder-val="{{ true }}"><img src="/_blob/1e35e6d7d8de09636a57ae57ea5dd46f" alt="Mapa świata w listopadzie" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<sc-if value="{{m12}}" hint-placeholder-val="{{ false }}"><img src="/_blob/234a3d57905631b6f3e2f21feb23da5f" alt="Mapa świata w grudniu" style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; image-rendering: pixelated"></sc-if>
+<div style="position: absolute; left: 0; top: 0; width: 1024px; height: 512px; display: flex">
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="128">
+<div style="width: 8px; height: 512px; display: flex; flex-direction: column">
+<div class="nite" style="height: {{c.nT}}; background-position: {{c.pT}}"></div>
+<div style="height: {{c.tT}}; background: rgba(0,0,12,0.5)"></div>
+<div style="flex: 1"></div>
+<div style="height: {{c.tB}}; background: rgba(0,0,12,0.5)"></div>
+<div class="nite" style="height: {{c.nB}}; background-position: {{c.pB}}"></div>
+</div>
+</sc-for>
+</div>
+<sc-for list="{{px}}" as="r" hint-placeholder-count="0"><div class="p" style="left: {{r.x}}; top: {{r.y}}; width: {{r.w}}; background: {{r.c}}"></div></sc-for>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;godzina&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;07:00&quot;,&quot;09:00&quot;,&quot;12:00&quot;,&quot;15:00&quot;,&quot;18:00&quot;,&quot;21:00&quot;,&quot;23:30&quot;,&quot;03:00&quot;],&quot;default&quot;:&quot;12:00&quot;},&quot;miesiac&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;teraz&quot;,&quot;styczen&quot;,&quot;luty&quot;,&quot;marzec&quot;,&quot;kwiecien&quot;,&quot;maj&quot;,&quot;czerwiec&quot;,&quot;lipiec&quot;,&quot;sierpien&quot;,&quot;wrzesien&quot;,&quot;pazdziernik&quot;,&quot;listopad&quot;,&quot;grudzien&quot;],&quot;default&quot;:&quot;kwiecien&quot;},&quot;animacja&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;tak&quot;,&quot;nie&quot;],&quot;default&quot;:&quot;nie&quot;},&quot;$preview&quot;:{&quot;width&quot;:1072,&quot;height&quot;:560}}">
+class Component extends DCLogic {
+  componentDidMount() { this.t0 = Date.now(); this.timer = setInterval(() => this.forceUpdate(), 100); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  core() {
+    if (this._core) return this._core;
+    const F5 = {
+      '0':['.###.','#...#','#..##','#.#.#','##..#','#...#','.###.'],
+      '1':['..#..','.##..','..#..','..#..','..#..','..#..','.###.'],
+      '2':['.###.','#...#','....#','...#.','..#..','.#...','#####'],
+      '3':['#####','...#.','..#..','...#.','....#','#...#','.###.'],
+      '4':['...#.','..##.','.#.#.','#..#.','#####','...#.','...#.'],
+      '5':['#####','#....','####.','....#','....#','#...#','.###.'],
+      '6':['..##.','.#...','#....','####.','#...#','#...#','.###.'],
+      '7':['#####','....#','...#.','..#..','.#...','.#...','.#...'],
+      '8':['.###.','#...#','#...#','.###.','#...#','#...#','.###.'],
+      '9':['.###.','#...#','#...#','.####','....#','...#.','.##..'],
+      'A':['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+      'B':['####.','#...#','#...#','####.','#...#','#...#','####.'],
+      'C':['.###.','#...#','#....','#....','#....','#...#','.###.'],
+      'D':['###..','#..#.','#...#','#...#','#...#','#..#.','###..'],
+      'E':['#####','#....','#....','####.','#....','#....','#####'],
+      'F':['#####','#....','#....','####.','#....','#....','#....'],
+      'G':['.###.','#...#','#....','#.###','#...#','#...#','.####'],
+      'H':['#...#','#...#','#...#','#####','#...#','#...#','#...#'],
+      'I':['###','.#.','.#.','.#.','.#.','.#.','###'],
+      'J':['..###','...#.','...#.','...#.','...#.','#..#.','.##..'],
+      'K':['#...#','#..#.','#.#..','##...','#.#..','#..#.','#...#'],
+      'L':['#....','#....','#....','#....','#....','#....','#####'],
+      'M':['#...#','##.##','#.#.#','#.#.#','#...#','#...#','#...#'],
+      'N':['#...#','#...#','##..#','#.#.#','#..##','#...#','#...#'],
+      'O':['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'P':['####.','#...#','#...#','####.','#....','#....','#....'],
+      'Q':['.###.','#...#','#...#','#...#','#.#.#','#..#.','.##.#'],
+      'R':['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+      'S':['.####','#....','#....','.###.','....#','....#','####.'],
+      'T':['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+      'U':['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'V':['#...#','#...#','#...#','#...#','#...#','.#.#.','..#..'],
+      'W':['#...#','#...#','#...#','#.#.#','#.#.#','#.#.#','.#.#.'],
+      'X':['#...#','#...#','.#.#.','..#..','.#.#.','#...#','#...#'],
+      'Y':['#...#','#...#','.#.#.','..#..','..#..','..#..','..#..'],
+      'Z':['#####','....#','...#.','..#..','.#...','#....','#####'],
+      '.':['.','.','.','.','.','.','#'],
+      ',':['..','..','..','..','..','.#','#.'],
+      ':':['.','.','#','.','#','.','.'],
+      '-':['...','...','...','###','...','...','...'],
+      '+':['...','...','.#.','###','.#.','...','...'],
+      '%':['##..#','##.#.','...#.','..#..','.#...','.#.##','#..##'],
+      "'":['#','#','.','.','.','.','.'],
+      '!':['#','#','#','#','#','.','#'],
+      '/':['....#','...#.','...#.','..#..','.#...','.#...','#....'],
+      '$':['..#..','.####','#.#..','.###.','..#.#','####.','..#..'],
+      ' ':['..','..','..','..','..','..','..']
+    };
+    const F3 = {
+      '0':['###','#.#','#.#','#.#','###'], '1':['.#.','##.','.#.','.#.','###'], '2':['###','..#','###','#..','###'],
+      '3':['###','..#','###','..#','###'], '4':['#.#','#.#','###','..#','..#'], '5':['###','#..','###','..#','###'],
+      '6':['###','#..','###','#.#','###'], '7':['###','..#','..#','.#.','.#.'], '8':['###','#.#','###','#.#','###'],
+      '9':['###','#.#','###','..#','###'],
+      'A':['.#.','#.#','###','#.#','#.#'], 'B':['##.','#.#','##.','#.#','##.'], 'C':['.##','#..','#..','#..','.##'],
+      'D':['##.','#.#','#.#','#.#','##.'], 'E':['###','#..','###','#..','###'], 'F':['###','#..','###','#..','#..'],
+      'G':['.##','#..','#.#','#.#','.##'], 'H':['#.#','#.#','###','#.#','#.#'], 'I':['###','.#.','.#.','.#.','###'],
+      'J':['..#','..#','..#','#.#','.#.'], 'K':['#.#','#.#','##.','#.#','#.#'], 'L':['#..','#..','#..','#..','###'],
+      'M':['#...#','##.##','#.#.#','#...#','#...#'], 'N':['#..#','##.#','#.##','#..#','#..#'],
+      'O':['.#.','#.#','#.#','#.#','.#.'], 'P':['##.','#.#','##.','#..','#..'], 'Q':['.#.','#.#','#.#','###','.##'],
+      'R':['##.','#.#','##.','#.#','#.#'], 'S':['.##','#..','.#.','..#','##.'], 'T':['###','.#.','.#.','.#.','.#.'],
+      'U':['#.#','#.#','#.#','#.#','###'], 'V':['#.#','#.#','#.#','#.#','.#.'], 'W':['#...#','#...#','#.#.#','##.##','#...#'],
+      'X':['#.#','#.#','.#.','#.#','#.#'], 'Y':['#.#','#.#','.#.','.#.','.#.'], 'Z':['###','..#','.#.','#..','###'],
+      '.':['.','.','.','.','#'], ',':['.','.','.','#','#'], ':':['.','#','.','#','.'], '-':['...','...','###','...','...'],
+      '+':['...','.#.','###','.#.','...'], '%':['#.#','..#','.#.','#..','#.#'], "'":['#','#','.','.','.'],
+      '!':['#','#','#','.','#'], '/':['..#','..#','.#.','#..','#..'], '(':['.#','#.','#.','#.','.#'], ')':['#.','.#','.#','.#','#.'],
+      ' ':['.','.','.','.','.']
+    };
+    const DEG5 = ['.#.','#.#','.#.','...','...','...','...'];
+    const DEG3 = ['##','##','..','..','..'];
+    const FLAGS = {
+      PL:['WWWWWWW','WWWWWWW','WWWWWWW','RRRRRRR','RRRRRRR'],
+      US:['BBBRRRR','BBBWWWW','BBBRRRR','WWWWWWW','RRRRRRR'],
+      GB:['WNNRNNW','NWNRNWN','RRRRRRR','NWNRNWN','WNNRNNW'],
+      JP:['WWWWWWW','WWWRWWW','WWRRRWW','WWWRWWW','WWWWWWW'],
+      AU:['WRWNNNN','RRRNWNN','WRWNNNW','NNNNWNN','NWNNNWN'],
+      AT:['RRRRRRR','RRRRRRR','WWWWWWW','RRRRRRR','RRRRRRR'],
+      BE:['KKYYYRR','KKYYYRR','KKYYYRR','KKYYYRR','KKYYYRR'],
+      CA:['RRWWWRR','RRWRWRR','RRRRRRR','RRWRWRR','RRWWWRR'],
+      CL:['BBBWWWW','BWBWWWW','BBBWWWW','RRRRRRR','RRRRRRR'],
+      CO:['YYYYYYY','YYYYYYY','YYYYYYY','BBBBBBB','RRRRRRR'],
+      CR:['BBBBBBB','WWWWWWW','RRRRRRR','WWWWWWW','BBBBBBB'],
+      CZ:['BWWWWWW','BBWWWWW','BBBRRRR','BBRRRRR','BRRRRRR'],
+      DK:['RRWRRRR','RRWRRRR','WWWWWWW','RRWRRRR','RRWRRRR'],
+      EE:['LLLLLLL','LLLLLLL','KKKKKKK','WWWWWWW','WWWWWWW'],
+      FI:['WWBWWWW','WWBWWWW','BBBBBBB','WWBWWWW','WWBWWWW'],
+      FR:['BBWWWRR','BBWWWRR','BBWWWRR','BBWWWRR','BBWWWRR'],
+      DE:['KKKKKKK','KKKKKKK','RRRRRRR','YYYYYYY','YYYYYYY'],
+      GR:['BWBBBBB','WWWWWWW','BWBBBBB','WWWWWWW','BBBBBBB'],
+      HU:['RRRRRRR','RRRRRRR','WWWWWWW','GGGGGGG','GGGGGGG'],
+      IS:['BWRWBBB','WWRWWWW','RRRRRRR','WWRWWWW','BWRWBBB'],
+      IE:['GGWWWOO','GGWWWOO','GGWWWOO','GGWWWOO','GGWWWOO'],
+      IL:['BBBBBBB','WWWBWWW','WWBWBWW','WWWBWWW','BBBBBBB'],
+      IT:['GGWWWRR','GGWWWRR','GGWWWRR','GGWWWRR','GGWWWRR'],
+      KR:['KWWWWWK','WWRRRWW','WWWWWWW','WWBBBWW','KWWWWWK'],
+      LV:['MMMMMMM','MMMMMMM','WWWWWWW','MMMMMMM','MMMMMMM'],
+      LT:['YYYYYYY','YYYYYYY','GGGGGGG','RRRRRRR','RRRRRRR'],
+      LU:['RRRRRRR','RRRRRRR','WWWWWWW','LLLLLLL','LLLLLLL'],
+      MX:['GGWWWRR','GGWWWRR','GGWOWRR','GGWWWRR','GGWWWRR'],
+      NL:['RRRRRRR','RRRRRRR','WWWWWWW','BBBBBBB','BBBBBBB'],
+      NZ:['WRWNNNN','RRRNNRN','WRWNRNR','NNNNNRN','NNNNNNN'],
+      NO:['RWBWRRR','WWBWWWW','BBBBBBB','WWBWWWW','RWBWRRR'],
+      PT:['GGGRRRR','GGYRRRR','GYYYRRR','GGYRRRR','GGGRRRR'],
+      SK:['WWWWWWW','WRWWWWW','BRBBBBB','RBRRRRR','RRRRRRR'],
+      SI:['WWWWWWW','WBWWWWW','BBBBBBB','RRRRRRR','RRRRRRR'],
+      ES:['RRRRRRR','YYYYYYY','YRYYYYY','YYYYYYY','RRRRRRR'],
+      SE:['BBYBBBB','BBYBBBB','YYYYYYY','BBYBBBB','BBYBBBB'],
+      CH:['RRRRRRR','RRRWRRR','RRWWWRR','RRRWRRR','RRRRRRR'],
+      TR:['RRRRRRR','RWWRRRR','WRRRWRR','RWWRRRR','RRRRRRR'],
+      EZ:['BBBBBBB','BBBYBBB','BBYBYBB','BBBYBBB','BBBBBBB']
+    };
+    const FC = { R:'#e01428', W:'#d8d8d8', B:'#1e3cc8', N:'#14288c', L:'#5aaae6', G:'#009640', Y:'#ffc800', K:'#3c3c3c', O:'#ff7800', M:'#962030' };
+    const ICONS = {
+      sun:['...Y...','.Y.Y.Y.','..YYY..','YYYYYYY','..YYY..','.Y.Y.Y.','...Y...'],
+      cloud:['.......','..WW...','.WWWWW.','WWWWWWW','WWWWWWW','.......','.......'],
+      part:['.Y.....','YYYWW..','.YWWWWW','.WWWWWW','WWWWWWW','.......','.......'],
+      rain:['..WW...','.WWWWW.','WWWWWWW','.......','L.L.L..','.L.L.L.','.......'],
+      snow:['..WW...','.WWWWW.','WWWWWWW','.......','W.W.W..','.W.W.W.','.......'],
+      moon:['..YY...','.YY....','YY.....','YY.....','YY.....','.YY....','..YY...'],
+      drop:['...L...','..LLL..','.LLLLL.','LLLLLLL','LLLLLLL','.LLLLL.','..LLL..'],
+      therm:['..W....','.W.W...','.WRW...','.WRW...','WRRRW..','WRRRW..','.WWW...'],
+      star:['...Y...','...Y...','YYYYYYY','.YYYYY.','..YYY..','.YY.YY.','YY...YY'],
+      eye:['.......','..WWW..','.W.L.W.','W.LLL.W','.W.L.W.','..WWW..','.......']
+    };
+    const IC = { Y:'#ffd23f', W:'#c8c8d2', L:'#5ab4ff', R:'#ff3b2f' };
+    const make = (w, h) => ({ w, h, px: new Array(w * h).fill(null) });
+    const set = (fb, x, y, c) => { if (x >= 0 && y >= 0 && x < fb.w && y < fb.h) fb.px[y * fb.w + x] = c; };
+    const rect = (fb, x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(fb, x + i, y + j, c); };
+    const glyph = (font, ch) => font[ch] || font[' '];
+    const textW = (s, font, sc = 1) => { let w = 0; for (const ch of s) { const g = ch === '°' ? (font === F5 ? DEG5 : DEG3) : glyph(font, ch); w += (g[0].length + 1) * sc; } return Math.max(0, w - sc); };
+    const text = (fb, x, y, s, font, c, sc = 1) => {
+      let cx = x;
+      for (const ch of s) {
+        const g = ch === '°' ? (font === F5 ? DEG5 : DEG3) : glyph(font, ch);
+        for (let r = 0; r < g.length; r++) for (let k = 0; k < g[r].length; k++) if (g[r][k] === '#') rect(fb, cx + k * sc, y + r * sc, sc, sc, c);
+        cx += (g[0].length + 1) * sc;
+      }
+      return cx - x - sc;
+    };
+    const textR = (fb, xr, y, s, font, c, sc = 1) => text(fb, xr - textW(s, font, sc) + 1, y, s, font, c, sc);
+    const textC = (fb, xc, y, s, font, c, sc = 1) => text(fb, Math.round(xc - textW(s, font, sc) / 2), y, s, font, c, sc);
+    const pix = (fb, x, y, rows, pal) => { for (let r = 0; r < rows.length; r++) for (let k = 0; k < rows[r].length; k++) { const ch = rows[r][k]; if (ch !== '.' && pal[ch]) set(fb, x + k, y + r, pal[ch]); } };
+    const flag = (fb, x, y, code) => pix(fb, x, y, FLAGS[code] || FLAGS.EZ, FC);
+    const icon = (fb, x, y, name) => pix(fb, x, y, ICONS[name], IC);
+    const arrow = (fb, x, y, d, cUp, cDn, cFlat) => {
+      if (d > 0.004) { set(fb, x + 2, y, cUp); rect(fb, x + 1, y + 1, 3, 1, cUp); rect(fb, x, y + 2, 5, 1, cUp); }
+      else if (d < -0.004) { rect(fb, x, y, 5, 1, cDn); rect(fb, x + 1, y + 1, 3, 1, cDn); set(fb, x + 2, y + 2, cDn); }
+      else rect(fb, x + 1, y + 1, 3, 1, cFlat);
+    };
+    const runs = (fb, ox = 0, oy = 0) => {
+      const out = [];
+      for (let y = 0; y < fb.h; y++) {
+        let x = 0;
+        while (x < fb.w) {
+          const c = fb.px[y * fb.w + x];
+          if (!c) { x++; continue; }
+          let e = x + 1;
+          while (e < fb.w && fb.px[y * fb.w + e] === c) e++;
+          out.push({ x: ((x + ox) * 8) + 'px', y: ((y + oy) * 8) + 'px', w: ((e - x) * 8) + 'px', c });
+          x = e;
+        }
+      }
+      return out;
+    };
+    const fmt2 = (v) => (Math.round(v * 100) / 100).toFixed(2);
+    const sgn = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(d);
+    const hm = (x) => { const v = ((Math.round(x) % 1440) + 1440) % 1440; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+    const sunAlt = (lat, lon, utcMs) => {
+      const d = (utcMs - Date.UTC(2000, 0, 1, 12)) / 86400000;
+      const g = (357.529 + 0.98560028 * d) * Math.PI / 180;
+      const q = 280.459 + 0.98564736 * d;
+      const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180;
+      const e = (23.439 - 0.00000036 * d) * Math.PI / 180;
+      const dec = Math.asin(Math.sin(e) * Math.sin(L));
+      const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+      const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+      const ha = ((gmst * 15 + lon) * Math.PI / 180) - ra;
+      const la = lat * Math.PI / 180;
+      return { alt: Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) * 180 / Math.PI, dec: dec * 180 / Math.PI, ra, gmst };
+    };
+    const moonPhase = (utcMs) => { const syn = 29.530588853; const ref = Date.UTC(2000, 0, 6, 18, 14); let p = ((utcMs - ref) / 86400000 / syn) % 1; if (p < 0) p += 1; return p; };
+    const RAD = Math.PI / 180;
+    const jd = (ms) => (ms - Date.UTC(2000, 0, 1, 12)) / 86400000;
+    const lst = (ms, lon) => ((280.46061837 + 360.98564736629 * jd(ms) + lon) % 360 + 360) % 360 * RAD;
+    const moonPos = (ms) => {
+      const d = jd(ms), e = 23.4397 * RAD;
+      const L = (218.316 + 13.176396 * d) * RAD, M = (134.963 + 13.064993 * d) * RAD, F = (93.272 + 13.229350 * d) * RAD;
+      const D = (297.850 + 12.190749 * d) * RAD, Ms = (357.529 + 0.98560028 * d) * RAD;
+      const l = L + RAD * (6.289 * Math.sin(M) + 1.274 * Math.sin(2 * D - M) + 0.658 * Math.sin(2 * D) + 0.214 * Math.sin(2 * M) - 0.186 * Math.sin(Ms) - 0.114 * Math.sin(2 * F));
+      const b = RAD * 5.128 * Math.sin(F);
+      const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+      const dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+      return { ra, dec, lon: l };
+    };
+    const altOf = (ra, dec, lat, lon, ms) => {
+      const H = lst(ms, lon) - ra, la = lat * RAD;
+      return { alt: Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)) / RAD, H };
+    };
+    this._core = { F5, F3, make, set, rect, text, textW, textR, textC, pix, flag, icon, arrow, runs, fmt2, sgn, hm, sunAlt, moonPhase, moonPos, altOf, lst, jd, RAD, FC, IC };
+    return this._core;
+  }
+
+  renderVals() {
+    const L = this.core();
+    const now = new Date();
+    const pick = this.props.godzina ?? '12:00';
+    const [hh, mm] = pick.split(':').map(Number);
+    // start ekranu: przewiniecie ostatnich 3 h w 3 s, potem czas rzeczywisty (makieta zapetla co 12 s)
+    const anim = (this.props.animacja ?? 'tak') === 'tak';
+    const el = anim ? (Date.now() % 12000) / 1000 : 99;
+    const replay = el < 3.2;
+    const k = replay ? 1 - Math.pow(1 - Math.min(1, el / 3.2), 3) : 1;
+    const wm = hh * 60 + mm - (1 - k) * 180;
+    const names = ['styczen','luty','marzec','kwiecien','maj','czerwiec','lipiec','sierpien','wrzesien','pazdziernik','listopad','grudzien'];
+    const mp = this.props.miesiac ?? 'teraz';
+    const mon = mp === 'teraz' ? now.getMonth() : names.indexOf(mp);
+    const day = mp === 'teraz' ? now.getDate() : 15;
+    const summer = mon >= 3 && mon <= 9;
+    const utcMin = wm - (summer ? 120 : 60);
+    const utcMs = Date.UTC(now.getFullYear(), mon, day, 0, 0) + utcMin * 60000;
+    const rad = Math.PI / 180;
+    const doy = Math.floor((Date.UTC(now.getFullYear(), mon, day) - Date.UTC(now.getFullYear(), 0, 0)) / 86400000);
+    const dec = -23.44 * Math.cos(2 * Math.PI / 365 * (doy + 10));
+    const sunLon = ((-(utcMin / 60 - 12) * 15) + 540) % 360 - 180;
+    const tw = Math.sin(-6 * rad);
+    const cols = [];
+    for (let i = 0; i < 128; i++) {
+      const H = (-180 + (i + 0.5) * 2.8125 - sunLon) * rad;
+      const k = [];
+      for (let j = 0; j < 64; j++) {
+        const lat = (90 - (j + 0.5) * 2.8125) * rad;
+        const s = Math.sin(lat) * Math.sin(dec * rad) + Math.cos(lat) * Math.cos(dec * rad) * Math.cos(H);
+        k.push(s < tw ? 2 : (s < 0 ? 1 : 0));
+      }
+      let a = 0; while (a < 64 && k[a] === 2) a++;
+      let b = a; while (b < 64 && k[b] === 1) b++;
+      let c = 63; while (c >= b && k[c] === 2) c--;
+      let d = c; while (d >= b && k[d] === 1) d--;
+      const nB = 63 - c, tB = c - d, x = -i * 8;
+      cols.push({ nT: a * 8 + 'px', tT: (b - a) * 8 + 'px', tB: tB * 8 + 'px', nB: nB * 8 + 'px', pT: x + 'px 0px', pB: x + 'px ' + (-(64 - nB) * 8) + 'px' });
+    }
+    const fb = L.make(128, 64);
+    const P = (lon, lat) => [Math.floor(((lon + 540) % 360) / 2.8125), Math.floor((90 - lat) / 2.8125)];
+    const BLACK = '#050505';
+    // ISS: model przykladowy (orbita kolowa 51,6 st., 92,9 min). W wersji docelowej pozycja z TLE.
+    const t0 = Date.UTC(2026, 10, 29, 0, 0);
+    const iss = (ms) => {
+      const tm = (ms - t0) / 60000;
+      const u = 2 * Math.PI * tm / 92.9, inc = 51.64 * rad;
+      const lat = Math.asin(Math.sin(inc) * Math.sin(u)) / rad;
+      const lon = (Math.atan2(Math.cos(inc) * Math.sin(u), Math.cos(u)) / rad) - 360 * tm / 1436.07 + 40;
+      return [((lon % 360) + 540) % 360 - 180, lat];
+    };
+    if (!replay) {
+    for (let m = 1; m <= 45; m++) { const [lo, la] = iss(utcMs - m * 60000); const [x, y] = P(lo, la); if (m % 2 === 0) L.set(fb, x, y, '#1f6f8b'); }
+    for (let m = 1; m <= 30; m++) { const [lo, la] = iss(utcMs + m * 60000); const [x, y] = P(lo, la); if (m % 4 === 0) L.set(fb, x, y, '#174a5c'); }
+    const [ix, iy] = P(...iss(utcMs));
+    L.rect(fb, ix - 1, iy - 1, 3, 3, '#7fe7ff'); L.set(fb, ix, iy, '#ffffff');
+    const lab = 'ISS';
+    const lx = ix + 3 + 13 > 127 ? ix - 3 - 11 : ix + 3;
+    L.rect(fb, lx - 1, iy - 3, 13, 7, BLACK); L.text(fb, lx, iy - 2, lab, L.F3, '#7fe7ff');
+    }
+    // slonce
+    const [sx, sy] = P(sunLon, dec);
+    L.rect(fb, sx - 1, sy - 1, 3, 3, '#ffd23f');
+    // zegary swiata: kropki na mapie bez godzin, godziny w ramce pod zegarem glownym
+    const us = mon >= 2 && mon <= 9, eu = summer, south = mon <= 2 || mon >= 9;
+    const C = [['HON', -157.9, 21.3, -600], ['LA', -118.2, 34.1, us ? -420 : -480], ['NY', -74, 40.7, us ? -240 : -300], ['RIO', -43.2, -22.9, -180],
+      ['LON', -0.1, 51.5, eu ? 60 : 0], ['DUB', 55.3, 25.2, 240], ['MALE', 73.5, 4.2, 300], ['BANG', 100.5, 13.8, 420], ['HONG', 114.2, 22.3, 480], ['SEUL', 127, 37.6, 540], ['TOK', 139.7, 35.7, 540],
+      ['MELB', 145, -37.8, south ? 660 : 600]];
+    const wawOff = summer ? 120 : 60;
+    const tod = (c) => ((Math.round(wm - wawOff + c[3]) % 1440) + 1440) % 1440;
+    const order = C.map((c, i) => i).sort((a, b) => tod(C[a]) - tod(C[b]));
+    const nSteps = Math.ceil(C.length / 2);
+    const step = Math.floor(Date.now() / 4000) % nSteps;
+    const sel = order.slice(2 * step, 2 * step + 2);
+    C.forEach((c, i) => { const [x, y] = P(c[1], c[2]); const on = sel.includes(i); L.set(fb, x, y, on ? (Math.floor(Date.now() / 500) % 2 ? '#ffffff' : '#ffd23f') : '#8a8a8a'); });
+    // ramka w ksztalcie L na Pacyfiku: nie zaslania zadnego ladu (wybrzeze Ameryki Pd. zaczyna sie od kolumny 37)
+    L.rect(fb, 0, 29, 28, 14, BLACK);
+    L.rect(fb, 0, 43, 37, 13, BLACK);
+    L.text(fb, 1, 30, L.hm(wm), L.F5, '#5ab4ff');
+    L.text(fb, 1, 38, String(day).padStart(2, '0') + '.' + String(mon + 1).padStart(2, '0'), L.F3, '#6a6a6a');
+    sel.forEach((ci, r) => {
+      const c = C[ci], y = 44 + r * 6;
+      L.text(fb, 1, y, c[0], L.F3, '#ffb000');
+      L.textR(fb, 36, y, L.hm(wm - wawOff + c[3]), L.F3, '#e6e6e6');
+    });
+    const out = { cols, px: L.runs(fb) };
+    for (let m = 0; m < 12; m++) out['m' + (m + 1)] = m === mon;
+    return out;
+  }
+
+}
+</script>
+</body>
+</html>

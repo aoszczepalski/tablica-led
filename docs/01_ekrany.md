@@ -1,0 +1,158 @@
+# 01. Ekrany (wersja zatwierdzona 29.11.2026)
+
+Wzorzec prawdy to makiety w `design/finalna/`. Każda jest rysowana dioda po diodzie prawdziwymi czcionkami bitmapowymi, więc to, co jest w makiecie, ma być 1:1 na tablicy. Logika rysowania jest w JS na dole każdego pliku (`renderVals()`), ten sam kod rozbity na pliki jest w `design/finalna/zrodla_js/`. Rdzeń C++ ma dawać **identyczne piksele** (testy golden, patrz `04_symulator.md`).
+
+Układ współrzędnych: x 0-127 od lewej, y 0-63 od góry. Czcionki: **F5** 5x7 (zmienna szerokość, odstęp 1), **F3** 3x5 (odstęp 1). Definicje glifów, flag 7x5 (38 krajów OECD + strefa euro) i ikon są w `zrodla_js/core.js` (obiekty `F5`, `F3`, `FLAGS`, `ICONS`). Napisy bez polskich znaków.
+
+Kolory bazowe (sRGB, przed korekcją gamma panelu):
+
+| Nazwa | Hex | Użycie |
+|---|---|---|
+| BLUE | `#5ab4ff` | zegary, nazwy w pasku |
+| WHITE | `#e6e6e6` | wartości |
+| AMBER | `#ffb000` | stopy procentowe, nazwy miast |
+| GREEN | `#39ff6a` | wzrost, otwarte, dobre |
+| RED | `#ff3b2f` | spadek, zamknięte, złe |
+| YEL | `#ffc400` | ostrzeżenie, stare dane, fazy przejściowe |
+| ORG | `#ff9f43` | zachód, "średnio słabe" |
+| GRAY | `#7a7a7a` | etykiety |
+| SEP | `#262626` | linie podziału |
+| GOLD | `#ffd23f` | ATH, Słońce |
+
+## Plan doby (`F0_Plan.dc.html`)
+
+Czas Warszawy, wszystko konfigurowalne w panelu ustawień.
+
+| Pora | Co |
+|---|---|
+| 07:00-22:00 | **Ekran dzienny** (notowania). O każdej :00 i :30 **mapa świata na 2 min**, potem powrót |
+| 22:00-22:30 | **Księżyc i niebo** |
+| 22:30-07:00 | cykl 40 min w kółko: **Układ Słoneczny 5 min, mapa 15 min, Księżyc 5 min, mapa 15 min** |
+
+Jasność: dzień 100% ustawionego limitu, noc ok. 25% (konfigurowalne). Przejścia między ekranami: krótkie wygaszenie albo zwykłe przełączenie (do decyzji w symulatorze, bez fajerwerków).
+
+## F1. Ekran dzienny 7-22 (`F1_Dzien.dc.html`)
+
+```
+y0   15:42  GPW ■ NOTOWANIA            (ikona) -3°  ▪  <- kropka błędu danych w (126,0)
+y8   ──────────────────────────────────────────────
+y10  n/18          STOPA       10Y        ZM. 1M
+y17  [PL] PL ▪  4.00 -     5.21 ▼     -0.18
+y26  [US] US ▪  3.75 ▼     4.12 ▲     +0.06
+y35  [xx] xx ▪  ...                          <- para zmienna 1
+y44  [yy] yy ▪  ...                          <- para zmienna 2
+y52  ──────────────────────────────────────────────
+y55  SPX 6812 +0.31% ★ATH · NASDAQ 23950 +0.52% ATH -4.2% · ...   (przewijany)
+```
+
+Rząd górny:
+- Zegar F5 BLUE w (0,0).
+- "GPW" F3 GRAY w (33,1), kropka fazy 3x3 w (47,2), nazwa fazy F3 od x52, kolor jak kropka:
+  - 08:30-09:00 `PRZED OTW.` żółty
+  - 09:00-16:50 `NOTOWANIA` zielony
+  - 16:50-17:00 `PRZED ZAMK.` żółty
+  - 17:00-17:05 `DOGRYWKA` żółty
+  - poza tym i w dni wolne `ZAMKNIETA` czerwony
+  - Godziny faz GPW **zweryfikować** z aktualnym harmonogramem GPW i brać z kalendarza w `dane.json`, nie wpisywać na sztywno.
+- Temperatura na dworze F5 WHITE wyrównana do prawej krawędzi x123, ikona pogody (sun/cloud/part/rain/snow/moon) 9 px na lewo od liczby.
+- Kropka błędu danych 2x2 w (126,0): brak = wszystko świeże, żółta = dane stare, czerwona = źródło padło (szczegóły niżej).
+
+Tabela (separator `SEP` w y8 i y52):
+- Nagłówki F3 GRAY w y10: `STOPA` prawa krawędź 53, `10Y` prawa 87, `ZM. 1M` prawa 127. Licznik pary `n/18` F3 `#3a3a3a` w (0,10).
+- Wiersze w y = 17 + 9·i, **zawsze PL i US**, potem 2 kraje z rotacji:
+  - flaga 7x5 w (0, y+1), kod kraju F5 WHITE od x9,
+  - **kropka giełdy 2x3 w (22, y+2): zielona = główna giełda kraju ma teraz sesję, czerwona = zamknięta** (z kalendarza sesji, uwzględnia święta i przerwy, np. Tokio w południe),
+  - stopa banku centralnego F5 AMBER, prawa krawędź 53, strzałka zmiany stopy (5x3) w (55, y+2),
+  - rentowność 10Y F5 WHITE, prawa krawędź 87, strzałka zmiany 1M w (89, y+2),
+  - zmiana 1M F5 ze znakiem, prawa krawędź 127, zielona gdy > 0, czerwona gdy < 0, szara gdy 0.
+  - Strzałki: w górę zielona, w dół czerwona, płasko szara kreska `#4a4a4a` (próg 0,004).
+- Brak 10Y dla kraju (np. Estonia nie ma benchmarku): `B/D` F3 GRAY przy prawej 87 i `BRAK 10Y` F3 `#4a4a4a` przy prawej 127.
+- Rotacja: lista 36 krajów OECD bez PL i US, kolejność w `dzien.js` (`DE GB JP FR IT ES NL CH SE NO DK FI AT BE IE PT GR CZ HU SK SI EE LV LT LU CA MX CL CO CR AU NZ KR IL TR IS`), pary po kolei. Indeks pary = `(dzień_roku * 15 + (godzina - 7)) mod 18`, czyli zmiana co pełną godzinę i każdy dzień zaczyna tam, gdzie skończył poprzedni.
+
+Pasek (y55, F5, przewijany w lewo o 1 diodę, ok. 22 diody/s, płynnie, w pętli):
+- 13 pozycji: SPX, NASDAQ, BTC, WIG, DAX, STOXX600, NIKKEI, EURUSD, EURPLN, USDPLN, ZLOTO, SREBRO, ROPA.
+- Każda: nazwa BLUE, wartość WHITE, zmiana dzienna % (zielona/czerwona/szara), potem:
+  - gdy wartość = ATH (najwyższe zamknięcie w historii): złota gwiazdka 3x3 + `ATH` F3 GOLD,
+  - inaczej `ATH -x.x%` F3 GRAY (odległość od szczytu, 1 miejsce po przecinku),
+  - waluty (EURUSD, EURPLN, USDPLN) bez ATH.
+- Separator: kropka `#3a3a3a` i 9 diod odstępu.
+
+Awaria danych (makieta: Tweaks "stan danych"):
+- `stare`: kropka żółta, na początku paska `! DANE Z 27.11 18:30, BRAK POLACZENIA` (YEL).
+- `awaria`: kropka czerwona, wartość z padniętego źródła na żółto, w kolumnie zmiany `Z 27.11` (data ostatniej dobrej wartości), na początku paska `! BRAK: 10Y PL (STOOQ), POKAZUJE 27.11` (RED).
+- Treść komunikatów pochodzi z pola `ostrzezenia` w `dane.json` plus z wieku pliku liczonego przez tablicę (np. > 3 h bez udanego pobrania w dzień roboczy = stare).
+
+## F2. Mapa świata (`F2_Mapa.dc.html`)
+
+Kiedy: w dzień o :00 i :30 na 2 min, w nocy bloki po 15 min.
+
+- Tło: mapa miesiąca `assets/mapy/128x64/day_MM.png` (klimaty, śnieg i lód morski zmienne w roku). Rzut walcowy równoodległościowy, 2,8125° na diodę, środek diody (i+0,5).
+- Noc: dla każdej diody wysokość Słońca (deklinacja z dnia roku, punkt podsłoneczny z UTC; wzór w `mapa.js`). Słońce < -6°: piksel z `night.png` (ciemny ląd + światła miast). Od -6° do 0°: zmierzch, kolor dnia przyciemniony o 50% z lekkim niebieskim. Powyżej 0°: dzień.
+- Punkt podsłoneczny: kwadrat 3x3 GOLD.
+- **ISS**: znacznik 3x3 `#7fe7ff` z białym środkiem, napis `ISS` F3 na czarnym prostokącie obok (po prawej, a przy prawej krawędzi po lewej). Ślad: przeszłe 45 min co 2 min `#1f6f8b`, przyszłe 30 min co 4 min `#174a5c`. W makiecie orbita jest uproszczona, docelowo **SGP4 z TLE** z `dane.json`.
+- **Miasta**: 12 kropek (bez napisów na mapie), szare `#8a8a8a`. Dwa aktualnie pokazywane w ramce migają (biały/GOLD co 500 ms).
+  - Kolejność od zachodu: HON, LA, NY, RIO, LON, DUB, MALE, BANG, HONG, SEUL, TOK, MELB (Honolulu, Los Angeles, Nowy Jork, Rio de Janeiro, Londyn, Dubaj, Malé, Bangkok, Hongkong, Seul, Tokio, Melbourne).
+  - Strefy z regułami czasu letniego (POSIX TZ, np. Melbourne `AEST-10AEDT,M10.1.0,M4.1.0/3`), nie stałe offsety.
+- **Ramka zegarów** (czarna `#050505`, w kształcie litery L na Pacyfiku, nie zasłania lądu):
+  - górna część: prostokąt (0,29) 28x14, w nim zegar Warszawy F5 BLUE w (1,30) i data `DD.MM` F3 `#6a6a6a` w (1,38),
+  - dolna część: prostokąt (0,43) 37x13, dwa wiersze miast w y44 i y50: nazwa F3 AMBER od x1, godzina F3 WHITE do prawej krawędzi 36.
+  - Miasta idą **parami, od najwcześniejszej lokalnej godziny do najpóźniejszej** (sortowanie po godzinie lokalnej 0-1439 w danej chwili), zmiana pary co 4 s. 12 miast = 6 par, zawsze dwa naraz.
+- **Animacja na start**: przy każdym pojawieniu się mapy linia nocy "dojeżdża" na miejsce: przez 3,2 s czas mapy biegnie od (teraz - 3 h) do teraz z wygładzeniem `1 - (1 - t)^3`. ISS pojawia się dopiero po animacji. Dalej czas rzeczywisty (w nocy przez 15 min linia nocy przesuwa się sama).
+
+## F3. Księżyc i niebo (`F3_Niebo.dc.html`)
+
+Kiedy: 22:00-22:30 i po 5 min w nocnym cyklu. Lokalizacja: Warszawa (52,23 N, 21,01 E), po przeprowadzce adres w ustawieniach.
+
+Lewa kolumna:
+- **Tarcza Księżyca** środek (16,16), promień 15,5, nadpróbkowanie 4x4 na diodę.
+  - Mapa jasności: `assets/ksiezyc/moon96.gray8.bin` (96x96, 8 bit, rzut ortograficzny widoku z Ziemi, północ u góry; wygenerowana z mapy NASA, skrypt w `tools/ksiezyc/`).
+  - Pozycje Księżyca i Słońca liczone (formuły w `core.js`: `moonPos`, `sunAlt`, `altOf`). Faza z kąta fazowego, oświetlenie Lommel-Seeliger, kąt jasnego brzegu `chi` i kąt paralaktyczny `q`, więc tarcza jest obrócona tak, jak widać ją z Warszawy (zenit u góry).
+  - Przy oświetleniu < 40% ciemna część ma słabe światło Ziemi (szarość 9-39 zależnie od albedo).
+  - Kolor jasnej części: ciepła biel (250, 242, 214) × jasność^0,85.
+- Pod tarczą (F3, wyśrodkowane na x16): nazwa fazy (`NOW`, `SIERP`, `KWADRA`, `GARB`, `PELNIA`) w y35, procent oświetlenia + `ROSN`/`MAL` w y41.
+- y47: najbliższy **wschód lub zachód Księżyca**: gdy Księżyc jest nad horyzontem, pomarańczowa strzałka w dół + godzina zachodu; gdy pod, zielona strzałka w górę + godzina wschodu. Próg wysokości +0,13°.
+
+Prawa kolumna (od x37):
+- y0: zegar F5 BLUE, po prawej temperatura F5 WHITE z ikoną termometru.
+- Wiersze F3 (etykieta GRAY od x37, wartość do prawej 127) w y9, 16, 23, 30, 37:
+  - `CHMURY`: zachmurzenie efektywne % + trzy słupki 2x5 w x104/107/110 (niskie, średnie, wysokie),
+  - `WILGOTN.`: % (zielony <= 80, żółty <= 90, czerwony > 90),
+  - `PKT ROSY`: punkt rosy °C, przy ryzyku mgły z przedrostkiem `MGLA` (kolor wg zapasu T - Td: zielony >= 3, żółty 1-3, czerwony < 1),
+  - `SEEING`: n/5,
+  - `PRZEJRZ.`: n/5 (przejrzystość).
+- y44: gwiazdka + werdykt F5 (`SWIETNE`, `DOBRE`, `SREDNIE`, `SLABE`, `ZLE`) i `n/10` F3 przy prawej krawędzi.
+
+Dół (separator y52):
+- y54: `NOC ASTR.` + przedział nocy astronomicznej (Słońce < -18°).
+- y59: `CIEMNE NIEBO` + najdłuższe okno w tej nocy, gdy: noc astronomiczna, zachmurzenie efektywne < 30%, brak mgły, Księżyc pod horyzontem albo oświetlony < 40%. Minimum 30 min. Inaczej `CHMURY`, `KSIEZYC` albo `BRAK` (ORG).
+- Prawy dolny róg: **wschód i zachód Słońca nadchodzącego dnia**, strzałka w górę GOLD + godzina w y54, strzałka w dół ORG + godzina w y59 (prawa krawędź 127, próg -0,833°).
+
+Ocena warunków (funkcja `rate()` w `niebo.js`, tę samą logikę implementuje automat danych albo rdzeń):
+
+| Składnik | Reguła |
+|---|---|
+| Zachmurzenie efektywne | `1 - (1-niskie)(1-0,85·średnie)(1-0,45·wysokie)`; wysokie cirrusy przeszkadzają najmniej |
+| Punkty za chmury | < 10% → 5, < 25% → 4, < 45% → 3, < 70% → 2, inaczej 1 |
+| Przejrzystość 1-5 | start 5; wilgotność > 90% -2, > 80% -1; wysokie chmury > 30% -1; AOD (aerozole) > 0,5 -2, > 0,25 -1 |
+| Seeing 1-5 | wiatr na 250 hPa > 45 m/s → 2, > 35 → 3, > 25 → 4, inaczej 5; porywy > 10 m/s -1; wiatr przy ziemi > 6 m/s -1 |
+| Mgła | T - Td < 1,5 °C i wilgotność > 90% |
+| Punkty (0-10) | `chmury·1,2 + (przejrz.-1)/4·2 + (seeing-1)/4·2`; zapas rosy < 1,5 °C: -3, < 3 °C: -1,5; przy zachmurzeniu >= 70% albo mgle maksymalnie 2 |
+| Werdykt | >= 8,5 ŚWIETNE, >= 7 DOBRE, >= 5 ŚREDNIE, >= 3 SŁABE, inaczej ZŁE |
+
+Księżyc nie obniża werdyktu (świetnie się go wtedy ogląda), za to decyduje o oknie `CIEMNE NIEBO`. Źródła reguł (fora i serwisy astronomiczne): meteoblue (prąd strumieniowy > 35 m/s = zły seeing, chmury w 3 warstwach), Astropolis (punkt rosy blisko temperatury = rosa, styk = mgła), Clear Sky Chart (przejrzystość z pary wodnej, cirrusy). Progi są do strojenia po kilku nocach obserwacji.
+
+## F4. Układ Słoneczny (`F4_Uklad.dc.html`)
+
+Kiedy: po 5 min w nocnym cyklu.
+
+- Nagłówek y0: `VOYAGER 1` F3 GRAY i **odległość Voyagera 1 od Ziemi w km** F3 WHITE do prawej krawędzi, z odstępami co 3 cyfry, odświeżana co sekundę.
+  - Docelowo z JPL Horizons (zasięg i prędkość radialna z dane.json, interpolacja liniowa).
+  - Model awaryjny z makiety: lot radialny od Słońca w kierunku RA 17h17m, Dec +12,42°, 16,92 km/s, skalibrowany do 1 dnia świetlnego od Ziemi 18.11.2026 10:16:07 UTC (NASA), plus pozycja Ziemi na orbicie. Odległość rośnie raz szybciej, raz wolniej w ciągu roku.
+- Słońce w (64,32): rdzeń 5x5 `#ffd23f`, środek `#fff4c0`, poświata pierścieniem `#5a3a00`.
+- Orbity jako elipsy (pochylenie widoku: y × 0,46), promienie **nie w skali**: Merkury 8,5, Wenus 13, Ziemia 17,5, Mars 22,5, Jowisz 31, Saturn 40, Uran 49, Neptun 57 (w diodach). Kształt orbity i pozycja z elementów Keplera JPL (tabela 1800-2050, w `uklad.js`), odległość wyświetlana = promień_orbity × r/a, więc widać mimośród Merkurego i Marsa. Orbita Ziemi `#1a2440`, pozostałe `#1e1e28`.
+- Planety: 1x1, Jowisz 3x3 z pasem, Saturn 2x2 z pierścieniem, kolory w `uklad.js`. Podpisy F3 dla Ziemi, Jowisza, Saturna, Urana, Neptuna, układane bez nachodzenia (lista pozycji kandydackich).
+- y59: `DZIS WIDAC:` + skróty planet (MER, WEN, MAR, JOW, SAT w ich kolorach), które tej nocy z Warszawy są > 10° nad horyzontem (Merkury > 5°) przy Słońcu < -8°.
+
+## Ekrany archiwalne
+
+`design/archiwum/` to wcześniejsze wzory (tablica odjazdów, stopy vs 10Y, rynki, hero, zegar, wersja 2 ekranu głównego i mapy). **Nie implementować**, zostają tylko do wglądu.

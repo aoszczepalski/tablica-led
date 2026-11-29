@@ -1,0 +1,5 @@
+# Narzędzia do pracy na komputerze (pip install -r requirements-dev.txt).
+# Pillow: wzorce golden i obrazki z testów.
+Pillow==12.2.0
+# ziglang: kompilator C++ instalowany przez pip, bez praw administratora.
+ziglang==0.17.1

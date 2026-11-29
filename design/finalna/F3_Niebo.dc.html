@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Noc: Ksiezyc i warunki obserwacji</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1a1a1a}
+a{color:#ffb000}a:hover{color:#ffd060}
+.led{position:relative}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,rgba(0,0,0,0) 2.6px,#050505 3.4px) 0 0/8px 8px}
+.p{position:absolute;height:8px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+</style>
+</helmet>
+<div style="width: 1072px; height: 560px; box-sizing: border-box; padding: 24px; background: #151515; border-radius: 12px">
+<div class="led" style="width: 1024px; height: 512px; background: #0b0b0b; overflow: hidden">
+<sc-for list="{{px}}" as="r" hint-placeholder-count="0"><div class="p" style="left: {{r.x}}; top: {{r.y}}; width: {{r.w}}; background: {{r.c}}"></div></sc-for>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;dzien&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;dzis&quot;,&quot;+4 dni&quot;,&quot;+8 dni&quot;,&quot;+11 dni&quot;,&quot;+15 dni&quot;,&quot;+22 dni&quot;],&quot;default&quot;:&quot;+8 dni&quot;},&quot;godzina&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;22:00&quot;,&quot;23:14&quot;,&quot;01:00&quot;,&quot;03:30&quot;,&quot;05:00&quot;],&quot;default&quot;:&quot;01:00&quot;},&quot;pogoda&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;pogodnie&quot;,&quot;cirrusy&quot;,&quot;mgla&quot;,&quot;przejasnienia&quot;,&quot;pochmurno&quot;],&quot;default&quot;:&quot;cirrusy&quot;},&quot;$preview&quot;:{&quot;width&quot;:1072,&quot;height&quot;:560}}">
+class Component extends DCLogic {
+  componentDidMount() { this.t0 = Date.now(); this.timer = setInterval(() => this.forceUpdate(), 30000); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  core() {
+    if (this._core) return this._core;
+    const F5 = {
+      '0':['.###.','#...#','#..##','#.#.#','##..#','#...#','.###.'],
+      '1':['..#..','.##..','..#..','..#..','..#..','..#..','.###.'],
+      '2':['.###.','#...#','....#','...#.','..#..','.#...','#####'],
+      '3':['#####','...#.','..#..','...#.','....#','#...#','.###.'],
+      '4':['...#.','..##.','.#.#.','#..#.','#####','...#.','...#.'],
+      '5':['#####','#....','####.','....#','....#','#...#','.###.'],
+      '6':['..##.','.#...','#....','####.','#...#','#...#','.###.'],
+      '7':['#####','....#','...#.','..#..','.#...','.#...','.#...'],
+      '8':['.###.','#...#','#...#','.###.','#...#','#...#','.###.'],
+      '9':['.###.','#...#','#...#','.####','....#','...#.','.##..'],
+      'A':['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+      'B':['####.','#...#','#...#','####.','#...#','#...#','####.'],
+      'C':['.###.','#...#','#....','#....','#....','#...#','.###.'],
+      'D':['###..','#..#.','#...#','#...#','#...#','#..#.','###..'],
+      'E':['#####','#....','#....','####.','#....','#....','#####'],
+      'F':['#####','#....','#....','####.','#....','#....','#....'],
+      'G':['.###.','#...#','#....','#.###','#...#','#...#','.####'],
+      'H':['#...#','#...#','#...#','#####','#...#','#...#','#...#'],
+      'I':['###','.#.','.#.','.#.','.#.','.#.','###'],
+      'J':['..###','...#.','...#.','...#.','...#.','#..#.','.##..'],
+      'K':['#...#','#..#.','#.#..','##...','#.#..','#..#.','#...#'],
+      'L':['#....','#....','#....','#....','#....','#....','#####'],
+      'M':['#...#','##.##','#.#.#','#.#.#','#...#','#...#','#...#'],
+      'N':['#...#','#...#','##..#','#.#.#','#..##','#...#','#...#'],
+      'O':['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'P':['####.','#...#','#...#','####.','#....','#....','#....'],
+      'Q':['.###.','#...#','#...#','#...#','#.#.#','#..#.','.##.#'],
+      'R':['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+      'S':['.####','#....','#....','.###.','....#','....#','####.'],
+      'T':['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+      'U':['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'V':['#...#','#...#','#...#','#...#','#...#','.#.#.','..#..'],
+      'W':['#...#','#...#','#...#','#.#.#','#.#.#','#.#.#','.#.#.'],
+      'X':['#...#','#...#','.#.#.','..#..','.#.#.','#...#','#...#'],
+      'Y':['#...#','#...#','.#.#.','..#..','..#..','..#..','..#..'],
+      'Z':['#####','....#','...#.','..#..','.#...','#....','#####'],
+      '.':['.','.','.','.','.','.','#'],
+      ',':['..','..','..','..','..','.#','#.'],
+      ':':['.','.','#','.','#','.','.'],
+      '-':['...','...','...','###','...','...','...'],
+      '+':['...','...','.#.','###','.#.','...','...'],
+      '%':['##..#','##.#.','...#.','..#..','.#...','.#.##','#..##'],
+      "'":['#','#','.','.','.','.','.'],
+      '!':['#','#','#','#','#','.','#'],
+      '/':['....#','...#.','...#.','..#..','.#...','.#...','#....'],
+      '$':['..#..','.####','#.#..','.###.','..#.#','####.','..#..'],
+      ' ':['..','..','..','..','..','..','..']
+    };
+    const F3 = {
+      '0':['###','#.#','#.#','#.#','###'], '1':['.#.','##.','.#.','.#.','###'], '2':['###','..#','###','#..','###'],
+      '3':['###','..#','###','..#','###'], '4':['#.#','#.#','###','..#','..#'], '5':['###','#..','###','..#','###'],
+      '6':['###','#..','###','#.#','###'], '7':['###','..#','..#','.#.','.#.'], '8':['###','#.#','###','#.#','###'],
+      '9':['###','#.#','###','..#','###'],
+      'A':['.#.','#.#','###','#.#','#.#'], 'B':['##.','#.#','##.','#.#','##.'], 'C':['.##','#..','#..','#..','.##'],
+      'D':['##.','#.#','#.#','#.#','##.'], 'E':['###','#..','###','#..','###'], 'F':['###','#..','###','#..','#..'],
+      'G':['.##','#..','#.#','#.#','.##'], 'H':['#.#','#.#','###','#.#','#.#'], 'I':['###','.#.','.#.','.#.','###'],
+      'J':['..#','..#','..#','#.#','.#.'], 'K':['#.#','#.#','##.','#.#','#.#'], 'L':['#..','#..','#..','#..','###'],
+      'M':['#...#','##.##','#.#.#','#...#','#...#'], 'N':['#..#','##.#','#.##','#..#','#..#'],
+      'O':['.#.','#.#','#.#','#.#','.#.'], 'P':['##.','#.#','##.','#..','#..'], 'Q':['.#.','#.#','#.#','###','.##'],
+      'R':['##.','#.#','##.','#.#','#.#'], 'S':['.##','#..','.#.','..#','##.'], 'T':['###','.#.','.#.','.#.','.#.'],
+      'U':['#.#','#.#','#.#','#.#','###'], 'V':['#.#','#.#','#.#','#.#','.#.'], 'W':['#...#','#...#','#.#.#','##.##','#...#'],
+      'X':['#.#','#.#','.#.','#.#','#.#'], 'Y':['#.#','#.#','.#.','.#.','.#.'], 'Z':['###','..#','.#.','#..','###'],
+      '.':['.','.','.','.','#'], ',':['.','.','.','#','#'], ':':['.','#','.','#','.'], '-':['...','...','###','...','...'],
+      '+':['...','.#.','###','.#.','...'], '%':['#.#','..#','.#.','#..','#.#'], "'":['#','#','.','.','.'],
+      '!':['#','#','#','.','#'], '/':['..#','..#','.#.','#..','#..'], '(':['.#','#.','#.','#.','.#'], ')':['#.','.#','.#','.#','#.'],
+      ' ':['.','.','.','.','.']
+    };
+    const DEG5 = ['.#.','#.#','.#.','...','...','...','...'];
+    const DEG3 = ['##','##','..','..','..'];
+    const FLAGS = {
+      PL:['WWWWWWW','WWWWWWW','WWWWWWW','RRRRRRR','RRRRRRR'],
+      US:['BBBRRRR','BBBWWWW','BBBRRRR','WWWWWWW','RRRRRRR'],
+      GB:['WNNRNNW','NWNRNWN','RRRRRRR','NWNRNWN','WNNRNNW'],
+      JP:['WWWWWWW','WWWRWWW','WWRRRWW','WWWRWWW','WWWWWWW'],
+      AU:['WRWNNNN','RRRNWNN','WRWNNNW','NNNNWNN','NWNNNWN'],
+      AT:['RRRRRRR','RRRRRRR','WWWWWWW','RRRRRRR','RRRRRRR'],
+      BE:['KKYYYRR','KKYYYRR','KKYYYRR','KKYYYRR','KKYYYRR'],
+      CA:['RRWWWRR','RRWRWRR','RRRRRRR','RRWRWRR','RRWWWRR'],
+      CL:['BBBWWWW','BWBWWWW','BBBWWWW','RRRRRRR','RRRRRRR'],
+      CO:['YYYYYYY','YYYYYYY','YYYYYYY','BBBBBBB','RRRRRRR'],
+      CR:['BBBBBBB','WWWWWWW','RRRRRRR','WWWWWWW','BBBBBBB'],
+      CZ:['BWWWWWW','BBWWWWW','BBBRRRR','BBRRRRR','BRRRRRR'],
+      DK:['RRWRRRR','RRWRRRR','WWWWWWW','RRWRRRR','RRWRRRR'],
+      EE:['LLLLLLL','LLLLLLL','KKKKKKK','WWWWWWW','WWWWWWW'],
+      FI:['WWBWWWW','WWBWWWW','BBBBBBB','WWBWWWW','WWBWWWW'],
+      FR:['BBWWWRR','BBWWWRR','BBWWWRR','BBWWWRR','BBWWWRR'],
+      DE:['KKKKKKK','KKKKKKK','RRRRRRR','YYYYYYY','YYYYYYY'],
+      GR:['BWBBBBB','WWWWWWW','BWBBBBB','WWWWWWW','BBBBBBB'],
+      HU:['RRRRRRR','RRRRRRR','WWWWWWW','GGGGGGG','GGGGGGG'],
+      IS:['BWRWBBB','WWRWWWW','RRRRRRR','WWRWWWW','BWRWBBB'],
+      IE:['GGWWWOO','GGWWWOO','GGWWWOO','GGWWWOO','GGWWWOO'],
+      IL:['BBBBBBB','WWWBWWW','WWBWBWW','WWWBWWW','BBBBBBB'],
+      IT:['GGWWWRR','GGWWWRR','GGWWWRR','GGWWWRR','GGWWWRR'],
+      KR:['KWWWWWK','WWRRRWW','WWWWWWW','WWBBBWW','KWWWWWK'],
+      LV:['MMMMMMM','MMMMMMM','WWWWWWW','MMMMMMM','MMMMMMM'],
+      LT:['YYYYYYY','YYYYYYY','GGGGGGG','RRRRRRR','RRRRRRR'],
+      LU:['RRRRRRR','RRRRRRR','WWWWWWW','LLLLLLL','LLLLLLL'],
+      MX:['GGWWWRR','GGWWWRR','GGWOWRR','GGWWWRR','GGWWWRR'],
+      NL:['RRRRRRR','RRRRRRR','WWWWWWW','BBBBBBB','BBBBBBB'],
+      NZ:['WRWNNNN','RRRNNRN','WRWNRNR','NNNNNRN','NNNNNNN'],
+      NO:['RWBWRRR','WWBWWWW','BBBBBBB','WWBWWWW','RWBWRRR'],
+      PT:['GGGRRRR','GGYRRRR','GYYYRRR','GGYRRRR','GGGRRRR'],
+      SK:['WWWWWWW','WRWWWWW','BRBBBBB','RBRRRRR','RRRRRRR'],
+      SI:['WWWWWWW','WBWWWWW','BBBBBBB','RRRRRRR','RRRRRRR'],
+      ES:['RRRRRRR','YYYYYYY','YRYYYYY','YYYYYYY','RRRRRRR'],
+      SE:['BBYBBBB','BBYBBBB','YYYYYYY','BBYBBBB','BBYBBBB'],
+      CH:['RRRRRRR','RRRWRRR','RRWWWRR','RRRWRRR','RRRRRRR'],
+      TR:['RRRRRRR','RWWRRRR','WRRRWRR','RWWRRRR','RRRRRRR'],
+      EZ:['BBBBBBB','BBBYBBB','BBYBYBB','BBBYBBB','BBBBBBB']
+    };
+    const FC = { R:'#e01428', W:'#d8d8d8', B:'#1e3cc8', N:'#14288c', L:'#5aaae6', G:'#009640', Y:'#ffc800', K:'#3c3c3c', O:'#ff7800', M:'#962030' };
+    const ICONS = {
+      sun:['...Y...','.Y.Y.Y.','..YYY..','YYYYYYY','..YYY..','.Y.Y.Y.','...Y...'],
+      cloud:['.......','..WW...','.WWWWW.','WWWWWWW','WWWWWWW','.......','.......'],
+      part:['.Y.....','YYYWW..','.YWWWWW','.WWWWWW','WWWWWWW','.......','.......'],
+      rain:['..WW...','.WWWWW.','WWWWWWW','.......','L.L.L..','.L.L.L.','.......'],
+      snow:['..WW...','.WWWWW.','WWWWWWW','.......','W.W.W..','.W.W.W.','.......'],
+      moon:['..YY...','.YY....','YY.....','YY.....','YY.....','.YY....','..YY...'],
+      drop:['...L...','..LLL..','.LLLLL.','LLLLLLL','LLLLLLL','.LLLLL.','..LLL..'],
+      therm:['..W....','.W.W...','.WRW...','.WRW...','WRRRW..','WRRRW..','.WWW...'],
+      star:['...Y...','...Y...','YYYYYYY','.YYYYY.','..YYY..','.YY.YY.','YY...YY'],
+      eye:['.......','..WWW..','.W.L.W.','W.LLL.W','.W.L.W.','..WWW..','.......']
+    };
+    const IC = { Y:'#ffd23f', W:'#c8c8d2', L:'#5ab4ff', R:'#ff3b2f' };
+    const make = (w, h) => ({ w, h, px: new Array(w * h).fill(null) });
+    const set = (fb, x, y, c) => { if (x >= 0 && y >= 0 && x < fb.w && y < fb.h) fb.px[y * fb.w + x] = c; };
+    const rect = (fb, x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(fb, x + i, y + j, c); };
+    const glyph = (font, ch) => font[ch] || font[' '];
+    const textW = (s, font, sc = 1) => { let w = 0; for (const ch of s) { const g = ch === '°' ? (font === F5 ? DEG5 : DEG3) : glyph(font, ch); w += (g[0].length + 1) * sc; } return Math.max(0, w - sc); };
+    const text = (fb, x, y, s, font, c, sc = 1) => {
+      let cx = x;
+      for (const ch of s) {
+        const g = ch === '°' ? (font === F5 ? DEG5 : DEG3) : glyph(font, ch);
+        for (let r = 0; r < g.length; r++) for (let k = 0; k < g[r].length; k++) if (g[r][k] === '#') rect(fb, cx + k * sc, y + r * sc, sc, sc, c);
+        cx += (g[0].length + 1) * sc;
+      }
+      return cx - x - sc;
+    };
+    const textR = (fb, xr, y, s, font, c, sc = 1) => text(fb, xr - textW(s, font, sc) + 1, y, s, font, c, sc);
+    const textC = (fb, xc, y, s, font, c, sc = 1) => text(fb, Math.round(xc - textW(s, font, sc) / 2), y, s, font, c, sc);
+    const pix = (fb, x, y, rows, pal) => { for (let r = 0; r < rows.length; r++) for (let k = 0; k < rows[r].length; k++) { const ch = rows[r][k]; if (ch !== '.' && pal[ch]) set(fb, x + k, y + r, pal[ch]); } };
+    const flag = (fb, x, y, code) => pix(fb, x, y, FLAGS[code] || FLAGS.EZ, FC);
+    const icon = (fb, x, y, name) => pix(fb, x, y, ICONS[name], IC);
+    const arrow = (fb, x, y, d, cUp, cDn, cFlat) => {
+      if (d > 0.004) { set(fb, x + 2, y, cUp); rect(fb, x + 1, y + 1, 3, 1, cUp); rect(fb, x, y + 2, 5, 1, cUp); }
+      else if (d < -0.004) { rect(fb, x, y, 5, 1, cDn); rect(fb, x + 1, y + 1, 3, 1, cDn); set(fb, x + 2, y + 2, cDn); }
+      else rect(fb, x + 1, y + 1, 3, 1, cFlat);
+    };
+    const runs = (fb, ox = 0, oy = 0) => {
+      const out = [];
+      for (let y = 0; y < fb.h; y++) {
+        let x = 0;
+        while (x < fb.w) {
+          const c = fb.px[y * fb.w + x];
+          if (!c) { x++; continue; }
+          let e = x + 1;
+          while (e < fb.w && fb.px[y * fb.w + e] === c) e++;
+          out.push({ x: ((x + ox) * 8) + 'px', y: ((y + oy) * 8) + 'px', w: ((e - x) * 8) + 'px', c });
+          x = e;
+        }
+      }
+      return out;
+    };
+    const fmt2 = (v) => (Math.round(v * 100) / 100).toFixed(2);
+    const sgn = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(d);
+    const hm = (x) => { const v = ((Math.round(x) % 1440) + 1440) % 1440; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+    const sunAlt = (lat, lon, utcMs) => {
+      const d = (utcMs - Date.UTC(2000, 0, 1, 12)) / 86400000;
+      const g = (357.529 + 0.98560028 * d) * Math.PI / 180;
+      const q = 280.459 + 0.98564736 * d;
+      const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180;
+      const e = (23.439 - 0.00000036 * d) * Math.PI / 180;
+      const dec = Math.asin(Math.sin(e) * Math.sin(L));
+      const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+      const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+      const ha = ((gmst * 15 + lon) * Math.PI / 180) - ra;
+      const la = lat * Math.PI / 180;
+      return { alt: Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) * 180 / Math.PI, dec: dec * 180 / Math.PI, ra, gmst };
+    };
+    const moonPhase = (utcMs) => { const syn = 29.530588853; const ref = Date.UTC(2000, 0, 6, 18, 14); let p = ((utcMs - ref) / 86400000 / syn) % 1; if (p < 0) p += 1; return p; };
+    const RAD = Math.PI / 180;
+    const jd = (ms) => (ms - Date.UTC(2000, 0, 1, 12)) / 86400000;
+    const lst = (ms, lon) => ((280.46061837 + 360.98564736629 * jd(ms) + lon) % 360 + 360) % 360 * RAD;
+    const moonPos = (ms) => {
+      const d = jd(ms), e = 23.4397 * RAD;
+      const L = (218.316 + 13.176396 * d) * RAD, M = (134.963 + 13.064993 * d) * RAD, F = (93.272 + 13.229350 * d) * RAD;
+      const D = (297.850 + 12.190749 * d) * RAD, Ms = (357.529 + 0.98560028 * d) * RAD;
+      const l = L + RAD * (6.289 * Math.sin(M) + 1.274 * Math.sin(2 * D - M) + 0.658 * Math.sin(2 * D) + 0.214 * Math.sin(2 * M) - 0.186 * Math.sin(Ms) - 0.114 * Math.sin(2 * F));
+      const b = RAD * 5.128 * Math.sin(F);
+      const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+      const dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+      return { ra, dec, lon: l };
+    };
+    const altOf = (ra, dec, lat, lon, ms) => {
+      const H = lst(ms, lon) - ra, la = lat * RAD;
+      return { alt: Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)) / RAD, H };
+    };
+    this._core = { F5, F3, make, set, rect, text, textW, textR, textC, pix, flag, icon, arrow, runs, fmt2, sgn, hm, sunAlt, moonPhase, moonPos, altOf, lst, jd, RAD, FC, IC };
+    return this._core;
+  }
+
+  renderVals() {
+    const L = this.core();
+    const R = L.RAD;
+    const BLUE = '#5ab4ff', WHITE = '#e6e6e6', GRAY = '#7a7a7a', DIM = '#4a4a4a', SEP = '#262626', GREEN = '#39ff6a', YEL = '#ffc400', RED = '#ff3b2f', ORG = '#ff9f43';
+    const LAT = 52.23, LON = 21.01;
+    const now = new Date();
+    const offs = { 'dzis': 0, '+4 dni': 4, '+8 dni': 8, '+11 dni': 11, '+15 dni': 15, '+22 dni': 22 };
+    const off = offs[this.props.dzien ?? 'dzis'] ?? 0;
+    const pick = this.props.godzina ?? '23:14';
+    const [hh, mm] = pick.split(':').map(Number);
+    const ev = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off - (hh < 12 ? 0 : 0));
+    const nightStart = new Date(ev.getFullYear(), ev.getMonth(), ev.getDate());
+    const mon = nightStart.getMonth();
+    const tz = (mon >= 3 && mon <= 9) ? 120 : 60;
+    const utcAt = (minFrom18) => Date.UTC(nightStart.getFullYear(), nightStart.getMonth(), nightStart.getDate()) + (18 * 60 + minFrom18 - tz) * 60000;
+    const tMin = (hh < 12 ? hh + 24 : hh) * 60 + mm - 18 * 60;
+    const nowMs = utcAt(tMin);
+    const locHM = (ms) => L.hm(((ms / 60000 + tz) % 1440 + 1440) % 1440);
+
+    // --- pogoda: prognoza godzinowa 18:00-07:00 (13 punktow), scenariusze przykladowe ---
+    const S = {
+      pogodnie:      { low: [0], mid: [0], high: [5, 5, 0], T: [0, -1, -2, -3, -4, -4, -5, -5, -6, -6, -6, -6, -6, -5], Td: [-9, -9, -9, -9, -9, -8, -8, -8, -8, -8, -8, -8, -8, -8], w: [2], g: [4], jet: [22], aod: [0.07] },
+      cirrusy:       { low: [0], mid: [10], high: [40, 60, 75, 80, 80, 80, 70, 70, 60, 60, 50, 50, 50, 40], T: [1, 0, 0, -1, -1, -2, -2, -2, -3, -3, -3, -3, -3, -3], Td: [-6], w: [3], g: [7], jet: [48], aod: [0.12] },
+      mgla:          { low: [0, 0, 0, 0, 0, 0, 10, 40, 80, 90, 90, 90, 90, 90], mid: [0], high: [0], T: [3, 2, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1], Td: [-1, -1, -1, -1, -1, -1, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5], w: [1], g: [2], jet: [18], aod: [0.25] },
+      przejasnienia: { low: [95, 95, 90, 90, 85, 80, 70, 40, 15, 5, 5, 5, 5, 10], mid: [40, 40, 30, 20, 10, 5, 0], high: [10], T: [2, 2, 1, 1, 0, 0, -1, -2, -3, -3, -4, -4, -4, -4], Td: [-1, -1, -2, -2, -3, -3, -4, -5, -6, -6, -6, -6, -6, -6], w: [5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2], g: [11, 10, 9, 8, 7, 6, 5, 4, 4, 4, 4, 4, 4, 4], jet: [32], aod: [0.06] },
+      pochmurno:     { low: [95], mid: [70], high: [50], T: [3], Td: [1], w: [4], g: [8], jet: [35], aod: [0.2] }
+    };
+    const sc = S[this.props.pogoda ?? 'pogodnie'] || S.pogodnie;
+    const at = (arr, m) => { if (arr.length === 1) return arr[0]; const x = Math.max(0, Math.min(arr.length - 1.001, m / 60)); const i = Math.floor(x), f = x - i; const a = arr[Math.min(i, arr.length - 1)], b = arr[Math.min(i + 1, arr.length - 1)]; return a + (b - a) * f; };
+    const rh = (T, Td) => Math.min(100, 100 * Math.exp(17.625 * Td / (243.04 + Td)) / Math.exp(17.625 * T / (243.04 + T)));
+
+    // --- Ksiezyc: pozycja, faza, orientacja ---
+    const mpos = (ms) => L.moonPos(ms);
+    const sun = (ms) => L.sunAlt(LAT, LON, ms);
+    const moonAlt = (ms) => { const p = mpos(ms); return L.altOf(p.ra, p.dec, LAT, LON, ms).alt; };
+    const mp = mpos(nowMs), sp = sun(nowMs);
+    const sDec = sp.dec * R, sRa = sp.ra;
+    const cosE = Math.sin(sDec) * Math.sin(mp.dec) + Math.cos(sDec) * Math.cos(mp.dec) * Math.cos(sRa - mp.ra);
+    const El = Math.acos(Math.max(-1, Math.min(1, cosE)));
+    const iA = Math.PI - El;
+    const illum = (1 + Math.cos(iA)) / 2;
+    const chi = Math.atan2(Math.cos(sDec) * Math.sin(sRa - mp.ra), Math.sin(sDec) * Math.cos(mp.dec) - Math.cos(sDec) * Math.sin(mp.dec) * Math.cos(sRa - mp.ra));
+    const mAlt = L.altOf(mp.ra, mp.dec, LAT, LON, nowMs);
+    const q = Math.atan2(Math.sin(mAlt.H), Math.tan(LAT * R) * Math.cos(mp.dec) - Math.sin(mp.dec) * Math.cos(mAlt.H));
+    const pPh = L.moonPhase(nowMs);
+    const waxing = pPh < 0.5;
+
+    if (!this._alb) { const b = atob(this.ALB); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); this._alb = a; }
+    const alb = this._alb, N = 96;
+    const sampleA = (tx, ty) => { const x = Math.max(0, Math.min(N - 1, Math.floor((tx + 1) / 2 * N))), y = Math.max(0, Math.min(N - 1, Math.floor((ty + 1) / 2 * N))); return alb[y * N + x] / 255; };
+    const fb = L.make(128, 64);
+    const cx = 16, cy = 16, r = 15.5;
+    const bA = chi - q;
+    const bx = -Math.sin(bA), by = -Math.cos(bA);
+    const si = Math.sin(iA), ci = Math.cos(iA);
+    const es = illum < 0.4 ? 0.03 : 0;
+    const SSN = 4;
+    for (let py = 0; py < 33; py++) for (let px = 0; px < 33; px++) {
+      let acc = 0, n = 0;
+      for (let sy = 0; sy < SSN; sy++) for (let sx = 0; sx < SSN; sx++) {
+        const X = (px + (sx + 0.5) / SSN - cx) / r, Y = (py + (sy + 0.5) / SSN - cy) / r;
+        const rr = X * X + Y * Y; if (rr >= 1) continue;
+        n++;
+        const nz = Math.sqrt(1 - rr);
+        const rho = Math.sqrt(rr), phi = Math.atan2(-X, -Y), th = phi + q;
+        const a = sampleA(-rho * Math.sin(th), -rho * Math.cos(th));
+        const mu0 = (X * bx + Y * by) * si + nz * ci;
+        let v;
+        if (mu0 > 0) { v = a * 2 * mu0 / (mu0 + nz); v = Math.min(1, v * (0.75 + 0.25 * Math.min(1, mu0 * 4))); }
+        else v = a * es;
+        acc += v;
+      }
+      if (!n) continue;
+      const cov = n / (SSN * SSN);
+      const v = acc / (SSN * SSN);
+      if (v < 0.035) { if (es > 0) { const e = Math.round(9 + 30 * Math.min(1, v / Math.max(0.01, es))) ; const h2 = e.toString(16).padStart(2, '0'); L.set(fb, px, py, '#' + h2 + h2 + (e + 6).toString(16).padStart(2, '0')); } continue; }
+      const g = Math.pow(v, 0.85);
+      const hex = (k) => Math.round(Math.min(255, k)).toString(16).padStart(2, '0');
+      L.set(fb, px, py, '#' + hex(250 * g) + hex(242 * g) + hex(214 * g));
+    }
+    let nm;
+    if (illum < 0.03) nm = 'NOW'; else if (illum > 0.97) nm = 'PELNIA'; else if (illum < 0.42) nm = 'SIERP'; else if (illum < 0.58) nm = 'KWADRA'; else nm = 'GARB';
+    const cl = (y, t, c) => { const w = L.textW(t, L.F3); L.text(fb, Math.max(0, Math.round(cx - w / 2)), y, t, L.F3, c); };
+    cl(35, nm, WHITE);
+    cl(41, Math.round(illum * 100) + '% ' + (illum > 0.97 || illum < 0.03 ? '' : (waxing ? 'ROSN' : 'MAL')), '#d8cf9a');
+    // wschod / zachod Ksiezyca
+    let ev2 = null, up = moonAlt(nowMs) > 0.13, prevA = null;
+    for (let m = 0; m <= 26 * 60; m += 6) { const a = moonAlt(nowMs + m * 60000); if (prevA !== null && ((prevA > 0.13) !== (a > 0.13))) { ev2 = nowMs + m * 60000; break; } prevA = a; }
+    const mT = ev2 ? locHM(ev2) : '--:--';
+    const tw = L.textW(mT, L.F3) + 7;
+    const mx = Math.round(cx - tw / 2);
+    L.arrow(fb, mx, 48, up ? -1 : 1, GREEN, ORG, GRAY);
+    L.text(fb, mx + 7, 47, mT, L.F3, up ? ORG : GREEN);
+
+    // --- prawa kolumna ---
+    const X0 = 37;
+    L.text(fb, X0, 0, L.hm((hh * 60 + mm)), L.F5, BLUE);
+    const T = at(sc.T, tMin), Td = at(sc.Td, tMin);
+    const tS = Math.round(T) + '°';
+    L.textR(fb, 127, 0, tS, L.F5, WHITE);
+    L.icon(fb, 127 - L.textW(tS, L.F5) - 8, 0, 'therm');
+
+    // ocena dla minuty m (od 18:00)
+    const rate = (m) => {
+      const lo = at(sc.low, m) / 100, mi = at(sc.mid, m) / 100, hi = at(sc.high, m) / 100;
+      const eff = 1 - (1 - lo) * (1 - 0.85 * mi) * (1 - 0.45 * hi);
+      const t = at(sc.T, m), td = at(sc.Td, m), h = rh(t, td), dm = t - td;
+      const fog = dm < 1.5 && h > 90;
+      const cS = eff < 0.1 ? 5 : eff < 0.25 ? 4 : eff < 0.45 ? 3 : eff < 0.7 ? 2 : 1;
+      let tr = 5; if (h > 90) tr -= 2; else if (h > 80) tr -= 1; if (hi > 0.3) tr -= 1; const ao = at(sc.aod, m); if (ao > 0.5) tr -= 2; else if (ao > 0.25) tr -= 1; tr = Math.max(1, tr);
+      const j = at(sc.jet, m); let se = j > 45 ? 2 : j > 35 ? 3 : j > 25 ? 4 : 5; if (at(sc.g, m) > 10) se -= 1; if (at(sc.w, m) > 6) se -= 1; se = Math.max(1, se);
+      const ms = utcAt(m);
+      const ma = moonAlt(ms);
+      const il = illum;
+      const dark = ma < 0 || il < 0.25 ? 1 : il < 0.6 ? 0.5 : 0;
+      let pts = cS * 1.2 + (tr - 1) / 4 * 2 + (se - 1) / 4 * 2;
+      if (dm < 1.5) pts -= 3; else if (dm < 3) pts -= 1.5;
+      if (eff >= 0.7 || fog) pts = Math.min(pts, 2);
+      return { eff, lo, mi, hi, h, dm, fog, cS, tr, se, pts: Math.max(0, Math.min(10, pts)), sunA: sun(ms).alt, ma };
+    };
+    const cur = rate(tMin);
+    const col = (k) => k >= 4 ? GREEN : k >= 3 ? YEL : RED;
+    const row = (y, lab, val, c) => { L.text(fb, X0, y, lab, L.F3, GRAY); L.textR(fb, 127, y, val, L.F3, c); };
+    // chmury + slupki warstw (nisk. / sr. / wys.)
+    row(9, 'CHMURY', Math.round(cur.eff * 100) + '%', col(cur.cS));
+    [[cur.lo, '#8fa3b8'], [cur.mi, '#8fa3b8'], [cur.hi, '#8fa3b8']].forEach((b, i) => {
+      const x = 104 + i * 3; L.rect(fb, x, 9, 2, 5, '#1c2026');
+      const hgt = Math.round(b[0] * 5); if (hgt) L.rect(fb, x, 14 - hgt, 2, hgt, b[1]);
+    });
+    row(16, 'WILGOTN.', Math.round(cur.h) + '%', cur.h > 90 ? RED : cur.h > 80 ? YEL : GREEN);
+    row(23, 'PKT ROSY', (cur.fog ? 'MGLA ' : '') + Math.round(Td) + '°', cur.dm < 1 ? RED : cur.dm < 3 ? YEL : GREEN);
+    row(30, 'SEEING', cur.se + '/5', col(cur.se));
+    row(37, 'PRZEJRZ.', cur.tr + '/5', col(cur.tr));
+    const p = Math.round(cur.pts);
+    const vd = cur.pts >= 8.5 ? ['SWIETNE', GREEN] : cur.pts >= 7 ? ['DOBRE', GREEN] : cur.pts >= 5 ? ['SREDNIE', YEL] : cur.pts >= 3 ? ['SLABE', ORG] : ['ZLE', RED];
+    L.icon(fb, X0, 44, 'star');
+    L.text(fb, X0 + 9, 44, vd[0], L.F5, vd[1]);
+    L.textR(fb, 127, 46, p + '/10', L.F3, vd[1]);
+    L.rect(fb, 0, 52, 128, 1, SEP);
+    // noc astronomiczna + najlepsze okno
+    let a18 = null, b18 = null, ps = null;
+    for (let m = -240; m <= 14 * 60; m += 2) { const a = sun(utcAt(m)).alt; if (ps !== null) { if (ps >= -18 && a < -18) a18 = m; if (ps < -18 && a >= -18) b18 = m; } ps = a; }
+    let x = L.text(fb, 0, 54, 'NOC ASTR.', L.F3, GRAY) + 3;
+    L.text(fb, x, 54, (a18 === null ? '--:--' : locHM(utcAt(a18))) + '-' + (b18 === null ? '--:--' : locHM(utcAt(b18))), L.F3, '#9fb4ff');
+    let best = null, run = null;
+    for (let m = Math.max(tMin, a18 ?? 0); m <= (b18 ?? 13 * 60); m += 10) {
+      const k = rate(m); const ok = k.eff < 0.3 && !k.fog && (k.ma < 0 || illum < 0.4) && k.sunA < -18;
+      if (ok) { if (!run) run = [m, m]; run[1] = m; if (!best || run[1] - run[0] > best[1] - best[0]) best = run.slice(); } else run = null;
+    }
+    x = L.text(fb, 0, 59, 'CIEMNE NIEBO', L.F3, GRAY) + 3;
+    if (best && best[1] - best[0] >= 30) L.text(fb, x, 59, locHM(utcAt(best[0])) + '-' + locHM(utcAt(best[1])), L.F3, GREEN);
+    else L.text(fb, x, 59, cur.eff >= 0.7 ? 'CHMURY' : (illum > 0.4 ? 'KSIEZYC' : 'BRAK'), L.F3, ORG);
+    // prawy dolny rog: wschod i zachod Slonca nadchodzacego dnia
+    let sr = null, ss = null, pa = sun(nowMs).alt;
+    for (let m = 2; m <= 36 * 60; m += 2) {
+      const t = nowMs + m * 60000, a = sun(t).alt;
+      if (sr === null && pa < -0.833 && a >= -0.833) sr = t;
+      if (sr !== null && pa >= -0.833 && a < -0.833) { ss = t; break; }
+      pa = a;
+    }
+    const sR = sr ? locHM(sr) : '--:--', sS = ss ? locHM(ss) : '--:--';
+    const tx = 127 - L.textW(sR, L.F3) + 1;
+    L.arrow(fb, tx - 7, 55, 1, '#ffd23f', ORG, GRAY);
+    L.text(fb, tx, 54, sR, L.F3, '#ffd23f');
+    L.arrow(fb, tx - 7, 60, -1, '#ffd23f', ORG, GRAY);
+    L.text(fb, tx, 59, sS, L.F3, ORG);
+    return { px: L.runs(fb) };
+  }
+  get ALB() { return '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ZFtRS0hITVNfbHuHjYyEeXBtbnN2d3NtYlVIPTc2OkZZbnx+blQ+NTU+TmaBkqgAdYKMYU9HQkFER0pNTU1KSUxRVFRQTUtLTU9RUlRWWFpdYGNjYF5aWFVUVVlia3N3cWZbUUtJS1Fca32Lk5GJfHVxc3h8e3RrXE1BODQzNTxJXG54dmRNPjxEU2Z9kaSAdY6Ta1ZJQ0JESExPT0xLS09VWllVUE5NTk9SVlpcXmBjZ2pqaWZkYF5cXWJrd4CEgHhrYFdSUVZgcIGPl5SLf3Z0d3x/fXVoWEk+NjMzMzdBUWNyeXFeTUlPWmZ3jaWGd5ibdltKQ0JESU5QT01LTVJZXVxXUk9NTU9TWFxgYmNnam1ubmtpZmRjZmt1gouRkYp/dWpjYGJreYiUmpaMgXh2eX6AfnRnV0g9NjQ0NThATV5teHhtX1ldYmVvh6SLfJ+kgWBLREJESU9ST0xMT1RaXVtXUU5NTVBUWV1gYmNnam1ubm1raWhpbXWAi5Wbn52YkYZ+eHd9hpGbn5mPg3t6fYGCfnVoV0k+ODY2OT1GUV9qdHl4cGxtamNnf6CRgKKnh2JMQ0BDSU9RTktKTVNYWVdTT0xLTE5SVlpcXmBkaGptbWtqaWlsc3yGkJmgpaiopp+Wj4yNk5uho52Thn59f4ODf3VpWkxCOzk6PkROWmRqb3R4d3h3b2BgepqYhaOoimRMQj5AR01OS0dGSU1RUlBNSkhISUxPUlRWWFxgZGZoaWhnZ2htdYCJkZmfpq60t7Oqo52bn6SoqKKXi4N/gIODf3ZrXlJJQT9ARU5aZWxraWpvdnt7cF5bdZeah6GmimZNQDw+RElKRkJAQ0VISUhGRERERkhKS0xOUldbYGJjY2NjZGdtdoGKkZWao622u7u1rqelp6qtraabjoWAgICAfXVuZFpSS0dITVhlcHJsZGBja3R3bVxZdJWhhpyii2lOPzo7QEVEQT07Oz0+Pz8+Pj9AQUNDRUZITFJYXF5fX19gYmZtdoGIjZCUnaexuLq1r6upq66wsKqgkoh/fXt5dnJuamVfWVVUWWJudnRqXlZWXmluaVtadZWhgpWdjG1RQDk5PUA/PDg2NjY2Nzc4OTs8PT4/P0FESE9UWVtcXF5gY2hweYOIi42QlqCpr7KvraqqrLCzs62jlouBenZxbWtsbnBxbWlmaG50d3JmWE9NVF5mZFxed5eqeo6XjHNWQTk4Ojw7ODUzMjExMjIzNjg5Ojs7PD5BRkxSVllaW15iZ253f4aJiouNkpuiqKqpqKmrrLG0tK+mmo+DenFqZWRpcXuCg396eHh3dGxhVEpITVdfY2Fmepm1coeSjHldRDo3OTs5NjMxMC8vLy8xMzU3Nzg5OjxARUpQVFdZW2Bnbnd/hYmMi4yNkpmgo6WlpaeqrK+wsK+on5aJfW9lXV1ldIWUmJWPh4B5cGdbUEhGS1NcZGpwgJ7Ca4KNioBlSTo3ODo5NTIwLi4uLi4vMTQ1NTY3OTs/Q0lOU1ZYXWNsdX6Gio2NjY2PlJqgoqKioqSoqqytrq2rpp6RgnFiWlpkeI+jqqefk4Z5bGJXTkhHS1JcaXV8iqjOZ3+KhoRxUDw3ODo5NTEvLi4uLi4vMDIzNDQ1Njo9QkdNUVRXW2RueoOLjY2NjY6Rlp2ioqKhoKKlpqiqrK6vraeaiXZlWlpmfpiutrOqm4l4aV1UTElKTVNeboCKlrTZZX6Jg4Z8WT84OTs6NjEvLi4uLi4uMDIzMzIzNDc6P0VKT1JVWmJteYOKjI2NjZCTmJ6hoqCenZ6go6Snqq+zs6+jkn1qX2BthaC0vLitnIl2ZltSTEtNUFZhdImVocLmZ36MgoiFZEY6Oj08NzEuLi4uLi4uLzEyMjExMjQ3O0FHTVBTV15odX+FiIqMjZGTmJudnZuZmJqcn6KlqrG3t7SqmYZ1aWp3jqa3vLesm4ZzZFlRTk5SVVpkeI6eq87jaH2PhYyPcU4+PT8/OTMvLi4uLi4uLzAxMTAwMDEzNz1DSk5RVFlibXd/g4iMkJOUlZWVlZSTlJaZnKClrbO4u7ewo5ODeXiEl6m1trGmloJwYldRUFNYW15pe5Gks9XdaXuSi5OYf1lFQUREPTUxLy4uLi4uLi8wMC8vLy8wNDlASE1QUlZdZ3F6gIeNk5WUkpCOjY2Nj5OXm5+lrbS4u7m0rKCTiomRnqmurKadkH5tX1ZSVFheYGRtfZOpudXPZniSkp2kjmlQSk1NRj02MjEvLi4uLi4uLy4uLi4vMTU8REtPUVVaYmt2f4eQlpeVj4qGhYaIi5CVmZ6kq7G1t7m6t6+mnZudoaKgnJiSiXtqXVZWWV9jZGhwf5Wuvc7CX3OOlaWtm3pfVlhYUkhAOjg1Mi8uLi4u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'; }
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Plan doby tablicy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#111}
+a{color:#ffb000}a:hover{color:#ffd060}
+</style>
+</helmet>
+<div style="width: 1072px; height: 400px; box-sizing: border-box; padding: 28px 36px; background: #151515; border-radius: 12px; font-family: 'Inter', sans-serif; color: #e6e6e6; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700; color: #f2f2f2">Plan doby tablicy</h1>
+<span style="font-size: 14px; color: #9a9a9a">czas Warszawy, do zmiany w ustawieniach</span>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: #8a8a8a; text-transform: uppercase; letter-spacing: 0.06em">Cała doba</span>
+<div style="position: relative; width: 1000px; height: 44px; border-radius: 6px; overflow: hidden">
+<sc-for list="{{day}}" as="s" hint-placeholder-count="5"><div style="position: absolute; top: 0; left: {{s.l}}; width: {{s.w}}; height: 44px; background: {{s.c}}"></div></sc-for>
+<span style="position: absolute; left: 330px; top: 12px; font-size: 15px; font-weight: 600; color: #ffcf66">Notowania + co 30 min mapa na 2 min</span>
+<span style="position: absolute; left: 12px; top: 12px; font-size: 15px; font-weight: 600; color: #b8c4ff">Noc</span>
+</div>
+<div style="position: relative; width: 1000px; height: 16px; font-size: 12px; color: #8a8a8a">
+<sc-for list="{{hours}}" as="h" hint-placeholder-count="9"><span style="position: absolute; left: {{h.l}}; transform: translateX(-50%)">{{h.t}}</span></sc-for>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: #8a8a8a; text-transform: uppercase; letter-spacing: 0.06em">Zbliżenie: noc od 22:00 (dalej cykl 40 min powtarza się do 7:00)</span>
+<div style="position: relative; width: 1000px; height: 44px; border-radius: 6px; overflow: hidden">
+<sc-for list="{{night}}" as="s" hint-placeholder-count="8"><div style="position: absolute; top: 0; left: {{s.l}}; width: {{s.w}}; height: 44px; background: {{s.c}}; border-right: 2px solid #151515; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #111">{{s.t}}</div></sc-for>
+</div>
+<div style="position: relative; width: 1000px; height: 16px; font-size: 12px; color: #8a8a8a">
+<sc-for list="{{nh}}" as="h" hint-placeholder-count="7"><span style="position: absolute; left: {{h.l}}; transform: translateX(-50%)">{{h.t}}</span></sc-for>
+</div>
+<div style="display: flex; gap: 22px; font-size: 14px; color: #c8c8c8">
+<span><span style="display: inline-block; width: 12px; height: 12px; background: #ffb000; border-radius: 2px; margin-right: 6px"></span>Notowania</span>
+<span><span style="display: inline-block; width: 12px; height: 12px; background: #39c27a; border-radius: 2px; margin-right: 6px"></span>Mapa świata (start: noc przewija się z ostatnich 3 h)</span>
+<span><span style="display: inline-block; width: 12px; height: 12px; background: #e8dfb0; border-radius: 2px; margin-right: 6px"></span>Księżyc i niebo</span>
+<span><span style="display: inline-block; width: 12px; height: 12px; background: #a58cff; border-radius: 2px; margin-right: 6px"></span>Układ Słoneczny</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1072,"height":400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W = 1000, px = (h) => (h * W / 24);
+    const day = [{ l: '0px', w: px(7) + 'px', c: '#1d2547' }, { l: px(7) + 'px', w: px(15) + 'px', c: '#3a2a06' }, { l: px(22) + 'px', w: px(2) + 'px', c: '#1d2547' }];
+    for (let m = 7 * 60; m < 22 * 60; m += 30) day.push({ l: px(m / 60) + 'px', w: '3px', c: '#39c27a' });
+    const hours = [0, 3, 6, 7, 9, 12, 15, 18, 22].map((h) => ({ l: px(h) + 'px', t: h + ':00' }));
+    const span = 160, sc = W / span;
+    const seq = [[30, '#e8dfb0', 'Księżyc']];
+    while (seq.reduce((a, s) => a + s[0], 0) < span) { seq.push([5, '#a58cff', 'U']); seq.push([15, '#39c27a', 'Mapa']); seq.push([5, '#e8dfb0', 'K']); seq.push([15, '#39c27a', 'Mapa']); }
+    let t = 0; const night = [];
+    seq.forEach((s) => { if (t >= span) return; const w = Math.min(s[0], span - t); night.push({ l: (t * sc) + 'px', w: (w * sc) + 'px', c: s[1], t: w >= 5 ? s[2] : '' }); t += s[0]; });
+    const nh = [];
+    for (let m = 0; m <= span; m += 20) { const hm = 22 * 60 + m; nh.push({ l: (m * sc) + 'px', t: (Math.floor(hm / 60) % 24) + ':' + String(hm % 60).padStart(2, '0') }); }
+    return { day, hours, night, nh };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Geochron.dc.html": {"h": 560, "is_interactive": true, "title": "7. Mapa świata co godzinę - klimat, pory roku, dzień i noc", "w": 1072, "x": 1152, "y": 1600},
+    "Glowna.dc.html": {"h": 560, "is_interactive": true, "title": "6. Ekran główny - sesje, rentowności, pasek", "w": 1072, "x": 0, "y": 1600},
+    "Hero.dc.html": {"h": 560, "title": "4. Jedna liczba na ekran", "w": 1072, "x": 0, "y": 680},
+    "Main.dc.html": {"h": 560, "title": "1. Tablica odjazdów - rentowności 10Y", "w": 1072, "x": 0, "y": 0},
+    "Rynki.dc.html": {"h": 560, "title": "3. Rynki - indeksy, BTC, ropa", "w": 1072, "x": 2304, "y": 0},
+    "Stopy.dc.html": {"h": 560, "title": "2. Stopy procentowe vs 10Y", "w": 1072, "x": 1152, "y": 0},
+    "Zegar.dc.html": {"h": 560, "title": "5. Zegar + przewijany pasek", "w": 1072, "x": 1152, "y": 680}
+  },
+  "createdOnFiles": {"at": "2026-11-29T11:29:56Z", "v": 1},
+  "designSystems": [],
+  "launch": {"view": "canvas"},
+  "noteOrder": ["tytul", "info", "tytul2", "info2"],
+  "notes": {
+    "info": {"fill": "orange", "size": 24, "text": "Każdy ekran to cała tablica 128x64 diod w skali 1:1 (jedna kropka = jedna dioda), fizycznie 64x32 cm.\n\nLiczby są przykładowe, na ścianie pojawią się prawdziwe dane ze Stooq i FRED.\n\nNapisy bez polskich znaków, bo czcionki na ESP32 zwykle ich nie mają.\n\nEkrany 1-3 mogą się zmieniać co 8 s jak strony na tablicy odjazdów. W ekranie 1 w Tweaks jest kolor diod i tryb nocny.", "w": 560, "x": 2304, "y": 680},
+    "info2": {"fill": "teal", "size": 24, "text": "Ekran 6: zegar i faza sesji GPW, pod spodem Nowy Jork, Londyn i Tokio. Kropka zielona = sesja trwa, złota = pre/after-market albo przerwa, czerwona = zamknięte. Środek: ST = stopa, 10Y = rentowność, strzałki = zmiana w ciągu miesiąca. Dół: pasek z 13 notowaniami.\n\nEkran 7, kolory mapy: żółty = pustynie (Sahara, Arabia, Gobi), czerwony = czerwona ziemia (Australia, Atacama), ochra = stepy i półpustynie, jasnozielony = sawanny, zielony = lasy liściaste i prerie, ciemnozielony = lasy tropikalne, ciemny turkus = tajga, szaro-oliwkowy = tundra, biały = lód i śnieg, jasny błękit = lód morski.\n\nŚnieg i lód morski zmieniają się co miesiąc (Tweaks: miesiąc). Noc pokazuje światła miast, pas szarówki to zmierzch.", "w": 560, "x": 2304, "y": 1600},
+    "tytul": {"kind": "title1", "maxW": 3376, "text": "Tablica LED 128x64 (4 panele P5) - wzory ekranów", "w": 240, "x": 0, "y": -300},
+    "tytul2": {"kind": "title1", "maxW": 3376, "text": "Wersja 2: ekran główny + mapa świata co godzinę", "w": 240, "x": 0, "y": 1300}
+  },
+  "order": ["Main.dc.html", "Stopy.dc.html", "Rynki.dc.html", "Hero.dc.html", "Zegar.dc.html", "Glowna.dc.html", "Geochron.dc.html"],
+  "pages": [],
+  "title": "Tablica rentowności LED - wzory"
+}

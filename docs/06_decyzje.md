@@ -1,0 +1,45 @@
+# 06. Decyzje i historia (żeby nie wracać do zamkniętych tematów)
+
+## Ustalone
+
+| Temat | Decyzja | Dlaczego |
+|---|---|---|
+| Technologia ekranu | Matryca LED HUB75, 4x P5 64x32 (2x2) | klimat tablicy odjazdów, czytelne z 3 m, 64x32 cm na ścianę; P3 dałoby tylko 38x19 cm |
+| Panele | Waveshare 25848, wszystkie 4 z jednej partii | znany skan 1/16; tańsze z AliExpress mają losowe scalaki (S-PWM), których biblioteka nie obsługuje, i różnią się odcieniem między partiami |
+| Sterownik | ESP32-S3-DevKitC-1-N8R8 (oryginał Espressif) + Seengreat Adapter (E) Rev 2.2 | dostępne od ręki; nakładka V2 nie koliduje z PSRAM; oryginalna płytka gwarantuje zgodność rozstawu pinów z nakładką |
+| Odrzucone sterowniki | Adafruit Matrix Portal S3 (autor biblioteki odradza przy WiFi, słabe zasilanie); Waveshare ESP32-S3-RGB-Matrix 34422 (ok. 6 tygodni czekania, zasilanie paneli tylko z USB-C); klon ESP32-S3 z Allegro (niepewny rozstaw pinów); N32R16V (GPIO47/48 na 1,8 V); Waveshare ESP32-S3-DEV-KIT (inny układ pinów); Huidu HD-WF2 (wymaga przeflashowania, brak PSRAM, zgłoszenia problemów z P5) | |
+| Płytki z ekranem LCD (ESP32-S3 z 1,47-5") | nie do tej tablicy | brak złącza HUB75, piny zajęte przez LCD; ewentualnie osobny projekt biurkowy |
+| Zasilanie | zasilacz biurkowy 5 V 10 A (bez dotykania 230 V), panele z Wago, bezpiecznik 5 A, płytka z osobnej ładowarki USB | bezpieczeństwo, brak migotania przy WiFi, zero lutowania |
+| Dane | GitHub Actions + `dane.json` na GitHub Pages | tablica nie zna kluczy API, zmiany źródeł bez zdejmowania tablicy, za darmo |
+| Stopy procentowe | automat ze źródeł banków + ręczny plik korekt | zmieniają się kilka razy w roku; seria OECD/FRED dla PL martwa |
+| Odświeżanie | dane co 30-60 min, zegar z NTP | oryginalnie "raz dziennie" wystarczało, ale pasek notowań i fazy sesji zyskują na częstszych danych |
+| Polskie znaki | w wersji 1 bez | czcionki ESP32 ich nie mają; w planach własna czcionka |
+| Lutowanie | żadnego | warunek właściciela; kondensatory filtrujące pominięte (opcjonalne) |
+| Pobór prądu | priorytet: niski | tło czarne, limit jasności, nocne ściemnianie; szacunek 90-150 zł rocznie |
+| Zestaw ekranów (29.11.2026) | 4 ekrany: dzień (notowania), mapa świata, Księżyc i niebo, Układ Słoneczny + plan doby | zatwierdzone na makietach `design/finalna/`; wcześniejsze wzory w archiwum |
+| Ekran dzienny | zawsze PL i US + 2 kraje OECD rotowane co godzinę; kropka sesji giełdy; temperatura w górnym rzędzie; bez rzędu z zegarami NY/LON/TKY | decyzja właściciela |
+| Mapa | w dzień co 30 min na 2 min, w nocy 15 min; zegary 12 miast w ramce na Pacyfiku, parami, od najwcześniejszej godziny; animacja przesunięcia nocy na start | właściciel chce widzieć ruch linii nocy przy każdym pokazie |
+| Noc | 22:00-22:30 sam Księżyc, potem cykl 5 min Układ / 15 min mapa / 5 min Księżyc / 15 min mapa | decyzja właściciela |
+| Pomysły z listy | zostały tylko ISS (na mapie) i ATH / odległość od szczytu (w pasku) | pozostałe pomysły odrzucone na teraz, nie implementować bez prośby |
+| Błędy danych | kropka w rogu + żółta wartość z datą + komunikat na początku paska | właściciel ma widzieć, że coś się zepsuło |
+| Voyager 1 | odległość od Ziemi w nagłówku Układu Słonecznego | prośba właściciela; 1 dzień świetlny przekroczony 18.11.2026 |
+
+## Wcześniejsze warianty, które odpadły
+
+- Raspberry Pi z monitorem/tabletem (większy pobór, inny klimat), e-ink (brak "dworcowego" wyglądu), prawdziwy split-flap (pół roku pracy, ok. 50 modułów), flip-dot z kasowanego autobusu (ciekawy, ale monochrom i trudno dostępny), gotowe tablice LED z Allegro (zamknięte aplikacje), WLED (narzędzie do efektów świetlnych, nie do tabel liczb).
+- Gotowe tickery (Tidbyt, LaMetric): nie robią dokładnie tego, co potrzeba.
+
+## Otwarte pytania do właściciela (zadać, gdy przyjdzie pora)
+
+- Nasdaq 100 czy Nasdaq Composite w pasku? (domyślnie Nasdaq 100)
+- Dokładny adres nowego mieszkania (pogoda, niebo, wschody i zachody).
+- Czy w weekendy ekran dzienny ma być taki sam (giełdy zamknięte), czy np. dłuższe pokazy mapy.
+- Jasność nocna (start: 25%) i czy kiedykolwiek wygaszać całkiem.
+- Czy złoto w USD/oz czy w PLN.
+
+## Wątki z rozmowy, które warto pamiętać
+
+- Mapa świata: kolory klimatów z mapy NASA Blue Marble (biblioteka three.js, tekstura `earth_atmos_2048.jpg`), klasyfikacja jasności/odcienia + szerokość geograficzna, sezonowy śnieg wg "kontynentalności" (odległość od oceanu) z poprawką na Golfsztrom, góry (Tybet, Góry Skaliste, Alpy, południowe Andy) jako elipsy, lód morski z miesięczną granicą, noc ze światłami miast (`earth_lights_2048.png`). Skrypty w `tools/mapy/`. Maska lądu: pakiet Python `global-land-mask`.
+- Audyt zestawu (niezależny agent) potwierdził zgodność części, wskazał ryzyka opisane w `02_sprzet.md` i zalecił zasilanie paneli bezpośrednio z zasilacza.
+- Księżyc: mapa jasności z tekstury NASA (three.js `moon_1024.jpg`), rozmyta i rzutowana ortograficznie na 96x96 (`tools/ksiezyc/`). Na 31 diodach widać morza (Imbrium, Serenitatis, Tranquillitatis, Crisium) i jasny Tycho.
+- Kryteria nieba zebrane z meteoblue (seeing, prąd strumieniowy), Astropolis (punkt rosy), Clear Sky Chart (przejrzystość) i zasad astrofotografów (Księżyc a obiekty mgławicowe).

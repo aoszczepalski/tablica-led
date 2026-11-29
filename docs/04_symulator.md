@@ -1,0 +1,58 @@
+# 04. Symulator ("wirtualny host") i struktura repo
+
+## Cel
+
+Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to, co wyświetli tablica**, piksel w piksel, bo używa tego samego kodu C++ co firmware. Służy do projektowania ekranów, zanim przyjdzie sprzęt, i do sprawdzania zmian przed wgraniem ich przez WiFi.
+
+## Wymagania
+
+1. **Ten sam rdzeń.** Rdzeń C++ kompilowany przez Emscripten do WebAssembly. Strona tylko pobiera bufor 128x64 RGB i rysuje go.
+2. **Wygląd diod.** Każda dioda jako okrągła kropka na czarnym tle, ok. 8 px na diodę przy oglądaniu na komputerze, z lekką poświatą. Przełącznik "płasko/diody". Opcjonalnie podział na 4 panele (cienka linia) do wyłapania błędów kolejności.
+3. **Sterowanie czasem.** Data i godzina do ustawienia (suwak, pola), przyspieszenie (x1, x60, x600), przycisk "teraz". Dzięki temu widać wszystkie fazy sesji, przejście dnia i nocy na mapie, zmiany miesięcy.
+4. **Wybór ekranu** i podgląd harmonogramu (co tablica pokazałaby o danej porze, według planu doby z `01_ekrany.md`). Animacje (start mapy, pasek, miasta co 4 s, licznik Voyagera) mają działać jak na tablicy.
+5. **Dane:** prawdziwy `dane.json` z GitHub Pages, `mock/dane.json` albo plik wgrany ręcznie. Wyraźna etykieta, które dane są użyte.
+6. **Jasność** (dzienna, nocna) jak w firmware.
+7. **Licznik prądu i mocy na żywo**: szacunek z aktualnej klatki (wzór w `02_sprzet.md`), z ostrzeżeniem powyżej ustalonego progu (np. 3,5 A). To bezpiecznik dla projektowania ekranów.
+8. **Zrzut PNG** klatki (do porównań i do pokazania mi).
+9. **Responsywność:** na telefonie tablica na całą szerokość, sterowanie pod spodem.
+10. Hosting: GitHub Pages w tym samym repo, automatyczny deploy przy każdym pushu na main.
+
+## Proponowana struktura repo
+
+```
+/
+├─ CLAUDE.md                  ustalenia projektu dla kolejnych sesji
+├─ README.md                  co to jest, linki (symulator, dane)
+├─ core/                      C++17, zero zależności od Arduino
+│   ├─ framebuffer.*          bufor 128x64 RGB888 + prymitywy
+│   ├─ fonts/                 czcionki bitmapowe (GFXfont)
+│   ├─ assets/                mapy 128x64 jako tablice (generowane skryptem z PNG)
+│   ├─ data_model.*           struktury + parser dane.json
+│   ├─ market_clock.*         fazy sesji z przedziałów UTC
+│   ├─ sun.*                  deklinacja, punkt podsłoneczny, dzień/zmierzch/noc
+│   ├─ screens/               dzien, mapa, niebo (Księżyc), uklad (Układ Słoneczny)
+│   ├─ astro.*                Słońce, Księżyc, planety (Kepler JPL), SGP4, Voyager
+│   ├─ scheduler.*            co pokazać o danej porze, jasność
+│   └─ power_estimate.*       szacunek prądu z klatki
+├─ firmware/                  PlatformIO, ESP32-S3: HUB75, WiFi, NTP, OTA, panel ustawień
+├─ sim/                       Emscripten + strona HTML/JS (canvas)
+├─ tests/                     testy rdzenia (natywnie) + golden PNG ekranów
+├─ pipeline/                  Python: pobieranie, walidacja, dane.json
+├─ .github/workflows/         dane (cron), build symulatora + deploy Pages, testy
+├─ mock/dane.json
+├─ assets_src/mapy/           PNG z tego pakietu + skrypty generujące
+└─ docs/                      ten pakiet + INSTRUKCJA.md
+```
+
+## Testy
+
+- Testy jednostkowe rdzenia natywnie (fazy sesji na granicach godzin, zmiany czasu w USA i UE, święta, obliczenia Słońca dla kilku znanych dat, formatowanie liczb).
+- **Golden PNG z makiet:** wzorce generuje `tools/podglad/render_png.py` prosto z zatwierdzonych makiet (`design/finalna/*.dc.html`), z zamrożonym czasem i tymi samymi danymi przykładowymi. Rdzeń C++ zasilony tymi samymi danymi (mock) ma dać **identyczne piksele** (dopuszczalna różnica: pojedyncze diody na granicy zmierzchu i krawędzi tarczy Księżyca z powodu zaokrągleń float, do ustalenia progu). Zestaw momentów: dzień 08:45/15:42/16:55/17:02/21:30 z każdym stanem danych, mapa styczeń/kwiecień/lipiec/listopad o 03:00, 12:00, 21:00, Księżyc dla kilku faz i scenariuszy pogody, Układ dziś/+6 mies./+5 lat. Zmiana wyglądu wymaga świadomej aktualizacji wzorca.
+- CI: build firmware (bez wgrywania), testy rdzenia, walidacja schematu JSON, build symulatora.
+
+## Uwagi praktyczne
+
+- Emscripten w GitHub Actions: gotowa akcja `mymindstorm/setup-emsdk` albo kontener. Wynik (`.wasm` + `.js` + `index.html`) publikować na Pages razem z `dane.json` (albo osobna gałąź `gh-pages`).
+- Rdzeń nie może używać `millis()` ani funkcji Arduino. Czas i dane wchodzą parametrami (`render(frame, now_utc, data, settings)`), dzięki czemu symulator może "przewijać czas".
+- Te same czcionki i mapy w obu buildach. Mapy konwertować skryptem z `assets_src/` do nagłówków C++ (RGB565 dla firmware, RGB888 albo RGB565 w symulatorze; ważne, żeby wynik w symulatorze odpowiadał temu, co pokaże panel przy danej głębi koloru).
+- Opcjonalnie: natywny podgląd na Windows (SDL2) do szybkiej pracy, jeśli Emscripten będzie wolny w iteracji.

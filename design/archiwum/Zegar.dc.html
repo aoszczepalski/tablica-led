@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Zegar i przewijany pasek</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1a1a1a}
+a{color:#ffb000}a:hover{color:#ffd060}
+.led{position:relative}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,rgba(0,0,0,0) 2.4px,#050505 3.3px) 0 0/8px 8px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tape{animation:tick 28s linear infinite}
+</style>
+</helmet>
+<div style="width: 1072px; height: 560px; box-sizing: border-box; padding: 24px; background: #151515; border-radius: 12px; font-family: 'Silkscreen', monospace">
+<div class="led" style="width: 1024px; height: 512px; box-sizing: border-box; padding: 16px 0; background: #0b0b0b; overflow: hidden; display: flex; flex-direction: column; gap: 16px; color: #f2f2f2; text-shadow: 0 0 6px rgba(255,255,255,0.35)">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 24px">
+<div style="font-size: 152px; line-height: 168px; font-weight: 700; color: #5ab4ff; text-shadow: 0 0 10px rgba(90,180,255,0.6)">18:42</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 40px; line-height: 48px">
+<span>SOB</span>
+<span>29.11</span>
+<span style="color: #ffb000; text-shadow: 0 0 6px rgba(255,170,0,0.5)">21.4C</span>
+</div>
+</div>
+<div style="border-top: 8px solid #333333; border-bottom: 8px solid #333333; padding: 16px 0; overflow: hidden; white-space: nowrap">
+<div class="tape" style="display: inline-flex; gap: 64px; font-size: 64px; line-height: 80px">
+<sc-for list="{{items}}" as="t" hint-placeholder-count="8">
+<span style="display: inline-flex; gap: 24px"><span style="font-weight: 700">{{t.n}}</span><span>{{t.v}}</span><span style="color: {{t.c}}; text-shadow: 0 0 6px {{t.c}}">{{t.ch}}</span></span>
+</sc-for>
+</div>
+</div>
+<div style="margin-top: auto; padding: 0 24px; display: flex; justify-content: space-between; font-size: 24px; line-height: 32px; color: #8a8a8a; text-shadow: none">
+<span>DANE: STOOQ, FRED</span>
+<span>AKT. 06:30</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1072,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = [
+      { n: 'PL10Y', v: '5.21', ch: -0.04 },
+      { n: 'US10Y', v: '4.12', ch: 0.02 },
+      { n: 'WIG', v: '112450', ch: 0.84 },
+      { n: 'SPX', v: '6812', ch: -0.31 },
+      { n: 'SXXP', v: '571.2', ch: 0.12 },
+      { n: 'BTC', v: '91200', ch: -1.24 },
+      { n: 'BRENT', v: '63.40', ch: 1.05 },
+      { n: 'NBP', v: '4.00', ch: 0 }
+    ].map((t) => ({ ...t, ch: (t.ch > 0 ? '+' : '') + t.ch.toFixed(2), c: t.ch > 0 ? '#39ff6a' : (t.ch < 0 ? '#ff3b2f' : '#8a8a8a') }));
+    return { items: base.concat(base) };
+  }
+}
+</script>
+</body>
+</html>

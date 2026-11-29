@@ -1,0 +1,59 @@
+# Tablica LED z rentownościami
+
+Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `START_TUTAJ.md`, szczegóły: `docs/`.
+
+## Jak pracować z właścicielem
+
+- Aleksander, Warszawa. Nie jest elektronikiem ani programistą embedded: kod piszesz Ty, on nadzoruje, testuje i montuje.
+- Po polsku, krótko i konkretnie. Wykonuj, zamiast pytać o potwierdzenie. Pytaj tylko o to, czego nie da się ustalić samemu (hasło WiFi, konto GitHub, adres).
+- W tekstach dla niego (dokumentacja, komentarze, podsumowania) nie używaj pauz ani podwójnych myślników. Zwykły myślnik.
+- Gdy musi zrobić coś rękami, tłumacz po ludzku.
+
+## Stan prac
+
+- Etap 0 (rozpoznanie) zrobiony 29.11.2026: `docs/07_rozpoznanie.md`. **Przeczytaj przed pracą nad danymi, mapą i testami.** Tam, gdzie `03_dane.md` mówi inaczej, aktualne jest rozpoznanie.
+- Etap 1 (repo, rdzeń, czcionki, testy, wzorce golden) zrobiony i wypchnięty 29.11.2026.
+- Repo: https://github.com/aoszczepalski/tablica-led (publiczne), gałąź `main`. Commity z adresem noreply GitHuba ustawionym w tym repo.
+- **Na koniec projektu:** usunąć dane osobowe z publikowanych plików i z historii git (właściciel odłożył to 29.11.2026, nie wracać wcześniej).
+- Następny: Etap 2 (symulator). Etapy 3-7 w `START_TUTAJ.md`: ekrany (Dzień, Mapa, Księżyc, Układ), automat danych, firmware, uruchomienie na sprzęcie, instrukcja.
+- Każdy etap kończy działający, wypchnięty kod i krótkie podsumowanie: co działa, co sprawdzić, link.
+- Sprzęt przyjdzie później niż kod (montaż w styczniu 2027), wszystko ma najpierw działać w symulatorze.
+- Otwarte decyzje właściciela: tabela D1-D7 w `docs/07_rozpoznanie.md` oraz sekcja na końcu `docs/06_decyzje.md`.
+
+## Praca z kodem
+
+- Wszystkie testy: `.\.venv\Scripts\python.exe tools\testy.py` (kompilator z pakietu `ziglang`, w CI g++).
+- `core/fonts/*_gen.*` i `core/assets/*_gen.*` generuje `node tools/zasoby/generuj.js`. Nie edytować ręcznie.
+- Zmiany względem makiet tylko przez `tools/podglad/odstepstwa.js` i za wiedzą właściciela. Plików w `design/` nie ruszać.
+- Wzorce golden: `tools/golden/generuj.py`, lista momentów w tym pliku, dane wejściowe w `tests/golden/przypadki.json`.
+- Nowe testy rdzenia: `tests/test_*.cpp`, makra `TEST` i `CHECK` z `tests/testing.h`. Rdzeń bez wyjątków i RTTI.
+
+## Wzorzec wyglądu
+
+- Makiety `design/finalna/` (kod w `zrodla_js/`) to wzorzec piksel w piksel. Przenosimy logikę do C++, nie projektujemy od nowa. `design/archiwum/` ignorować.
+- Gdy coś w makiecie jest niemożliwe albo błędne, nie poprawiaj po cichu: pokaż w symulatorze i zaproponuj zmianę.
+- Makieta mapy źle rysuje noc wokół równonocy (kodowanie kolumn), rdzeń liczy każdą diodę osobno.
+- Napisy bez polskich znaków. Czcionki F5 i F3, flagi i ikony w `core.js`.
+
+## Zasady architektury (nie zmieniać bez rozmowy)
+
+- Jeden kod rysujący dla tablicy i symulatora: rdzeń w przenośnym C++17 bez Arduino. Firmware kopiuje bufor na panele, symulator (Emscripten) rysuje na canvasie. Żadnych ekranów przepisywanych w JS.
+- Czas i dane wchodzą parametrami: `render(frame, now_utc, data, settings)`.
+- Tablica pobiera tylko jeden `dane.json` (GitHub Actions, Python, GitHub Pages). Klucze tylko w GitHub Secrets. Sama liczy: zegar, Słońce, Księżyc, planety, linię nocy, ISS (SGP4), Voyagera, fazy sesji z przedziałów UTC.
+- Wszystkie czasy w JSON w UTC.
+- WiFi tylko na czas pobierania (wyjątek: konfiguracja i OTA).
+- Limit prądu w oprogramowaniu: cel 1-3 A, ostrzeżenie w symulatorze powyżej 3,5 A, bezpiecznik 5 A. Bez pełnoekranowej bieli na pełnej jasności.
+- Bez lutowania.
+
+## Dane: pułapki
+
+- Stooq blokuje automaty (zabezpieczenie antybotowe). Nie obchodzić, użyć źródeł z rozpoznania.
+- `exchange_calendars`: `pandas<3`, Ateny to `ASEX`, `XTAE` od 2026-01-05.
+- Open-Meteo: `wind_speed_unit=ms`.
+
+## Czego nie robić
+
+- Nie zmieniać sprzętu (kupiony). Piny i ryzyka: `docs/02_sprzet.md`.
+- Nie wymyślać liczb. Mock danych wyraźnie oznaczony jako mock.
+- Nie dodawać funkcji spoza `docs/01_ekrany.md` bez pytania (propozycje do `docs/05_pomysly.md`).
+- Nie oznaczać niedziałającego kodu jako gotowego. Co wymaga sprzętu do sprawdzenia, napisać wprost.
