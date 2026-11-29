@@ -1,11 +1,13 @@
 name: strona
 
 # Jedna publikacja na GitHub Pages: symulator i dane.json. Dane odświeżają się co pół godziny.
+# GitHub spóźnia i gubi część terminów, dlatego budzik dzwoni co 10 minut, a zadanie "sprawdz"
+# kończy przebieg, gdy opublikowane dane są młodsze niż 25 minut.
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "7,37 * * * *"  # UTC; GitHub potrafi się spóźnić, tablica to znosi
+    - cron: "3,13,23,33,43,53 * * * *"  # UTC, poza pełnymi godzinami (największy tłok)
   workflow_dispatch:
 
 permissions:
@@ -16,7 +18,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  sprawdz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      potrzebne: ${{ steps.wiek.outputs.potrzebne }}
+    steps:
+      - name: Czy trzeba odświeżyć dane
+        id: wiek
+        env:
+          ZDARZENIE: ${{ github.event_name }}
+          ADRES: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/dane.json?przebieg=${{ github.run_id }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import datetime as dt, json, os, urllib.request
+          potrzebne = True  # po wypchnięciu zmian, ręcznie i gdy nie da się odczytać pliku
+          if os.environ["ZDARZENIE"] == "schedule":
+              try:
+                  dane = json.load(urllib.request.urlopen(os.environ["ADRES"], timeout=20))
+                  kiedy = dt.datetime.strptime(dane["wygenerowano_utc"], "%Y-%m-%dT%H:%M:%SZ")
+                  wiek = dt.datetime.now(dt.timezone.utc) - kiedy.replace(tzinfo=dt.timezone.utc)
+                  potrzebne = wiek >= dt.timedelta(minutes=25)
+              except Exception:
+                  pass
+          print("potrzebne=" + ("true" if potrzebne else "false"))
+          PY
+
   budowa:
+    needs: sprawdz
+    if: needs.sprawdz.outputs.potrzebne == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
