@@ -61,7 +61,9 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 
 ## Dane: pułapki
 
-- Stooq blokuje automaty (zabezpieczenie antybotowe). Nie obchodzić, użyć źródeł z rozpoznania.
+- Stooq blokuje automaty (zabezpieczenie antybotowe, `robots.txt` zabrania wszystkim poza Google i Bing; sprawdzone ponownie 29.11.2026). Nie obchodzić. Powrót tylko za pisemną zgodą Stooq z kluczem, który zadziała z GitHuba.
+- Srebro i złoto to kontrakty (Yahoo `SI=F`, `GC=F`): zmiana liczona od ostatniego rozliczenia, po święcie w USA obejmuje dwa dni kalendarzowe i różni się od spotu (29.11: srebro 7,8%, spot wg CNBC 5,1%, fundusz SLV 6,2%).
+- Harmonogram `strona.yml` (co 30 min) do 29.11.2026 21:07 czasu warszawskiego nie uruchomił się ani razu, mimo że przebiegi po pushu działają. Sprawdzić przed Etapem 5.
 - `exchange_calendars`: `pandas<3`, Ateny to `ASEX`, `XTAE` od 2026-01-05.
 - Open-Meteo: `wind_speed_unit=ms`.
 

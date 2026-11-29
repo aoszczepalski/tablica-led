@@ -22,6 +22,7 @@
 | Noc | 22:00-22:30 sam Księżyc, potem cykl 5 min Układ / 15 min mapa / 5 min Księżyc / 15 min mapa | decyzja właściciela |
 | Pomysły z listy | zostały tylko ISS (na mapie) i ATH / odległość od szczytu (w pasku) | pozostałe pomysły odrzucone na teraz, nie implementować bez prośby |
 | Błędy danych | kropka w rogu + żółta wartość z datą + komunikat na początku paska | właściciel ma widzieć, że coś się zepsuło |
+| Opóźnione notowania | data na żółto przy notowaniu starszym niż ostatnia sesja rynku | właściciel chce widzieć, że SPX z FRED i ropa są z wcześniejszego dnia (29.11.2026) |
 | Ogranicznik prądu | klatki ponad 3,5 A przyciemniane automatycznie, reszta bez zmian | mapa przy 100% brała wg szacunku do ok. 4,1 A; decyzja właściciela 29.11.2026 |
 | Voyager 1 | odległość od Ziemi w nagłówku Układu Słonecznego | prośba właściciela; 1 dzień świetlny przekroczony 18.11.2026 |
 
