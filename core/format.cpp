@@ -52,4 +52,9 @@ std::string fmtHm(double minutes) {
   return out;
 }
 
+std::string fmtSeconds(int second) {
+  const int s = second < 0 ? 0 : second % 60;
+  return {':', static_cast<char>('0' + s / 10), static_cast<char>('0' + s % 10)};
+}
+
 }  // namespace tablica

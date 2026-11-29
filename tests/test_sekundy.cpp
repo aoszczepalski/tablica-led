@@ -1,0 +1,111 @@
+// Sekundy na ekranach mapy, nieba i Układu Słonecznego (docs/01_ekrany.md).
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#include "civil_time.h"
+#include "colors.h"
+#include "data_model.h"
+#include "render.h"
+#include "testing.h"
+
+using namespace tablica;
+
+namespace {
+
+BoardData mockData() {
+  std::ifstream in("mock/dane.json", std::ios::binary);
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  BoardData data;
+  CHECK(parseBoardData(text, data) == ParseStatus::kOk);
+  return data;
+}
+
+void draw(FrameBuffer& frame, Screen screen, int64_t nowMs, const BoardData& data) {
+  renderScreen(frame, screen, nowMs, 0, data, Settings{});
+}
+
+// Czy kolor występuje w prostokącie.
+bool has(const FrameBuffer& frame, int x0, int y0, int x1, int y1, Rgb c) {
+  for (int y = y0; y <= y1; ++y) {
+    for (int x = x0; x <= x1; ++x) {
+      if (frame.get(x, y) == c) return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+TEST(niebo_sekundy_zmieniaja_tylko_swoje_miejsce) {
+  BoardData data = mockData();
+  static FrameBuffer a, b;
+  const int64_t start = fromWarsaw(2026, 11, 29, 23, 14);
+  draw(a, Screen::kSky, start + 7000, data);
+  int changed = 0;
+  for (int s = 8; s < 60; s += 17) {
+    draw(b, Screen::kSky, start + s * 1000, data);
+    for (int y = 0; y < kHeight; ++y) {
+      for (int x = 0; x < kWidth; ++x) {
+        if (a.get(x, y) == b.get(x, y)) continue;
+        ++changed;
+        // Zegar HH:MM kończy się w kolumnie 61, sekundy zajmują 64-72 w wierszach 2-6.
+        if (!CHECK(x >= 64 && x <= 72 && y >= 2 && y <= 6)) return;
+      }
+    }
+  }
+  CHECK(changed > 0);
+}
+
+TEST(niebo_sekundy_nie_dotykaja_ikony_temperatury) {
+  BoardData data = mockData();
+  for (NightPoint& p : data.weather.night) p.temp = -28;  // najszersza temperatura
+  static FrameBuffer frame;
+  draw(frame, Screen::kSky, fromWarsaw(2026, 11, 29, 23, 14) + 38000, data);
+  for (int y = 0; y < 8; ++y) {
+    for (int x = 73; x < 80; ++x) {
+      if (!CHECK(frame.get(x, y) == color::kBlack)) return;
+    }
+  }
+  CHECK(has(frame, 64, 2, 72, 6, color::kSeconds));
+}
+
+TEST(mapa_ma_sekundy_w_poszerzonej_ramce) {
+  const BoardData data = mockData();
+  static FrameBuffer a, b;
+  const int64_t now = fromWarsaw(2026, 11, 29, 12, 0);
+  draw(a, Screen::kMap, now + 11000, data);
+  draw(b, Screen::kMap, now + 12000, data);
+  CHECK(has(a, 21, 38, 29, 42, color::kSeconds));
+  bool differ = false;
+  for (int y = 38; y <= 42; ++y) {
+    for (int x = 21; x <= 29; ++x) differ = differ || a.get(x, y) != b.get(x, y);
+  }
+  CHECK(differ);
+  // Ramka: data kończy się w kolumnie 17, sekundy zaczynają w 21, całość ma 32 kolumny.
+  const Rgb panel = rgb(0x050505);
+  CHECK(a.get(31, 29) == panel && a.get(31, 42) == panel && a.get(0, 29) == panel);
+  CHECK(a.get(32, 29) != panel && a.get(32, 36) != panel);
+}
+
+TEST(uklad_zegar_ustepuje_liscie_planet) {
+  const BoardData data = mockData();
+  static FrameBuffer frame;
+  int withSeconds = 0, without = 0;
+  // Dwa lata co 3 dni: różne zestawy widocznych planet.
+  for (int day = 0; day < 730; day += 3) {
+    const int64_t now = fromWarsaw(2026, 11, 29, 23, 0) + day * kDayMs + 45000;
+    draw(frame, Screen::kSolar, now, data);
+    const bool seconds = has(frame, 100, 59, 127, 63, color::kSeconds);
+    (seconds ? withSeconds : without) += 1;
+    // Przed zegarem zawsze co najmniej dwie puste kolumny.
+    const int start = seconds ? 101 : 111;
+    for (int y = 59; y < kHeight; ++y) {
+      if (!CHECK(frame.get(start - 1, y) == color::kBlack && frame.get(start - 2, y) == color::kBlack)) return;
+    }
+    CHECK(has(frame, start, 59, 127, 63, color::kBlue));
+  }
+  CHECK(withSeconds > 0);
+  std::printf("      zegar z sekundami: %d dni, bez sekund: %d\n", withSeconds, without);
+}

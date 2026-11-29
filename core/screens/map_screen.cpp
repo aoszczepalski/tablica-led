@@ -117,12 +117,15 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
   }
 
   // Ramka w kształcie litery L na Pacyfiku: nie zasłania lądu.
-  frame.rect(0, 29, 28, 14, kPanel);
-  frame.rect(0, 43, 37, 13, kPanel);
-  drawText(frame, 1, 30, fmtHm(std::floor(utcMin + t.offsetMinutes)), kF5, color::kBlue);
   const std::string date = {static_cast<char>('0' + t.day / 10), static_cast<char>('0' + t.day % 10), '.',
                             static_cast<char>('0' + t.month / 10), static_cast<char>('0' + t.month % 10)};
+  // Sekundy obok daty; górna część ramki rozszerza się, żeby je zmieścić.
+  const int secondsX = 1 + textWidth(date, kF3) + 3;
+  frame.rect(0, 29, std::max(28, secondsX + textWidth(":00", kF3) + 2), 14, kPanel);
+  frame.rect(0, 43, 37, 13, kPanel);
+  drawText(frame, 1, 30, fmtHm(std::floor(utcMin + t.offsetMinutes)), kF5, color::kBlue);
   drawText(frame, 1, 38, date, kF3, rgb(0x6a6a6a));
+  drawText(frame, secondsX, 38, fmtSeconds(t.second), kF3, color::kSeconds);
   for (int row = 0; row < 2; ++row) {
     const int city = shown[row];
     const int y = 44 + row * 6;

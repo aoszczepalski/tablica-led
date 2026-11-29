@@ -41,6 +41,54 @@ const DZIEN = [
       L.textR(fb, 87, y, L.fmt2(d[2]), L.F5, broken ? YEL : WHITE);`],
 ];
 
+// 4. Sekundy na mapie, niebie i Układzie (polecenie właściciela, 29.11.2026, docs/01_ekrany.md).
+//    Zapisane tutaj z opisu słownego; gdy przyjdą nowe makiety, zastąpią ten fragment.
+const SEKUNDY = "':' + String(new Date().getSeconds()).padStart(2, '0')";
+
+// Mapa: sekundy obok daty, szersza górna część ramki; linia nocy liczona co do sekundy jak w rdzeniu.
+const MAPA = [
+  ["const sunLon = ((-(utcMin / 60 - 12) * 15) + 540) % 360 - 180;",
+    "const sunLon = ((-((utcMin + new Date().getSeconds() / 60) / 60 - 12) * 15) + 540) % 360 - 180;"],
+  ["L.rect(fb, 0, 29, 28, 14, BLACK);",
+    `const napisDaty = String(day).padStart(2, '0') + '.' + String(mon + 1).padStart(2, '0');
+    const sekX = 1 + L.textW(napisDaty, L.F3) + 3;
+    L.rect(fb, 0, 29, Math.max(28, sekX + L.textW(':00', L.F3) + 2), 14, BLACK);`],
+  ["L.F3, '#6a6a6a');", `L.F3, '#6a6a6a');
+    L.text(fb, sekX, 38, ${SEKUNDY}, L.F3, '#3a7fc0');`],
+];
+
+// Niebo: sekundy 2 diody za zegarem.
+const NIEBO = [
+  ["L.text(fb, X0, 0, L.hm((hh * 60 + mm)), L.F5, BLUE);",
+    `const zegarW = L.text(fb, X0, 0, L.hm((hh * 60 + mm)), L.F5, BLUE);
+    L.text(fb, X0 + zegarW + 2, 2, ${SEKUNDY}, L.F3, '#3a7fc0');`],
+];
+
+// Układ: krótszy napis i zegar w prawym dolnym rogu (chwila ta sama, dla której liczony jest Voyager).
+const UKLAD = [
+  ["'DZIS WIDAC:'", "'WIDAC:'"],
+  ["return { px: L.runs(fb) };", `const koniecListy = vis.length ? lx - 4 - 1 : lx + L.textW('BRAK PLANET', L.F3) - 1;
+    const chwila = new Date(tNow);
+    const dwie = (n) => String(n).padStart(2, '0');
+    const godz = dwie(chwila.getHours()) + ':' + dwie(chwila.getMinutes());
+    const sek = ':' + dwie(chwila.getSeconds());
+    const godzW = L.textW(godz, L.F3);
+    const poczatek = 128 - (godzW + 1 + L.textW(sek, L.F3));
+    if (poczatek - koniecListy - 1 >= 2) {
+      L.text(fb, poczatek, 59, godz, L.F3, '#5ab4ff');
+      L.text(fb, poczatek + godzW + 1, 59, sek, L.F3, '#3a7fc0');
+    } else L.textR(fb, 127, 59, godz, L.F3, '#5ab4ff');
+    return { px: L.runs(fb) };`],
+];
+
+// Napis, po którym poznajemy ekran w kodzie makiety (core.js nie ma żadnego z nich) -> zamiany.
+const EKRANY = [
+  ["'ZM. 1M'", DZIEN],
+  ["L.rect(fb, 0, 29, 28, 14, BLACK);", MAPA],
+  ["L.text(fb, X0, 0, L.hm(", NIEBO],
+  ["'DZIS WIDAC:'", UKLAD],
+];
+
 const F5_DODATKI = {
   '(': ['..#', '.#.', '#..', '#..', '#..', '.#.', '..#'],
   ')': ['#..', '.#.', '..#', '..#', '..#', '.#.', '#..'],
@@ -52,10 +100,10 @@ const ZNACZNIK = 'this._core = {';
 function zastosuj(kod) {
   if (kod.split(ZNACZNIK).length !== 2) throw new Error('Oczekiwano dokladnie jednego "' + ZNACZNIK + '" w kodzie makiety');
   let wynik = kod.replace(ZNACZNIK, () => 'Object.assign(F5, ' + JSON.stringify(F5_DODATKI) + ');\n    ' + ZNACZNIK);
-  // Ekran dzienny poznajemy po nagłówku kolumny; core.js i pozostałe ekrany go nie mają.
-  if (wynik.includes("'ZM. 1M'")) {
-    for (const [stare, nowe] of DZIEN) {
-      if (wynik.split(stare).length !== 2) throw new Error('Makieta dnia sie zmienila, brak: ' + stare);
+  for (const [znak, zamiany] of EKRANY) {
+    if (!kod.includes(znak)) continue;
+    for (const [stare, nowe] of zamiany) {
+      if (wynik.split(stare).length !== 2) throw new Error('Makieta sie zmienila, brak: ' + stare);
       wynik = wynik.replace(stare, () => nowe);
     }
   }

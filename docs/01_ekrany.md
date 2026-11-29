@@ -101,7 +101,7 @@ Kiedy: w dzień o :00 i :30 na 2 min, w nocy bloki po 15 min.
   - Kolejność od zachodu: HON, LA, NY, RIO, LON, DUB, MALE, BANG, HONG, SEUL, TOK, MELB (Honolulu, Los Angeles, Nowy Jork, Rio de Janeiro, Londyn, Dubaj, Malé, Bangkok, Hongkong, Seul, Tokio, Melbourne).
   - Strefy z regułami czasu letniego (POSIX TZ, np. Melbourne `AEST-10AEDT,M10.1.0,M4.1.0/3`), nie stałe offsety.
 - **Ramka zegarów** (czarna `#050505`, w kształcie litery L na Pacyfiku, nie zasłania lądu):
-  - górna część: prostokąt (0,29) 28x14, w nim zegar Warszawy F5 BLUE w (1,30) i data `DD.MM` F3 `#6a6a6a` w (1,38),
+  - górna część: prostokąt (0,29) o wysokości 14, w nim zegar Warszawy F5 BLUE w (1,30), data `DD.MM` F3 `#6a6a6a` w (1,38) i sekundy `:SS` F3 `#3a7fc0` w (`1 + szerokość daty + 3`, 38). Szerokość prostokąta: `max(28, x_sekund + szerokość ":00" + 2)`, przy obecnej czcionce 32 kolumny. Zasłania tylko Pacyfik,
   - dolna część: prostokąt (0,43) 37x13, dwa wiersze miast w y44 i y50: nazwa F3 AMBER od x1, godzina F3 WHITE do prawej krawędzi 36.
   - Miasta idą **parami, od najwcześniejszej lokalnej godziny do najpóźniejszej** (sortowanie po godzinie lokalnej 0-1439 w danej chwili), zmiana pary co 4 s. 12 miast = 6 par, zawsze dwa naraz.
 - **Bez animacji na start** (decyzja właściciela, 29.11.2026): od pierwszej klatki widać stan bieżący, czyli linię nocy dla tej chwili, ISS w obecnym położeniu oraz zegar i miasta w czasie rzeczywistym. Ruch linii nocy widać sam z siebie, między kolejnymi pokazami: przez 30 min przesuwa się o ok. 7,5°, prawie 3 diody. W nocy przez 15 min przesuwa się także w trakcie pokazu. Makieta `F2_Mapa.dc.html` ma jeszcze starą animację, tego fragmentu nie przenosimy.
@@ -120,7 +120,7 @@ Lewa kolumna:
 - y47: najbliższy **wschód lub zachód Księżyca**: gdy Księżyc jest nad horyzontem, pomarańczowa strzałka w dół + godzina zachodu; gdy pod, zielona strzałka w górę + godzina wschodu. Próg wysokości +0,13°.
 
 Prawa kolumna (od x37):
-- y0: zegar F5 BLUE, po prawej temperatura F5 WHITE z ikoną termometru.
+- y0: zegar F5 BLUE, 2 diody za nim sekundy `:SS` F3 `#3a7fc0` w y2 (cyfry F3 mają stałą szerokość), po prawej temperatura F5 WHITE z ikoną termometru.
 - Wiersze F3 (etykieta GRAY od x37, wartość do prawej 127) w y9, 16, 23, 30, 37:
   - `CHMURY`: zachmurzenie efektywne % + trzy słupki 2x5 w x104/107/110 (niskie, średnie, wysokie),
   - `WILGOTN.`: % (zielony <= 80, żółty <= 90, czerwony > 90),
@@ -158,7 +158,14 @@ Kiedy: po 5 min w nocnym cyklu.
 - Słońce w (64,32): rdzeń 5x5 `#ffd23f`, środek `#fff4c0`, poświata pierścieniem `#5a3a00`.
 - Orbity jako elipsy (pochylenie widoku: y × 0,46), promienie **nie w skali**: Merkury 8,5, Wenus 13, Ziemia 17,5, Mars 22,5, Jowisz 31, Saturn 40, Uran 49, Neptun 57 (w diodach). Kształt orbity i pozycja z elementów Keplera JPL (tabela 1800-2050, w `uklad.js`), odległość wyświetlana = promień_orbity × r/a, więc widać mimośród Merkurego i Marsa. Orbita Ziemi `#1a2440`, pozostałe `#1e1e28`.
 - Planety: 1x1, Jowisz 3x3 z pasem, Saturn 2x2 z pierścieniem, kolory w `uklad.js`. Podpisy F3 dla Ziemi, Jowisza, Saturna, Urana, Neptuna, układane bez nachodzenia (lista pozycji kandydackich).
-- y59: `DZIS WIDAC:` + skróty planet (MER, WEN, MAR, JOW, SAT w ich kolorach), które tej nocy z Warszawy są > 10° nad horyzontem (Merkury > 5°) przy Słońcu < -8°.
+- y59, prawy dolny róg: zegar Warszawy F3 `#5ab4ff` i sekundy `:SS` F3 `#3a7fc0`, wyrównane do kolumny 127. Gdy lista planet nie zostawia przed zegarem z sekundami dwóch wolnych kolumn, widać samo `HH:MM`.
+- y59: `WIDAC:` + skróty planet (MER, WEN, MAR, JOW, SAT w ich kolorach), które tej nocy z Warszawy są > 10° nad horyzontem (Merkury > 5°) przy Słońcu < -8°.
+
+## Odświeżanie
+
+Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: tablica rysuje je co sekundę, równo z początkiem sekundy (mapa i tak co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco. Firmware (Etap 5) jeszcze nie istnieje, to wymaganie dla niego.
+
+Sekundniki (29.11.2026) powstały z opisu słownego: nowych makiet ani obrazków w `design/finalna/` w repo jeszcze nie ma. Wzorce golden robi `tools/podglad/odstepstwa.js` z obecnych makiet; po dostarczeniu nowych trzeba je porównać i zastąpić ten fragment.
 
 ## Ekrany archiwalne
 

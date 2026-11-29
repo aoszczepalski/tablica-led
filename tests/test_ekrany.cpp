@@ -25,6 +25,7 @@ constexpr int kBytes = kWidth * kHeight * 3;
 class MockupIss final : public GroundTrack {
  public:
   bool subpoint(int64_t utcMs, double& latDeg, double& lonDeg) const override {
+    utcMs -= utcMs % kMinuteMs;  // makieta liczy stację dla pełnej minuty
     const double pi = 3.14159265358979323846, rad = pi / 180;
     const double minutes = static_cast<double>(utcMs - utcMsFromCivil(2026, 11, 29)) / 60000;
     const double u = 2 * pi * minutes / 92.9, inclination = 51.64 * rad;
@@ -108,5 +109,5 @@ TEST(ekrany_zgodne_z_wzorcami) {
     testing::check(false, name.c_str(), __FILE__, __LINE__);
   }
   std::printf("      %d ekranow porownanych, identycznych co do diody: %d\n", compared, identical);
-  CHECK(compared == 67);
+  CHECK(compared == 70);
 }

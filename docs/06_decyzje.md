@@ -24,6 +24,7 @@
 | Błędy danych | kropka w rogu + żółta wartość z datą + komunikat na początku paska | właściciel ma widzieć, że coś się zepsuło |
 | Opóźnione notowania | data na żółto przy notowaniu starszym niż ostatnia sesja rynku | właściciel chce widzieć, że SPX z FRED i ropa są z wcześniejszego dnia (29.11.2026) |
 | Ogranicznik prądu | klatki ponad 3,5 A przyciemniane automatycznie, reszta bez zmian | mapa przy 100% brała wg szacunku do ok. 4,1 A; decyzja właściciela 29.11.2026 |
+| Sekundniki (29.11.2026) | mapa, niebo i Układ Słoneczny pokazują sekundy; Układ ma zegar w prawym dolnym rogu, `DZIS WIDAC:` skrócone do `WIDAC:` | polecenie właściciela |
 | Voyager 1 | odległość od Ziemi w nagłówku Układu Słonecznego | prośba właściciela; 1 dzień świetlny przekroczony 18.11.2026 |
 
 ## Wcześniejsze warianty, które odpadły

@@ -19,4 +19,7 @@ std::string fmtSigned(double value, int decimals = 2);
 // Minuty od północy (dowolne, zawijane do doby) jako GG:MM. Dla NaN i nieskończoności "--:--".
 std::string fmtHm(double minutes);
 
+// Sekundy zegara: ":SS", zawsze dwie cyfry (w F3 wszystkie cyfry mają tę samą szerokość).
+std::string fmtSeconds(int second);
+
 }  // namespace tablica

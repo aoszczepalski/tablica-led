@@ -23,6 +23,7 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Ogranicznik prądu (decyzja właściciela 29.11.2026): `limitedBrightness` w `core/power_estimate`, limit `Settings::powerLimitAmps` = 3,5 A. Firmware (Etap 5) musi go wołać dla każdej klatki; w Etapie 6 sprawdzić miernikiem i czy drobne zmiany jasności na mapie nie są widoczne.
 - Mapa bez animacji startowej (decyzja właściciela, 29.11.2026: "żadnych widocznych przejść na żywo"). Stan bieżący od pierwszej klatki. Nie przywracać.
 - Czeka na decyzję właściciela: zmiana ekranu zwykła czy z wygaszeniem.
+- Na Etap 5: mapę rysować co najmniej co 500 ms, niebo i Układ co sekundę na granicy sekundy (sekundniki, 29.11.2026). Pełne obliczenia nieba można trzymać na minutę, ale zegar musi iść co sekundę.
 - Na Etap 5: ekran nieba i mapa liczą dużo w `double` (ESP32 liczy je programowo). Zmierzyć czas klatki, niebo rysować raz na minutę.
 - Każdy etap kończy działający, wypchnięty kod i krótkie podsumowanie: co działa, co sprawdzić, link.
 - Sprzęt przyjdzie później niż kod (montaż w styczniu 2027), wszystko ma najpierw działać w symulatorze.

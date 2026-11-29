@@ -301,7 +301,9 @@ void drawSkyScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Se
   drawMoonColumn(frame, now, moon, lat, lon);
 
   const LocalTime t = toWarsaw(now);
-  drawText(frame, 37, 0, fmtHm(t.hour * 60 + t.minute), kF5, color::kBlue);
+  const int clock = drawText(frame, 37, 0, fmtHm(t.hour * 60 + t.minute), kF5, color::kBlue);
+  // Sekundy z bieżącej chwili (reszta ekranu liczona dla pełnej minuty), 2 diody za zegarem.
+  drawText(frame, 37 + clock + 2, 2, fmtSeconds(toWarsaw(nowMs).second), kF3, color::kSeconds);
   NightPoint weather;
   const bool known = forecastAt(data.weather, evening, now, weather);
   drawConditions(frame, known ? &weather : nullptr);

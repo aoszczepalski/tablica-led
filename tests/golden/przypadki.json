@@ -684,6 +684,17 @@
   "czas_ekranu_utc": "2026-11-30T01:00:00.000Z"
  },
  {
+  "nazwa": "niebo_00d_sekundy",
+  "makieta": "F3_Niebo",
+  "przelaczniki": {
+   "godzina": "23:14",
+   "dzien": "dzis",
+   "pogoda": "pogodnie"
+  },
+  "czas_makiety_utc": "2026-11-29T22:14:37.000Z",
+  "czas_ekranu_utc": "2026-11-29T22:14:37.000Z"
+ },
+ {
   "nazwa": "uklad_dzis",
   "makieta": "F4_Uklad",
   "przelaczniki": {
@@ -709,5 +720,23 @@
   },
   "czas_makiety_utc": "2026-11-29T21:00:00.000Z",
   "czas_ekranu_utc": "2031-11-29T21:00:00.000Z"
+ },
+ {
+  "nazwa": "uklad_sekundy_09",
+  "makieta": "F4_Uklad",
+  "przelaczniki": {
+   "data": "dzis"
+  },
+  "czas_makiety_utc": "2026-11-29T21:00:09.000Z",
+  "czas_ekranu_utc": "2026-11-29T21:00:09.000Z"
+ },
+ {
+  "nazwa": "uklad_sekundy_58",
+  "makieta": "F4_Uklad",
+  "przelaczniki": {
+   "data": "dzis"
+  },
+  "czas_makiety_utc": "2026-11-29T21:00:58.000Z",
+  "czas_ekranu_utc": "2026-11-29T21:00:58.000Z"
  }
 ]

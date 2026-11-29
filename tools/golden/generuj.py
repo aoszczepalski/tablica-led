@@ -90,10 +90,18 @@ def przypadki():
                                {"godzina": "02:00", "dzien": "dzis", "pogoda": pogoda},
                                utc(2026, 11, 29, 22, 0), utc(2026, 11, 30, 1, 0)))
 
+    # Sekundy na zegarze nieba (pozostałe przypadki nieba mają ":00").
+    lista.append(przypadek("niebo_00d_sekundy", "F3_Niebo",
+                           {"godzina": "23:14", "dzien": "dzis", "pogoda": "pogodnie"},
+                           utc(2026, 11, 29, 22, 14, 37)))
+
     # Układ Słoneczny: makieta liczy pozycje na 21:00 UTC wybranego dnia.
     teraz = utc(2026, 11, 29, 21, 0)
     for nazwa, data, ile in (("dzis", "dzis", 0), ("6mies", "+6 mies.", 182), ("5lat", "+5 lat", 1826)):
         lista.append(przypadek(f"uklad_{nazwa}", "F4_Uklad", {"data": data}, teraz, teraz + timedelta(days=ile)))
+    for nazwa, sekunda in (("sekundy_09", 9), ("sekundy_58", 58)):
+        czas = teraz + timedelta(seconds=sekunda)
+        lista.append(przypadek(f"uklad_{nazwa}", "F4_Uklad", {"data": "dzis"}, czas))
     return lista
 
 

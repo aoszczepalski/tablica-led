@@ -23,6 +23,7 @@ constexpr Rgb rgb(uint32_t hex) {
 namespace color {
 constexpr Rgb kBlack = rgb(0x000000);
 constexpr Rgb kBlue = rgb(0x5ab4ff);    // zegary, nazwy w pasku
+constexpr Rgb kSeconds = rgb(0x3a7fc0);  // sekundy przy zegarach (mapa, niebo, Układ)
 constexpr Rgb kWhite = rgb(0xe6e6e6);   // wartości
 constexpr Rgb kAmber = rgb(0xffb000);   // stopy procentowe, nazwy miast
 constexpr Rgb kGreen = rgb(0x39ff6a);   // wzrost, otwarte, dobre

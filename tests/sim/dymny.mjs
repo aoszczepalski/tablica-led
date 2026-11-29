@@ -71,6 +71,11 @@ assert.ok(!klatkaDla({ ...mapa, naEkranie: 14000 }).equals(klatkaDla(mapa)));
 // Bez animacji startowej: pierwsza klatka jest taka sama jak po pełnym obiegu par miast (24 s).
 assert.ok(klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla({ ...mapa, naEkranie: 24000 })),
   'mapa nie może mieć animacji startowej');
+// Mapa, niebo i Układ mają sekundy: klatka sekundę później jest inna (strona rysuje ją na bieżąco).
+for (const ekran of [1, 2, 3]) {
+  const teraz = czas(22, 32) + 7000;
+  assert.ok(!klatkaDla({ teraz, ekran }).equals(klatkaDla({ teraz: teraz + 1000, ekran })), 'brak sekund: ' + EKRANY[ekran]);
+}
 const uklad = { teraz: czas(22, 32), ekran: 3 };
 assert.ok(!klatkaDla({ ...uklad, teraz: uklad.teraz + 1000 }).equals(klatkaDla(uklad)));
 
