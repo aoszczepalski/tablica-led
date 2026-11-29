@@ -16,7 +16,7 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Repo: https://github.com/aoszczepalski/tablica-led (publiczne), gałąź `main`. Commity z adresem noreply GitHuba ustawionym w tym repo.
 - **Na koniec projektu:** usunąć dane osobowe z publikowanych plików i z historii git (właściciel odłożył to 29.11.2026, nie wracać wcześniej).
 - Etap 2 (symulator, plan doby, model panelu i prądu, `mock/dane.json`) zrobiony 29.11.2026. Adres: https://aoszczepalski.github.io/tablica-led/ (publikacja: `.github/workflows/symulator.yml`). Opublikowany i sprawdzony 29.11.2026 (wersja z Emscriptena).
-- Etap 3 (ekrany Dzień, Mapa, Księżyc i niebo, Układ) zrobiony 29.11.2026: czytanie `dane.json` w rdzeniu, 62 wzorce golden identyczne co do diody. Zachowania spoza makiet: koniec `docs/01_ekrany.md`. Format danych: `docs/03_dane.md`.
+- Etap 3 (ekrany Dzień, Mapa, Księżyc i niebo, Układ) zrobiony 29.11.2026: czytanie `dane.json` w rdzeniu, 62 wzorce golden identyczne co do diody. Zachowania spoza makiet: koniec `docs/01_ekrany.md`. Format danych: `docs/03_dane.md`. Opublikowany i sprawdzony 29.11.2026 (commit 7062a23: przebiegi `testy` i `symulator` zielone, cztery ekrany na stronie).
 - Następny: Etap 4 (automat danych). Potem firmware, uruchomienie na sprzęcie, instrukcja (`START_TUTAJ.md`, Etapy 5-7).
 - Czeka na decyzję właściciela: mapa przy jasności 100% bierze wg szacunku do ok. 4,1 A (ostrzeżenie od 3,5 A); zmiana ekranu zwykła czy z wygaszeniem; oznaczenie danych miesięcznych (D4).
 - Na Etap 5: ekran nieba i mapa liczą dużo w `double` (ESP32 liczy je programowo). Zmierzyć czas klatki, niebo rysować raz na minutę.
