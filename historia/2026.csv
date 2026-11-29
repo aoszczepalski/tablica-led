@@ -81,3 +81,7 @@ data,klucz,wartosc,zrodlo
 2026-11-27,pasek_ZLOTO,3668.5,yahoo_GC=F
 2026-11-27,pasek_SREBRO,43.702,yahoo_SI=F
 2026-11-25,stopa_US,4.0,nyfed
+2026-11-25,pasek_SPX,7182.78,fred_SP500
+2026-11-27,pasek_NASDAQ,26726.39,fred_NASDAQ100
+2026-11-27,pasek_NIKKEI,58711.11,fred_NIKKEI225
+2026-11-24,pasek_ROPA,91.8,fred_DCOILBRENTEU
