@@ -12,7 +12,7 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 ## Stan prac
 
 - Etap 0 (rozpoznanie) zrobiony 29.11.2026: `docs/07_rozpoznanie.md`. **Przeczytaj przed pracą nad danymi, mapą i testami.** Tam, gdzie `03_dane.md` mówi inaczej, aktualne jest rozpoznanie.
-- Etap 1 (repo, rdzeń, czcionki, testy, wzorce golden) zrobiony i wypchnięty 29.11.2026.
+- Etap 1 (repo, rdzeń, czcionki, testy, wzorce golden) zrobiony i wypchnięty 29.11.2026. Testy w GitHub Actions przechodzą (g++ z kontrolą pamięci na Linuksie, wzorce golden zgodne).
 - Repo: https://github.com/aoszczepalski/tablica-led (publiczne), gałąź `main`. Commity z adresem noreply GitHuba ustawionym w tym repo.
 - **Na koniec projektu:** usunąć dane osobowe z publikowanych plików i z historii git (właściciel odłożył to 29.11.2026, nie wracać wcześniej).
 - Następny: Etap 2 (symulator). Etapy 3-7 w `START_TUTAJ.md`: ekrany (Dzień, Mapa, Księżyc, Układ), automat danych, firmware, uruchomienie na sprzęcie, instrukcja.
