@@ -1,0 +1,21 @@
+# Jednorazowa próba: czy oficjalne API FRED odpowiada serwerom GitHuba. Plik do usunięcia po sprawdzeniu.
+name: proba-fred
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/proba-fred.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  proba:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Zapytanie bez klucza
+        run: |
+          kod=$(curl -sS -m 30 -o odpowiedz.txt -w '%{http_code} po %{time_total} s' \
+            'https://api.stlouisfed.org/fred/series/observations?series_id=SP500&file_type=json' || true)
+          echo "::notice title=FRED API::HTTP $kod: $(head -c 200 odpowiedz.txt 2>/dev/null)"
