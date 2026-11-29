@@ -26,7 +26,8 @@ WSPOLNE = ["-std=c++17", "-O2", "-fno-exceptions", "-fno-rtti", "-ffp-contract=o
 def polecenie(kompilator, zrodla, cel):
     if kompilator == "emcc":
         eksporty = ",".join("_" + n for n in re.findall(r"^TL_EXPORT\((\w+)\)", API.read_text(encoding="utf-8"), re.M))
-        return [shutil.which("emcc") or "emcc", *WSPOLNE, "--no-entry", "-sSTANDALONE_WASM",
+        # em++, nie emcc: tylko em++ dołącza bibliotekę standardową C++.
+        return [shutil.which("em++") or "em++", *WSPOLNE, "--no-entry", "-sSTANDALONE_WASM",
                 f"-sEXPORTED_FUNCTIONS={eksporty}", "-I", "core", *zrodla, "-o", cel]
     return [sys.executable, "-m", "ziglang", "c++", "-target", "wasm32-wasi", "-mexec-model=reactor", *WSPOLNE,
             "-s", "-I", "core", *zrodla, "-o", cel]
