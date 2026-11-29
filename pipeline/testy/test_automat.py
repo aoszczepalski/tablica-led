@@ -101,11 +101,18 @@ class Automat(unittest.TestCase):
                 self.assertLessEqual(p["wartosc"], p["ath"])
                 self.assertEqual(p["od_szczytu_proc"] == 0, p["wartosc"] >= p["ath"])
 
-    def test_opoznione_notowania_sa_oznaczone(self):
-        # Niedziela 29.11: SPX z FRED kończy się na środzie 25.11, ropa na wtorku 24.11,
-        # a giełdy miały sesję w piątek 27.11.
-        opoznione = {p["nazwa"] for p in self.dane["pasek"] if p.get("opozniony")}
-        self.assertEqual(opoznione, {"SPX", "ROPA"})
+    def test_spx_i_ropa_z_yahoo_sa_z_ostatniej_sesji(self):
+        pasek = po_kodzie(self.dane["pasek"], "nazwa")
+        for nazwa, zrodlo in (("SPX", "yahoo_^GSPC"), ("ROPA", "yahoo_BZ=F")):
+            self.assertEqual((pasek[nazwa]["zrodlo"], pasek[nazwa]["data"]), (zrodlo, "2026-11-27"))
+        self.assertFalse([p["nazwa"] for p in self.dane["pasek"] if p.get("opozniony")])
+
+    def test_zapas_z_fred_jest_oznaczony_jako_opozniony(self):
+        # Bez Yahoo dla tych dwóch: FRED kończy się na 25.11 i 24.11, a giełdy miały sesję 27.11.
+        _, d, _, _ = uruchom(Podmiana(awarie=("^GSPC", "BZ=F")), TERAZ)
+        pasek = po_kodzie(d["pasek"], "nazwa")
+        self.assertEqual(pasek["SPX"]["zrodlo"], "fred_SP500")
+        self.assertEqual({p["nazwa"] for p in d["pasek"] if p.get("opozniony")}, {"SPX", "ROPA"})
 
     def test_plik_jest_maly_i_zgodny_ze_schematem(self):
         tekst = (self.katalog / "dane.json").read_text(encoding="utf-8")
@@ -166,6 +173,7 @@ class Automat(unittest.TestCase):
     def test_bzdury_ze_zrodla_sa_odrzucane(self):
         siec = Podmiana(zamiany={
             "bondspot": lambda t: t.replace("6.05", "60.5"),
+            "^GSPC?range": lambda t: re.sub(r'("regularMarketChangePercent":)[\d.eE+-]+', r"\g<1>99", t),
             "SP500&cosd": lambda t: re.sub(r"2026-11-25,[\d.]+", "2026-11-25,9999", t),
         })
         _, d, wynik, _ = uruchom(siec, TERAZ)

@@ -1,6 +1,7 @@
 """Które źródła, w jakiej kolejności, dla której liczby. Tu zapisane są decyzje właściciela
-(docs/07_rozpoznanie.md: D2 Yahoo tylko dla DAX, STOXX600, złota i srebra; D3 10Y tylko oficjalne;
-D5 Turcja i Islandia bez 10Y; D6 górna granica stopy Fed)."""
+(docs/07_rozpoznanie.md: D2 Yahoo dla DAX, STOXX600, złota i srebra; D3 10Y tylko oficjalne;
+D5 Turcja i Islandia bez 10Y; D6 górna granica stopy Fed; od 29.11.2026 także SPX i ropa z Yahoo,
+FRED jako zapas)."""
 from dataclasses import dataclass
 from typing import Optional
 
@@ -99,13 +100,16 @@ def _fred(nazwa, seria, gielda, indeks=True):
                       Zrodlo("szczyt_" + seria, "FRED", m.fred_szczyt(seria), co_ile_h=20), indeks, gielda)
 
 
-def _yahoo(nazwa, symbol, gielda, indeks):
-    return Instrument(nazwa, [Zrodlo("yahoo_" + symbol, "YAHOO", m.yahoo_biezace(symbol), co_ile_h=0.4)],
-                      Zrodlo("szczyt_" + symbol, "YAHOO", m.yahoo_szczyt(symbol), co_ile_h=20), indeks, gielda)
+def _yahoo(nazwa, symbol, gielda, indeks, zapas_fred=None):
+    biezace = [Zrodlo("yahoo_" + symbol, "YAHOO", m.yahoo_biezace(symbol), co_ile_h=0.4)]
+    if zapas_fred:
+        biezace.append(Zrodlo("fred_" + zapas_fred, "FRED", m.fred_biezace(zapas_fred), co_ile_h=2))
+    return Instrument(nazwa, biezace, Zrodlo("szczyt_" + symbol, "YAHOO", m.yahoo_szczyt(symbol), co_ile_h=20),
+                      indeks, gielda)
 
 
 PASEK = [
-    _fred("SPX", "SP500", "XNYS"),
+    _yahoo("SPX", "^GSPC", "XNYS", True, "SP500"),
     _fred("NASDAQ", "NASDAQ100", "XNYS"),
     Instrument("BTC", [Zrodlo("coingecko", "COINGECKO", m.coingecko, co_ile_h=0.4),
                        Zrodlo("fred_CBBTCUSD", "FRED", m.fred_biezace("CBBTCUSD"))],
@@ -123,7 +127,7 @@ PASEK = [
                gielda="XWAR"),
     _yahoo("ZLOTO", "GC=F", "XNYS", False),
     _yahoo("SREBRO", "SI=F", "XNYS", False),
-    _fred("ROPA", "DCOILBRENTEU", "XLON", False),
+    _yahoo("ROPA", "BZ=F", "XLON", False, "DCOILBRENTEU"),
 ]
 
 

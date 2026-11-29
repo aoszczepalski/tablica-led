@@ -47,9 +47,6 @@
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD&cosd=2026-10-30": {
   "plik": "2031c6d6ec8ae550.txt"
  },
- "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU": {
-  "plik": "5e360e890a09595c.txt"
- },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2026-10-30": {
   "plik": "151bac80afc19759.txt"
  },
@@ -161,9 +158,6 @@
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225&cosd=2026-10-30": {
   "plik": "240fde9aef043d41.txt"
  },
- "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500": {
-  "plik": "013d9e1e7a762f72.txt"
- },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=2026-10-30": {
   "plik": "5c210f71b3879e3d.txt"
  },
@@ -178,6 +172,12 @@
  },
  "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/70.json": {
   "plik": "aede92fdbe1ebd75.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?period1=0&period2=1795996800&interval=1d": {
+  "plik": "8505a12446eee99c.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=1mo&interval=1d": {
+  "plik": "69a54102b91b198d.txt"
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?period1=0&period2=1795996800&interval=1d": {
   "plik": "abba8ccbf7e4c15e.txt"
@@ -196,6 +196,12 @@
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/^GDAXI?range=1mo&interval=1d": {
   "plik": "918df317be7f8249.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^GSPC?period1=0&period2=1795996800&interval=1d": {
+  "plik": "c1137edffecce03e.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^GSPC?range=1mo&interval=1d": {
+  "plik": "795ee9a3a2914e5d.txt"
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/^STOXX?period1=0&period2=1795996800&interval=1d": {
   "plik": "f33c5e82cd083694.txt"

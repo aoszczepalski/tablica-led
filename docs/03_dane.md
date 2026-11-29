@@ -19,7 +19,7 @@ Symulator (przeglądarka) ─┘  ten sam plik
 
 ## Harmonogram automatu
 
-- Wdrożone w Etapie 4: kod w `pipeline/`, przebieg `.github/workflows/strona.yml`, uruchamiany co 30 min (cron `7,37 * * * *` UTC), po każdym pushu na `main` i ręcznie. Crony GitHub potrafią się spóźniać, tablica musi to znosić.
+- Wdrożone w Etapie 4: kod w `pipeline/`, przebieg `.github/workflows/strona.yml`, z budzikiem co 10 min (UTC, poza pełnymi godzinami), po każdym pushu na `main` i ręcznie. Przebieg z budzika kończy się od razu, gdy opublikowane dane są młodsze niż 25 min, więc dane odświeżają się mniej więcej co pół godziny. Crony GitHub potrafią się spóźniać, tablica musi to znosić.
 - Każde źródło ma swój odstęp między pobraniami: bieżące notowania i pogoda przy każdym przebiegu, dzienne rentowności i kursy co 2 h, BIS i Fed co 6 h, miesięczne co 24 h, szczyty (pełna historia), TLE i Voyager raz na dobę.
 - Pamięć automatu (ostatnie dobre wartości, odpowiedzi źródeł, szczyty, `historia/RRRR.csv`) leży na gałęzi `dane`, nie na `main`.
 - Chwilowy błąd źródła: przez trzy odstępy (co najmniej 3 h) używana jest poprzednia odpowiedź bez ostrzeżenia. Potem źródło zapasowe, a gdy i ono zawiedzie, ostatnia dobra wartość z datą i ostrzeżenie `awaria` (najdłużej 125 dni).
@@ -68,13 +68,14 @@ Dane miesięczne mają datę końca miesiąca. Zmiana 1M: dzienne względem sesj
 
 | Nazwa | Źródło | Zapas | Uwagi |
 |---|---|---|---|
-| SPX, NASDAQ, NIKKEI | FRED | | zamknięcia, opóźnione o 1-2 sesje; historia SPX w FRED to 10 lat |
+| SPX | Yahoo Finance `^GSPC` (decyzja właściciela, 29.11.2026) | FRED `SP500` | |
+| NASDAQ, NIKKEI | FRED | | zamknięcia, opóźnione o ok. 1 sesję |
 | BTC | CoinGecko | FRED `CBBTCUSD` | ATH z FRED |
 | WIG | GPW Benchmark | | nieudokumentowany adres strony GPW Benchmark |
 | DAX, STOXX600, ZLOTO, SREBRO | Yahoo Finance (nieoficjalne, decyzja D2) | | złoto i srebro to kontrakty terminowe |
 | EURUSD | EBC | NBP | kurs dzienny |
 | EURPLN, USDPLN | NBP tabela A | EBC | kurs dzienny |
-| ROPA | FRED `DCOILBRENTEU` | | opóźnienie kilka dni |
+| ROPA (Brent) | Yahoo Finance `BZ=F` (decyzja właściciela, 29.11.2026) | FRED `DCOILBRENTEU` | kontrakt terminowy; zapas FRED to cena spot opóźniona o kilka dni |
 
 - **ATH**: najwyższe zamknięcie w historii dostępnej w źródle, przeliczane raz na dobę i podnoszone przez bieżące wartości. W `dane.json`: `ath`, `ath_data`, `od_szczytu_proc`.
 - Waluty bez ATH. Indeks ze skokiem dziennym ponad 15% jest odrzucany.
