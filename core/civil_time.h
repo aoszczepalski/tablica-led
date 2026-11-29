@@ -20,6 +20,10 @@ struct LocalTime {
 int64_t daysFromCivil(int year, int month, int day);
 void civilFromDays(int64_t days, int& year, int& month, int& day);
 
+// Ile dni od poniedziałku do piątku leży po dniu `from` aż do dnia `to` włącznie (dni od 1.01.1970).
+// Świąt nie zna. 0, gdy `to` nie jest późniejszy.
+int64_t weekdaysAfter(int64_t from, int64_t to);
+
 int64_t utcMsFromCivil(int year, int month, int day, int hour = 0, int minute = 0, int second = 0);
 
 int warsawOffsetMinutes(int64_t utcMs);

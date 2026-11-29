@@ -65,7 +65,7 @@ Tabela (separator `SEP` w y8 i y52):
   - stopa banku centralnego F5 AMBER, prawa krawędź 53, strzałka zmiany stopy (5x3) w (55, y+2),
   - rentowność 10Y F5 WHITE, prawa krawędź 87, strzałka zmiany 1M w (89, y+2),
   - zmiana 1M F5 ze znakiem, prawa krawędź 127, zielona gdy > 0, czerwona gdy < 0, szara gdy 0.
-- **Rentowność opóźniona** (data wartości starsza niż 3 dni kalendarzowe w Warszawie; 3 dni to weekend i święto): wartość 10Y na żółto, w miejscu strzałki data odczytu `dd.mm` F3 na żółto od x90, zmiana 1M małą czcionką F3 przy prawej 127 w zwykłych kolorach. Dotyczy też PL i US.
+- **Rentowność opóźniona** (ma więcej niż 2 dni robocze: liczone są dni od poniedziałku do piątku po dacie wartości aż do dzisiaj włącznie, czas Warszawy, świąt tablica nie zna; więc dane z czwartku są białe jeszcze w poniedziałek, z piątku we wtorek; próg ustawia `kFreshYieldMaxBusinessDays` w `core/screens/day_screen.h`, po zmianie `python tools/golden/generuj.py`): wartość 10Y na żółto, w miejscu strzałki data odczytu `dd.mm` F3 na żółto od x90, zmiana 1M małą czcionką F3 przy prawej 127 w zwykłych kolorach. Dotyczy też PL i US.
 - **Kraje bez dziennego benchmarku** (EE, LV, LT, LU, CR; w danych `bez_benchmarku`): wartość miesięczna na żółto, data F3 od x90, w kolumnie zmiany `MIES.` F3 na żółto (zamiast zmiany).
 - Stopy banków centralnych nie mają oznaczenia opóźnienia.
   - Strzałki: w górę zielona, w dół czerwona, płasko szara kreska `#4a4a4a` (próg 0,004).

@@ -362,19 +362,6 @@ std::vector<Warning> activeWarnings(const BoardData& data, int64_t nowMs) {
   return out;
 }
 
-bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs) {
-  const DataDate& d = country.yieldDate;
-  if (d.year == 0) return false;
-  const LocalTime today = toWarsaw(data.mock && data.generatedMs != kNoTime ? data.generatedMs : nowMs);
-  return daysFromCivil(today.year, today.month, today.day) - daysFromCivil(d.year, d.month, d.day) >
-         kFreshYieldMaxAgeDays;
-}
-
-bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t nowMs) {
-  return country != nullptr && !std::isnan(country->yield) && !country->noBenchmark &&
-         !yieldIsOutdated(data, *country, nowMs);
-}
-
 bool hasFailure(const BoardData& data, std::string_view prefix, std::string_view name) {
   for (const Warning& w : data.warnings) {
     const std::string_view code = w.code;

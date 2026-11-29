@@ -74,4 +74,16 @@ int64_t fromWarsaw(int year, int month, int day, int hour, int minute) {
   return wall - 60 * kMinuteMs;
 }
 
+int64_t weekdaysAfter(int64_t from, int64_t to) {
+  if (to <= from) return 0;
+  const int64_t span = to - from;
+  int64_t count = span / 7 * 5;  // w każdym pełnym tygodniu pięć dni roboczych
+  for (int64_t day = to - span % 7 + 1; day <= to; ++day) {
+    // 1.01.1970 to czwartek; 0 = poniedziałek.
+    const int64_t weekday = ((day + 3) % 7 + 7) % 7;
+    count += weekday < 5 ? 1 : 0;
+  }
+  return count;
+}
+
 }  // namespace tablica

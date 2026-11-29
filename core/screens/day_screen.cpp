@@ -164,6 +164,19 @@ void drawTicker(Canvas& frame, int64_t screenMs, const std::vector<Warning>& war
 
 }  // namespace
 
+bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs) {
+  const DataDate& d = country.yieldDate;
+  if (d.year == 0) return false;
+  const LocalTime today = toWarsaw(data.mock && data.generatedMs != kNoTime ? data.generatedMs : nowMs);
+  return weekdaysAfter(daysFromCivil(d.year, d.month, d.day),
+                       daysFromCivil(today.year, today.month, today.day)) > kFreshYieldMaxBusinessDays;
+}
+
+bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t nowMs) {
+  return country != nullptr && !std::isnan(country->yield) && !country->noBenchmark &&
+         !yieldIsOutdated(data, *country, nowMs);
+}
+
 std::vector<const char*> countryRotation(const BoardData& data, int64_t nowMs) {
   int weight[kRotationCountries];
   int fresh = 0;

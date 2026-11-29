@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { KORZEN, daneMakiet, prognozaNocy, komunikat } = require('../../tools/mock/dane_makiet');
+const SW = require('../../tools/mock/swiezosc');
 
 const wyjscie = process.argv[2];
 if (!wyjscie) throw new Error('Podaj katalog wyjsciowy');
@@ -28,6 +29,10 @@ const linie = przypadki.map((p) => {
     noc: prognozaNocy(p.przelaczniki.pogoda ?? 'pogodnie', wieczor),
     mock: false,
   });
+  // Inna data wartości bieżących (próg świeżości liczony w dniach roboczych).
+  if (p.przelaczniki.swieze_z) {
+    for (const r of dane.rentownosci_10y) if (r.data === SW.DATA_SWIEZA) r.data = p.przelaczniki.swieze_z;
+  }
   if (p.przelaczniki.stan_danych === 'stare') {
     dane.ostrzezenia = [{ poziom: 'stare', tekst: komunikat('DANE Z 27.11 18:30, BRAK POLACZENIA') }];
   } else if (p.przelaczniki.stan_danych === 'awaria') {

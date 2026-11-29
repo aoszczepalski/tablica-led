@@ -3,13 +3,17 @@
 const fs = require('fs');
 const path = require('path');
 
-// Proporcja rotacji ma jedno źródło prawdy: stała w rdzeniu.
+// Próg świeżości i proporcja rotacji mają jedno źródło prawdy: stałe w rdzeniu.
 const naglowek = fs.readFileSync(path.resolve(__dirname, '..', '..', 'core', 'screens', 'day_screen.h'), 'utf8');
-const stala = naglowek.match(/constexpr int kFreshRotationWeight = (\d+);/);
-if (!stala) throw new Error('Brak stalej kFreshRotationWeight w core/screens/day_screen.h');
+const stala = (nazwa) => {
+  const m = naglowek.match(new RegExp('constexpr int ' + nazwa + ' = (\\d+);'));
+  if (!m) throw new Error('Brak stalej ' + nazwa + ' w core/screens/day_screen.h');
+  return Number(m[1]);
+};
 
 module.exports = {
-  PROPORCJA: Number(stala[1]),
+  PROPORCJA: stala('kFreshRotationWeight'),
+  PROG_DNI_ROBOCZYCH: stala('kFreshYieldMaxBusinessDays'),
   OPOZNIONE: ['IT', 'CH', 'AT', 'IE', 'PT', 'GR', 'CZ', 'SK', 'SI', 'MX', 'CO', 'NZ', 'IL', 'TR'],
   BEZ_BENCHMARKU: ['EE', 'LV', 'LT', 'LU', 'CR'],
   DATA_SWIEZA: '2026-11-30',

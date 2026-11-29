@@ -53,3 +53,19 @@ TEST(zmiany_czasu_2027) {
   CHECK(fromWarsaw(2027, 10, 31, 2, 30) == utcMsFromCivil(2027, 10, 31, 0, 30));
   CHECK(fromWarsaw(2027, 10, 31, 3, 0) == utcMsFromCivil(2027, 10, 31, 2, 0));
 }
+
+TEST(dni_robocze_po_dacie) {
+  const int64_t friday = daysFromCivil(2026, 11, 27);
+  CHECK(weekdaysAfter(friday, friday) == 0 && weekdaysAfter(friday, friday - 3) == 0);
+  CHECK(weekdaysAfter(friday, friday + 2) == 0);  // sobota i niedziela
+  CHECK(weekdaysAfter(friday, friday + 3) == 1);  // poniedziałek
+  CHECK(weekdaysAfter(friday, friday + 7) == 5 && weekdaysAfter(friday, friday + 70) == 50);
+  // Zgodność z liczeniem dzień po dniu, także przed 1970 rokiem.
+  for (int64_t from = -20; from < 20; ++from) {
+    int64_t expected = 0;
+    for (int64_t to = from; to < from + 40; ++to) {
+      if (to > from && ((to + 3) % 7 + 7) % 7 < 5) ++expected;
+      if (!CHECK(weekdaysAfter(from, to) == expected)) return;
+    }
+  }
+}

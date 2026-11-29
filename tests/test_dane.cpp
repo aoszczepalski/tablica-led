@@ -254,10 +254,17 @@ TEST(swiezosc_rentownosci_liczona_w_dniach) {
                        data) == ParseStatus::kOk);
   const CountryData& de = *data.country("DE");
   CHECK(de.yieldDate.year == 2026 && !de.noBenchmark && data.country("LU")->noBenchmark);
-  // Piątkowe dane są bieżące do poniedziałku włącznie, we wtorek już nie.
-  CHECK(!yieldIsOutdated(data, de, warsaw(0, 23, 59)));  // poniedziałek 30.11
-  CHECK(yieldIsOutdated(data, de, warsaw(1, 0, 0)));     // wtorek 1.12
-  CHECK(yieldIsFresh(data, &de, warsaw(0, 12, 0)) && !yieldIsFresh(data, &de, warsaw(1, 12, 0)));
+  // Dane z piątku 27.11: weekend się nie liczy, bieżące do wtorku włącznie, w środę już nie.
+  CHECK(!yieldIsOutdated(data, de, warsaw(-1, 12, 0)));  // niedziela 29.11
+  CHECK(!yieldIsOutdated(data, de, warsaw(1, 23, 59)));  // wtorek 1.12
+  CHECK(yieldIsOutdated(data, de, warsaw(2, 0, 0)));     // środa 2.12
+  CHECK(yieldIsFresh(data, &de, warsaw(1, 12, 0)) && !yieldIsFresh(data, &de, warsaw(2, 12, 0)));
+  // Dane z czwartku 26.11: w weekend i w poniedziałek rano jeszcze białe, we wtorek żółte.
+  CountryData thursday = de;
+  thursday.yieldDate = {11, 26, 2026};
+  CHECK(!yieldIsOutdated(data, thursday, warsaw(-2, 12, 0)));  // sobota
+  CHECK(!yieldIsOutdated(data, thursday, warsaw(0, 6, 0)));    // poniedziałek rano
+  CHECK(yieldIsOutdated(data, thursday, warsaw(1, 6, 0)));     // wtorek
   CHECK(!yieldIsFresh(data, data.country("LU"), warsaw(0, 12, 0)));  // miesięczne nigdy nie są świeże
   CHECK(!yieldIsFresh(data, nullptr, 0));
   // Dane przykładowe nie starzeją się.

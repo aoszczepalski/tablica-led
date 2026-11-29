@@ -60,8 +60,15 @@ def przypadki():
     # Rentowności opóźnione (żółte, z datą) i miesięczne (MIES.): godziny, w których rotacja je pokazuje.
     # Czas warszawski = UTC+1.
     for nazwa, dzien, h in (("opoznione", 1, 12), ("opoznione_tr", 1, 13), ("mies_lv", 2, 20),
-                            ("mies_lt_lu", 2, 21), ("mies_cr", 3, 8)):
+                            ("mies_lt_lu", 2, 21)):
         lista.append(przypadek(f"dzien_10y_{nazwa}", "F1_Dzien", {"godzina": f"{h:02d}:15", "stan_danych": "ok"},
+                               utc(2026, 12, dzien, h - 1, 15)))
+
+    # Próg świeżości w dniach roboczych: dane z czwartku 3.12 są w poniedziałek 7.12 jeszcze białe,
+    # we wtorek 8.12 już żółte.
+    for nazwa, dzien, h in (("poniedzialek", 7, 8), ("wtorek", 8, 7), ("mies_cr", 7, 18)):
+        lista.append(przypadek(f"dzien_10y_{nazwa}", "F1_Dzien",
+                               {"godzina": f"{h:02d}:15", "stan_danych": "ok", "swieze_z": "2026-12-03"},
                                utc(2026, 12, dzien, h - 1, 15)))
 
     # Mapa: 15. dzień miesiąca. Sekundy różne, żeby w ramce były różne pary miast i obie fazy migania.

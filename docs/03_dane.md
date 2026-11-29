@@ -137,7 +137,7 @@ Zasady:
 - `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kody` (albo pojedynczy `kod`) wskazują wartości do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Automat daje jeden komunikat na źródło, np. `BRAK: STOPY X36 (BIS), POKAZUJE OSTATNIE`; przy ponad 20 takich parach jeden na rodzaj (`ROZNE ZRODLA`). Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
 - Napisy wielkimi literami bez polskich znaków (znak spoza czcionki to spacja).
 - Liczby jako liczby. Formatowanie (miejsca po przecinku, separator tysięcy) robi rdzeń.
-- `rentownosci_10y`: `data` decyduje o wyglądzie (starsza niż 3 dni = żółta z datą), `bez_benchmarku: true` = wartość miesięczna.
+- `rentownosci_10y`: `data` decyduje o wyglądzie (więcej niż 2 dni robocze = żółta z datą), `bez_benchmarku: true` = wartość miesięczna.
 - Każda wartość ma datę i źródło. Tablica pokazuje stan danych: kropka w rogu + komunikat w pasku (patrz `01_ekrany.md`).
 - Rozmiar: cel 16 KB. Zmierzone: ok. 15,6 KB w weekend, ok. 17 KB w dzień roboczy (więcej sesji w 48 h). Czyta to własny parser rdzenia.
 - W `pasek` automat podaje `data` i `zrodlo` zamiast `czas_utc`. `opozniony: true` oznacza, że giełda odniesienia zakończyła (co najmniej 2 h temu) sesję nowszą niż `data`; dla bitcoina: data starsza niż wczoraj.

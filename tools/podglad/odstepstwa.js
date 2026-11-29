@@ -6,14 +6,24 @@
 //    w tym pliku: wzorce golden mapy powstają z przełącznikiem "animacja: nie".
 // 3. Ekran dzienny: rentowności opóźnione i miesięczne oraz ważona rotacja krajów (decyzja właściciela,
 //    29.11.2026, docs/01_ekrany.md). Makieta nie zna dat wartości, więc dostaje je z tools/mock/swiezosc.js;
-//    awaria 10Y PL to w testach dane z 27.11.
+//    awaria 10Y PL to w testach dane z 27.11. Przełącznik "swieze_z" zmienia datę wartości bieżących.
 const SW = require('../mock/swiezosc');
 
 // Fragment makiety F1 -> to, co ma być zamiast niego. Każdy musi wystąpić dokładnie raz.
 const DZIEN = [
   ["const npairs = OECD.length / 2;", `const miesieczne = new Set(${JSON.stringify(SW.BEZ_BENCHMARKU)});
-    const stare = new Set(${JSON.stringify(SW.OPOZNIONE)});
-    if (stan === 'awaria') stare.add('PL');
+    const dataSwieza = this.props.swieze_z ?? '${SW.DATA_SWIEZA}';
+    const dataWartosci = (c) => (c === 'PL' && stan === 'awaria' ? '2026-11-27'
+      : miesieczne.has(c) || ${JSON.stringify(SW.OPOZNIONE)}.includes(c) ? '${SW.DATA_STARA}' : dataSwieza);
+    // Dni robocze (pon-pt) po dacie wartości aż do dzisiaj włącznie.
+    const dniRobocze = (data) => {
+      const dzis = new Date(); dzis.setHours(12, 0, 0, 0);
+      const d = new Date(data + 'T12:00:00');
+      let n = 0;
+      for (d.setDate(d.getDate() + 1); d <= dzis; d.setDate(d.getDate() + 1)) if (d.getDay() % 6 !== 0) n++;
+      return n;
+    };
+    const stare = new Set(['PL', 'US', ...OECD].filter((c) => dniRobocze(dataWartosci(c)) > ${SW.PROG_DNI_ROBOCZYCH}));
     const waga = OECD.map((c) => (D[c][2] !== null && !stare.has(c) && !miesieczne.has(c) ? ${SW.PROPORCJA} : 1));
     const swieze = OECD.filter((c) => D[c][2] !== null && !stare.has(c) && !miesieczne.has(c)).length;
     if (swieze === 0 || swieze === OECD.length) waga.fill(1);
@@ -33,7 +43,7 @@ const DZIEN = [
     const pair = [pierwszy, drugi];`],
   ["L.textR(fb, 87, y, L.fmt2(d[2]), L.F5, broken ? YEL : WHITE);", `if (miesieczne.has(c) || stare.has(c)) {
         L.textR(fb, 87, y, L.fmt2(d[2]), L.F5, YEL);
-        L.text(fb, 90, y + 2, c === 'PL' ? '27.11' : '31.10', L.F3, YEL);
+        L.text(fb, 90, y + 2, dataWartosci(c).slice(8) + '.' + dataWartosci(c).slice(5, 7), L.F3, YEL);
         if (miesieczne.has(c)) L.textR(fb, 127, y + 2, 'MIES.', L.F3, YEL);
         else L.textR(fb, 127, y + 2, L.sgn(d[3]), L.F3, d[3] > 0.004 ? GREEN : d[3] < -0.004 ? RED : GRAY);
         return;
