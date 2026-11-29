@@ -28,7 +28,7 @@ Symulator (przeglądarka) ─┘  ten sam plik
 
 | Źródło | Na GitHubie | Skutek i wyjście |
 |---|---|---|
-| FRED (strona z CSV) | nie odpowiada | bez klucza brak SPX, NASDAQ, NIKKEI, ROPA i ATH bitcoina. Darmowy klucz w sekrecie `FRED_API_KEY` przełącza automat na oficjalne API (ścieżka sprawdzona tylko testem z udawaną odpowiedzią) |
+| FRED (strona z CSV) | nie odpowiada | automat używa oficjalnego API z darmowym kluczem z sekretu `FRED_API_KEY` (dodany i sprawdzony 29.11.2026: 13/13 notowań). Bez klucza brak SPX, NASDAQ, NIKKEI, ROPA i ATH bitcoina. Warunki API wymagają notki na stronie; serie dostawców (S&P, Nikkei) wolno bez ich zgody używać tylko na własny użytek, a `dane.json` jest publiczny: do rozstrzygnięcia przy porządkach na końcu |
 | CelesTrak | nie odpowiada | zapas `wheretheiss.at` |
 | Open-Meteo | w pierwszym przebiegu limit zapytań (HTTP 429, adres wspólny dla wielu klientów) | prognoza z pamięci do doby; obserwować |
 | Bank of England | działa (z komputera właściciela nie) | dzienne 10Y dla GB |
