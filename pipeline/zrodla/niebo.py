@@ -73,6 +73,20 @@ def tle_iss(siec):
     return linie
 
 
+def tle_iss_zapas(siec):
+    """Te same elementy orbity z wheretheiss.at (CelesTrak nie odpowiada serwerom GitHuba)."""
+    tekst = siec.tekst("https://api.wheretheiss.at/v1/satellites/25544/tles")
+    try:
+        d = json.loads(tekst)
+        linie = [d["line1"].rstrip(), d["line2"].rstrip()]
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise BladZrodla("wheretheiss.at: zła odpowiedź") from e
+    if not (linie[0].startswith("1 25544") and linie[1].startswith("2 25544")
+            and all(suma_kontrolna_ok(l) for l in linie)):
+        raise BladZrodla("wheretheiss.at: zła orbita")
+    return linie
+
+
 def voyager(siec, teraz):
     """Odległość Voyagera 1 od środka Ziemi i prędkość radialna z JPL Horizons, dla pełnej godziny."""
     od = teraz.replace(minute=0, second=0, microsecond=0)

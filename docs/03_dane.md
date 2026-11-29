@@ -24,6 +24,17 @@ Symulator (przeglądarka) ─┘  ten sam plik
 - Pamięć automatu (ostatnie dobre wartości, odpowiedzi źródeł, szczyty, `historia/RRRR.csv`) leży na gałęzi `dane`, nie na `main`.
 - Chwilowy błąd źródła: przez trzy odstępy (co najmniej 3 h) używana jest poprzednia odpowiedź bez ostrzeżenia. Potem źródło zapasowe, a gdy i ono zawiedzie, ostatnia dobra wartość z datą i ostrzeżenie `awaria` (najdłużej 125 dni).
 
+## Różnice między komputerem a GitHub Actions (29.11.2026)
+
+| Źródło | Na GitHubie | Skutek i wyjście |
+|---|---|---|
+| FRED (strona z CSV) | nie odpowiada | bez klucza brak SPX, NASDAQ, NIKKEI, ROPA i ATH bitcoina. Darmowy klucz w sekrecie `FRED_API_KEY` przełącza automat na oficjalne API (ścieżka sprawdzona tylko testem z udawaną odpowiedzią) |
+| CelesTrak | nie odpowiada | zapas `wheretheiss.at` |
+| Open-Meteo | w pierwszym przebiegu limit zapytań (HTTP 429, adres wspólny dla wielu klientów) | prognoza z pamięci do doby; obserwować |
+| Bank of England | działa (z komputera właściciela nie) | dzienne 10Y dla GB |
+
+Serwer, który nie odpowiada w czasie, jest w danym przebiegu pytany tylko raz.
+
 ## Instrumenty i źródła
 
 Lista i kolejność: `pipeline/plan_zrodel.py`. Stooq odpadł (zabezpieczenie antybotowe, `07_rozpoznanie.md`). Wszystkie źródła działają bez klucza.
@@ -45,7 +56,7 @@ Dane miesięczne mają datę końca miesiąca. Zmiana 1M: dzienne względem sesj
 ### Stopy banków centralnych
 
 - BIS `WS_CBPOL` (strefa euro: stopa EBC). Zapas: NBP XML dla PL, EBC dla strefy euro.
-- USA: górna granica przedziału Fed z FRED `DFEDTARU` (decyzja D6).
+- USA: górna granica przedziału Fed (decyzja D6) z interfejsu NY Fed (`targetRateTo`), zapas FRED `DFEDTARU`.
 - Kostaryki BIS nie ma: `B/D`, można wpisać ręcznie w `pipeline/stopy_override.json`.
 
 ### Kalendarz giełd (kropki otwarte/zamknięte + faza GPW)
@@ -77,7 +88,7 @@ Dane miesięczne mają datę końca miesiąca. Zmiana 1M: dzienne względem sesj
 
 ### ISS
 
-- TLE z CelesTrak (`https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE`), raz na dobę. Rdzeń propaguje SGP4 (biblioteka C++ bez zależności, ta sama w symulatorze). TLE starsze niż 3 dni = ISS ukryta albo szara.
+- TLE z CelesTrak (`https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE`), raz na dobę; zapas `api.wheretheiss.at` (CelesTrak nie odpowiada serwerom GitHuba). Rdzeń propaguje SGP4 (biblioteka C++ bez zależności, ta sama w symulatorze). TLE starsze niż 3 dni = ISS ukryta albo szara.
 
 ### Voyager 1
 

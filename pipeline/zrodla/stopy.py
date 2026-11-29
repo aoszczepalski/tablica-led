@@ -1,4 +1,5 @@
-"""Stopy banków centralnych: BIS (wszystkie kraje naraz), zapas: FRED, NBP, EBC."""
+"""Stopy banków centralnych: BIS (wszystkie kraje naraz), USA: NY Fed; zapas: FRED, NBP, EBC."""
+import json
 import re
 from datetime import timedelta
 
@@ -32,6 +33,16 @@ def bis(siec, dzis):
 def fed_gorna_granica(siec, dzis):
     """Górna granica przedziału Fed (decyzja D6)."""
     return fred(siec, "DFEDTARU", dzis - timedelta(days=HISTORIA_DNI))
+
+
+def nyfed_gorna_granica(siec, dzis):
+    """Górna granica przedziału Fed z interfejsu Banku Rezerwy Federalnej w Nowym Jorku."""
+    tekst = siec.tekst("https://markets.newyorkfed.org/api/rates/unsecured/effr/last/70.json")
+    try:
+        punkty = [(data_iso(w["effectiveDate"]), liczba(w["targetRateTo"])) for w in json.loads(tekst)["refRates"]]
+    except (ValueError, KeyError, TypeError) as e:
+        raise BladZrodla("NY Fed: zła odpowiedź") from e
+    return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
 
 
 def nbp(siec, dzis):

@@ -19,7 +19,7 @@ from .plan_zrodel import wszystkie_zrodla
 from .pobieracz import CZAS, Pobieracz
 from .przycinanie import przytnij
 from .siec import Nagrywanie, Odtwarzanie, Siec
-from .skladanie import KATALOG, na_tekst, zloz
+from .skladanie import KATALOG, na_tekst, zloz, zrodla_orbity
 from .stan import Stan
 
 # Docelowy rozmiar pliku (docs/02_sprzet.md); przekroczenie to uwaga w raporcie.
@@ -89,7 +89,7 @@ def main():
     kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport)
     if a.nagraj:
         # Także źródła zapasowe, żeby testy mogły udawać awarie głównych.
-        for z in wszystkie_zrodla():
+        for z in wszystkie_zrodla() + zrodla_orbity():
             try:
                 z.pobierz(siec, teraz.date())
             except Exception as e:

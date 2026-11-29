@@ -1,9 +1,10 @@
 """Pobieranie z sieci oraz nagrywanie i odtwarzanie odpowiedzi (testy bez sieci)."""
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import requests
 
@@ -19,23 +20,37 @@ def pelny_adres(url, params=None):
     return url if not params else url + ("&" if "?" in url else "?") + urlencode(params)
 
 
+def bez_klucza(adres):
+    """Adres bez klucza API: nie może trafić do nagrań w repozytorium."""
+    return re.sub(r"(api_key=)[^&]+", r"\1X", adres)
+
+
 def klucz(adres):
     return hashlib.sha1(adres.encode("utf-8")).hexdigest()[:16]
 
 
 class Siec:
-    def __init__(self, proby=2, limit_s=40):
+    def __init__(self, proby=2, limit_s=30):
         self.sesja = requests.Session()
         self.sesja.headers["User-Agent"] = KLIENT
         self.proby = proby
         self.limit_s = limit_s
+        self.milczace = set()  # serwery, które w tym uruchomieniu nie odpowiadają
 
     def tekst(self, url, params=None, naglowki=None):
         adres = pelny_adres(url, params)
+        serwer = urlsplit(adres).netloc
+        if serwer in self.milczace:
+            raise BladZrodla(f"pominięty, serwer {serwer} wcześniej nie odpowiedział")
         ostatni = "?"
         for proba in range(self.proby):
             try:
                 odpowiedz = self.sesja.get(adres, headers=naglowki, timeout=self.limit_s)
+            except requests.Timeout as e:
+                # Kolejne zapytania do milczącego serwera tylko wydłużałyby przebieg o minuty.
+                self.milczace.add(serwer)
+                ostatni = type(e).__name__
+                break
             except requests.RequestException as e:
                 ostatni = type(e).__name__
             else:
@@ -73,6 +88,7 @@ class Nagrywanie(Siec):
         return tresc
 
     def _zapisz(self, adres, tresc, blad):
+        adres = bez_klucza(adres)
         plik = klucz(adres) + ".txt"
         if tresc is not None:
             (self.katalog / plik).write_text(tresc, encoding="utf-8", newline="\n")
@@ -91,7 +107,7 @@ class Odtwarzanie:
         self.zapytania = []
 
     def tekst(self, url, params=None, naglowki=None):
-        adres = pelny_adres(url, params)
+        adres = bez_klucza(pelny_adres(url, params))
         self.zapytania.append(adres)
         if any(a in adres for a in self.awarie):
             raise BladZrodla("udawana awaria: " + adres.split("?")[0])

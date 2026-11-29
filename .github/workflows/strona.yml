@@ -45,6 +45,9 @@ jobs:
           fi
 
       - name: Pobranie danych
+        env:
+          # Opcjonalny darmowy klucz FRED (Settings, Secrets and variables, Actions).
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python -m pipeline --stan build/stan --wyjscie build/stan/dane.json --raport "$GITHUB_STEP_SUMMARY"
 
       - name: Zapis pamięci automatu

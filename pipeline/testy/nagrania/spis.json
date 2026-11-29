@@ -20,6 +20,9 @@
  "https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A?startPeriod=2026-09-30&format=sdmx_csv&detail=dataonly": {
   "plik": "0483bf42acc70428.txt"
  },
+ "https://api.wheretheiss.at/v1/satellites/25544/tles": {
+  "plik": "49d1984c77f104c6.txt"
+ },
  "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE": {
   "plik": "c3735c8924dfcc93.txt"
  },
@@ -172,6 +175,9 @@
  },
  "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page=&_format=csv": {
   "plik": "45e329f4318dd088.txt"
+ },
+ "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/70.json": {
+  "plik": "aede92fdbe1ebd75.txt"
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?period1=0&period2=1795996800&interval=1d": {
   "plik": "abba8ccbf7e4c15e.txt"

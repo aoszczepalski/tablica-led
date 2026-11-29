@@ -29,6 +29,7 @@ def _kraj(zrodlo, kod=None):
 
 # ---------- stopy ----------
 BIS = Zrodlo("bis", "BIS", s.bis, co_ile_h=6)
+NYFED = Zrodlo("nyfed", "NY FED", s.nyfed_gorna_granica, co_ile_h=6)
 FED = Zrodlo("fed", "FRED", s.fed_gorna_granica, co_ile_h=6)
 NBP_STOPA = Zrodlo("nbp_stopa", "NBP", s.nbp, co_ile_h=6)
 EBC_STOPA = Zrodlo("ebc_stopa", "EBC", s.ebc_depozytowa, co_ile_h=6)
@@ -36,7 +37,7 @@ EBC_STOPA = Zrodlo("ebc_stopa", "EBC", s.ebc_depozytowa, co_ile_h=6)
 
 def lancuch_stopy(kod):
     if kod == "US":
-        return [_kraj(FED)]
+        return [_kraj(NYFED), _kraj(FED)]
     if kod == "CR":
         return []  # BIS nie ma Kostaryki; wartość tylko z pliku stopy_override.json
     if kod in STREFA_EURO:

@@ -1,1 +1,1 @@
-{"bitcoin":{"usd":60546,"usd_24h_change":1.9445009116766727,"last_updated_at":1795977194}}
+{"bitcoin":{"usd":60648,"usd_24h_change":2.0231493927301645,"last_updated_at":1795979066}}

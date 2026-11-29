@@ -2,21 +2,26 @@
 Bez sieci. Nowe nagranie:  python -m pipeline --nagraj pipeline/testy/nagrania --teraz <chwila UTC>
 (i poprawa stałych poniżej)."""
 import json
+import os
 import re
 import shutil
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
+
+import requests
 
 from pipeline.__main__ import sprawdz_schemat, uruchom
 from pipeline.serie import zmiana_miesieczna
-from pipeline.siec import BladZrodla, Odtwarzanie
+from pipeline.siec import BladZrodla, Odtwarzanie, Siec, bez_klucza, pelny_adres
 from pipeline.skladanie import na_tekst, noc_prognozy, ostrzezenia
 from pipeline.stan import Stan
-from pipeline.zrodla import niebo, rentownosci
+from pipeline.zrodla import niebo, rentownosci, wspolne
 from pipeline.zrodla.kalendarze import kalendarz
 
+os.environ.pop("FRED_API_KEY", None)  # nagrania powstały bez klucza
 NAGRANIA = Path(__file__).resolve().parent / "nagrania"
 TERAZ = datetime(2026, 11, 29, 18, 40, tzinfo=timezone.utc)
 
@@ -79,7 +84,7 @@ class Automat(unittest.TestCase):
         stopy, y = po_kodzie(self.dane["stopy"]), po_kodzie(self.dane["rentownosci_10y"])
         pasek = po_kodzie(self.dane["pasek"], "nazwa")
         self.assertEqual((stopy["PL"]["wartosc"], stopy["PL"]["zrodlo"]), (3.75, "bis"))
-        self.assertEqual((stopy["US"]["wartosc"], stopy["US"]["zrodlo"]), (4.0, "fed"))  # górna granica
+        self.assertEqual((stopy["US"]["wartosc"], stopy["US"]["zrodlo"]), (4.0, "nyfed"))  # górna granica
         self.assertEqual(stopy["DE"]["wartosc"], stopy["FR"]["wartosc"])
         self.assertIsNone(stopy["CR"]["wartosc"])
         self.assertEqual((y["PL"]["wartosc"], y["PL"]["data"], y["PL"]["zrodlo"]), (6.05, "2026-11-27", "bondspot"))
@@ -169,6 +174,41 @@ class Automat(unittest.TestCase):
         _, d, _, _ = uruchom(Podmiana(zamiany={"http": strona}), TERAZ)
         self.assertTrue(all(e["wartosc"] is None for e in d["stopy"]))
         self.assertEqual(sprawdz_schemat(d), [])
+
+
+class ZrodlaZapasowe(unittest.TestCase):
+    def test_stopa_usa_i_orbita_maja_zapas(self):
+        _, d, _, _ = uruchom(Podmiana(awarie=("newyorkfed", "celestrak")), TERAZ)
+        self.assertEqual(po_kodzie(d["stopy"])["US"]["zrodlo"], "fed")
+        self.assertIn("iss_tle", d)
+        self.assertEqual(d["ostrzezenia"], [])
+
+    def test_milczacy_serwer_jest_pytany_raz(self):
+        siec = Siec()
+        wywolania = []
+
+        def cisza(adres, **kw):
+            wywolania.append(adres)
+            raise requests.ReadTimeout()
+
+        siec.sesja.get = cisza
+        for sciezka in ("a", "b", "c"):
+            with self.assertRaises(BladZrodla):
+                siec.tekst("https://przyklad.invalid/" + sciezka)
+        self.assertEqual(len(wywolania), 1)
+
+    def test_fred_z_kluczem_uzywa_api_i_nie_zdradza_klucza(self):
+        class Udawana:
+            def tekst(self, url, params=None, naglowki=None):
+                self.adres = pelny_adres(url, params)
+                return json.dumps({"observations": [{"date": "2026-11-24", "value": "."},
+                                                    {"date": "2026-11-25", "value": "7182.78"}]})
+
+        siec = Udawana()
+        with mock.patch.dict(os.environ, {"FRED_API_KEY": "tajne123"}):
+            self.assertEqual(wspolne.fred(siec, "SP500", date(2026, 11, 1)), [(date(2026, 11, 25), 7182.78)])
+        self.assertIn("api.stlouisfed.org", siec.adres)
+        self.assertNotIn("tajne123", bez_klucza(siec.adres))
 
 
 class Czesci(unittest.TestCase):

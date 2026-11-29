@@ -188,6 +188,11 @@ def noc_prognozy(godziny, teraz):
     return [g for g in godziny if g["czas_utc"] in chwile and all(k in g for k in wymagane)]
 
 
+def zrodla_orbity():
+    return [Zrodlo("celestrak", "CELESTRAK", lambda siec, dzis: niebo.tle_iss(siec), co_ile_h=20),
+            Zrodlo("wheretheiss", "WHERETHEISS", lambda siec, dzis: niebo.tle_iss_zapas(siec), co_ile_h=20)]
+
+
 def niebo_i_orbita(pob, wynik, ustawienia):
     """(pogoda, tle albo None, voyager albo None)."""
     meteo = Zrodlo("openmeteo", "OPEN-METEO",
@@ -204,11 +209,21 @@ def niebo_i_orbita(pob, wynik, ustawienia):
         wynik.awarie.append(("POGODA", "POGODA", meteo.etykieta, "POGODA", None))
 
     tle = None
-    try:
-        tle = pob.wez(Zrodlo("celestrak", "CELESTRAK", lambda siec, dzis: niebo.tle_iss(siec), co_ile_h=20),
-                      wyrozumialosc_h=72)
-    except BladZrodla:
-        wynik.awarie.append(("ISS", "ISS", "CELESTRAK", "ISS", None))
+    orbity = zrodla_orbity()
+    for z in orbity:
+        try:
+            tle = pob.wez(z, wyrozumialosc_h=30)
+            break
+        except BladZrodla as e:
+            wynik.uwagi.append(f"ISS: {z.nazwa}: {e}"[:200])
+    if tle is None:
+        # Orbita sprzed najwyżej trzech dni jest jeszcze dobra (starszą tablica i tak ukrywa).
+        stare = [(pob.wiek_h(z.nazwa), z.nazwa) for z in orbity]
+        stare = sorted((w, n) for w, n in stare if w is not None and w <= 72)
+        if stare:
+            tle = pob.stan.dane["zrodla"][stare[0][1]]["wynik"]
+        else:
+            wynik.awarie.append(("ISS", "ISS", "CELESTRAK", "ISS", None))
 
     voyager = None
     try:
