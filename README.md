@@ -27,7 +27,7 @@ Dojdzie: `firmware/` (Etap 5).
 
 ## Automat danych
 
-Działa w GitHub Actions (przebieg „strona”): co pół godziny pobiera dane, sprawdza je i publikuje razem z symulatorem. Co się udało i które źródło zawiodło, widać w podsumowaniu przebiegu w zakładce „Actions”. Źródła i zasady: `docs/03_dane.md`.
+Działa w GitHub Actions (przebieg „strona”): co pół godziny pobiera dane, sprawdza je i publikuje razem z symulatorem. Co się udało i które źródło zawiodło, widać w podsumowaniu przebiegu w zakładce „Actions”. Źródła i zasady: `docs/03_dane.md`. Automat budzi co 10 minut cron-job.org; co zrobić, gdy dane przestają się odświeżać: `docs/09_odswiezanie.md`.
 
 Próba na własnym komputerze (zapisuje `build/dane.json`):
 

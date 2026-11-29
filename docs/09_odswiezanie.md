@@ -1,0 +1,73 @@
+# 09. Odświeżanie danych
+
+Automat (`.github/workflows/strona.yml`) budzi zewnętrzny serwis cron-job.org: co 10 minut wysyła do GitHuba jedno zapytanie. Automat buduje nowy `dane.json` tylko wtedy, gdy opublikowany ma co najmniej 25 minut, więc dane odświeżają się mniej więcej co pół godziny. Oprócz tego automat rusza po każdym wypchnięciu zmian na `main` i ręcznie. Harmonogramu GitHuba nie używamy: od 29.11.2026 nie uruchomił się ani razu, a GitHub sam wyłącza takie harmonogramy po 60 dniach bez zmian w publicznym repo.
+
+## Zapytanie do wpisania w cron-job.org
+
+| Pole | Wartość |
+|---|---|
+| Metoda | `POST` |
+| Adres | `https://api.github.com/repos/aoszczepalski/tablica-led/actions/workflows/strona.yml/dispatches` |
+| Co ile | co 10 minut |
+
+Nagłówki (nazwa i wartość):
+
+```
+Authorization: Bearer TOKEN
+Accept: application/vnd.github+json
+X-GitHub-Api-Version: 2026-03-10
+Content-Type: application/json
+```
+
+Treść:
+
+```
+{"ref":"main"}
+```
+
+W miejsce `TOKEN` wpisujesz swój token, zostawiając słowo `Bearer` i spację przed nim. Poprawna odpowiedź to `200` (albo `204`).
+
+## Ustawienie (raz)
+
+1. **Token na GitHubie:** zdjęcie profilu → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
+   - Token name: `budzik tablicy`.
+   - Expiration: np. rok. Zapisz datę w kalendarzu z przypomnieniem tydzień wcześniej.
+   - Repository access: **Only select repositories** → tylko `tablica-led`.
+   - Permissions → Repository permissions → **Actions: Read and write**. Nic więcej.
+   - Generate token i skopiuj go (GitHub pokazuje go tylko raz).
+2. **cron-job.org:** załóż konto, utwórz zadanie z adresem i godzinami jak wyżej; metodę, nagłówki i treść ustawia się w ustawieniach zaawansowanych zadania. Włącz powiadomienie e-mail o błędach. Zrób przebieg próbny.
+3. **Sprawdzenie:** GitHub → Actions → `strona`: powinien pojawić się nowy przebieg opisany jako uruchomiony ręcznie.
+
+Token trzymaj tylko w cron-job.org. Nie wklejaj go do czatu, pliku ani repo. Pozwala uruchamiać i zatrzymywać przebiegi automatu w tym jednym repo, bez dostępu do zmiany kodu. Jeśli mógł wyciec, usuń go na GitHubie i zrób nowy.
+
+## Co zrobić, gdy dane przestają się odświeżać
+
+Objawy: żółta kropka w rogu i napis `! DANE Z dd.mm GG:MM, BRAK POLACZENIA` (od poniedziałku do piątku, po 3 godzinach; w weekend tablica o tym nie ostrzega) albo kolejne wartości robiące się żółte.
+
+1. **Otwórz plik:** https://aoszczepalski.github.io/tablica-led/dane.json i zobacz `wygenerowano_utc` (czas UTC: w Warszawie zimą godzina więcej, latem dwie). Młodszy niż ok. 45 minut: automat działa, problem jest po stronie tablicy (WiFi, zasilanie).
+2. **Sprawdź budzik** w cron-job.org, historię zadania:
+
+| Co widać | Co to znaczy | Co zrobić |
+|---|---|---|
+| `200` lub `204` | budzik działa | przejdź do punktu 3 |
+| `401` | token wygasł albo wpisany z błędem | odnów token (niżej) |
+| `403` | token nie ma uprawnienia Actions: Read and write | popraw uprawnienie |
+| `404` | literówka w adresie albo token bez dostępu do repo | porównaj adres, sprawdź Repository access |
+| `422` | zła treść zapytania albo automat wyłączony | treść ma być dokładnie `{"ref":"main"}`; sprawdź punkt 3 |
+| brak nowych wpisów | zadanie wyłączone | włącz je w cron-job.org |
+
+3. **Sprawdź GitHuba:** Actions → `strona`. Zielony przebieg trwający kilkanaście sekund z pominiętym zadaniem `budowa` jest normalny (dane były świeże). Czerwony: otwórz i zobacz, który krok padł. Jeśli GitHub pokazuje, że workflow jest wyłączony, naciśnij **Enable workflow**.
+
+## Ręczne odświeżenie
+
+Actions → `strona` → **Run workflow** → gałąź `main` → zaznacz **Odśwież teraz** → Run workflow. Nowy plik pojawia się po kilku minutach. Bez zaznaczenia przebieg odświeży dane tylko wtedy, gdy mają co najmniej 25 minut.
+
+## Odnowienie tokenu
+
+Kiedy: przed datą ważności, po odpowiedzi `401` albo od razu, gdy token mógł wyciec.
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens → `budzik tablicy` → **Regenerate token**, ustaw nową datę ważności, skopiuj.
+2. cron-job.org → zadanie → nagłówek `Authorization` → podmień token (`Bearer ` zostaje).
+3. Przebieg próbny: ma wrócić `200` lub `204`. Zapisz nową datę w kalendarzu.
+
+Nie sprawdzone: nazwy przycisków w cron-job.org (mogą się różnić) i samo wywołanie z tokenem, bo token wpisuje tylko właściciel.

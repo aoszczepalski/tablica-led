@@ -1,14 +1,18 @@
 name: strona
 
 # Jedna publikacja na GitHub Pages: symulator i dane.json. Dane odświeżają się co pół godziny.
-# GitHub spóźnia i gubi część terminów, dlatego budzik dzwoni co 10 minut, a zadanie "sprawdz"
-# kończy przebieg, gdy opublikowane dane są młodsze niż 25 minut.
+# Budzi go z zewnątrz cron-job.org co 10 minut (docs/09_odswiezanie.md), bo harmonogram GitHuba
+# nie uruchamiał przebiegów. Zadanie "sprawdz" kończy przebieg, gdy opublikowane dane są młodsze
+# niż 25 minut.
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: "3,13,23,33,43,53 * * * *"  # UTC, poza pełnymi godzinami (największy tłok)
   workflow_dispatch:
+    inputs:
+      wymus:
+        description: "Odśwież teraz, nawet gdy dane są świeże"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,12 +32,13 @@ jobs:
         id: wiek
         env:
           ZDARZENIE: ${{ github.event_name }}
+          WYMUS: ${{ inputs.wymus }}
           ADRES: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/dane.json?przebieg=${{ github.run_id }}
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import datetime as dt, json, os, urllib.request
-          potrzebne = True  # po wypchnięciu zmian, ręcznie i gdy nie da się odczytać pliku
-          if os.environ["ZDARZENIE"] == "schedule":
+          potrzebne = True  # po wypchnięciu zmian, na żądanie i gdy nie da się odczytać pliku
+          if os.environ["ZDARZENIE"] == "workflow_dispatch" and os.environ.get("WYMUS") != "true":
               try:
                   dane = json.load(urllib.request.urlopen(os.environ["ADRES"], timeout=20))
                   kiedy = dt.datetime.strptime(dane["wygenerowano_utc"], "%Y-%m-%dT%H:%M:%SZ")

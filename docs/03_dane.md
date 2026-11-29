@@ -3,7 +3,7 @@
 ## Architektura
 
 ```
-GitHub Actions (cron, Python)
+GitHub Actions (budzik z zewnątrz, Python)
   ├─ pobiera: rynki, stopy, rentowności 38 krajów, kalendarze giełd, pogodę, TLE ISS, Voyager 1
   ├─ liczy: zmiany 1D i 1M, ATH i odległość od szczytu, fazy sesji w UTC, oceny nieba na noc
   ├─ waliduje (JSON Schema + zakresy), zapisuje ostrzeżenia
@@ -19,7 +19,7 @@ Symulator (przeglądarka) ─┘  ten sam plik
 
 ## Harmonogram automatu
 
-- Wdrożone w Etapie 4: kod w `pipeline/`, przebieg `.github/workflows/strona.yml`, z budzikiem co 10 min (UTC, poza pełnymi godzinami), po każdym pushu na `main` i ręcznie. Przebieg z budzika kończy się od razu, gdy opublikowane dane są młodsze niż 25 min, więc dane odświeżają się mniej więcej co pół godziny. Crony GitHub potrafią się spóźniać, tablica musi to znosić.
+- Wdrożone w Etapie 4: kod w `pipeline/`, przebieg `.github/workflows/strona.yml`. Uruchamia go zewnętrzny budzik (cron-job.org, co 10 min, `workflow_dispatch`), każdy push na `main` i przycisk ręczny. Przebieg z budzika kończy się od razu, gdy opublikowane dane są młodsze niż 25 min, więc dane odświeżają się mniej więcej co pół godziny. Ustawienie i naprawa: `09_odswiezanie.md`. Harmonogram GitHuba usunięty (29.11.2026). Tablica musi znosić spóźnienia.
 - Każde źródło ma swój odstęp między pobraniami: bieżące notowania i pogoda przy każdym przebiegu, dzienne rentowności i kursy co 2 h, BIS i Fed co 6 h, miesięczne co 24 h, szczyty (pełna historia), TLE i Voyager raz na dobę.
 - Pamięć automatu (ostatnie dobre wartości, odpowiedzi źródeł, szczyty, `historia/RRRR.csv`) leży na gałęzi `dane`, nie na `main`.
 - Chwilowy błąd źródła: przez trzy odstępy (co najmniej 3 h) używana jest poprzednia odpowiedź bez ostrzeżenia. Potem źródło zapasowe, a gdy i ono zawiedzie, ostatnia dobra wartość z datą i ostrzeżenie `awaria` (najdłużej 125 dni).
