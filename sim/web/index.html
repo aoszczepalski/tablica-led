@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Tablica LED: symulator</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Tablica LED <span>symulator</span></h1>
+    <strong id="znacznik-danych" class="znacznik">DANE: wczytuję</strong>
+  </header>
+
+  <p id="blad" class="komunikat zly" role="alert" hidden></p>
+
+  <div class="rama" id="rama">
+    <canvas id="diody" role="img" aria-label="Podgląd tablicy, 128 na 64 diody"></canvas>
+  </div>
+
+  <dl class="stan">
+    <div><dt>Ekran</dt><dd id="s-ekran">-</dd></div>
+    <div><dt>Czas w Warszawie</dt><dd id="s-czas">-</dd></div>
+    <div><dt>Jasność</dt><dd id="s-jasnosc">-</dd></div>
+    <div id="s-prad-pole"><dt>Prąd paneli (szacunek)</dt><dd id="s-prad">-</dd></div>
+  </dl>
+  <p id="ostrzezenie-pradu" class="komunikat zly" role="alert" hidden></p>
+
+  <main>
+    <fieldset>
+      <legend>Czas</legend>
+      <div class="wiersz">
+        <label>Data <input type="date" id="data" min="2024-01-01" max="2040-12-31"></label>
+        <label>Godzina <input type="time" id="godzina"></label>
+      </div>
+      <label class="szeroka">Przewijanie doby <input type="range" id="suwak" min="0" max="1439" step="1"></label>
+      <div class="przyciski" role="group" aria-label="Upływ czasu">
+        <button type="button" id="pauza" aria-pressed="false">Pauza</button>
+        <button type="button" data-predkosc="1" aria-pressed="true">x1</button>
+        <button type="button" data-predkosc="60" aria-pressed="false">x60</button>
+        <button type="button" data-predkosc="600" aria-pressed="false">x600</button>
+        <button type="button" id="teraz">Teraz</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Ekran i plan doby</legend>
+      <label class="szeroka">Pokazywany ekran
+        <select id="ekran">
+          <option value="-1">Według planu</option>
+          <option value="0">Dzień</option>
+          <option value="1">Mapa świata</option>
+          <option value="2">Księżyc i niebo</option>
+          <option value="3">Układ Słoneczny</option>
+          <option value="4">Wzornik diod</option>
+        </select>
+      </label>
+      <div id="os" class="os" role="button" tabindex="0" aria-label="Plan doby. Kliknij, aby przejść do wybranej godziny."></div>
+      <div class="godziny" id="os-godziny" aria-hidden="true"></div>
+      <ul class="legenda">
+        <li class="e0">Dzień</li><li class="e1">Mapa</li><li class="e2">Księżyc</li><li class="e3">Układ</li>
+      </ul>
+      <p id="co-dalej" class="opis"></p>
+      <button type="button" id="nastepna">Skocz tuż przed następną zmianę</button>
+      <div class="wiersz">
+        <label>Początek dnia <input type="time" id="poczatek-dnia"></label>
+        <label>Początek nocy <input type="time" id="poczatek-nocy"></label>
+      </div>
+      <p id="blad-planu" class="opis zly" hidden>Dzień musi zaczynać się przed nocą. Plan używa godzin domyślnych.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Jasność i panel</legend>
+      <label class="szeroka">Która jasność
+        <select id="tryb-jasnosci">
+          <option value="0">Według planu</option>
+          <option value="1">Zawsze dzienna</option>
+          <option value="2">Zawsze nocna</option>
+        </select>
+      </label>
+      <label class="szeroka">Dzienna: <output id="o-dzien"></output>
+        <input type="range" id="jasnosc-dzien" min="0" max="100" step="1"></label>
+      <label class="szeroka">Nocna: <output id="o-noc"></output>
+        <input type="range" id="jasnosc-noc" min="0" max="100" step="1"></label>
+      <div class="wiersz">
+        <label>Głębia koloru
+          <select id="bity">
+            <option value="8">8 bitów</option>
+            <option value="6">6 bitów</option>
+            <option value="5">5 bitów</option>
+            <option value="4">4 bity</option>
+          </select>
+        </label>
+        <label>Zmiana ekranu
+          <select id="wygaszenie">
+            <option value="0">zwykłe przełączenie</option>
+            <option value="300">krótkie wygaszenie</option>
+          </select>
+        </label>
+      </div>
+      <label class="haczyk"><input type="checkbox" id="wyglad-panelu"> Jak na panelu (gamma, głębia koloru, jasność)</label>
+      <p class="opis">Przybliżenie do potwierdzenia na prawdziwych panelach. Bez haczyka widać surowe kolory z makiet.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Widok</legend>
+      <label class="haczyk"><input type="checkbox" id="kropki"> Okrągłe diody (bez haczyka płasko)</label>
+      <label class="haczyk"><input type="checkbox" id="poswiata"> Poświata</label>
+      <label class="haczyk"><input type="checkbox" id="panele"> Linie podziału na 4 panele</label>
+      <div class="przyciski">
+        <button type="button" id="png-klatka">PNG 128x64</button>
+        <button type="button" id="png-widok">PNG z diodami</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Dane</legend>
+      <label class="haczyk"><input type="radio" name="zrodlo" value="mock" checked> Przykładowe (mock)</label>
+      <label class="haczyk"><input type="radio" name="zrodlo" value="siec"> Publikowany dane.json</label>
+      <label class="haczyk"><input type="radio" name="zrodlo" value="plik"> Z pliku</label>
+      <input type="file" id="plik" accept=".json,application/json" aria-label="Plik dane.json" hidden>
+      <p id="opis-danych" class="opis"></p>
+      <p class="opis">Ekrany zaczną korzystać z danych w Etapie 3. Teraz widać ekrany zastępcze.</p>
+    </fieldset>
+  </main>
+
+  <footer id="wersja"></footer>
+  <noscript><p class="komunikat zly">Symulator wymaga włączonego JavaScriptu.</p></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

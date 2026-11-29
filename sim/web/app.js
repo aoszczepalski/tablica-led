@@ -1,0 +1,422 @@
+// Strona symulatora. Cały obraz, plan doby i pobór prądu liczy rdzeń C++ (rdzen.js),
+// tutaj są tylko kontrolki, zegar symulacji i rysowanie diod na canvasie.
+import { EKRANY, wczytajRdzen } from './rdzen.js';
+
+const $ = (id) => document.getElementById(id);
+const KLUCZ = 'tablica-led-symulator';
+
+const DOMYSLNE = {
+  poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
+  ekran: -1, trybJasnosci: 0, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
+};
+
+// Ustawienia widoku pamiętane w przeglądarce; brak pamięci niczego nie psuje.
+function wczytajUstawienia() {
+  try {
+    const zapisane = JSON.parse(localStorage.getItem(KLUCZ) ?? '{}');
+    const wynik = { ...DOMYSLNE };
+    for (const k of Object.keys(DOMYSLNE)) if (typeof zapisane[k] === typeof DOMYSLNE[k]) wynik[k] = zapisane[k];
+    return wynik;
+  } catch {
+    return { ...DOMYSLNE };
+  }
+}
+const u = wczytajUstawienia();
+function zapiszUstawienia() {
+  try { localStorage.setItem(KLUCZ, JSON.stringify(u)); } catch { /* tryb prywatny */ }
+}
+
+// ---------- zegar symulacji ----------
+const zegar = { baza: Date.now(), od: performance.now(), predkosc: 1, pauza: false };
+const czasSymulacji = () => zegar.baza + (zegar.pauza ? 0 : (performance.now() - zegar.od) * zegar.predkosc);
+function ustawCzas(ms) {
+  zegar.baza = ms;
+  zegar.od = performance.now();
+  kluczEkranu = '';
+  odswiez();
+}
+function przestawZegar(zmiana) {
+  zegar.baza = czasSymulacji();
+  zegar.od = performance.now();
+  Object.assign(zegar, zmiana);
+  pokazPrzyciskiCzasu();
+  odswiez();
+}
+
+const warszawa = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
+const dwie = (n) => String(n).padStart(2, '0');
+const hm = (minuty) => dwie(Math.floor(minuty / 60)) + ':' + dwie(minuty % 60);
+const naMinuty = (tekst) => {
+  const [g, m] = tekst.split(':').map(Number);
+  return Number.isFinite(g) && Number.isFinite(m) ? g * 60 + m : null;
+};
+const liczba = (x, miejsca) => x.toLocaleString('pl-PL', { minimumFractionDigits: miejsca, maximumFractionDigits: miejsca });
+
+// ---------- rysowanie diod ----------
+const plotno = $('diody');
+const ctx = plotno.getContext('2d');
+const utworz = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const male = utworz(128, 64);
+const maleCtx = male.getContext('2d');
+let skala = 0, warstwa, maska, zgaszone, brudne = true, ostatniPodglad = null;
+
+function maskaKropek(kolor) {
+  const c = utworz(128 * skala, 64 * skala);
+  const g = c.getContext('2d');
+  const kafel = utworz(skala, skala);
+  const k = kafel.getContext('2d');
+  k.fillStyle = kolor;
+  k.beginPath();
+  k.arc(skala / 2, skala / 2, skala * 0.41, 0, 2 * Math.PI);
+  k.fill();
+  g.fillStyle = g.createPattern(kafel, 'repeat');
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+function dopasujSkale() {
+  const szerokosc = plotno.clientWidth * (window.devicePixelRatio || 1);
+  const nowa = Math.max(3, Math.min(16, Math.round(szerokosc / 128)));
+  if (nowa === skala) return;
+  skala = nowa;
+  plotno.width = 128 * skala;
+  plotno.height = 64 * skala;
+  warstwa = utworz(plotno.width, plotno.height);
+  maska = maskaKropek('#fff');
+  zgaszone = maskaKropek('#0e0e0e');
+  brudne = true;
+}
+
+function namaluj(piksele) {
+  maleCtx.putImageData(new ImageData(piksele, 128, 64), 0, 0);
+  const { width: w, height: h } = plotno;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  if (u.kropki) {
+    const g = warstwa.getContext('2d');
+    g.globalCompositeOperation = 'source-over';
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, w, h);
+    g.drawImage(male, 0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(maska, 0, 0);
+    ctx.drawImage(zgaszone, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(warstwa, 0, 0);
+  } else {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(male, 0, 0, w, h);
+  }
+  if (u.poswiata) {
+    // Rozmyte powiększenie klatki dodane do obrazu.
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.18;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(male, 0, 0, w, h);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  if (u.panele) {
+    ctx.fillStyle = 'rgba(0, 220, 255, 0.85)';
+    const gr = Math.max(1, Math.round(skala / 6));
+    ctx.fillRect(w / 2 - gr / 2, 0, gr, h);
+    ctx.fillRect(0, h / 2 - gr / 2, w, gr);
+  }
+}
+
+// ---------- pętla ----------
+let rdzen = null, stan = null, kluczEkranu = '', startEkranu = 0, ostatniOpis = 0, dzienOsi = '';
+
+// Rysuje od razu po zmianie ustawień, bez czekania na następną klatkę animacji
+// (w tle przeglądarka daje ich tylko kilka na sekundę).
+function odswiez() {
+  ostatniOpis = 0;
+  brudne = true;
+  klatka();
+}
+
+function klatka() {
+  if (!rdzen || !skala) return;
+  const teraz = czasSymulacji();
+  const opcje = () => ({
+    teraz, naEkranie: performance.now() - startEkranu, ekran: u.ekran,
+    trybJasnosci: u.trybJasnosci, wygladPanelu: u.wygladPanelu,
+  });
+  stan = rdzen.rysuj(opcje());
+  const klucz = u.ekran >= 0 ? 'reczny ' + u.ekran : stan.pokazany + ' ' + stan.poczatek;
+  if (klucz !== kluczEkranu) {
+    // Nowy ekran: zegar animacji rusza od zera.
+    kluczEkranu = klucz;
+    startEkranu = performance.now();
+    stan = rdzen.rysuj(opcje());
+  }
+  const podglad = rdzen.podglad();
+  if (brudne || !ostatniPodglad || podglad.some((v, i) => v !== ostatniPodglad[i])) {
+    namaluj(podglad);
+    ostatniPodglad = podglad;
+    brudne = false;
+  }
+  if (performance.now() - ostatniOpis > 100) {
+    ostatniOpis = performance.now();
+    opisz(teraz);
+  }
+}
+
+function petla() {
+  klatka();
+  requestAnimationFrame(petla);
+}
+
+function opisz(teraz) {
+  const data = `${stan.rok}-${dwie(stan.miesiac)}-${dwie(stan.dzien)}`;
+  const minuta = stan.godzina * 60 + stan.minuta;
+  const dni = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
+  $('s-ekran').textContent = EKRANY[stan.pokazany];
+  $('s-czas').textContent = `${dni[stan.dzienTygodnia]} ${dwie(stan.dzien)}.${dwie(stan.miesiac)}.${stan.rok} ` +
+    `${hm(minuta)}:${dwie(stan.sekunda)}`;
+  const pora = u.trybJasnosci === 1 ? 'dzienna' : u.trybJasnosci === 2 ? 'nocna' : stan.noc ? 'nocna' : 'dzienna';
+  $('s-jasnosc').textContent = `${Math.round(stan.jasnosc)}% (${pora})`;
+  $('s-prad').textContent = `${liczba(stan.ampery, 2)} A (${liczba(stan.ampery * 5, 1)} W)`;
+  const zaDuzo = stan.ampery > rdzen.progOstrzezenia;
+  $('s-prad-pole').classList.toggle('za-duzo', zaDuzo);
+  const ostrzezenie = $('ostrzezenie-pradu');
+  ostrzezenie.hidden = !zaDuzo;
+  const tekst = `Ta klatka bierze ponad ${liczba(rdzen.progOstrzezenia, 1)} A. Bezpiecznik ma ${rdzen.bezpiecznik} A: ` +
+    'zmniejsz jasność albo liczbę świecących diod.';
+  if (zaDuzo && ostrzezenie.textContent !== tekst) ostrzezenie.textContent = tekst;
+
+  if (document.activeElement !== $('data')) $('data').value = data;
+  if (document.activeElement !== $('godzina')) $('godzina').value = hm(minuta);
+  if (document.activeElement !== $('suwak')) $('suwak').value = minuta;
+  odswiezOs(data, teraz);
+  const dalej = `Według planu teraz: ${EKRANY[stan.wedlugPlanu]}, do ${warszawa.format(stan.koniec)}.`;
+  if ($('co-dalej').textContent !== dalej) $('co-dalej').textContent = dalej;
+}
+
+// ---------- oś planu doby ----------
+let granice = null;
+function odswiezOs(data, teraz) {
+  const klucz = `${data} ${u.poczatekDnia} ${u.poczatekNocy}`;
+  const os = $('os');
+  if (klucz !== dzienOsi) {
+    dzienOsi = klucz;
+    const [r, m, d] = data.split('-').map(Number);
+    granice = { od: rdzen.czasWarszawski(r, m, d, 0, 0), do: rdzen.czasWarszawski(r, m, d + 1, 0, 0) };
+    const procent = (t) => ((t - granice.od) / (granice.do - granice.od)) * 100;
+    os.replaceChildren(...rdzen.planDoby(r, m, d).map((o) => {
+      const i = document.createElement('i');
+      i.className = 'e' + o.ekran;
+      i.style.left = procent(o.poczatek) + '%';
+      i.style.width = procent(o.koniec) - procent(o.poczatek) + '%';
+      i.title = `${warszawa.format(o.poczatek)} ${EKRANY[o.ekran]}`;
+      return i;
+    }), document.createElement('b'));
+    $('os-godziny').replaceChildren(...[0, 3, 6, 9, 12, 15, 18, 21].map((g) => {
+      const s = document.createElement('span');
+      s.textContent = g + ':00';
+      s.style.left = procent(rdzen.czasWarszawski(r, m, d, g, 0)) + '%';
+      return s;
+    }));
+  }
+  os.lastElementChild.style.left = ((teraz - granice.od) / (granice.do - granice.od)) * 100 + '%';
+}
+
+// ---------- kontrolki ----------
+function pokazPrzyciskiCzasu() {
+  $('pauza').setAttribute('aria-pressed', String(zegar.pauza));
+  $('pauza').textContent = zegar.pauza ? 'Wznów' : 'Pauza';
+  for (const p of document.querySelectorAll('[data-predkosc]')) {
+    p.setAttribute('aria-pressed', String(Number(p.dataset.predkosc) === zegar.predkosc));
+  }
+}
+
+function zastosujUstawienia() {
+  rdzen?.ustawienia(u);
+  $('o-dzien').textContent = u.jasnoscDzien + '%';
+  $('o-noc').textContent = u.jasnoscNoc + '%';
+  $('blad-planu').hidden = u.poczatekDnia < u.poczatekNocy;
+  dzienOsi = '';
+  zapiszUstawienia();
+  odswiez();
+}
+
+function ustawZPol(minuta) {
+  const [r, m, d] = $('data').value.split('-').map(Number);
+  if (!r || r < 2024 || r > 2040 || minuta === null) return;
+  ustawCzas(rdzen.czasWarszawski(r, m, d, Math.floor(minuta / 60), minuta % 60));
+}
+
+function podlaczKontrolki() {
+  $('data').addEventListener('change', () => ustawZPol(naMinuty($('godzina').value)));
+  $('godzina').addEventListener('change', () => ustawZPol(naMinuty($('godzina').value)));
+  $('suwak').addEventListener('input', () => ustawZPol(Number($('suwak').value)));
+  $('pauza').addEventListener('click', () => przestawZegar({ pauza: !zegar.pauza }));
+  for (const p of document.querySelectorAll('[data-predkosc]')) {
+    p.addEventListener('click', () => przestawZegar({ predkosc: Number(p.dataset.predkosc), pauza: false }));
+  }
+  $('teraz').addEventListener('click', () => {
+    przestawZegar({ predkosc: 1, pauza: false });
+    ustawCzas(Date.now());
+  });
+  $('nastepna').addEventListener('click', () => {
+    // Trzy sekundy przed końcem odcinka, w prawdziwym tempie, żeby zobaczyć przejście.
+    przestawZegar({ predkosc: 1, pauza: false });
+    const koniec = stan.koniec - czasSymulacji() > 3500 ? stan.koniec : rdzen.rysuj({ teraz: stan.koniec + 1 }).koniec;
+    ustawCzas(koniec - 3000);
+  });
+
+  const os = $('os');
+  os.addEventListener('click', (e) => {
+    const r = os.getBoundingClientRect();
+    const udzial = Math.min(0.9999, Math.max(0, (e.clientX - r.left) / r.width));
+    ustawCzas(Math.floor((granice.od + udzial * (granice.do - granice.od)) / 60000) * 60000);
+  });
+  os.addEventListener('keydown', (e) => {
+    const krok = { ArrowLeft: -15, ArrowRight: 15 }[e.key];
+    if (!krok) return;
+    e.preventDefault();
+    ustawCzas(czasSymulacji() + krok * 60000);
+  });
+
+  // [identyfikator, klucz ustawienia, jak czytać, jak wpisać]
+  const pola = [
+    ['ekran', 'ekran', (e) => Number(e.value)],
+    ['tryb-jasnosci', 'trybJasnosci', (e) => Number(e.value)],
+    ['jasnosc-dzien', 'jasnoscDzien', (e) => Number(e.value)],
+    ['jasnosc-noc', 'jasnoscNoc', (e) => Number(e.value)],
+    ['bity', 'bity', (e) => Number(e.value)],
+    ['wygaszenie', 'wygaszenieMs', (e) => Number(e.value)],
+    ['poczatek-dnia', 'poczatekDnia', (e) => naMinuty(e.value), hm],
+    ['poczatek-nocy', 'poczatekNocy', (e) => naMinuty(e.value), hm],
+    ['wyglad-panelu', 'wygladPanelu', (e) => e.checked],
+    ['kropki', 'kropki', (e) => e.checked],
+    ['poswiata', 'poswiata', (e) => e.checked],
+    ['panele', 'panele', (e) => e.checked],
+  ];
+  for (const [id, klucz, czytaj, pisz] of pola) {
+    const e = $(id);
+    if (e.type === 'checkbox') e.checked = u[klucz];
+    else e.value = pisz ? pisz(u[klucz]) : u[klucz];
+    e.addEventListener(e.type === 'range' ? 'input' : 'change', () => {
+      const v = czytaj(e);
+      if (v === null) return;
+      u[klucz] = v;
+      zastosujUstawienia();
+    });
+  }
+
+  $('png-klatka').addEventListener('click', () => {
+    const rgb = rdzen.klatka();
+    const rgba = new Uint8ClampedArray(128 * 64 * 4);
+    for (let i = 0; i < 128 * 64; i++) rgba.set([rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255], i * 4);
+    const c = utworz(128, 64);
+    c.getContext('2d').putImageData(new ImageData(rgba, 128, 64), 0, 0);
+    zapiszPng(c, '128x64');
+  });
+  $('png-widok').addEventListener('click', () => zapiszPng(plotno, 'diody'));
+
+  for (const r of document.querySelectorAll('input[name="zrodlo"]')) {
+    r.addEventListener('change', () => wybierzDane(r.value));
+  }
+  $('plik').addEventListener('change', () => wczytajPlik($('plik').files[0]));
+}
+
+function zapiszPng(c, rodzaj) {
+  const nazwa = `tablica_${stan.rok}-${dwie(stan.miesiac)}-${dwie(stan.dzien)}_` +
+    `${dwie(stan.godzina)}${dwie(stan.minuta)}_ekran${stan.pokazany}_${rodzaj}.png`;
+  c.toBlob((blob) => {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: nazwa });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+}
+
+// ---------- dane ----------
+let wyborDanych = 0;
+
+function pokazDane(skad, dane) {
+  const znacznik = $('znacznik-danych');
+  const prawdziwe = dane && dane.mock === false;
+  znacznik.classList.toggle('prawdziwe', Boolean(prawdziwe));
+  const rodzaj = dane?.mock ? 'MOCK (przykładowe)' : 'prawdziwe';
+  znacznik.textContent = dane ? `DANE: ${rodzaj}, ${skad}` : `DANE: brak (${skad})`;
+}
+
+function przyjmij(skad, tekst) {
+  let dane;
+  try { dane = JSON.parse(tekst); } catch { throw new Error('to nie jest poprawny plik JSON'); }
+  if (typeof dane !== 'object' || dane === null || !Array.isArray(dane.stopy)) {
+    throw new Error('to nie wygląda na dane.json (brak listy "stopy")');
+  }
+  pokazDane(skad, dane);
+  $('opis-danych').textContent = `Wygenerowane: ${dane.wygenerowano_utc ?? '?'} (UTC). Krajów: ${dane.stopy.length}, ` +
+    `notowań: ${dane.pasek?.length ?? 0}, rozmiar: ${liczba(new Blob([tekst]).size / 1024, 1)} KB.`;
+}
+
+async function pobierz(nr, skad, adres, brak) {
+  try {
+    const odpowiedz = await fetch(adres, { cache: 'no-cache' });
+    if (!odpowiedz.ok) throw new Error(odpowiedz.status === 404 ? brak : 'błąd ' + odpowiedz.status);
+    const tekst = await odpowiedz.text();
+    if (nr === wyborDanych) przyjmij(skad, tekst);
+  } catch (e) {
+    if (nr !== wyborDanych) return;
+    pokazDane(skad, null);
+    $('opis-danych').textContent = 'Nie wczytano: ' + e.message;
+  }
+}
+
+function wybierzDane(rodzaj) {
+  const nr = ++wyborDanych;
+  $('plik').hidden = rodzaj !== 'plik';
+  if (rodzaj === 'mock') pobierz(nr, 'z paczki', 'dane/mock.json', 'brak pliku mock.json');
+  else if (rodzaj === 'siec') {
+    pobierz(nr, 'publikowane', 'dane.json', 'jeszcze nie ma tego pliku, automat danych powstanie w Etapie 4');
+  } else if ($('plik').files[0]) wczytajPlik($('plik').files[0]);
+  else {
+    pokazDane('z pliku', null);
+    $('opis-danych').textContent = 'Wybierz plik.';
+  }
+}
+
+async function wczytajPlik(plik) {
+  if (!plik) return;
+  const nr = ++wyborDanych;
+  try {
+    if (plik.size > 1_000_000) throw new Error('plik większy niż 1 MB');
+    const tekst = await plik.text();
+    if (nr === wyborDanych) przyjmij('z pliku', tekst);
+  } catch (e) {
+    pokazDane('z pliku', null);
+    $('opis-danych').textContent = 'Nie wczytano: ' + e.message;
+  }
+}
+
+// ---------- start ----------
+async function start() {
+  try {
+    const odpowiedz = await fetch('symulator.wasm', { cache: 'no-cache' });
+    if (!odpowiedz.ok) throw new Error('błąd ' + odpowiedz.status);
+    rdzen = await wczytajRdzen(await odpowiedz.arrayBuffer());
+  } catch (e) {
+    $('blad').hidden = false;
+    $('blad').textContent = 'Nie udało się uruchomić symulatora: ' + e.message;
+    return;
+  }
+  dopasujSkale();
+  podlaczKontrolki();
+  zastosujUstawienia();
+  pokazPrzyciskiCzasu();
+  new ResizeObserver(() => { dopasujSkale(); odswiez(); }).observe(plotno);
+  wybierzDane('mock');
+  petla();
+  // Przeglądarka wstrzymuje animacje w ukrytej karcie; po powrocie rysujemy od razu.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) odswiez(); });
+  fetch('wersja.json', { cache: 'no-cache' }).then((o) => o.json()).then((w) => {
+    $('wersja').textContent = `Wersja ${w.commit}, zbudowana ${w.zbudowano_utc} (UTC), kompilator ${w.kompilator}.`;
+  }).catch(() => {});
+}
+
+start();

@@ -15,7 +15,9 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Etap 1 (repo, rdzeń, czcionki, testy, wzorce golden) zrobiony i wypchnięty 29.11.2026. Testy w GitHub Actions przechodzą (g++ z kontrolą pamięci na Linuksie, wzorce golden zgodne).
 - Repo: https://github.com/aoszczepalski/tablica-led (publiczne), gałąź `main`. Commity z adresem noreply GitHuba ustawionym w tym repo.
 - **Na koniec projektu:** usunąć dane osobowe z publikowanych plików i z historii git (właściciel odłożył to 29.11.2026, nie wracać wcześniej).
-- Następny: Etap 2 (symulator). Etapy 3-7 w `START_TUTAJ.md`: ekrany (Dzień, Mapa, Księżyc, Układ), automat danych, firmware, uruchomienie na sprzęcie, instrukcja.
+- Etap 2 (symulator, plan doby, model panelu i prądu, `mock/dane.json`) zrobiony 29.11.2026. Adres: https://aoszczepalski.github.io/tablica-led/ (publikacja: `.github/workflows/symulator.yml`, Pages ze źródłem "GitHub Actions"). Ekrany są zastępcze.
+- Następny: Etap 3 (ekrany: Dzień, Mapa, Księżyc, Układ). Przy nim: parser `dane.json` w rdzeniu i parametr `data` w `renderScreen`, porównanie z wzorcami golden, konwersja map i Księżyca, mapa per dioda (docs/07, M1).
+- Potem: automat danych, firmware, uruchomienie na sprzęcie, instrukcja (`START_TUTAJ.md`, Etapy 4-7).
 - Każdy etap kończy działający, wypchnięty kod i krótkie podsumowanie: co działa, co sprawdzić, link.
 - Sprzęt przyjdzie później niż kod (montaż w styczniu 2027), wszystko ma najpierw działać w symulatorze.
 - Otwarte decyzje właściciela: tabela D1-D7 w `docs/07_rozpoznanie.md` oraz sekcja na końcu `docs/06_decyzje.md`.
@@ -27,6 +29,9 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Zmiany względem makiet tylko przez `tools/podglad/odstepstwa.js` i za wiedzą właściciela. Plików w `design/` nie ruszać.
 - Wzorce golden: `tools/golden/generuj.py`, lista momentów w tym pliku, dane wejściowe w `tests/golden/przypadki.json`.
 - Nowe testy rdzenia: `tests/test_*.cpp`, makra `TEST` i `CHECK` z `tests/testing.h`. Rdzeń bez wyjątków i RTTI.
+- Symulator: `tools/buduj_symulator.py` (lokalnie zig, w CI Emscripten), podgląd z `build/pages`. Układ wyników `sim/api.cpp` i `sim/web/rdzen.js` musi się zgadzać. W JS nie rysujemy ekranów ani nie liczymy planu.
+- Model panelu (`core/panel_model`) i prąd (`core/power_estimate`) to przybliżenie: potwierdzić na sprzęcie w Etapie 6.
+- `mock/dane.json` generuje `node tools/mock/generuj.js` z wartości makiet.
 
 ## Wzorzec wyglądu
 

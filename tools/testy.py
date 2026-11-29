@@ -76,6 +76,8 @@ def main():
 
     krok("zasoby C++ zgodne z core.js", ["node", "tools/zasoby/generuj.js", "--sprawdz"])
     krok("wektory testowe z kodu makiet", ["node", "tests/gen/wektory.js", wektory])
+    krok("wektory czasu warszawskiego", ["node", "tests/gen/czas.js", wektory])
+    krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
 
     zrodla = sorted((KORZEN / "core").rglob("*.cpp")) + sorted((KORZEN / "tests").glob("*.cpp"))
     program = BUILD / ("testy.exe" if os.name == "nt" else "testy")
@@ -86,6 +88,12 @@ def main():
     krok(f"kompilacja ({len(zrodla)} plików)", cxx + flagi + ["-I", "core", "-I", "tests", "-o", program] + zrodla)
     krok("testy natywne rdzenia", [program, wektory, wyjscie])
     obrazki_wzorcowe(wyjscie)
+
+    if shutil.which("emcc") or importlib.util.find_spec("ziglang"):
+        krok("budowa symulatora (WebAssembly)", [sys.executable, "tools/buduj_symulator.py"])
+        krok("test symulatora w Node", ["node", "tests/sim/dymny.mjs"])
+    else:
+        print("\n=== symulator: pominięty (brak emcc i ziglang); w GitHub Actions robi to osobny przebieg")
 
     if not args.bez_golden:
         krok("wzorce golden zgodne z makietami", [sys.executable, "tools/golden/generuj.py", "--sprawdz"])

@@ -1,0 +1,30 @@
+#pragma once
+// Ustawienia tablicy (później edytowane w panelu na telefonie). Wartości domyślne: docs/01_ekrany.md.
+
+namespace tablica {
+
+// Plan doby, czas warszawski. Godziny w minutach od północy, długości w minutach.
+struct Schedule {
+  int dayStartMin = 7 * 60;
+  int nightStartMin = 22 * 60;
+  int mapEveryMin = 30;  // w dzień mapa co tyle minut od północy (30: o :00 i :30), 0 = nigdy
+  int mapDayMin = 2;
+  int skyIntroMin = 30;  // sam Księżyc na początku nocy
+  // Cykl nocny: Układ, mapa, Księżyc, mapa.
+  int solarMin = 5;
+  int mapNightMin = 15;
+  int skyMin = 5;
+};
+
+struct Settings {
+  Schedule schedule;
+  int brightnessDay = 100;  // procent
+  int brightnessNight = 25;
+  int colorBits = 8;  // głębia koloru panelu na kanał, 1-8
+  int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
+};
+
+// Poprawia wartości spoza zakresu, żeby reszta rdzenia nie musiała ich sprawdzać.
+Settings sanitized(const Settings& in);
+
+}  // namespace tablica

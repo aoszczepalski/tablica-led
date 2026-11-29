@@ -1,0 +1,91 @@
+// Model panelu, szacunek prądu i ekrany zastępcze.
+#include <cmath>
+#include <cstdlib>
+
+#include "civil_time.h"
+#include "framebuffer.h"
+#include "panel_model.h"
+#include "power_estimate.h"
+#include "render.h"
+#include "testing.h"
+
+using namespace tablica;
+
+namespace {
+
+bool near(double a, double b, double tolerance = 1e-9) { return std::fabs(a - b) <= tolerance; }
+
+int litPixels(const Canvas& c) {
+  int n = 0;
+  for (int i = 0; i < c.width() * c.height(); ++i) {
+    if (c.data()[i] != color::kBlack) ++n;
+  }
+  return n;
+}
+
+}  // namespace
+
+TEST(model_panelu_gamma) {
+  CHECK(panelDuty(0, 8) == 0.0);
+  CHECK(panelDuty(255, 8) == 1.0);
+  CHECK(panelDuty(255, 4) == 1.0);
+  for (int v = 1; v < 256; ++v) CHECK(panelDuty(static_cast<uint8_t>(v), 8) >= panelDuty(static_cast<uint8_t>(v - 1), 8));
+  // Połowa wartości to około 19% światła (CIE 1931).
+  CHECK(near(panelDuty(128, 8), 0.1857, 0.005));
+  // Najciemniejsze kolory znikają przy małej głębi koloru.
+  CHECK(panelDuty(0x1e, 8) > 0.0);
+  CHECK(panelDuty(0x1e, 5) == 0.0);
+}
+
+TEST(podglad_na_monitorze) {
+  CHECK(previewChannel(0, 8, 100) == 0);
+  CHECK(previewChannel(255, 8, 100) == 255);
+  CHECK(previewChannel(255, 8, 0) == 0);
+  CHECK(previewChannel(255, 8, 200) == 255);
+  // Przy pełnej jasności kolor na monitorze jest bliski kolorowi z makiety.
+  for (int v = 40; v < 256; v += 5) {
+    CHECK(std::abs(previewChannel(static_cast<uint8_t>(v), 8, 100) - v) <= 10);
+  }
+  // 25% światła to dla oka znacznie więcej niż 25% sygnału.
+  CHECK(previewChannel(255, 8, 25) == 137);
+}
+
+TEST(prad_czerni_i_bieli) {
+  static FrameBuffer fb;
+  fb.clear();
+  CHECK(near(estimateAmps(fb, 8, 100), 0.8));
+  fb.rect(0, 0, 128, 64, rgb(0xffffff));
+  CHECK(near(estimateAmps(fb, 8, 100), 16.8, 1e-6));
+  CHECK(near(estimateAmps(fb, 8, 25), 4.8, 1e-6));
+  CHECK(near(estimateAmps(fb, 8, 0), 0.8));
+  fb.clear();
+  fb.rect(0, 0, 64, 32, rgb(0xff0000));  // ćwierć ekranu, jeden kanał z trzech
+  CHECK(near(estimateAmps(fb, 8, 100), 0.8 + 16.0 / 12.0, 1e-6));
+}
+
+TEST(ekrany_zastepcze_i_wzornik) {
+  static FrameBuffer fb;
+  const Settings settings;
+  const int64_t now = fromWarsaw(2026, 12, 1, 15, 42);
+  for (int i = 0; i < kScreenCount; ++i) {
+    renderScreen(fb, static_cast<Screen>(i), now, 0, settings);
+    CHECK(litPixels(fb) > 300);
+    // Żaden ekran roboczy nie powinien przekraczać progu ostrzeżenia przy pełnej jasności.
+    CHECK(estimateAmps(fb, 8, 100) < kWarnAmps);
+    // Skrajne czasy nie wychodzą poza bufor (sanitizer na Linuksie).
+    renderScreen(fb, static_cast<Screen>(i), 0, -1000, settings);
+    renderScreen(fb, static_cast<Screen>(i), fromWarsaw(2040, 12, 31, 23, 59), 9000000000000LL, settings);
+  }
+}
+
+TEST(rysowanie_zaczyna_od_czystej_klatki) {
+  static FrameBuffer a, b;
+  const Settings settings;
+  const int64_t now = fromWarsaw(2026, 12, 1, 22, 10);
+  a.rect(0, 0, 128, 64, rgb(0xffffff));
+  renderScreen(a, Screen::kSky, now, 500, settings);
+  renderScreen(b, Screen::kSky, now, 500, settings);
+  for (int i = 0; i < kWidth * kHeight; ++i) {
+    if (!CHECK(a.data()[i] == b.data()[i])) break;
+  }
+}

@@ -1,0 +1,113 @@
+// Mostek między rdzeniem a stroną. Sam niczego nie rysuje i nie decyduje: przekazuje wywołania.
+// Układ tablicy wyników musi zgadzać się z sim/web/rdzen.js.
+#include <cstdint>
+
+#include "civil_time.h"
+#include "framebuffer.h"
+#include "panel_model.h"
+#include "power_estimate.h"
+#include "render.h"
+#include "scheduler.h"
+#include "settings.h"
+
+#define TL_EXPORT(name) extern "C" __attribute__((export_name(#name), used, visibility("default")))
+
+using namespace tablica;
+
+namespace {
+
+constexpr int kPixels = kWidth * kHeight;
+constexpr int kMaxSegments = 512;
+constexpr int kResultSize = kMaxSegments * 3;
+
+FrameBuffer frame;
+uint8_t preview[kPixels * 4];  // RGBA do canvasa
+double result[kResultSize];
+Segment segments[kMaxSegments];
+Settings settings;
+
+}  // namespace
+
+TL_EXPORT(tl_frame_ptr) const uint8_t* tl_frame_ptr() { return reinterpret_cast<const uint8_t*>(frame.data()); }
+TL_EXPORT(tl_preview_ptr) const uint8_t* tl_preview_ptr() { return preview; }
+TL_EXPORT(tl_result_ptr) const double* tl_result_ptr() { return result; }
+TL_EXPORT(tl_warn_amps) double tl_warn_amps() { return kWarnAmps; }
+TL_EXPORT(tl_fuse_amps) double tl_fuse_amps() { return kFuseAmps; }
+
+TL_EXPORT(tl_settings)
+void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brightnessNight, int colorBits,
+                 int fadeMs) {
+  Settings s;
+  s.schedule.dayStartMin = dayStartMin;
+  s.schedule.nightStartMin = nightStartMin;
+  s.brightnessDay = brightnessDay;
+  s.brightnessNight = brightnessNight;
+  s.colorBits = colorBits;
+  s.fadeMs = fadeMs;
+  settings = sanitized(s);
+}
+
+TL_EXPORT(tl_local_to_utc)
+double tl_local_to_utc(int year, int month, int day, int hour, int minute) {
+  return static_cast<double>(fromWarsaw(year, month, day, hour, minute));
+}
+
+// screen: -1 według planu, inaczej numer ekranu. brightnessMode: 0 według planu, 1 dzień, 2 noc.
+// panelLook: 1 = podgląd z gammą i jasnością, 0 = surowe kolory z makiet.
+TL_EXPORT(tl_render)
+void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, int panelLook) {
+  const auto now = static_cast<int64_t>(nowMs);
+  const Segment segment = segmentAt(now, settings.schedule);
+  const bool forced = screen >= 0 && screen < kScreenCount;
+  const Screen shown = forced ? static_cast<Screen>(screen) : segment.screen;
+  renderScreen(frame, shown, now, static_cast<int64_t>(screenMs), settings);
+
+  double brightness = 0;
+  if (brightnessMode == 1) brightness = settings.brightnessDay;
+  else if (brightnessMode == 2) brightness = settings.brightnessNight;
+  else if (forced) brightness = segment.night ? settings.brightnessNight : settings.brightnessDay;
+  else brightness = brightnessAt(segment, now, settings);
+
+  uint8_t lookup[256];
+  for (int v = 0; v < 256; ++v) {
+    lookup[v] = panelLook ? previewChannel(static_cast<uint8_t>(v), settings.colorBits, brightness)
+                          : static_cast<uint8_t>(v);
+  }
+  const Rgb* p = frame.data();
+  for (int i = 0; i < kPixels; ++i) {
+    preview[i * 4] = lookup[p[i].r];
+    preview[i * 4 + 1] = lookup[p[i].g];
+    preview[i * 4 + 2] = lookup[p[i].b];
+    preview[i * 4 + 3] = 255;
+  }
+
+  const LocalTime t = toWarsaw(now);
+  const double info[] = {static_cast<double>(shown),
+                         static_cast<double>(segment.screen),
+                         segment.night ? 1.0 : 0.0,
+                         static_cast<double>(segment.startMs),
+                         static_cast<double>(segment.endMs),
+                         brightness,
+                         estimateAmps(frame, settings.colorBits, brightness),
+                         static_cast<double>(t.year),
+                         static_cast<double>(t.month),
+                         static_cast<double>(t.day),
+                         static_cast<double>(t.hour),
+                         static_cast<double>(t.minute),
+                         static_cast<double>(t.second),
+                         static_cast<double>(t.offsetMinutes),
+                         static_cast<double>(t.weekday)};
+  for (unsigned i = 0; i < sizeof(info) / sizeof(info[0]); ++i) result[i] = info[i];
+}
+
+// Plan doby warszawskiej: w tablicy wyników trójki (początek, koniec, ekran). Zwraca liczbę trójek.
+TL_EXPORT(tl_day)
+int tl_day(int year, int month, int day) {
+  const int count = daySegments(year, month, day, settings.schedule, segments, kMaxSegments);
+  for (int i = 0; i < count; ++i) {
+    result[i * 3] = static_cast<double>(segments[i].startMs);
+    result[i * 3 + 1] = static_cast<double>(segments[i].endMs);
+    result[i * 3 + 2] = static_cast<double>(segments[i].screen);
+  }
+  return count;
+}
