@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-11-29T19:22:28Z",
+"wygenerowano_utc":"2026-11-29T19:33:53Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-11-24","zrodlo":"bis"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-11-25","zrodlo":"nyfed"},
@@ -85,7 +85,7 @@
 "pasek":[
 {"nazwa":"SPX","wartosc":7182.78,"zmiana_proc_1d":-0.25,"data":"2026-11-25","zrodlo":"fred_SP500","ath":7818.93,"ath_data":"2026-10-06","od_szczytu_proc":-8.14},
 {"nazwa":"NASDAQ","wartosc":26726.39,"zmiana_proc_1d":2.61,"data":"2026-11-27","zrodlo":"fred_NASDAQ100","ath":31224.69,"ath_data":"2026-10-06","od_szczytu_proc":-14.41},
-{"nazwa":"BTC","wartosc":60611.0,"zmiana_proc_1d":2.11,"data":"2026-11-29","zrodlo":"coingecko","ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-51.4},
+{"nazwa":"BTC","wartosc":60334.0,"zmiana_proc_1d":1.76,"data":"2026-11-29","zrodlo":"coingecko","ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-51.62},
 {"nazwa":"WIG","wartosc":154629.67,"zmiana_proc_1d":1.08,"data":"2026-11-27","zrodlo":"gpw","ath":161968.32,"ath_data":"2026-11-16","od_szczytu_proc":-4.53},
 {"nazwa":"DAX","wartosc":25441.24,"zmiana_proc_1d":0.9,"data":"2026-11-27","zrodlo":"yahoo_^GDAXI","ath":26771.8809,"ath_data":"2026-11-12","od_szczytu_proc":-4.97},
 {"nazwa":"STOXX600","wartosc":643.85,"zmiana_proc_1d":1.08,"data":"2026-11-27","zrodlo":"yahoo_^STOXX","ath":664.14,"ath_data":"2026-11-13","od_szczytu_proc":-3.06},
