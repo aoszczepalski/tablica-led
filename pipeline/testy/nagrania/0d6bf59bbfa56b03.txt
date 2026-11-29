@@ -1,0 +1,696 @@
+://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+				<title>BondSpot - Fixing obligacji</title>
+		<meta name="robots" content="index, follow" />
+		<meta name="description" content="BondSpot - Fixing obligacji" />
+				<meta name="revisit-after" content="5 days" />		<meta name="author" content="SUPERMEDIA Interactive" />
+		<link rel="stylesheet" type="text/css" href="html/css/style.css" />
+		<script language="javascript" type="text/javascript" src="html/javascript/jquery-3.5.1.min.js"></script>
+		<script language="javascript" type="text/javascript" src="html/javascript/jquery-migrate-1.4.1.min.js"></script>
+				<script language="javascript" type="text/javascript" src="html/javascript/tools.js"></script>
+		<script language="JavaScript" type="text/javascript" src="/cookies/cookie_info_pl.js"></script>
+		<script type="text/javascript" src="html/javascript/echarts-en.min.js"></script>
+	</head>
+<body>
+<!--UdmComment-->
+<div id="main">
+		<!-- header START -->
+	<div id="header">
+		<div id="logos" class="col w460px">
+			<a href="root"><img src="html/img/logo_bondspot.png" alt="" /></a>
+		</div>		
+		<div id="topMenu" class="col w520px">
+			<ul>
+				<li><a href="root_en" id="en">English</a></li>
+								<li><a href="kontakt">Kontakt</a></li>			        
+			</ul>
+		</div>
+        <div id="grupaKapitalowa">
+            <select name="link" >
+                <option value="">Strony Grupy Kapitałowej GPW</option>
+                <option value="http://www.gpw.pl/">Giełda Papierów Wartościowych – Główny Rynek</option>
+                <option value="http://www.newconnect.pl/">Giełda Papierów Wartościowych – NewConnect</option>
+                <option value="http://www.gpwcatalyst.pl/">Giełda Papierów Wartościowych – Catalyst</option>
+                <option value="http://www.bondspot.pl/">BondSpot S.A.</option>
+                <option value="http://www.tge.pl/">Towarowa Giełda Energii S.A.</option>
+                <option value="http://www.irgit.pl/">Izba Rozliczeniowa Giełd Towarowych S.A.</option>
+                <option value="http://www.infoengine.pl/">WSEInfoEngine S.A.</option>
+                <option value="http://www.irk-wse.pl/">Instytut Rynku Kapitałowego S.A.</option>
+                            </select>
+        </div>
+        
+        <script type="text/javascript">
+            $(document).ready(function(){
+                $('#grupaKapitalowa select').change(function(){
+                    if($(this).val() != '') {
+                        var gk = window.open($(this).val(), '_blank');
+                        gk.focus();
+                    }
+                    $('#grupaKapitalowa option:first').attr('selected','selected');
+                });
+            });
+        </script>
+        
+		<div class="clear"></div>
+	</div>
+	<!-- header END -->	<div id="visual">
+    <ul>
+        <li><img src="html/img/foto_01_220x110.gif" alt="" /></li>
+        <li><img src="html/img/foto_02_220x110.gif" alt="" /></li>
+        <li><img src="html/img/foto_03_220x110.gif" alt="" /></li>
+        <li class="last"><img src="html/img/foto_04_260x110.gif" alt="" /></li>
+    </ul>
+</div>		<div>
+				<div id="path"><a href="root">Strona główna</a> &#8250; <a href="TBSPoland">Treasury BondSpot Poland<sup>®</sup></a> &#8250; <span class="active">Fixing obligacji</span></div>
+				<div class="col w220px">
+			<div id="leftMenu">
+	<div class="header"></div>
+	<div class="content">
+		<ul><li class="first"><a href="1003">BondSpot<sup>®</sup></a></li><li><a href="TBSPoland">Treasury BondSpot Poland<sup>®</sup></a><ul class="submenu"><li><strong><a href="o_rynku">O rynku</a></strong></li><li><strong><a href="uczestnicy_TBSPoland">Uczestnicy Treasury BondSpot Poland</a></strong></li><li><strong><a href="instrumenty_TBSPoland">Instrumenty </a></strong></li><li><strong><a href="regulacje_TBSPoland">Regulacje </a></strong></li><li><strong><a href="tbsp_index_opis">TBSP.Index<sup>®</sup></a></strong></li><li><strong><a class="active" href="fixing_obligacji">Fixing obligacji</a></strong></li><li><strong><a href="1312">Komunikaty</a></strong></li><li><strong><a href="statystyki_TBSPoland">Statystyki</a></strong></li><li><strong><a href="notowania_TBSPoland">Notowania</a></strong></li><li><strong><a href="repo">REPO / Buy-Sell-Back</a></strong></li><li><strong><a href="dni_i_godziny_obrotu_TBSPoland">Dni i godziny obrotu</a></strong></li><li><strong><a href="1035">Dane rynkowe</a></strong></li><li><strong><a href="komitet_TBSPoland">Komitet rynku</a></strong></li><li><strong><a href="komitet_doradczy">Komitet doradczy</a></strong></li><li><strong><a href="MTS_dostawca_technologii">MTS - dostawca technologii</a></strong></li><li><strong><a href="1279">Opóźnione dane rynkowe</a></strong></li><li><strong><a href="kursy_referencyjne_tbsp">Kursy referencyjne TBSP</a></strong></li><li><strong><a href="1321">KDPW_CCP </a></strong></li><li><strong><a href="1322">Testy</a></strong></li><li><strong><a href="1325">MiFID II</a></strong></li></ul></li><li><a href="rynek_regulowany">Rynek Regulowany BondSpot</a></li><li><a href="ASO">Alternatywny System Obrotu</a></li><li><a href="1269">Zawieszenia i wykluczenia z obrotu</a></li><li><a href="1303">Polityka danych rynkowych</a></li><li><a href="InfAkcj">Informacje dla akcjonariuszy </a></li><li><a href="aktualnosci_PL">Aktualności</a></li><li><a href="1341">WATS</a></li><li><a href="4BN">4BondNet</a></li><li><a href="1288">Kontakt</a></li></ul>
+	</div>
+</div>
+
+			
+
+<div id="box_wykres1">
+	<div class="box_wykres1_title">
+		<div style="float: left;">TBSP.Index<sup>&reg;</sup></div>
+		<div style="float: right;">2026-11-27</div>
+		<div class="clear"></div>
+	</div>
+	<table>
+				
+		
+		<tr>
+			<th scope="col" colspan="2">Wartość otwarcia:</th>
+		</tr>
+		<tr>
+			<td>Wartość:</td>
+			<td>2259.36</td>
+		</tr>
+		<tr>
+			<td>Zmiana:</td>
+			<td>+1.50 (+0.07%)</td>
+	  </tr>
+	  	  		
+		
+		<tr>
+			<th scope="col" colspan="2">Wartość zamknięcia:</th>
+		</tr>
+		<tr>
+			<td>Wartość:</td>
+			<td>2262.57</td>
+		</tr>
+		<tr>
+			<td>Zmiana:</td>
+			<td>+4.71 (+0.21%)</td>
+	  </tr>
+	    </table>
+    <a href="https://www.bondspot.pl/tbsp_index_opis">zobacz szczegóły &gt;</a>
+  </div>
+
+			
+			
+			
+		</div>
+		<div class="col2 w740px">
+			<div class="box_01 box_01_740px">
+			
+
+
+<div class="header">
+	<h2>Fixing obligacji</h2>
+</div>
+<div class="content">
+	<div class="txt">
+
+				<div style="text-align: center;">
+		<form method="get" name="fixing_select_form">
+			<input type="hidden" name="date" value="20261028" />
+			<input type="hidden" name="month" value="10" />
+			<input type="hidden" name="year" value="2026" />
+			<label class="fixinglabel">Wybór sesji fixingu:</label>
+			<select name="type" onchange="document.forms.fixing_select_form.submit();">
+												<option value="1">FIXING PIERWSZY</option>
+												<option value="2" selected="selected">FIXING DRUGI</option>
+							</select>
+					</form>
+		</div>
+		<br />
+		
+		<table class="tab_01" style="width: 150px;" align="center">
+	<thead>
+		<tr>
+			<th colspan="2">
+												
+												<a href="fixing_obligacji?month=9&amp;year=2026">&laquo;&laquo;</a>
+			</th>
+			<th colspan="3"><strong>październik 2026</strong></th>
+			<th colspan="2">
+				
+																<a href="fixing_obligacji?month=11&amp;year=2026">&raquo;&raquo;</a>
+							</th>
+		</tr>
+		<tr>
+			<th>Pn</th>
+			<th>Wt</th>
+			<th>Śr</th>
+			<th>Cz</th>
+			<th>Pt</th>
+			<th>So</th>
+			<th>Ni</th>
+		</tr>
+	</thead>
+	<tbody>
+				<tr>
+						<td align="center">
+							</td>
+						<td align="center">
+							</td>
+						<td align="center">
+							</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261001&amp;month=10&amp;year=2026">1</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261002&amp;month=10&amp;year=2026">2</a>
+																</td>
+						<td align="center">
+													3
+											</td>
+						<td align="center">
+													4
+											</td>
+					</tr>
+				<tr>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261005&amp;month=10&amp;year=2026">5</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261006&amp;month=10&amp;year=2026">6</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261007&amp;month=10&amp;year=2026">7</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261008&amp;month=10&amp;year=2026">8</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261009&amp;month=10&amp;year=2026">9</a>
+																</td>
+						<td align="center">
+													10
+											</td>
+						<td align="center">
+													11
+											</td>
+					</tr>
+				<tr>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261012&amp;month=10&amp;year=2026">12</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261013&amp;month=10&amp;year=2026">13</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261014&amp;month=10&amp;year=2026">14</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261015&amp;month=10&amp;year=2026">15</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261016&amp;month=10&amp;year=2026">16</a>
+																</td>
+						<td align="center">
+													17
+											</td>
+						<td align="center">
+													18
+											</td>
+					</tr>
+				<tr>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261019&amp;month=10&amp;year=2026">19</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261020&amp;month=10&amp;year=2026">20</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261021&amp;month=10&amp;year=2026">21</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261022&amp;month=10&amp;year=2026">22</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261023&amp;month=10&amp;year=2026">23</a>
+																</td>
+						<td align="center">
+													24
+											</td>
+						<td align="center">
+													25
+											</td>
+					</tr>
+				<tr>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261026&amp;month=10&amp;year=2026">26</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261027&amp;month=10&amp;year=2026">27</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261028&amp;month=10&amp;year=2026">28</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261029&amp;month=10&amp;year=2026">29</a>
+																</td>
+						<td align="center">
+																						<a href="fixing_obligacji?date=20261030&amp;month=10&amp;year=2026">30</a>
+																</td>
+						<td align="center">
+													31
+											</td>
+						<td align="center">
+							</td>
+					</tr>
+			</tbody>
+</table>
+
+				
+		<p>BondSpot SA -  FIXING DRUGI SPW, Data: 2026-10-28</p>
+
+		<table class="tab_01">
+			<thead>
+				<tr>
+					<th>LP</th>
+					<th>Nazwa</th>
+					<th>ISIN</th>
+					<th>Cena K</th>
+					<th>Cena S</th>
+					<th>Rent.K</th>
+					<th>Rent.S</th>
+					<th>Cena fix</th>
+					<th>Rent fix</th>
+				</tr>
+			</thead>
+			<tbody>
+								
+				<tr>
+					<td>1</td>
+					<td>PS0527</td>
+					<td>PL0000114393</td>
+											<td align="right">99.94</td>
+						<td align="right">100.15</td>
+						<td align="right">3.80</td>
+						<td align="right">3.43</td>
+						<td align="right">100.05</td>
+						<td align="right">3.60</td>
+									</tr>
+								
+				<tr>
+					<td>2</td>
+					<td>DS0727</td>
+					<td>PL0000109427</td>
+											<td align="right">99.01</td>
+						<td align="right">99.19</td>
+						<td align="right">3.86</td>
+						<td align="right">3.61</td>
+						<td align="right">99.10</td>
+						<td align="right">3.74</td>
+									</tr>
+								
+				<tr>
+					<td>3</td>
+					<td>WZ1127</td>
+					<td>PL0000114559</td>
+											<td align="right">99.92</td>
+						<td align="right">100.06</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">99.99</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>4</td>
+					<td>OK0128</td>
+					<td>PL0000118089</td>
+											<td align="right">94.81</td>
+						<td align="right">94.94</td>
+						<td align="right">4.40</td>
+						<td align="right">4.28</td>
+						<td align="right">94.88</td>
+						<td align="right">4.34</td>
+									</tr>
+								
+				<tr>
+					<td>5</td>
+					<td>WS0428</td>
+					<td>PL0000107611</td>
+											<td align="right">97.43</td>
+						<td align="right">97.56</td>
+						<td align="right">4.56</td>
+						<td align="right">4.47</td>
+						<td align="right">97.50</td>
+						<td align="right">4.51</td>
+									</tr>
+								
+				<tr>
+					<td>6</td>
+					<td>WZ0528</td>
+					<td>PL0000110383</td>
+											<td align="right">99.64</td>
+						<td align="right">99.83</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">99.74</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>7</td>
+					<td>PS0728</td>
+					<td>PL0000115192</td>
+											<td align="right">104.40</td>
+						<td align="right">104.61</td>
+						<td align="right">4.77</td>
+						<td align="right">4.64</td>
+						<td align="right">104.51</td>
+						<td align="right">4.70</td>
+									</tr>
+								
+				<tr>
+					<td>8</td>
+					<td>NZ0928</td>
+					<td>PL0000118600</td>
+											<td align="right">98.73</td>
+						<td align="right">98.83</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">98.78</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>9</td>
+					<td>WZ1128</td>
+					<td>PL0000115697</td>
+											<td align="right">99.09</td>
+						<td align="right">99.21</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">99.15</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>10</td>
+					<td>OK0129</td>
+					<td>PL0000119178</td>
+											<td align="right">89.39</td>
+						<td align="right">89.57</td>
+						<td align="right">5.13</td>
+						<td align="right">5.04</td>
+						<td align="right">89.48</td>
+						<td align="right">5.08</td>
+									</tr>
+								
+				<tr>
+					<td>11</td>
+					<td>WS0429</td>
+					<td>PL0000105391</td>
+											<td align="right">101.14</td>
+						<td align="right">101.40</td>
+						<td align="right">5.23</td>
+						<td align="right">5.11</td>
+						<td align="right">101.27</td>
+						<td align="right">5.17</td>
+									</tr>
+								
+				<tr>
+					<td>12</td>
+					<td>PS0729</td>
+					<td>PL0000116760</td>
+											<td align="right">98.66</td>
+						<td align="right">98.82</td>
+						<td align="right">5.27</td>
+						<td align="right">5.21</td>
+						<td align="right">98.74</td>
+						<td align="right">5.24</td>
+									</tr>
+								
+				<tr>
+					<td>13</td>
+					<td>DS1029</td>
+					<td>PL0000111498</td>
+											<td align="right">93.10</td>
+						<td align="right">93.32</td>
+						<td align="right">5.30</td>
+						<td align="right">5.22</td>
+						<td align="right">93.21</td>
+						<td align="right">5.26</td>
+									</tr>
+								
+				<tr>
+					<td>14</td>
+					<td>WZ1129</td>
+					<td>PL0000111928</td>
+											<td align="right">97.97</td>
+						<td align="right">98.20</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">98.09</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>15</td>
+					<td>PS0130</td>
+					<td>PL0000117370</td>
+											<td align="right">98.61</td>
+						<td align="right">98.84</td>
+						<td align="right">5.47</td>
+						<td align="right">5.39</td>
+						<td align="right">98.73</td>
+						<td align="right">5.43</td>
+									</tr>
+								
+				<tr>
+					<td>16</td>
+					<td>WZ0330</td>
+					<td>PL0000117198</td>
+											<td align="right">97.53</td>
+						<td align="right">97.79</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">97.66</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>17</td>
+					<td>PS0730</td>
+					<td>PL0000117990</td>
+											<td align="right">96.19</td>
+						<td align="right">96.40</td>
+						<td align="right">5.65</td>
+						<td align="right">5.58</td>
+						<td align="right">96.30</td>
+						<td align="right">5.61</td>
+									</tr>
+								
+				<tr>
+					<td>18</td>
+					<td>WZ0930</td>
+					<td>PL0000118170</td>
+											<td align="right">97.06</td>
+						<td align="right">97.31</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">97.19</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>19</td>
+					<td>DS1030</td>
+					<td>PL0000112736</td>
+											<td align="right">84.47</td>
+						<td align="right">84.70</td>
+						<td align="right">5.71</td>
+						<td align="right">5.64</td>
+						<td align="right">84.59</td>
+						<td align="right">5.67</td>
+									</tr>
+								
+				<tr>
+					<td>20</td>
+					<td>PS0131</td>
+					<td>PL0000118519</td>
+											<td align="right">95.30</td>
+						<td align="right">95.53</td>
+						<td align="right">5.77</td>
+						<td align="right">5.71</td>
+						<td align="right">95.42</td>
+						<td align="right">5.74</td>
+									</tr>
+								
+				<tr>
+					<td>21</td>
+					<td>NZ0331</td>
+					<td>PL0000118774</td>
+											<td align="right">94.56</td>
+						<td align="right">94.77</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">94.67</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>22</td>
+					<td>PS0731</td>
+					<td>PL0000118998</td>
+											<td align="right">92.28</td>
+						<td align="right">92.45</td>
+						<td align="right">5.91</td>
+						<td align="right">5.86</td>
+						<td align="right">92.37</td>
+						<td align="right">5.88</td>
+									</tr>
+								
+				<tr>
+					<td>23</td>
+					<td>PS1031</td>
+					<td>PL0000119426</td>
+											<td align="right">94.81</td>
+						<td align="right">95.04</td>
+						<td align="right">5.98</td>
+						<td align="right">5.92</td>
+						<td align="right">94.93</td>
+						<td align="right">5.95</td>
+									</tr>
+								
+				<tr>
+					<td>24</td>
+					<td>WZ1131</td>
+					<td>PL0000113213</td>
+											<td align="right">96.79</td>
+						<td align="right">97.02</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">96.91</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>25</td>
+					<td>DS0432</td>
+					<td>PL0000113783</td>
+											<td align="right">80.49</td>
+						<td align="right">80.74</td>
+						<td align="right">6.02</td>
+						<td align="right">5.96</td>
+						<td align="right">80.62</td>
+						<td align="right">5.99</td>
+									</tr>
+								
+				<tr>
+					<td>26</td>
+					<td>DS1033</td>
+					<td>PL0000115291</td>
+											<td align="right">99.10</td>
+						<td align="right">99.39</td>
+						<td align="right">6.16</td>
+						<td align="right">6.10</td>
+						<td align="right">99.25</td>
+						<td align="right">6.13</td>
+									</tr>
+								
+				<tr>
+					<td>27</td>
+					<td>DS1034</td>
+					<td>PL0000116851</td>
+											<td align="right">92.07</td>
+						<td align="right">92.36</td>
+						<td align="right">6.29</td>
+						<td align="right">6.24</td>
+						<td align="right">92.22</td>
+						<td align="right">6.26</td>
+									</tr>
+								
+				<tr>
+					<td>28</td>
+					<td>DS1035</td>
+					<td>PL0000118188</td>
+											<td align="right">90.58</td>
+						<td align="right">90.85</td>
+						<td align="right">6.41</td>
+						<td align="right">6.36</td>
+						<td align="right">90.72</td>
+						<td align="right">6.38</td>
+									</tr>
+								
+				<tr>
+					<td>29</td>
+					<td>DS0436</td>
+					<td>PL0000119087</td>
+											<td align="right">91.65</td>
+						<td align="right">91.91</td>
+						<td align="right">6.44</td>
+						<td align="right">6.40</td>
+						<td align="right">91.78</td>
+						<td align="right">6.42</td>
+									</tr>
+								
+				<tr>
+					<td>30</td>
+					<td>IZ0836</td>
+					<td>PL0000117024</td>
+											<td align="right">87.04</td>
+						<td align="right">87.77</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">87.41</td>
+						<td align="right">-</td>
+									</tr>
+								
+				<tr>
+					<td>31</td>
+					<td>NZ0936</td>
+					<td>PL0000118980</td>
+											<td align="right">87.50</td>
+						<td align="right">88.25</td>
+						<td align="right">-</td>
+						<td align="right">-</td>
+						<td align="right">87.88</td>
+						<td align="right">-</td>
+									</tr>
+							</tbody>
+		</table>
+
+		<p><strong>KURS NIEOKRESLONY</strong> - Kurs nieustalony z powodu, o którym mowa w § 7 ust 4 Regulaminu Fixingu SPW.</p>
+
+			</div>
+</div>
+			
+			
+			</div>
+		</div>
+		<div class="clear"></div>
+	</div>
+			
+			<div id="footer">
+	<ul>
+		<li class="copy">&copy; BondSpot 2009</li>
+<li class="first"><a href="mapa_serwisu">Mapa serwisu</a></li>
+<li><a href="zastrzezenia_prawne">Zastrzeżenia prawne</a></li>
+<li><a href="ochrona_prywatnosci">Polityka Prywatności</a></li>
+		<li class="smi"><a href="http://www.smi.pl">SUPERMEDIA Interactive</a></li>
+	</ul>
+</div>
+	</div>
+<!--/UdmComment-->
+</body>

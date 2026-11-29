@@ -1,0 +1,256 @@
+{
+    "terms": {
+        "url": "https://www.bankofcanada.ca/terms/"
+    },
+    "seriesDetail": {
+        "BD.CDN.10YR.DQ.YLD": {
+            "label": "Benchmark bond yield, 10-year",
+            "description": "The yield on the Government of Canada 10-year benchmark bond. This series represents the prevailing market interest rate for the 10-year Government of Canada bond and is used as a reference for financial market analysis and reporting.",
+            "dimension": {
+                "key": "d",
+                "name": "Date"
+            },
+            "dateFormat": "daily",
+            "metadata": {
+                "unit": "Percent",
+                "frequency": "Business daily"
+            }
+        }
+    },
+    "observations": [
+        {
+            "d": "2026-10-01",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.94"
+            }
+        },
+        {
+            "d": "2026-10-02",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.93"
+            }
+        },
+        {
+            "d": "2026-10-05",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.96"
+            }
+        },
+        {
+            "d": "2026-10-06",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.92"
+            }
+        },
+        {
+            "d": "2026-10-07",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.94"
+            }
+        },
+        {
+            "d": "2026-10-08",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.93"
+            }
+        },
+        {
+            "d": "2026-10-09",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.86"
+            }
+        },
+        {
+            "d": "2026-10-13",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.87"
+            }
+        },
+        {
+            "d": "2026-10-14",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.85"
+            }
+        },
+        {
+            "d": "2026-10-15",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.83"
+            }
+        },
+        {
+            "d": "2026-10-16",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.84"
+            }
+        },
+        {
+            "d": "2026-10-19",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.93"
+            }
+        },
+        {
+            "d": "2026-10-20",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.90"
+            }
+        },
+        {
+            "d": "2026-10-21",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.90"
+            }
+        },
+        {
+            "d": "2026-10-22",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.78"
+            }
+        },
+        {
+            "d": "2026-10-23",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.83"
+            }
+        },
+        {
+            "d": "2026-10-26",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.84"
+            }
+        },
+        {
+            "d": "2026-10-27",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.83"
+            }
+        },
+        {
+            "d": "2026-10-28",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.87"
+            }
+        },
+        {
+            "d": "2026-10-29",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.84"
+            }
+        },
+        {
+            "d": "2026-10-30",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.78"
+            }
+        },
+        {
+            "d": "2026-11-02",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.74"
+            }
+        },
+        {
+            "d": "2026-11-03",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.77"
+            }
+        },
+        {
+            "d": "2026-11-04",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.70"
+            }
+        },
+        {
+            "d": "2026-11-05",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.67"
+            }
+        },
+        {
+            "d": "2026-11-06",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.65"
+            }
+        },
+        {
+            "d": "2026-11-09",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.63"
+            }
+        },
+        {
+            "d": "2026-11-10",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.72"
+            }
+        },
+        {
+            "d": "2026-11-12",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.78"
+            }
+        },
+        {
+            "d": "2026-11-13",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.85"
+            }
+        },
+        {
+            "d": "2026-11-16",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.81"
+            }
+        },
+        {
+            "d": "2026-11-17",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.81"
+            }
+        },
+        {
+            "d": "2026-11-18",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.80"
+            }
+        },
+        {
+            "d": "2026-11-19",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.81"
+            }
+        },
+        {
+            "d": "2026-11-20",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.69"
+            }
+        },
+        {
+            "d": "2026-11-23",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.68"
+            }
+        },
+        {
+            "d": "2026-11-24",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.67"
+            }
+        },
+        {
+            "d": "2026-11-25",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.65"
+            }
+        },
+        {
+            "d": "2026-11-26",
+            "BD.CDN.10YR.DQ.YLD": {
+                "v": "3.64"
+            }
+        }
+    ]
+}

@@ -1,0 +1,63 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "dane.json tablicy LED, wersja 2",
+ "type": "object",
+ "required": ["wersja", "mock", "wygenerowano_utc", "stopy", "rentownosci_10y", "pasek", "gieldy", "gpw_fazy_utc", "pogoda", "ostrzezenia"],
+ "additionalProperties": false,
+ "properties": {
+  "wersja": {"const": 2},
+  "mock": {"type": "boolean"},
+  "wygenerowano_utc": {"$ref": "#/$defs/czas"},
+  "stopy": {"type": "array", "minItems": 38, "maxItems": 38, "items": {"$ref": "#/$defs/stopa"}},
+  "rentownosci_10y": {"type": "array", "minItems": 38, "maxItems": 38, "items": {"$ref": "#/$defs/rentownosc"}},
+  "pasek": {"type": "array", "minItems": 13, "maxItems": 13, "items": {"$ref": "#/$defs/notowanie"}},
+  "gieldy": {"type": "array", "maxItems": 64, "items": {
+   "type": "object", "required": ["kod", "sesje_utc"], "additionalProperties": false,
+   "properties": {"kod": {"$ref": "#/$defs/kraj"}, "sesje_utc": {"type": "array", "maxItems": 16, "items": {
+    "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/czas"}}}}}},
+  "gpw_fazy_utc": {"type": "array", "maxItems": 32, "items": {
+   "type": "object", "required": ["od", "do", "faza"], "additionalProperties": false,
+   "properties": {"od": {"$ref": "#/$defs/czas"}, "do": {"$ref": "#/$defs/czas"},
+    "faza": {"enum": ["PRZED OTW.", "NOTOWANIA", "PRZED ZAMK.", "DOGRYWKA"]}}}},
+  "pogoda": {
+   "type": "object", "required": ["teraz", "noc"], "additionalProperties": false,
+   "properties": {
+    "teraz": {"type": "object", "additionalProperties": false, "properties": {
+     "temp": {"$ref": "#/$defs/temperatura"}, "ikona": {"enum": ["sun", "cloud", "part", "rain", "snow", "moon"]}}},
+    "noc": {"type": "array", "maxItems": 14, "items": {
+     "type": "object", "required": ["czas_utc", "T", "Td", "chm_n", "chm_s", "chm_w"], "additionalProperties": false,
+     "properties": {
+      "czas_utc": {"$ref": "#/$defs/czas"}, "T": {"$ref": "#/$defs/temperatura"}, "Td": {"type": "number", "minimum": -60, "maximum": 40},
+      "rh": {"$ref": "#/$defs/procent"}, "chm_n": {"$ref": "#/$defs/procent"}, "chm_s": {"$ref": "#/$defs/procent"}, "chm_w": {"$ref": "#/$defs/procent"},
+      "wiatr": {"type": "number", "minimum": 0, "maximum": 100}, "porywy": {"type": "number", "minimum": 0, "maximum": 150},
+      "wiatr_250": {"type": "number", "minimum": 0, "maximum": 200}, "aod": {"type": "number", "minimum": 0, "maximum": 10}}}}}},
+  "iss_tle": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string", "minLength": 69, "maxLength": 69}},
+  "voyager1": {"type": "object", "required": ["czas_utc", "km", "kms"], "additionalProperties": false, "properties": {
+   "czas_utc": {"$ref": "#/$defs/czas"}, "km": {"type": "number", "minimum": 2.0e10, "maximum": 1.0e11}, "kms": {"type": "number", "minimum": -60, "maximum": 60}}},
+  "ostrzezenia": {"type": "array", "maxItems": 32, "items": {
+   "type": "object", "required": ["poziom", "tekst"], "additionalProperties": false, "properties": {
+    "poziom": {"enum": ["awaria", "stare"]},
+    "tekst": {"type": "string", "maxLength": 100, "pattern": "^[A-Z0-9 .,:()'!/%+$-]+$"},
+    "kody": {"type": "array", "maxItems": 40, "items": {"type": "string", "maxLength": 24}}}}}
+ },
+ "$defs": {
+  "czas": {"type": "string", "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"},
+  "data": {"type": "string", "pattern": "^20\\d\\d-\\d\\d-\\d\\d$"},
+  "historyczna_data": {"type": "string", "pattern": "^(19|20)\\d\\d-\\d\\d-\\d\\d$"},
+  "kraj": {"type": "string", "pattern": "^[A-Z]{2}$"},
+  "procent": {"type": "number", "minimum": 0, "maximum": 100},
+  "temperatura": {"type": "number", "minimum": -40, "maximum": 45},
+  "stopa": {"type": "object", "required": ["kod", "wartosc"], "additionalProperties": false, "properties": {
+   "kod": {"$ref": "#/$defs/kraj"}, "wartosc": {"type": ["number", "null"], "minimum": -2, "maximum": 60},
+   "zmiana_1m": {"type": "number", "minimum": -60, "maximum": 60}, "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"}}},
+  "rentownosc": {"type": "object", "required": ["kod", "wartosc"], "additionalProperties": false, "properties": {
+   "kod": {"$ref": "#/$defs/kraj"}, "wartosc": {"type": ["number", "null"], "minimum": -2, "maximum": 40},
+   "zmiana_1m": {"type": "number", "minimum": -40, "maximum": 40}, "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"}}},
+  "notowanie": {"type": "object", "required": ["nazwa", "wartosc"], "additionalProperties": false, "properties": {
+   "nazwa": {"enum": ["SPX", "NASDAQ", "BTC", "WIG", "DAX", "STOXX600", "NIKKEI", "EURUSD", "EURPLN", "USDPLN", "ZLOTO", "SREBRO", "ROPA"]},
+   "wartosc": {"type": ["number", "null"], "exclusiveMinimum": 0}, "zmiana_proc_1d": {"type": "number", "minimum": -100, "maximum": 1000},
+   "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"},
+   "ath": {"type": "number", "exclusiveMinimum": 0}, "ath_data": {"$ref": "#/$defs/historyczna_data"},
+   "od_szczytu_proc": {"type": "number", "minimum": -100, "maximum": 0}}}
+ }
+}

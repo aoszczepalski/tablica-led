@@ -17,7 +17,8 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - **Na koniec projektu:** usunąć dane osobowe z publikowanych plików i z historii git (właściciel odłożył to 29.11.2026, nie wracać wcześniej).
 - Etap 2 (symulator, plan doby, model panelu i prądu, `mock/dane.json`) zrobiony 29.11.2026. Adres: https://aoszczepalski.github.io/tablica-led/ (publikacja: `.github/workflows/symulator.yml`). Opublikowany i sprawdzony 29.11.2026 (wersja z Emscriptena).
 - Etap 3 (ekrany Dzień, Mapa, Księżyc i niebo, Układ) zrobiony 29.11.2026: czytanie `dane.json` w rdzeniu, 62 wzorce golden identyczne co do diody. Zachowania spoza makiet: koniec `docs/01_ekrany.md`. Format danych: `docs/03_dane.md`. Opublikowany i sprawdzony 29.11.2026 (commit 7062a23: przebiegi `testy` i `symulator` zielone, cztery ekrany na stronie).
-- Następny: Etap 4 (automat danych). Potem firmware, uruchomienie na sprzęcie, instrukcja (`START_TUTAJ.md`, Etapy 5-7).
+- Etap 4 (automat danych) zrobiony 29.11.2026: `pipeline/`, `.github/workflows/strona.yml` (zastąpił `symulator.yml`), pamięć na gałęzi `dane`. Opis źródeł: `docs/03_dane.md`. Przyjęte rekomendacje D2, D3, D5, D6.
+- Następny: Etap 5 (firmware). Potem uruchomienie na sprzęcie i instrukcja (`START_TUTAJ.md`, Etapy 6-7).
 - Ogranicznik prądu (decyzja właściciela 29.11.2026): `limitedBrightness` w `core/power_estimate`, limit `Settings::powerLimitAmps` = 3,5 A. Firmware (Etap 5) musi go wołać dla każdej klatki; w Etapie 6 sprawdzić miernikiem i czy drobne zmiany jasności na mapie nie są widoczne.
 - Mapa bez animacji startowej (decyzja właściciela, 29.11.2026: "żadnych widocznych przejść na żywo"). Stan bieżący od pierwszej klatki. Nie przywracać.
 - Czeka na decyzję właściciela: zmiana ekranu zwykła czy z wygaszeniem; oznaczenie danych miesięcznych (D4).
@@ -36,6 +37,7 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Zmiany względem makiet tylko przez `tools/podglad/odstepstwa.js` i za wiedzą właściciela. Plików w `design/` nie ruszać.
 - Wzorce golden: `tools/golden/generuj.py`, lista momentów w tym pliku, dane wejściowe w `tests/golden/przypadki.json`.
 - Nowe testy rdzenia: `tests/test_*.cpp`, makra `TEST` i `CHECK` z `tests/testing.h`. Rdzeń bez wyjątków i RTTI.
+- Automat: `python -m pipeline`; testy `pipeline/testy` na nagraniach prawdziwych odpowiedzi (`--nagraj`, `--odtworz`). Wersje bibliotek: `pipeline/requirements.txt`. Nazwa klienta bez danych właściciela, odmów źródeł (4xx, strony antybotowe) nie obchodzić.
 - Symulator: `tools/buduj_symulator.py` (lokalnie zig, w CI Emscripten), podgląd z `build/pages`. Układ wyników `sim/api.cpp` i `sim/web/rdzen.js` musi się zgadzać. W JS nie rysujemy ekranów ani nie liczymy planu.
 - Model panelu (`core/panel_model`) i prąd (`core/power_estimate`) to przybliżenie: potwierdzić na sprzęcie w Etapie 6.
 - `mock/dane.json` generuje `node tools/mock/generuj.js` z wartości makiet.

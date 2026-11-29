@@ -182,6 +182,20 @@ TEST(ostrzezenia_o_wieku_danych) {
   CHECK(!hasFailure(data, "STOPA_", "PL"));
 }
 
+TEST(jeden_komunikat_dla_wielu_kodow) {
+  BoardData data;
+  std::string codes;
+  for (int i = 0; i < 40; ++i) codes += std::string(i ? "," : "") + "\"10Y_K" + std::to_string(i) + "\"";
+  CHECK(parseBoardData(wrap("\"ostrzezenia\":[{\"poziom\":\"awaria\",\"tekst\":\"BRAK: 10Y X40 (EBC)\",\"kody\":[" +
+                            codes + "]},{\"poziom\":\"awaria\",\"tekst\":\"BRAK: ISS (CELESTRAK)\",\"kody\":[]}]"),
+                       data) == ParseStatus::kOk);
+  CHECK(hasFailure(data, "10Y_", "K0"));
+  CHECK(hasFailure(data, "10Y_", "K39"));
+  CHECK(!hasFailure(data, "10Y_", "K40"));
+  const auto shown = activeWarnings(data, 0);
+  CHECK(shown.size() == 2 && shown[0].text == "BRAK: 10Y X40 (EBC)" && shown[1].text == "BRAK: ISS (CELESTRAK)");
+}
+
 TEST(fazy_gpw_i_sesje_z_danych) {
   BoardData data;
   CHECK(parseBoardData(mockText(), data) == ParseStatus::kOk);

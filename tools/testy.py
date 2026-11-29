@@ -117,6 +117,11 @@ def main():
     krok("wektory czasu warszawskiego", ["node", "tests/gen/czas.js", wektory])
     krok("mapy i Księżyc w C++ zgodne z assets", [sys.executable, "tools/zasoby/mapy.py", "--sprawdz"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
+    krok("automat danych: testy na nagranych odpowiedziach",
+         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat"])
+    krok("automat danych: plik z nagrań dla testu rdzenia",
+         [sys.executable, "-m", "pipeline", "--odtworz", "pipeline/testy/nagrania", "--teraz", "2026-11-29T18:40:00Z",
+          "--wyjscie", wektory / "automat.json"])
     krok("dane do porównania ekranów", ["node", "tests/gen/ekrany.js", wektory / "ekrany"])
     wzorce_ekranow(wektory / "ekrany")
 

@@ -1,0 +1,230 @@
+{
+ "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=52.23&longitude=21.01&timezone=UTC&forecast_days=3&past_days=1&hourly=aerosol_optical_depth": {
+  "plik": "9fc03acbfa2b3b30.txt"
+ },
+ "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true": {
+  "plik": "fa91ad91432f1cbf.txt"
+ },
+ "https://api.nbp.pl/api/exchangerates/rates/A/EUR/last/20/?format=json": {
+  "plik": "27d622dbd24d2ab9.txt"
+ },
+ "https://api.nbp.pl/api/exchangerates/rates/A/USD/last/20/?format=json": {
+  "plik": "ce930bff1f681a9a.txt"
+ },
+ "https://api.open-meteo.com/v1/forecast?latitude=52.23&longitude=21.01&timezone=UTC&forecast_days=3&past_days=1&hourly=temperature_2m%2Cdew_point_2m%2Crelative_humidity_2m%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cwind_speed_10m%2Cwind_gusts_10m%2Cwind_speed_250hPa&current=temperature_2m%2Cweather_code%2Cis_day&wind_speed_unit=ms": {
+  "plik": "cfc483336e7f9fea.txt"
+ },
+ "https://api.riksbank.se/swea/v1/Observations/SEGVB10YC/2026-09-30/2026-11-29": {
+  "plik": "7e447ab4fce6f549.txt"
+ },
+ "https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A?startPeriod=2026-09-30&format=sdmx_csv&detail=dataonly": {
+  "plik": "0483bf42acc70428.txt"
+ },
+ "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE": {
+  "plik": "c3735c8924dfcc93.txt"
+ },
+ "https://data-api.ecb.europa.eu/service/data/EXR/D.PLN.EUR.SP00.A?lastNObservations=20&format=csvdata": {
+  "plik": "a664138c17582545.txt"
+ },
+ "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=20&format=csvdata": {
+  "plik": "558a9c633db31015.txt"
+ },
+ "https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?startPeriod=2026-08-21&format=csvdata": {
+  "plik": "7e0f8c5f8d562b5f.txt"
+ },
+ "https://data-api.ecb.europa.eu/service/data/IRS/M.DE+FR+IT+ES+NL+SE+DK+FI+AT+BE+IE+PT+GR+CZ+HU+SK+SI+EE+LV+LT+LU+PL.L.L40.CI.0000..N.Z?startPeriod=2026-05&format=csvdata": {
+  "plik": "21689e9a3f4c59ed.txt"
+ },
+ "https://data.norges-bank.no/api/data/GOVT_GENERIC_RATES/B.10Y.GBON?format=csv&startPeriod=2026-09-30": {
+  "plik": "b41fc300a702b5e6.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD": {
+  "plik": "a32dfd78fae5f6a7.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD&cosd=2026-10-30": {
+  "plik": "2031c6d6ec8ae550.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU": {
+  "plik": "5e360e890a09595c.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2026-10-30": {
+  "plik": "151bac80afc19759.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU&cosd=2026-08-21": {
+  "plik": "0fa9077df18f9b37.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=2026-09-30": {
+  "plik": "3a107f4196fcba9b.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01ATM156N&cosd=2026-05-13": {
+  "plik": "db9b34e8208ee3a3.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01AUM156N&cosd=2026-05-13": {
+  "plik": "63ace8c588235a63.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01BEM156N&cosd=2026-05-13": {
+  "plik": "fdc91c9f0d54c64b.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01CAM156N&cosd=2026-05-13": {
+  "plik": "93b0e342973aad7f.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01CHM156N&cosd=2026-05-13": {
+  "plik": "a457f5cc86fbbe79.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01CLM156N&cosd=2026-05-13": {
+  "plik": "38de2270422f53e1.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01CZM156N&cosd=2026-05-13": {
+  "plik": "5b29c9d5d717aa8a.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01DEM156N&cosd=2026-05-13": {
+  "plik": "eb62059a220efee5.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01DKM156N&cosd=2026-05-13": {
+  "plik": "2feb16642f830551.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01ESM156N&cosd=2026-05-13": {
+  "plik": "68415099581d72f3.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01FIM156N&cosd=2026-05-13": {
+  "plik": "21bdbf7c9029c654.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01FRM156N&cosd=2026-05-13": {
+  "plik": "2af7f1d6718f5618.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01GBM156N&cosd=2026-05-13": {
+  "plik": "b61723b0a709fd25.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01GRM156N&cosd=2026-05-13": {
+  "plik": "808da66bd30715d1.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01HUM156N&cosd=2026-05-13": {
+  "plik": "b50593cd3657f4b6.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01IEM156N&cosd=2026-05-13": {
+  "plik": "205b26e5a45d4bee.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01ILM156N&cosd=2026-05-13": {
+  "plik": "325890a081b43634.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01ITM156N&cosd=2026-05-13": {
+  "plik": "d134cf3586d14602.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01JPM156N&cosd=2026-05-13": {
+  "plik": "b8d59ba88a2f35b6.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01KRM156N&cosd=2026-05-13": {
+  "plik": "51cf8df4f0d4b96e.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01LUM156N&cosd=2026-05-13": {
+  "plik": "b48e47e1e6a16a5a.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01MXM156N&cosd=2026-05-13": {
+  "plik": "8e9109ae43df71d6.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01NLM156N&cosd=2026-05-13": {
+  "plik": "c6d552b280443980.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01NOM156N&cosd=2026-05-13": {
+  "plik": "db15c0a76de96182.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01NZM156N&cosd=2026-05-13": {
+  "plik": "1b00103e3921cb25.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01PLM156N&cosd=2026-05-13": {
+  "plik": "5ac896a600706eab.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01PTM156N&cosd=2026-05-13": {
+  "plik": "1326020eaabd92dd.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01SEM156N&cosd=2026-05-13": {
+  "plik": "e2c2a7916a862eeb.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01SIM156N&cosd=2026-05-13": {
+  "plik": "507dbdf36d6a2afe.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01SKM156N&cosd=2026-05-13": {
+  "plik": "2a02723f6c02f819.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100": {
+  "plik": "20bf276fe35f280c.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=2026-10-30": {
+  "plik": "e41dd2bb1a8055dc.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225": {
+  "plik": "fdfcd817b06e43ab.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225&cosd=2026-10-30": {
+  "plik": "240fde9aef043d41.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500": {
+  "plik": "013d9e1e7a762f72.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=2026-10-30": {
+  "plik": "5c210f71b3879e3d.txt"
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999995%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%221991-01-01%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "9e124281b590fa87.txt"
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999995%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%222026-10-30%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "984cf0a3b2dd217c.txt"
+ },
+ "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page=&_format=csv": {
+  "plik": "45e329f4318dd088.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?period1=0&period2=1795996800&interval=1d": {
+  "plik": "abba8ccbf7e4c15e.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=1mo&interval=1d": {
+  "plik": "96db4a3c857e37ab.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/SI=F?period1=0&period2=1795996800&interval=1d": {
+  "plik": "d2a6f5faabf7a267.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/SI=F?range=1mo&interval=1d": {
+  "plik": "348ee71b3c6f6513.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^GDAXI?period1=0&period2=1795996800&interval=1d": {
+  "plik": "8c799b1e2fc5e8eb.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^GDAXI?range=1mo&interval=1d": {
+  "plik": "918df317be7f8249.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^STOXX?period1=0&period2=1795996800&interval=1d": {
+  "plik": "f33c5e82cd083694.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^STOXX?range=1mo&interval=1d": {
+  "plik": "4517bd526591b809.txt"
+ },
+ "https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/GBR+CHE+NOR+MEX+CHL+COL+CRI+AUS+NZL+KOR+ISR+CAN+JPN+USA.M.IRLT......?startPeriod=2026-05&format=csvfile": {
+  "plik": "39a2b3f5bbe295f7.txt"
+ },
+ "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND=%27-31%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-11-29+18%3A00%27&STOP_TIME=%272026-11-29+19%3A00%27&STEP_SIZE=%271h%27&QUANTITIES=%2720%27&RANGE_UNITS=%27KM%27&CSV_FORMAT=%27YES%27": {
+  "plik": "650734aca313a839.txt"
+ },
+ "https://static.nbp.pl/dane/stopy/stopy_procentowe.xml": {
+  "plik": "af915fa3f7001eb3.txt"
+ },
+ "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/D.PL+XM+GB+JP+CH+SE+NO+DK+CZ+HU+CA+MX+CL+CO+AU+NZ+KR+IL+TR+IS?startPeriod=2026-08-21&format=csv": {
+  "plik": "532054ba3aa1984d.txt"
+ },
+ "https://www.bankofcanada.ca/valet/observations/BD.CDN.10YR.DQ.YLD/json?start_date=2026-09-30": {
+  "plik": "cf0c3cbacdc07921.txt"
+ },
+ "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=30%2FSep%2F2026&Dateto=29%2FNov%2F2026&SeriesCodes=IUDMNPY&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N": {
+  "blad": "ConnectionError: https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp"
+ },
+ "https://www.bondspot.pl/fixing_obligacji?date=20261028&month=10&year=2026": {
+  "plik": "0d6bf59bbfa56b03.txt"
+ },
+ "https://www.bondspot.pl/fixing_obligacji?date=20261127&month=11&year=2026": {
+  "plik": "cb6996aece6855ba.txt"
+ },
+ "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/historical/jgbcme_all.csv": {
+  "plik": "f888b341bf8255a4.txt"
+ },
+ "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv": {
+  "plik": "068d6d8e0ea24dcc.txt"
+ }
+}

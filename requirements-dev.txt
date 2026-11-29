@@ -3,3 +3,5 @@
 Pillow==12.2.0
 # ziglang: kompilator C++ instalowany przez pip, bez praw administratora.
 ziglang==0.17.1
+# Automat danych (te same wersje co w GitHub Actions).
+-r pipeline/requirements.txt

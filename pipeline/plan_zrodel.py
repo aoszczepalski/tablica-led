@@ -1,0 +1,134 @@
+"""Które źródła, w jakiej kolejności, dla której liczby. Tu zapisane są decyzje właściciela
+(docs/07_rozpoznanie.md: D2 Yahoo tylko dla DAX, STOXX600, złota i srebra; D3 10Y tylko oficjalne;
+D5 Turcja i Islandia bez 10Y; D6 górna granica stopy Fed)."""
+from dataclasses import dataclass, field
+from typing import Optional
+
+from .pobieracz import Zrodlo
+from .zrodla import rentownosci as r
+from .zrodla import rynki as m
+from .zrodla import stopy as s
+from .zrodla.kalendarze import GIELDY
+
+# Kolejność jak w tablicy: Polska, USA, potem rotacja z ekranu dziennego.
+KRAJE = ("PL US DE GB JP FR IT ES NL CH SE NO DK FI AT BE IE PT GR CZ HU SK SI EE LV LT LU CA MX CL CO CR AU NZ "
+         "KR IL TR IS").split()
+STREFA_EURO = set("DE FR IT ES NL FI AT BE IE PT GR SK SI EE LV LT LU".split())
+assert set(KRAJE) - {"CR"} == set(GIELDY)
+
+
+@dataclass
+class Ogniwo:
+    zrodlo: Zrodlo
+    kod: Optional[str] = None  # klucz w wyniku źródła obejmującego wiele krajów
+
+
+def _kraj(zrodlo, kod=None):
+    return Ogniwo(zrodlo, kod)
+
+
+# ---------- stopy ----------
+BIS = Zrodlo("bis", "BIS", s.bis, co_ile_h=6)
+FED = Zrodlo("fed", "FRED", s.fed_gorna_granica, co_ile_h=6)
+NBP_STOPA = Zrodlo("nbp_stopa", "NBP", s.nbp, co_ile_h=6)
+EBC_STOPA = Zrodlo("ebc_stopa", "EBC", s.ebc_depozytowa, co_ile_h=6)
+
+
+def lancuch_stopy(kod):
+    if kod == "US":
+        return [_kraj(FED)]
+    if kod == "CR":
+        return []  # BIS nie ma Kostaryki; wartość tylko z pliku stopy_override.json
+    if kod in STREFA_EURO:
+        return [_kraj(BIS, "XM"), _kraj(EBC_STOPA)]
+    lancuch = [_kraj(BIS, kod)]
+    if kod == "PL":
+        lancuch.append(_kraj(NBP_STOPA))
+    return lancuch
+
+
+# ---------- rentowności 10Y ----------
+EBC_10Y = Zrodlo("ebc_10y", "EBC", r.ebc_miesieczne, co_ile_h=24, miesieczne=True)
+OECD_10Y = Zrodlo("oecd_10y", "OECD", r.oecd_miesieczne, co_ile_h=24, miesieczne=True)
+DZIENNE = {
+    "PL": [Zrodlo("bondspot", "BONDSPOT", r.polska)],
+    "US": [Zrodlo("ustreasury", "US TREASURY", r.stany_zjednoczone), Zrodlo("fred_dgs10", "FRED", r.fred_dgs10)],
+    "DE": [Zrodlo("bundesbank", "BUNDESBANK", r.niemcy)],
+    "JP": [Zrodlo("mof", "MOF", r.japonia, co_ile_h=6)],
+    "CA": [Zrodlo("boc", "BANK OF CANADA", r.kanada)],
+    "SE": [Zrodlo("riksbank", "RIKSBANK", r.szwecja)],
+    "NO": [Zrodlo("norges", "NORGES BANK", r.norwegia)],
+    "GB": [Zrodlo("boe", "BOE", r.wielka_brytania)],
+}
+
+
+def _fred_10y(kod):
+    return Zrodlo(f"fred_10y_{kod}", "FRED", lambda siec, dzis, k=kod: r.fred_miesieczne(siec, dzis, k),
+                  co_ile_h=24, miesieczne=True)
+
+
+def lancuch_10y(kod):
+    if kod in ("TR", "IS"):
+        return []
+    lancuch = [_kraj(z) for z in DZIENNE.get(kod, [])]
+    if kod == "US":
+        return lancuch
+    if kod in r.UE:
+        lancuch.append(_kraj(EBC_10Y, kod))
+    else:
+        lancuch.append(_kraj(OECD_10Y, kod))
+    if kod not in ("EE", "LV", "LT", "CO", "CR"):  # tych serii FRED nie ma
+        lancuch.append(_kraj(_fred_10y(kod)))
+    return lancuch
+
+
+# ---------- pasek ----------
+@dataclass
+class Instrument:
+    nazwa: str
+    biezace: list
+    szczyt: Optional[Zrodlo] = None
+    indeks: bool = False  # dzienny skok ponad 15% uznajemy za błąd źródła
+    zmiany: list = field(default_factory=list)
+
+
+def _fred(nazwa, seria, indeks=True):
+    return Instrument(nazwa, [Zrodlo("fred_" + seria, "FRED", m.fred_biezace(seria), co_ile_h=2)],
+                      Zrodlo("szczyt_" + seria, "FRED", m.fred_szczyt(seria), co_ile_h=20), indeks)
+
+
+def _yahoo(nazwa, symbol, indeks):
+    return Instrument(nazwa, [Zrodlo("yahoo_" + symbol, "YAHOO", m.yahoo_biezace(symbol), co_ile_h=0.4)],
+                      Zrodlo("szczyt_" + symbol, "YAHOO", m.yahoo_szczyt(symbol), co_ile_h=20), indeks)
+
+
+PASEK = [
+    _fred("SPX", "SP500"),
+    _fred("NASDAQ", "NASDAQ100"),
+    Instrument("BTC", [Zrodlo("coingecko", "COINGECKO", m.coingecko, co_ile_h=0.4),
+                       Zrodlo("fred_CBBTCUSD", "FRED", m.fred_biezace("CBBTCUSD"))],
+               Zrodlo("szczyt_CBBTCUSD", "FRED", m.fred_szczyt("CBBTCUSD"), co_ile_h=20)),
+    Instrument("WIG", [Zrodlo("gpw", "GPW BENCHMARK", m.wig_biezace, co_ile_h=0.4)],
+               Zrodlo("szczyt_wig", "GPW BENCHMARK", m.wig_szczyt, co_ile_h=20), True),
+    _yahoo("DAX", "^GDAXI", True),
+    _yahoo("STOXX600", "^STOXX", True),
+    _fred("NIKKEI", "NIKKEI225"),
+    Instrument("EURUSD", [Zrodlo("ebc_eurusd", "EBC", m.ebc_eurusd), Zrodlo("nbp_eurusd", "NBP", m.nbp_eurusd)]),
+    Instrument("EURPLN", [Zrodlo("nbp_eur", "NBP", m.nbp_waluta("EUR")), Zrodlo("ebc_eurpln", "EBC", m.ebc_eurpln)]),
+    Instrument("USDPLN", [Zrodlo("nbp_usd", "NBP", m.nbp_waluta("USD")), Zrodlo("ebc_usdpln", "EBC", m.ebc_usdpln)]),
+    _yahoo("ZLOTO", "GC=F", False),
+    _yahoo("SREBRO", "SI=F", False),
+    _fred("ROPA", "DCOILBRENTEU", False),
+]
+
+
+def wszystkie_zrodla():
+    """Każde źródło z planu, także zapasowe (do nagrywania odpowiedzi na potrzeby testów)."""
+    zrodla = {}
+    for kod in KRAJE:
+        for ogniwo in lancuch_stopy(kod) + lancuch_10y(kod):
+            zrodla[ogniwo.zrodlo.nazwa] = ogniwo.zrodlo
+    for instrument in PASEK:
+        for z in instrument.biezace + ([instrument.szczyt] if instrument.szczyt else []):
+            zrodla[z.nazwa] = z
+    return list(zrodla.values())

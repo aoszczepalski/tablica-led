@@ -115,11 +115,11 @@ Zgodne z makietą. Od 5.10.2026 działa system WATS; według serwisów branżowy
 | # | Pytanie | Rekomendacja | Potrzebne przed |
 |---|---|---|---|
 | D1 | Nazwa konta GitHub | Podana, repo `aoszczepalski/tablica-led` | załatwione |
-| D2 | DAX, STOXX600, złoto, srebro z Yahoo? | Tak, z ostrzeżeniem na tablicy, gdy padnie | Etapem 4 |
-| D3 | 10Y: tylko oficjalne (7 dziennych, reszta miesięczne), czy dołożyć nieoficjalne? | Tylko oficjalne | Etapem 4 |
+| D2 | DAX, STOXX600, złoto, srebro z Yahoo? | Przyjęte, wdrożone w Etapie 4 | załatwione |
+| D3 | 10Y: tylko oficjalne (7 dziennych, reszta miesięczne), czy dołożyć nieoficjalne? | Przyjęte, wdrożone w Etapie 4 | załatwione |
 | D4 | Jak oznaczyć na ekranie dane miesięczne? | Do pokazania w symulatorze | Etapem 3 |
-| D5 | TR i IS: założyć darmowy klucz TCMB, czy `B/D`? Islandia: `B/D` albo ręczny plik | Na start `B/D` | Etapem 4 |
-| D6 | Stopa US: górna granica 4,00 czy środek 3,875? | Górna granica | Etapem 4 |
+| D5 | TR i IS: założyć darmowy klucz TCMB, czy `B/D`? Islandia: `B/D` albo ręczny plik | Przyjęte: `B/D` | załatwione |
+| D6 | Stopa US: górna granica 4,00 czy środek 3,875? | Przyjęta górna granica | załatwione |
 | D7 | Nawiasy w F5 (M2) | Dodane w Etapie 1 (rekomendacja przyjęta przy starcie etapu; cofnięcie: `tools/podglad/odstepstwa.js`) | załatwione |
 
 ## Narzędzia na tym komputerze

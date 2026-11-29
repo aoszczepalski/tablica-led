@@ -1,0 +1,103 @@
+"""Pobieranie z sieci oraz nagrywanie i odtwarzanie odpowiedzi (testy bez sieci)."""
+import hashlib
+import json
+import time
+from pathlib import Path
+from urllib.parse import urlencode
+
+import requests
+
+# Nazwa klienta bez żadnych danych właściciela.
+KLIENT = "tablica-led-dane/1.0"
+
+
+class BladZrodla(Exception):
+    """Źródło nie odpowiada albo odpowiada czymś innym, niż oczekujemy."""
+
+
+def pelny_adres(url, params=None):
+    return url if not params else url + ("&" if "?" in url else "?") + urlencode(params)
+
+
+def klucz(adres):
+    return hashlib.sha1(adres.encode("utf-8")).hexdigest()[:16]
+
+
+class Siec:
+    def __init__(self, proby=2, limit_s=40):
+        self.sesja = requests.Session()
+        self.sesja.headers["User-Agent"] = KLIENT
+        self.proby = proby
+        self.limit_s = limit_s
+
+    def tekst(self, url, params=None, naglowki=None):
+        adres = pelny_adres(url, params)
+        ostatni = "?"
+        for proba in range(self.proby):
+            try:
+                odpowiedz = self.sesja.get(adres, headers=naglowki, timeout=self.limit_s)
+            except requests.RequestException as e:
+                ostatni = type(e).__name__
+            else:
+                if odpowiedz.status_code == 200:
+                    # Część serwerów nie podaje kodowania, a tekst jest w UTF-8.
+                    return odpowiedz.content.decode("utf-8-sig", errors="replace")
+                ostatni = f"HTTP {odpowiedz.status_code}"
+                # 4xx to odmowa: nie ponawiamy i niczego nie obchodzimy.
+                if odpowiedz.status_code < 500:
+                    break
+            if proba + 1 < self.proby:
+                time.sleep(2)
+        raise BladZrodla(f"{ostatni}: {adres.split('?')[0]}")
+
+
+class Nagrywanie(Siec):
+    """Jak Siec, ale zapisuje odpowiedzi (przycięte) do katalogu z nagraniami."""
+
+    def __init__(self, katalog, przytnij, **kw):
+        super().__init__(**kw)
+        self.katalog = Path(katalog)
+        self.katalog.mkdir(parents=True, exist_ok=True)
+        self.przytnij = przytnij
+        self.spis = {}
+
+    def tekst(self, url, params=None, naglowki=None):
+        adres = pelny_adres(url, params)
+        try:
+            tresc = super().tekst(url, params, naglowki)
+        except BladZrodla as e:
+            self._zapisz(adres, None, str(e))
+            raise
+        tresc = self.przytnij(adres, tresc)
+        self._zapisz(adres, tresc, None)
+        return tresc
+
+    def _zapisz(self, adres, tresc, blad):
+        plik = klucz(adres) + ".txt"
+        if tresc is not None:
+            (self.katalog / plik).write_text(tresc, encoding="utf-8", newline="\n")
+        self.spis[adres] = {"plik": plik} if blad is None else {"blad": blad}
+        (self.katalog / "spis.json").write_text(
+            json.dumps(self.spis, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+
+
+class Odtwarzanie:
+    """Odpowiada z nagrań. Adres spoza nagrań to błąd źródła. `awarie` to fragmenty adresów udających awarię."""
+
+    def __init__(self, katalog, awarie=()):
+        self.katalog = Path(katalog)
+        self.spis = json.loads((self.katalog / "spis.json").read_text(encoding="utf-8"))
+        self.awarie = tuple(awarie)
+        self.zapytania = []
+
+    def tekst(self, url, params=None, naglowki=None):
+        adres = pelny_adres(url, params)
+        self.zapytania.append(adres)
+        if any(a in adres for a in self.awarie):
+            raise BladZrodla("udawana awaria: " + adres.split("?")[0])
+        wpis = self.spis.get(adres)
+        if wpis is None:
+            raise BladZrodla("brak nagrania: " + adres)
+        if "blad" in wpis:
+            raise BladZrodla(wpis["blad"])
+        return (self.katalog / wpis["plik"]).read_text(encoding="utf-8")

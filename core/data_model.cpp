@@ -15,7 +15,7 @@ constexpr std::size_t kMaxTicker = 32;
 constexpr std::size_t kMaxIntervals = 1024;
 constexpr std::size_t kMaxPhases = 2048;
 constexpr std::size_t kMaxNightPoints = 4096;
-constexpr std::size_t kMaxWarnings = 8;
+constexpr std::size_t kMaxWarnings = 128;  // wpis na każdy kod awarii
 constexpr std::size_t kMaxText = 120;
 
 bool digitsAt(std::string_view s, std::size_t from, std::size_t count, int& out) {
@@ -211,13 +211,30 @@ void readWarnings(JsonReader& r, BoardData& data) {
   r.array([&]() {
     Warning w;
     std::string level;
+    std::vector<std::string> codes;
     r.object([&](std::string_view key) {
-      if (key == "poziom") readText(r, level);
-      else if (key == "tekst") readText(r, w.text);
-      else if (key == "kod") readText(r, w.code);
+      if (key == "poziom") {
+        readText(r, level);
+      } else if (key == "tekst") {
+        readText(r, w.text);
+      } else if (key == "kod") {
+        readText(r, w.code);
+      } else if (key == "kody") {
+        r.array([&]() {
+          std::string code;
+          readText(r, code);
+          if (!code.empty() && codes.size() < kMaxWarnings) codes.push_back(code);
+        });
+      }
     });
     w.failure = level == "awaria";
-    if (!w.text.empty() && data.warnings.size() < kMaxWarnings) data.warnings.push_back(w);
+    if (w.text.empty()) return;
+    // "kody": jeden komunikat dla wielu wartości, w pamięci po wpisie na każdy kod.
+    if (codes.empty()) codes.push_back(w.code);
+    for (const std::string& code : codes) {
+      w.code = code;
+      if (data.warnings.size() < kMaxWarnings) data.warnings.push_back(w);
+    }
   });
 }
 
@@ -309,13 +326,20 @@ std::vector<Warning> activeWarnings(const BoardData& data, int64_t nowMs) {
     out.push_back({true, "BRAK DANYCH", ""});
     return out;
   }
+  // Ten sam tekst (jeden komunikat dla wielu kodów) trafia do paska tylko raz.
+  const auto add = [&out](const Warning& w) {
+    for (const Warning& have : out) {
+      if (have.failure == w.failure && have.text == w.text) return;
+    }
+    out.push_back(w);
+  };
   for (const Warning& w : data.warnings) {
-    if (w.failure) out.push_back(w);
+    if (w.failure) add(w);
   }
   bool stale = false;
   for (const Warning& w : data.warnings) {
     if (!w.failure) {
-      out.push_back(w);
+      add(w);
       stale = true;
     }
   }

@@ -1,0 +1,286 @@
+"""Składa dane.json: wybiera wartości, sprawdza zakresy, pilnuje ostatnich dobrych i pisze ostrzeżenia."""
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from . import plan_zrodel as plan
+from .pobieracz import CZAS, Pobieracz, Zrodlo
+from .serie import data_iso, wartosc_przed, zmiana_miesieczna
+from .siec import BladZrodla
+from .zrodla import niebo
+from .zrodla.kalendarze import kalendarz
+
+KATALOG = Path(__file__).resolve().parent
+WARSZAWA = ZoneInfo("Europe/Warsaw")
+GODZIN_KALENDARZA = 48
+
+ZAKRES_STOPY = (-2, 60)
+ZAKRES_10Y = (-2, 40)
+MAX_WIEK_DNI = {"stopa": 60, "dzienne": 10, "miesieczne": 125, "pasek": 10}
+# Po tylu dniach ostatnia dobra wartość przestaje być pokazywana.
+WYGASA_DNI = 125
+
+
+class Wynik:
+    def __init__(self):
+        self.awarie = []  # (kategoria, kod, etykieta, opis, data ostatniej wartości albo None)
+        self.uwagi = []  # do raportu, nie na tablicę
+
+
+def _sprawdz(szereg, dzis, zakres, max_dni):
+    d, v = szereg[-1]
+    if not zakres[0] <= v <= zakres[1]:
+        raise BladZrodla(f"wartość poza zakresem: {v} z {d}")
+    if (dzis - d).days > max_dni:
+        raise BladZrodla(f"dane za stare: {d}")
+    if (d - dzis).days > 1:
+        raise BladZrodla(f"data z przyszłości: {d}")
+
+
+def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
+    """Wpis {"wartosc", "zmiana_1m", "data", "zrodlo"} albo None; rodzaj: "stopa" albo "10y"."""
+    dzis = pob.teraz.date()
+    kategoria, kod = ("STOPA", klucz[6:]) if rodzaj == "stopa" else ("10Y", klucz[4:])
+    zakres = ZAKRES_STOPY if rodzaj == "stopa" else ZAKRES_10Y
+    kandydat = None
+    for ogniwo in lancuch:
+        z = ogniwo.zrodlo
+        try:
+            szereg = pob.wez(z)
+            if ogniwo.kod:
+                if ogniwo.kod not in szereg:
+                    raise BladZrodla(f"{z.nazwa}: brak {ogniwo.kod}")
+                szereg = szereg[ogniwo.kod]
+            wiek = "stopa" if rodzaj == "stopa" else "miesieczne" if z.miesieczne else "dzienne"
+            _sprawdz(szereg, dzis, zakres, MAX_WIEK_DNI[wiek])
+        except BladZrodla as e:
+            wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
+            continue
+        kandydat = (z, szereg)
+        break
+
+    ostatnia = pob.stan.dane["ostatnie"].get(klucz)
+    if kandydat:
+        z, szereg = kandydat
+        # Średnia miesięczna nie zastępuje nowszej wartości dziennej: lepiej pokazać tamtą z datą.
+        podmiana = z.miesieczne and not lancuch[0].zrodlo.miesieczne and ostatnia and ostatnia["data"] > szereg[-1][0]
+        if not podmiana:
+            d, v = szereg[-1]
+            zmiana = zmiana_miesieczna(szereg, z.miesieczne)
+            if zmiana is None:
+                dawna = wartosc_przed(pob.stan.dane["historia"].get(klucz, []), d - timedelta(days=30))
+                zmiana = v - dawna if dawna is not None else (ostatnia or {}).get("zmiana_1m", 0)
+            wpis = {"wartosc": round(v, 3), "zmiana_1m": round(zmiana, 3) + 0.0, "data": d, "zrodlo": z.nazwa}
+            pob.stan.zapamietaj(klucz, wpis)
+            if z is not lancuch[0].zrodlo:
+                wynik.uwagi.append(f"{klucz}: użyte źródło zapasowe {z.nazwa}")
+            return wpis
+
+    if not lancuch:
+        return None
+    etykieta = lancuch[0].zrodlo.etykieta
+    if ostatnia and (dzis - ostatnia["data"]).days <= WYGASA_DNI:
+        wynik.awarie.append((kategoria, f"{kategoria}_{kod}", etykieta, f"{kategoria} {kod}", ostatnia["data"]))
+        return dict(ostatnia)
+    wynik.awarie.append((kategoria, f"{kategoria}_{kod}", etykieta, f"{kategoria} {kod}", None))
+    return None
+
+
+def _json_wartosci(kod, wpis):
+    if wpis is None:
+        return {"kod": kod, "wartosc": None}
+    return {"kod": kod, "wartosc": wpis["wartosc"], "zmiana_1m": wpis["zmiana_1m"],
+            "data": wpis["data"].isoformat(), "zrodlo": wpis["zrodlo"]}
+
+
+def stopy(pob, wynik, reczne):
+    lista = []
+    for kod in plan.KRAJE:
+        if kod in reczne:
+            r = reczne[kod]
+            wpis = {"wartosc": r["wartosc"], "zmiana_1m": r.get("zmiana_1m", 0), "data": data_iso(r["data"]),
+                    "zrodlo": "reczne"}
+        else:
+            wpis = _wartosc(pob, wynik, "stopa_" + kod, plan.lancuch_stopy(kod), "stopa")
+        lista.append(_json_wartosci(kod, wpis))
+    return lista
+
+
+def rentownosci(pob, wynik):
+    return [_json_wartosci(kod, _wartosc(pob, wynik, "10y_" + kod, plan.lancuch_10y(kod), "10y"))
+            for kod in plan.KRAJE]
+
+
+def _szczyt(pob, wynik, instrument, wartosc, dzien):
+    """Najwyższe zamknięcie w historii: z pełnej historii (raz na dobę) i z bieżących wartości."""
+    zapisany = pob.stan.dane["szczyty"].get(instrument.nazwa)
+    if instrument.szczyt is None:
+        return None
+    try:
+        v, d = pob.wez(instrument.szczyt, wyrozumialosc_h=24 * 30)
+        if zapisany is None or v > zapisany[0]:
+            zapisany = [v, d]
+    except BladZrodla as e:
+        wynik.uwagi.append(f"szczyt {instrument.nazwa}: {e}"[:200])
+    # Bez pełnej historii nie zgadujemy szczytu z samej bieżącej wartości.
+    if zapisany is None:
+        return None
+    if wartosc is not None and wartosc > zapisany[0]:
+        zapisany = [wartosc, dzien]
+    pob.stan.dane["szczyty"][instrument.nazwa] = list(zapisany)
+    return zapisany
+
+
+def pasek(pob, wynik):
+    dzis = pob.teraz.date()
+    lista = []
+    for instrument in plan.PASEK:
+        klucz = "pasek_" + instrument.nazwa
+        wpis = None
+        for z in instrument.biezace:
+            try:
+                szereg, zmiana = pob.wez(z)
+                d, v = szereg[-1]
+                _sprawdz(szereg, dzis, (1e-9, 1e9), MAX_WIEK_DNI["pasek"])
+                if zmiana is None:
+                    if len(szereg) < 2:
+                        raise BladZrodla("brak poprzedniego zamknięcia")
+                    zmiana = (v / szereg[-2][1] - 1) * 100
+                if instrument.indeks and abs(zmiana) > 15:
+                    raise BladZrodla(f"skok dzienny {zmiana:.1f}% poza zakresem")
+            except (BladZrodla, ZeroDivisionError) as e:
+                wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
+                continue
+            wpis = {"wartosc": round(v, 4), "zmiana_proc_1d": round(zmiana, 2) + 0.0, "data": d, "zrodlo": z.nazwa}
+            pob.stan.zapamietaj(klucz, wpis)
+            break
+        if wpis is None:
+            ostatnia = pob.stan.dane["ostatnie"].get(klucz)
+            swieza = ostatnia and (dzis - ostatnia["data"]).days <= WYGASA_DNI
+            wpis = dict(ostatnia) if swieza else None
+            wynik.awarie.append(("PASEK", "PASEK_" + instrument.nazwa, instrument.biezace[0].etykieta,
+                                 instrument.nazwa, wpis["data"] if wpis else None))
+        pozycja = {"nazwa": instrument.nazwa, "wartosc": None}
+        if wpis:
+            pozycja.update(wartosc=wpis["wartosc"], zmiana_proc_1d=wpis["zmiana_proc_1d"],
+                           data=wpis["data"].isoformat(), zrodlo=wpis["zrodlo"])
+        szczyt = _szczyt(pob, wynik, instrument, wpis["wartosc"] if wpis else None,
+                         wpis["data"] if wpis else None)
+        if szczyt and wpis:
+            ath, kiedy = round(szczyt[0], 4), szczyt[1]
+            od = 0.0
+            if wpis["wartosc"] < ath:
+                # Poniżej szczytu odległość nie może się zaokrąglić do zera (gwiazdka ATH).
+                od = min(round((wpis["wartosc"] / ath - 1) * 100, 2), -0.01)
+            pozycja.update(ath=ath, ath_data=kiedy.isoformat(), od_szczytu_proc=od)
+        lista.append(pozycja)
+    return lista
+
+
+def noc_prognozy(godziny, teraz):
+    """14 godzin od 18:00 do 07:00 (Warszawa) nocy trwającej albo najbliższej."""
+    lokalnie = teraz.astimezone(WARSZAWA)
+    wieczor = lokalnie.date() - timedelta(days=1 if lokalnie.hour < 7 else 0)
+    poczatek = datetime(wieczor.year, wieczor.month, wieczor.day, 18, tzinfo=WARSZAWA).astimezone(timezone.utc)
+    chwile = {(poczatek + timedelta(hours=i)).strftime(CZAS) for i in range(14)}
+    wymagane = ("T", "Td", "chm_n", "chm_s", "chm_w")
+    return [g for g in godziny if g["czas_utc"] in chwile and all(k in g for k in wymagane)]
+
+
+def niebo_i_orbita(pob, wynik, ustawienia):
+    """(pogoda, tle albo None, voyager albo None)."""
+    meteo = Zrodlo("openmeteo", "OPEN-METEO",
+                   lambda siec, dzis: niebo.pogoda(siec, ustawienia["szerokosc"], ustawienia["dlugosc"]), co_ile_h=0.4)
+    pogoda = {"teraz": {}, "noc": []}
+    try:
+        surowe = pob.wez(meteo, wyrozumialosc_h=3)
+        pogoda = {"teraz": surowe["teraz"], "noc": noc_prognozy(surowe["godziny"], pob.teraz)}
+    except BladZrodla:
+        # Starsza prognoza (do doby) nadal opisuje noc, ale nie "temperaturę teraz".
+        wiek = pob.wiek_h(meteo.nazwa)
+        if wiek is not None and wiek <= 24:
+            pogoda["noc"] = noc_prognozy(pob.stan.dane["zrodla"][meteo.nazwa]["wynik"]["godziny"], pob.teraz)
+        wynik.awarie.append(("POGODA", "POGODA", meteo.etykieta, "POGODA", None))
+
+    tle = None
+    try:
+        tle = pob.wez(Zrodlo("celestrak", "CELESTRAK", lambda siec, dzis: niebo.tle_iss(siec), co_ile_h=20),
+                      wyrozumialosc_h=72)
+    except BladZrodla:
+        wynik.awarie.append(("ISS", "ISS", "CELESTRAK", "ISS", None))
+
+    voyager = None
+    try:
+        voyager = pob.wez(Zrodlo("horizons", "JPL", lambda siec, dzis: niebo.voyager(siec, pob.teraz), co_ile_h=20),
+                          wyrozumialosc_h=24 * 6)
+    except BladZrodla as e:
+        wynik.uwagi.append(f"Voyager: tablica policzy z modelu: {e}"[:200])
+    return pogoda, tle, voyager
+
+
+def ostrzezenia(awarie):
+    """Jeden komunikat na źródło i rodzaj, z listą kodów wartości, których dotyczy
+    (tablica pokazuje tekst raz, a po kodach koloruje wartości)."""
+    grupy = {}
+    for kategoria, kod, etykieta, opis, ostatnia in awarie:
+        grupy.setdefault((kategoria, etykieta), []).append((kod, opis, ostatnia))
+    wynik = []
+    for (kategoria, etykieta), pozycje in grupy.items():
+        daty = [d for _, _, d in pozycje if d]
+        if len(pozycje) == 1:
+            tekst = f"BRAK: {pozycje[0][1]} ({etykieta})"
+            if daty:
+                tekst += f", POKAZUJE {daty[0].day:02d}.{daty[0].month:02d}"
+        else:
+            nazwa = {"STOPA": "STOPY", "PASEK": "NOTOWANIA"}.get(kategoria, kategoria)
+            tekst = f"BRAK: {nazwa} X{len(pozycje)} ({etykieta})"
+            if daty:
+                tekst += ", POKAZUJE OSTATNIE"
+        wynik.append({"poziom": "awaria", "tekst": tekst, "kody": [kod for kod, _, _ in pozycje]})
+    return wynik
+
+
+def zloz(pob: Pobieracz, ustawienia=None):
+    """(słownik dane.json, Wynik z awariami i uwagami)."""
+    ustawienia = ustawienia or json.loads((KATALOG / "ustawienia.json").read_text(encoding="utf-8"))
+    reczne = json.loads((KATALOG / "stopy_override.json").read_text(encoding="utf-8"))["stopy"]
+    wynik = Wynik()
+    lista_stop = stopy(pob, wynik, reczne)
+    lista_10y = rentownosci(pob, wynik)
+    notowania = pasek(pob, wynik)
+    gieldy, fazy, bledy = kalendarz(pob.teraz, GODZIN_KALENDARZA)
+    wynik.uwagi += ["kalendarz: " + b for b in bledy]
+    if "PL" not in gieldy:
+        wynik.awarie.append(("KALENDARZ", "KALENDARZ_GPW", "XWAR", "KALENDARZ GPW", None))
+    pogoda, tle, voyager = niebo_i_orbita(pob, wynik, ustawienia)
+
+    dane = {
+        "wersja": 2,
+        "mock": False,
+        "wygenerowano_utc": pob.teraz.strftime(CZAS),
+        "stopy": lista_stop,
+        "rentownosci_10y": lista_10y,
+        "pasek": notowania,
+        "gieldy": [{"kod": k, "sesje_utc": v} for k, v in gieldy.items()],
+        "gpw_fazy_utc": fazy,
+        "pogoda": pogoda,
+        "ostrzezenia": ostrzezenia(wynik.awarie),
+    }
+    if tle:
+        dane["iss_tle"] = tle
+    if voyager:
+        dane["voyager1"] = voyager
+    return dane, wynik
+
+
+def na_tekst(dane):
+    """Zwarty JSON, jedna pozycja listy na linię."""
+    zwarty = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    czesci = []
+    for klucz, v in dane.items():
+        if isinstance(v, list) and v:
+            czesci.append(zwarty(klucz) + ":[\n" + ",\n".join(zwarty(e) for e in v) + "\n]")
+        else:
+            czesci.append(zwarty(klucz) + ":" + zwarty(v))
+    return "{\n" + ",\n".join(czesci) + "\n}\n"

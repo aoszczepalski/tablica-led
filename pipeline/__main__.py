@@ -1,0 +1,104 @@
+"""Uruchomienie automatu danych.
+
+    python -m pipeline --stan build/stan --wyjscie build/dane.json
+    python -m pipeline --nagraj KATALOG ...      zapisuje odpowiedzi źródeł (do testów)
+    python -m pipeline --odtworz KATALOG --teraz 2026-11-29T19:00:00Z ...   bez sieci, z nagrań
+
+Błąd pojedynczego źródła nie przerywa pracy: trafia do ostrzeżeń i raportu. Kod wyjścia różny od zera
+oznacza, że plik nie przeszedł sprawdzenia schematem i nie został zapisany.
+"""
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import jsonschema
+
+from .plan_zrodel import wszystkie_zrodla
+from .pobieracz import CZAS, Pobieracz
+from .przycinanie import przytnij
+from .siec import Nagrywanie, Odtwarzanie, Siec
+from .skladanie import KATALOG, na_tekst, zloz
+from .stan import Stan
+
+# Docelowy rozmiar pliku (docs/02_sprzet.md); przekroczenie to uwaga w raporcie.
+CEL_ROZMIARU = 16 * 1024
+
+
+def sprawdz_schemat(dane):
+    schemat = json.loads((KATALOG / "schemat.json").read_text(encoding="utf-8"))
+    return [f"{'/'.join(map(str, e.absolute_path))}: {e.message}"[:300]
+            for e in jsonschema.Draft202012Validator(schemat).iter_errors(dane)]
+
+
+def raport(dane, wynik, pob, rozmiar):
+    linie = [f"## Dane tablicy {dane['wygenerowano_utc']}", ""]
+    ile = lambda lista: sum(e["wartosc"] is not None for e in lista)
+    linie.append(f"Stopy {ile(dane['stopy'])}/38, 10Y {ile(dane['rentownosci_10y'])}/38, pasek "
+                 f"{ile(dane['pasek'])}/13, giełdy {len(dane['gieldy'])}/38, prognoza {len(dane['pogoda']['noc'])} h, "
+                 f"ISS {'tak' if 'iss_tle' in dane else 'nie'}, Voyager {'tak' if 'voyager1' in dane else 'nie'}. "
+                 f"Rozmiar {rozmiar} B" + ("" if rozmiar <= CEL_ROZMIARU else f" (ponad cel {CEL_ROZMIARU} B)") + ".")
+    teksty = [o["tekst"] for o in dane["ostrzezenia"]]
+    linie += ["", "### Ostrzeżenia na tablicy", ""] + ([f"- {t}" for t in teksty] or ["brak"])
+    linie += ["", "### Źródła", "", "| Źródło | Wynik |", "|---|---|"]
+    linie += [f"| {n} | {o.replace('|', '/')} |" for n, o in sorted(pob.dziennik.items())]
+    if wynik.uwagi:
+        linie += ["", "### Uwagi", ""] + [f"- {u}" for u in wynik.uwagi]
+    return "\n".join(linie) + "\n"
+
+
+def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None):
+    stan = Stan(stan_katalog)
+    pob = Pobieracz(siec, stan, teraz)
+    dane, wynik = zloz(pob)
+    bledy = sprawdz_schemat(dane)
+    if bledy:
+        print("dane.json nie przeszedł schematu:\n  " + "\n  ".join(bledy[:20]), file=sys.stderr)
+        return 2, dane, wynik, pob
+    tekst = na_tekst(dane)
+    if wyjscie:
+        Path(wyjscie).parent.mkdir(parents=True, exist_ok=True)
+        Path(wyjscie).write_text(tekst, encoding="utf-8", newline="\n")
+    stan.zapisz()
+    opis = raport(dane, wynik, pob, len(tekst.encode("utf-8")))
+    if raport_plik:
+        with open(raport_plik, "a", encoding="utf-8") as f:
+            f.write(opis)
+    return 0, dane, wynik, pob
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--wyjscie", default="build/dane.json")
+    p.add_argument("--stan", help="katalog z pamięcią między uruchomieniami")
+    p.add_argument("--raport", help="plik Markdown, do którego dopisać raport")
+    p.add_argument("--teraz", help="udawana chwila UTC, np. 2026-11-29T19:00:00Z")
+    grupa = p.add_mutually_exclusive_group()
+    grupa.add_argument("--nagraj", help="zapisz odpowiedzi źródeł do katalogu")
+    grupa.add_argument("--odtworz", help="zamiast sieci użyj nagrań z katalogu")
+    a = p.parse_args()
+    teraz = (datetime.strptime(a.teraz, CZAS).replace(tzinfo=timezone.utc) if a.teraz
+             else datetime.now(timezone.utc).replace(microsecond=0))
+    if a.odtworz:
+        siec = Odtwarzanie(a.odtworz)
+    elif a.nagraj:
+        siec = Nagrywanie(a.nagraj, przytnij)
+    else:
+        siec = Siec()
+    kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport)
+    if a.nagraj:
+        # Także źródła zapasowe, żeby testy mogły udawać awarie głównych.
+        for z in wszystkie_zrodla():
+            try:
+                z.pobierz(siec, teraz.date())
+            except Exception as e:
+                print(f"nagranie {z.nazwa}: {e}", file=sys.stderr)
+    if kod == 0:
+        sys.stdout.reconfigure(encoding="utf-8")
+        print(raport(dane, wynik, pob, Path(a.wyjscie).stat().st_size))
+    sys.exit(kod)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,240 @@
+"""Testy automatu na prawdziwych odpowiedziach źródeł nagranych 29.11.2026 (katalog nagrania/).
+Bez sieci. Nowe nagranie:  python -m pipeline --nagraj pipeline/testy/nagrania --teraz <chwila UTC>
+(i poprawa stałych poniżej)."""
+import json
+import re
+import shutil
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from pipeline.__main__ import sprawdz_schemat, uruchom
+from pipeline.serie import zmiana_miesieczna
+from pipeline.siec import BladZrodla, Odtwarzanie
+from pipeline.skladanie import na_tekst, noc_prognozy, ostrzezenia
+from pipeline.stan import Stan
+from pipeline.zrodla import niebo, rentownosci
+from pipeline.zrodla.kalendarze import kalendarz
+
+NAGRANIA = Path(__file__).resolve().parent / "nagrania"
+TERAZ = datetime(2026, 11, 29, 18, 40, tzinfo=timezone.utc)
+
+
+class Podmiana(Odtwarzanie):
+    """Nagrania z udawanymi awariami i zmienioną treścią. `zamiany`: fragment adresu -> funkcja tekstu."""
+
+    def __init__(self, awarie=(), zamiany=None):
+        super().__init__(NAGRANIA, awarie)
+        self.zamiany = zamiany or {}
+
+    def tekst(self, url, params=None, naglowki=None):
+        wynik = super().tekst(url, params, naglowki)
+        for fragment, funkcja in self.zamiany.items():
+            if fragment in self.zapytania[-1]:
+                wynik = funkcja(wynik)
+        return wynik
+
+
+def kody_awarii(dane):
+    return {k for o in dane["ostrzezenia"] for k in o["kody"]}
+
+
+def po_kodzie(lista, klucz="kod"):
+    return {e[klucz]: e for e in lista}
+
+
+class Automat(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.katalog = Path(tempfile.mkdtemp())
+        cls.siec = Podmiana()
+        kod, cls.dane, cls.wynik, cls.pob = uruchom(cls.siec, TERAZ, cls.katalog / "stan",
+                                                    cls.katalog / "dane.json")
+        assert kod == 0, "dane z nagrań nie przeszły schematu"
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.katalog, ignore_errors=True)
+
+    def kopia_stanu(self):
+        cel = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, cel, ignore_errors=True)
+        shutil.copytree(self.katalog / "stan", cel / "stan")
+        return cel / "stan"
+
+    def test_komplet_danych(self):
+        d = self.dane
+        self.assertFalse(d["mock"])
+        self.assertEqual(sum(e["wartosc"] is not None for e in d["stopy"]), 37)  # bez Kostaryki
+        self.assertEqual(sum(e["wartosc"] is not None for e in d["rentownosci_10y"]), 36)  # bez TR i IS
+        self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 13)
+        self.assertEqual(len(d["gieldy"]), 37)
+        self.assertEqual(len(d["pogoda"]["noc"]), 14)
+        self.assertEqual(d["ostrzezenia"], [])
+        self.assertIn("iss_tle", d)
+        self.assertIn("voyager1", d)
+
+    def test_wartosci_z_nagran(self):
+        stopy, y = po_kodzie(self.dane["stopy"]), po_kodzie(self.dane["rentownosci_10y"])
+        pasek = po_kodzie(self.dane["pasek"], "nazwa")
+        self.assertEqual((stopy["PL"]["wartosc"], stopy["PL"]["zrodlo"]), (3.75, "bis"))
+        self.assertEqual((stopy["US"]["wartosc"], stopy["US"]["zrodlo"]), (4.0, "fed"))  # górna granica
+        self.assertEqual(stopy["DE"]["wartosc"], stopy["FR"]["wartosc"])
+        self.assertIsNone(stopy["CR"]["wartosc"])
+        self.assertEqual((y["PL"]["wartosc"], y["PL"]["data"], y["PL"]["zrodlo"]), (6.05, "2026-11-27", "bondspot"))
+        self.assertAlmostEqual(y["PL"]["zmiana_1m"], -0.37, places=2)
+        self.assertEqual((y["US"]["wartosc"], y["US"]["data"]), (4.94, "2026-11-27"))
+        self.assertEqual((y["EE"]["data"], y["EE"]["zrodlo"]), ("2026-10-31", "ebc_10y"))
+        self.assertIsNone(y["TR"]["wartosc"])
+        self.assertEqual(pasek["WIG"]["wartosc"], 154629.67)
+        self.assertEqual(pasek["WIG"]["ath_data"], "2026-11-16")
+        self.assertEqual(pasek["ZLOTO"]["zmiana_proc_1d"], 2.92)  # zmiana według Yahoo, nie z dziurawych świec
+        self.assertNotIn("ath", pasek["EURPLN"])
+        for p in pasek.values():
+            if "ath" in p:
+                self.assertLessEqual(p["wartosc"], p["ath"])
+                self.assertEqual(p["od_szczytu_proc"] == 0, p["wartosc"] >= p["ath"])
+
+    def test_plik_jest_maly_i_zgodny_ze_schematem(self):
+        tekst = (self.katalog / "dane.json").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(tekst), self.dane)
+        self.assertLess(len(tekst.encode("utf-8")), 20 * 1024)
+        zepsute = json.loads(tekst)
+        zepsute["rentownosci_10y"][0]["wartosc"] = 400
+        self.assertTrue(sprawdz_schemat(zepsute))
+
+    def test_bez_sieci_po_chwili_nie_ma_ostrzezen(self):
+        # Krótki zanik: wartości z pamięci źródeł, nic nie straszy na tablicy.
+        _, d, _, _ = uruchom(Podmiana(awarie=("http",)), TERAZ + timedelta(hours=1), self.kopia_stanu())
+        self.assertEqual(d["ostrzezenia"], [])
+        self.assertEqual(d["rentownosci_10y"], self.dane["rentownosci_10y"])
+
+    def test_padniete_zrodlo_dzienne_zostawia_ostatnia_wartosc(self):
+        _, d, _, _ = uruchom(Podmiana(awarie=("bondspot",)), TERAZ + timedelta(days=2), self.kopia_stanu())
+        pl = po_kodzie(d["rentownosci_10y"])["PL"]
+        # Zapasowa średnia miesięczna jest starsza niż ostatni fixing, więc zostaje fixing z datą.
+        self.assertEqual((pl["wartosc"], pl["data"], pl["zrodlo"]), (6.05, "2026-11-27", "bondspot"))
+        moje = [o for o in d["ostrzezenia"] if "10Y_PL" in o["kody"]]
+        self.assertEqual(moje[0]["tekst"], "BRAK: 10Y PL (BONDSPOT), POKAZUJE 27.11")
+        self.assertEqual(moje[0]["poziom"], "awaria")
+
+    def test_pierwsze_uruchomienie_bierze_zrodlo_zapasowe(self):
+        _, d, wynik, _ = uruchom(Podmiana(awarie=("bondspot",)), TERAZ)
+        pl = po_kodzie(d["rentownosci_10y"])["PL"]
+        self.assertEqual((pl["zrodlo"], pl["data"]), ("ebc_10y", "2026-10-31"))
+        self.assertNotIn("10Y_PL", kody_awarii(d))
+        self.assertTrue(any("10y_PL: użyte źródło zapasowe" in u for u in wynik.uwagi))
+
+    def test_brytyjskie_10y_z_zapasu(self):
+        gb = po_kodzie(self.dane["rentownosci_10y"])["GB"]
+        self.assertEqual(gb["zrodlo"], "oecd_10y")  # Bank Anglii nie odpowiedział przy nagraniu
+
+    def test_wszystko_pada_po_czterech_dniach(self):
+        _, d, _, _ = uruchom(Podmiana(awarie=("http",)), TERAZ + timedelta(days=4), self.kopia_stanu())
+        self.assertEqual(sprawdz_schemat(d), [])
+        self.assertEqual(po_kodzie(d["stopy"])["PL"]["wartosc"], 3.75)
+        kody = kody_awarii(d)
+        self.assertTrue({"STOPA_PL", "10Y_PL", "PASEK_SPX", "PASEK_DAX", "POGODA"} <= kody, kody)
+        teksty = [o["tekst"] for o in d["ostrzezenia"]]
+        self.assertLessEqual(len(teksty), 24)
+        self.assertEqual(len(teksty), len(set(teksty)))
+        self.assertTrue(any(re.match(r"BRAK: STOPY X\d+ \(BIS\), POKAZUJE OSTATNIE", t) for t in teksty), teksty)
+        self.assertNotIn("temp", d["pogoda"]["teraz"])  # stara temperatura nie udaje bieżącej
+        self.assertEqual(len(d["gieldy"]), 37)  # kalendarze liczone lokalnie
+
+    def test_pusty_start_bez_sieci_niczego_nie_zmysla(self):
+        _, d, _, _ = uruchom(Podmiana(awarie=("http",)), TERAZ)
+        self.assertEqual(sprawdz_schemat(d), [])
+        for lista in ("stopy", "rentownosci_10y", "pasek"):
+            self.assertTrue(all(e["wartosc"] is None for e in d[lista]), lista)
+        self.assertEqual(d["pogoda"], {"teraz": {}, "noc": []})
+        self.assertNotIn("iss_tle", d)
+        self.assertNotIn("voyager1", d)
+
+    def test_bzdury_ze_zrodla_sa_odrzucane(self):
+        siec = Podmiana(zamiany={
+            "bondspot": lambda t: t.replace("6.05", "60.5"),
+            "SP500&cosd": lambda t: re.sub(r"2026-11-25,[\d.]+", "2026-11-25,9999", t),
+        })
+        _, d, wynik, _ = uruchom(siec, TERAZ)
+        self.assertNotEqual(po_kodzie(d["rentownosci_10y"])["PL"]["wartosc"], 60.5)
+        spx = po_kodzie(d["pasek"], "nazwa")["SPX"]
+        self.assertIsNone(spx["wartosc"])
+        self.assertIn("PASEK_SPX", kody_awarii(d))
+        self.assertTrue(any("poza zakresem" in u for u in wynik.uwagi))
+
+    def test_strona_antybotowa_to_blad_zrodla(self):
+        strona = lambda t: "<!DOCTYPE html><html><noscript>verify your browser</noscript></html>"
+        _, d, _, _ = uruchom(Podmiana(zamiany={"http": strona}), TERAZ)
+        self.assertTrue(all(e["wartosc"] is None for e in d["stopy"]))
+        self.assertEqual(sprawdz_schemat(d), [])
+
+
+class Czesci(unittest.TestCase):
+    def test_benchmark_dziesiecioletni(self):
+        seria = {"DS1033": 5.69, "DS1035": 6.01, "DS0436": 6.05, "WZ1138": 4.0, "PS0731": 5.0}
+        self.assertEqual(rentownosci.benchmark(seria, date(2026, 11, 27)), "DS0436")
+        with self.assertRaises(BladZrodla):
+            rentownosci.benchmark({"PS0731": 5.0}, date(2026, 11, 27))
+
+    def test_zmiana_miesieczna(self):
+        dzienne = [(date(2026, 10, 27), 5.0), (date(2026, 10, 29), 5.1), (date(2026, 11, 27), 5.5)]
+        self.assertAlmostEqual(zmiana_miesieczna(dzienne, False), 0.5)  # sesja sprzed co najmniej 30 dni
+        self.assertAlmostEqual(zmiana_miesieczna(dzienne, True), 0.4)
+        self.assertIsNone(zmiana_miesieczna(dzienne[-1:], False))
+
+    def test_noc_prognozy(self):
+        godziny = [{"czas_utc": (datetime(2026, 11, 28) + timedelta(hours=i)).strftime("%Y-%m-%dT%H:00:00Z"),
+                    "T": 0, "Td": -1, "chm_n": 0, "chm_s": 0, "chm_w": 0} for i in range(96)]
+        wieczorem = noc_prognozy(godziny, datetime(2026, 11, 29, 21, 0, tzinfo=timezone.utc))
+        self.assertEqual((wieczorem[0]["czas_utc"], len(wieczorem)), ("2026-11-29T17:00:00Z", 14))
+        nad_ranem = noc_prognozy(godziny, datetime(2026, 11, 30, 2, 0, tzinfo=timezone.utc))
+        self.assertEqual(nad_ranem[0]["czas_utc"], "2026-11-29T17:00:00Z")
+        po_swicie = noc_prognozy(godziny, datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc))
+        self.assertEqual(po_swicie[0]["czas_utc"], "2026-11-30T17:00:00Z")
+
+    def test_kalendarz_swieta_przerwy_i_fazy(self):
+        gieldy, fazy, bledy = kalendarz(datetime(2026, 12, 23, 20, 0, tzinfo=timezone.utc), 48)
+        self.assertEqual(bledy, [])
+        self.assertEqual(gieldy["PL"], [])  # Wigilia i Boże Narodzenie
+        self.assertEqual(fazy, [])
+        gieldy, fazy, _ = kalendarz(datetime(2026, 12, 1, 5, 0, tzinfo=timezone.utc), 48)
+        self.assertEqual(gieldy["JP"][0][1], "2026-12-01T06:30:00Z")
+        self.assertEqual([f["faza"] for f in fazy[:4]], ["PRZED OTW.", "NOTOWANIA", "PRZED ZAMK.", "DOGRYWKA"])
+        self.assertEqual((fazy[0]["od"], fazy[3]["do"]), ("2026-12-01T07:30:00Z", "2026-12-01T16:05:00Z"))
+
+    def test_ostrzezenia_grupowane_i_bez_polskich_znakow(self):
+        awarie = [("10Y", "10Y_FR", "EBC", "10Y FR", date(2026, 10, 31)),
+                  ("10Y", "10Y_IT", "EBC", "10Y IT", None), ("ISS", "ISS", "CELESTRAK", "ISS", None)]
+        wynik = ostrzezenia(awarie)
+        self.assertEqual([o["tekst"] for o in wynik],
+                         ["BRAK: 10Y X2 (EBC), POKAZUJE OSTATNIE", "BRAK: ISS (CELESTRAK)"])
+        self.assertEqual([o["kody"] for o in wynik], [["10Y_FR", "10Y_IT"], ["ISS"]])
+
+    def test_tle_i_ikony(self):
+        linia = "1 25544U 98067A   26332.87866778  .00004847  00000+0  93977-4 0  9994"
+        self.assertTrue(niebo.suma_kontrolna_ok(linia))
+        self.assertFalse(niebo.suma_kontrolna_ok(linia[:-1] + "5"))
+        self.assertEqual([niebo.ikona(k, d) for k, d in ((0, 1), (0, 0), (2, 1), (3, 1), (61, 1), (73, 0))],
+                         ["sun", "moon", "part", "cloud", "rain", "snow"])
+
+    def test_stan_przetrwa_zapis(self):
+        with tempfile.TemporaryDirectory() as k:
+            stan = Stan(k)
+            for i in range(90):
+                stan.zapamietaj("10y_PL", {"wartosc": i, "zmiana_1m": 0, "data": date(2026, 1, 1) + timedelta(days=i),
+                                           "zrodlo": "x"})
+            stan.zapisz()
+            drugi = Stan(k)
+            self.assertEqual(drugi.dane["ostatnie"]["10y_PL"]["data"], date(2026, 3, 31))
+            self.assertLessEqual(len(drugi.dane["historia"]["10y_PL"]), 48)
+            self.assertEqual(len((Path(k) / "historia" / "2026.csv").read_text(encoding="utf-8").splitlines()), 91)
+
+    def test_zapis_pliku(self):
+        tekst = na_tekst({"wersja": 2, "lista": [{"a": 1}, {"a": None}], "pusta": []})
+        self.assertEqual(json.loads(tekst), {"wersja": 2, "lista": [{"a": 1}, {"a": None}], "pusta": []})
+
+
+if __name__ == "__main__":
+    unittest.main()

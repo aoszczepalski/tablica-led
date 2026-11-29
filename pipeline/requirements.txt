@@ -1,0 +1,7 @@
+# Automat danych (Etap 4).
+requests==2.34.2
+jsonschema==4.26.0
+# Kalendarze giełd. pandas poniżej 3: z 3.x wywala się kalendarz Aten (docs/07_rozpoznanie.md).
+exchange_calendars==4.13.4
+pandas==2.3.3
+tzdata

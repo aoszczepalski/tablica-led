@@ -4,7 +4,9 @@ Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i 
 
 **Symulator:** https://aoszczepalski.github.io/tablica-led/
 
-**Stan:** Etap 3 z 7 (ekrany). Symulator pokazuje cztery prawdziwe ekrany (Dzień, Mapa świata, Księżyc i niebo, Układ Słoneczny) na danych przykładowych z makiet. Automat danych i firmware jeszcze nie istnieją.
+**Dane:** https://aoszczepalski.github.io/tablica-led/dane.json (odświeżane co pół godziny)
+
+**Stan:** Etap 4 z 7 (automat danych). Symulator pokazuje cztery ekrany na prawdziwych albo przykładowych danych. Firmware jeszcze nie istnieje.
 
 ## Struktura
 
@@ -13,6 +15,7 @@ Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i 
 | `core/` | rdzeń C++17 bez Arduino: ekrany, czytanie `dane.json`, astronomia i orbita ISS, czas, plan doby, model panelu i prądu |
 | `core/fonts/`, `core/assets/` | pliki generowane z makiet i z `assets/` (nie edytować) |
 | `sim/` | symulator: mostek do rdzenia (`api.cpp`) i strona (`web/`) |
+| `pipeline/` | automat danych (Python): źródła, składanie `dane.json`, schemat, testy na nagranych odpowiedziach |
 | `mock/` | przykładowe dane z makiet (`dane.json` z `"mock": true`) |
 | `tests/` | testy natywne, test symulatora i wzorce golden ekranów (`tests/golden/`) |
 | `tools/` | testy, generatory, podgląd makiet, skrypty map |
@@ -20,11 +23,21 @@ Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i 
 | `assets/` | mapy świata i mapa Księżyca |
 | `docs/` | opis ekranów, sprzętu, danych, symulatora i decyzji |
 
-Dojdą: `pipeline/` (Etap 4), `firmware/` (Etap 5).
+Dojdzie: `firmware/` (Etap 5).
+
+## Automat danych
+
+Działa w GitHub Actions (przebieg „strona”): co pół godziny pobiera dane, sprawdza je i publikuje razem z symulatorem. Co się udało i które źródło zawiodło, widać w podsumowaniu przebiegu w zakładce „Actions”. Źródła i zasady: `docs/03_dane.md`.
+
+Próba na własnym komputerze (zapisuje `build/dane.json`):
+
+```powershell
+.\.venv\Scripts\python.exe -m pipeline --stan build/stan --wyjscie build/dane.json
+```
 
 ## Symulator na komputerze
 
-Wersja w internecie buduje się i publikuje sama po każdej zmianie na gałęzi `main` (Emscripten w GitHub Actions). Lokalnie, po przygotowaniu opisanym niżej:
+Wersja w internecie buduje się i publikuje sama po każdej zmianie na gałęzi `main` (Emscripten w GitHub Actions). Podgląd lokalny pokazuje dane przykładowe. Lokalnie, po przygotowaniu opisanym niżej:
 
 ```powershell
 .\.venv\Scripts\python.exe tools\buduj_symulator.py
@@ -62,8 +75,9 @@ Co sprawdzają:
 2. Rdzeń C++ rysuje i formatuje identycznie jak kod makiet (te same operacje, porównanie dioda po diodzie).
 3. Cztery ekrany są identyczne z 62 wzorcami z makiet.
 4. Testy jednostkowe (uszkodzone pliki danych, fazy sesji, czas w miastach, orbita ISS, ocena nieba, plan doby, prąd).
-5. Symulator się buduje, czyta dane i działa w Node.
-6. Wzorce golden w `tests/golden/` i `mock/dane.json` zgadzają się z makietami.
+5. Automat danych składa poprawny plik z nagranych odpowiedzi, znosi awarie źródeł, a rdzeń ten plik czyta.
+6. Symulator się buduje, czyta dane i działa w Node.
+7. Wzorce golden w `tests/golden/` i `mock/dane.json` zgadzają się z makietami.
 
 ## Wzorce golden
 

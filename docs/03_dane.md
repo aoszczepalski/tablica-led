@@ -19,55 +19,54 @@ Symulator (przeglądarka) ─┘  ten sam plik
 
 ## Harmonogram automatu
 
-- Co 30 min przez całą dobę (cron w UTC, filtr w skrypcie). Crony GitHub potrafią się spóźniać, tablica musi to znosić.
-- Raz rano (ok. 6:30 Warszawa): pełne przeliczenie historii, ATH, zmian 1M, kalendarzy na 3 dni.
-- Raz dziennie: TLE ISS, Voyager 1 z Horizons.
-- Co godzinę (albo przy każdym przebiegu): prognoza pogody na najbliższą noc (surowe wartości).
+- Wdrożone w Etapie 4: kod w `pipeline/`, przebieg `.github/workflows/strona.yml`, uruchamiany co 30 min (cron `7,37 * * * *` UTC), po każdym pushu na `main` i ręcznie. Crony GitHub potrafią się spóźniać, tablica musi to znosić.
+- Każde źródło ma swój odstęp między pobraniami: bieżące notowania i pogoda przy każdym przebiegu, dzienne rentowności i kursy co 2 h, BIS i Fed co 6 h, miesięczne co 24 h, szczyty (pełna historia), TLE i Voyager raz na dobę.
+- Pamięć automatu (ostatnie dobre wartości, odpowiedzi źródeł, szczyty, `historia/RRRR.csv`) leży na gałęzi `dane`, nie na `main`.
+- Chwilowy błąd źródła: przez trzy odstępy (co najmniej 3 h) używana jest poprzednia odpowiedź bez ostrzeżenia. Potem źródło zapasowe, a gdy i ono zawiedzie, ostatnia dobra wartość z datą i ostrzeżenie `awaria` (najdłużej 125 dni).
 
 ## Instrumenty i źródła
 
-**Wszystkie tickery, adresy i serie do zweryfikowania na żywo w Etapie 0.** Gdzie główne źródło nie działa, użyć zapasowego i opisać to w README.
+Lista i kolejność: `pipeline/plan_zrodel.py`. Stooq odpadł (zabezpieczenie antybotowe, `07_rozpoznanie.md`). Wszystkie źródła działają bez klucza.
 
-### Rentowności 10Y (38 krajów OECD)
+### Rentowności 10Y
 
-| Grupa | Główne | Zapasowe |
+| Kraje | Główne | Zapasowe |
 |---|---|---|
-| PL, US, DE, GB, JP, FR, IT, ES i inne płynne | Stooq `10XXY.B` (np. `10PLY.B`, `10USY.B`, `10DEY.B`, `10UKY.B`, `10JPY.B`), dzienne | US: FRED `DGS10`; pozostałe: FRED OECD `IRLTLT01{KOD}M156N` (miesięczne) |
-| Kraje bez tickera dziennego | FRED OECD `IRLTLT01{KOD}M156N` (miesięczne, oznaczyć datę) | banki centralne/ministerstwa finansów |
-| Estonia | brak benchmarku 10Y | pokazać `B/D` (patrz ekrany) |
+| PL | BondSpot, drugi fixing: obligacja stałokuponowa z wykupem najbliżej 10 lat | EBC, FRED (miesięczne) |
+| US | US Treasury | FRED `DGS10` |
+| DE, JP, CA, SE, NO | Bundesbank, MoF, Bank of Canada, Riksbank, Norges Bank (dzienne) | EBC albo OECD, FRED (miesięczne) |
+| GB | Bank of England (dzienne) | OECD, FRED (miesięczne) |
+| pozostałe kraje UE | EBC, stopy konwergencji (miesięczne, także EE, LV, LT) | FRED (bez EE, LV, LT) |
+| CH, MX, CL, CO, CR, AU, NZ, KR, IL | OECD (miesięczne) | FRED (bez CO, CR) |
+| TR, IS | brak (`B/D`, decyzja D5) | |
 
-Zmiana 1M: wartość dziś minus wartość z ostatniej sesji sprzed co najmniej 30 dni kalendarzowych. Historia w repo (`data/historia/*.csv`, dopisywana przez automat).
+Dane miesięczne mają datę końca miesiąca. Zmiana 1M: dzienne względem sesji sprzed co najmniej 30 dni, miesięczne względem poprzedniego miesiąca. Średnia miesięczna z zapasu nie zastępuje nowszej wartości dziennej.
 
 ### Stopy banków centralnych
 
-- Główne: **BIS Central bank policy rates** (`WS_CBPOL`, dzienne, API SDMX `stats.bis.org`). Obejmuje praktycznie wszystkie kraje OECD, strefa euro dostaje stopę EBC (stopa depozytowa).
-- Zapasowe: NBP XML, FRED (`DFEDTARU` górna granica Fed), ECB Data Portal (`FM.D.U2.EUR.4F.KR.DFR.LEV`), BoE IADB (`IUDBEDR`).
-- Plik `stopy_override.json` w repo do ręcznej korekty. Seria OECD/FRED dla Polski `IRSTCB01PLM156N` jest martwa, nie używać.
-- Strzałka przy stopie: zmiana w ostatnim miesiącu (ten sam horyzont co 10Y).
+- BIS `WS_CBPOL` (strefa euro: stopa EBC). Zapas: NBP XML dla PL, EBC dla strefy euro.
+- USA: górna granica przedziału Fed z FRED `DFEDTARU` (decyzja D6).
+- Kostaryki BIS nie ma: `B/D`, można wpisać ręcznie w `pipeline/stopy_override.json`.
 
 ### Kalendarz giełd (kropki otwarte/zamknięte + faza GPW)
 
-- Python `exchange_calendars` dla głównej giełdy każdego kraju (np. XWAR, XNYS, XTSE, XMEX, XSGO, XBOG, XLON, XDUB, XLIS, XICE, XETR, XPAR, XMIL, XMAD, XAMS, XBRU, XLUX, XWBO, XSWX, XSTO, XOSL, XCSE, XPRA, XBUD, XHEL, XTAL, XRIS, XLIT, XATH, XTAE, XIST, XTKS, XKRX, XASX, XNZE). Brakujące (np. Bratysława, Lublana, Kostaryka) z ręcznego pliku godzin.
-- Do `dane.json`: dla każdego kraju przedziały sesji w UTC na 48 h (z przerwami, np. Tokio), fazy GPW (pre-open, ciągłe, przed zamknięciem, dogrywka) w UTC.
-- Makieta ma godziny wpisane na sztywno i zakłada dzień roboczy, tylko do podglądu.
+- `exchange_calendars` (`pipeline/zrodla/kalendarze.py`), 37 giełd, sesje UTC na 48 h z przerwami. Kostaryka bez kalendarza (szara kropka).
+- Fazy GPW wyliczane z godzin sesji: 30 min przed otwarciem, 10 min przed zamknięciem, 5 min dogrywki.
 
 ### Pasek notowań + ATH
 
-| Nazwa | Główne (do weryfikacji) | Zapasowe |
-|---|---|---|
-| SPX | Stooq `^spx` | FRED `SP500` |
-| NASDAQ | Stooq `^ndx` (Nasdaq 100, domyślnie) | |
-| BTC | Stooq `btcusd` | CoinGecko, FRED `CBBTCUSD` |
-| WIG | Stooq `wig` | |
-| DAX | Stooq `^dax` | |
-| STOXX600 | do znalezienia | |
-| NIKKEI | Stooq `^nkx` | |
-| EURUSD, EURPLN, USDPLN | Stooq | EBC, NBP tabela A |
-| ZLOTO, SREBRO | Stooq `xauusd`, `xagusd` | NBP (złoto) |
-| ROPA (Brent) | Stooq `cb.f` | FRED `DCOILBRENTEU` |
+| Nazwa | Źródło | Zapas | Uwagi |
+|---|---|---|---|
+| SPX, NASDAQ, NIKKEI | FRED | | zamknięcia, opóźnione o 1-2 sesje; historia SPX w FRED to 10 lat |
+| BTC | CoinGecko | FRED `CBBTCUSD` | ATH z FRED |
+| WIG | GPW Benchmark | | nieudokumentowany adres strony GPW Benchmark |
+| DAX, STOXX600, ZLOTO, SREBRO | Yahoo Finance (nieoficjalne, decyzja D2) | | złoto i srebro to kontrakty terminowe |
+| EURUSD | EBC | NBP | kurs dzienny |
+| EURPLN, USDPLN | NBP tabela A | EBC | kurs dzienny |
+| ROPA | FRED `DCOILBRENTEU` | | opóźnienie kilka dni |
 
-- **ATH**: najwyższe zamknięcie w całej dostępnej historii (raz pobrać pełną historię, potem aktualizować). W `dane.json`: `ath`, `ath_data`, `od_szczytu_proc` (np. -4,2). Gdy bieżąca wartość przebije ATH w ciągu dnia, tablica pokazuje gwiazdkę od razu.
-- Waluty bez ATH.
+- **ATH**: najwyższe zamknięcie w historii dostępnej w źródle, przeliczane raz na dobę i podnoszone przez bieżące wartości. W `dane.json`: `ath`, `ath_data`, `od_szczytu_proc`.
+- Waluty bez ATH. Indeks ze skokiem dziennym ponad 15% jest odrzucany.
 
 ### Pogoda i niebo (Warszawa, potem adres nowego mieszkania)
 
@@ -87,7 +86,7 @@ Zmiana 1M: wartość dziś minus wartość z ostatniej sesji sprzed co najmniej 
 
 ## Format `dane.json` (wersja 2)
 
-Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. JSON Schema powstanie w Etapie 4.
+Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. Schemat: `pipeline/schemat.json`, publikowany obok pliku jako `schemat.json`.
 
 ```json
 {
@@ -105,7 +104,7 @@ Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. JSON Sch
                       "wiatr": 2.1, "porywy": 4.5, "wiatr_250": 22.0, "aod": 0.07}]},
   "iss_tle": ["1 25544U ...", "2 25544 ..."],
   "voyager1": {"czas_utc": "2026-12-01T00:00:00Z", "km": 25961234567, "kms": 21.4},
-  "ostrzezenia": [{"poziom": "awaria", "tekst": "BRAK: 10Y PL (STOOQ), POKAZUJE 27.11", "kod": "10Y_PL"}]
+  "ostrzezenia": [{"poziom": "awaria", "tekst": "BRAK: 10Y PL (BONDSPOT), POKAZUJE 27.11", "kody": ["10Y_PL"]}]
 }
 ```
 
@@ -113,11 +112,12 @@ Zasady:
 - Obowiązkowe są `wersja` równa 2 i lista `stopy`. Czego brakuje, tego tablica nie zmyśla (pokazuje `B/D`, `--` albo pomija). Pola nieznane są pomijane.
 - Godzina w `pogoda.noc` bez `czas_utc`, `T`, `Td`, `chm_n`, `chm_s` albo `chm_w` jest pomijana. `rh` jest opcjonalne (liczone z `T` i `Td`). Wiatr w m/s, chmury w procentach.
 - `pasek`: kolejność z pliku to kolejność na tablicy. Gwiazdka ATH, gdy `wartosc >= ath` albo `od_szczytu_proc >= 0`; waluty bez obu pól. Liczbę miejsc po przecinku zna rdzeń, można ją nadpisać polem `miejsca`.
-- `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kod` wskazuje wartość do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
+- `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kody` (albo pojedynczy `kod`) wskazują wartości do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Automat daje jeden komunikat na źródło, np. `BRAK: STOPY X36 (BIS), POKAZUJE OSTATNIE`. Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
 - Napisy wielkimi literami bez polskich znaków (znak spoza czcionki to spacja).
 - Liczby jako liczby. Formatowanie (miejsca po przecinku, separator tysięcy) robi rdzeń.
 - Każda wartość ma datę i źródło. Tablica pokazuje stan danych: kropka w rogu + komunikat w pasku (patrz `01_ekrany.md`).
-- Rozmiar: mały (cel poniżej 16 KB przy 38 krajach), parsowanie strumieniowe ArduinoJson w PSRAM.
+- Rozmiar: cel 16 KB. Zmierzone: ok. 15,6 KB w weekend, ok. 17 KB w dzień roboczy (więcej sesji w 48 h). Czyta to własny parser rdzenia.
+- W `pasek` automat podaje `data` i `zrodlo` zamiast `czas_utc`.
 - `mock/dane.json` z przykładowymi danymi do symulatora (wartości z makiet), `"mock": true`, symulator wyraźnie to pokazuje.
 
 ## Walidacja

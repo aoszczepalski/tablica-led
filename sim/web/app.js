@@ -381,9 +381,24 @@ function wybierzDane(rodzaj) {
   $('plik').hidden = rodzaj !== 'plik';
   if (rodzaj === 'mock') pobierz(nr, 'z paczki', 'dane/mock.json', 'brak pliku mock.json');
   else if (rodzaj === 'siec') {
-    pobierz(nr, 'publikowane', 'dane.json', 'jeszcze nie ma tego pliku, automat danych powstanie w Etapie 4');
+    pobierz(nr, 'publikowane', 'dane.json', 'na tej stronie nie ma pliku dane.json');
   } else if ($('plik').files[0]) wczytajPlik($('plik').files[0]);
   else brakDanych('z pliku', 'Wybierz plik.');
+}
+
+// Na start prawdziwe dane z automatu; gdy ich nie ma (np. podgląd lokalny), przykładowe.
+async function wybierzDomyslne() {
+  const nr = ++wyborDanych;
+  try {
+    const odpowiedz = await fetch('dane.json', { cache: 'no-cache' });
+    if (!odpowiedz.ok) throw new Error('błąd ' + odpowiedz.status);
+    const tekst = await odpowiedz.text();
+    if (nr !== wyborDanych) return;
+    przyjmij('publikowane', tekst);
+    document.querySelector('input[name="zrodlo"][value="siec"]').checked = true;
+  } catch {
+    if (nr === wyborDanych) wybierzDane('mock');
+  }
 }
 
 async function wczytajPlik(plik) {
@@ -414,7 +429,11 @@ async function start() {
   zastosujUstawienia();
   pokazPrzyciskiCzasu();
   new ResizeObserver(() => { dopasujSkale(); odswiez(); }).observe(plotno);
-  wybierzDane('mock');
+  wybierzDomyslne();
+  // Automat publikuje nowy plik co pół godziny; otwarta strona sprawdza co 10 minut.
+  setInterval(() => {
+    if (document.querySelector('input[name="zrodlo"][value="siec"]').checked) wybierzDane('siec');
+  }, 10 * 60 * 1000);
   petla();
   // Przeglądarka wstrzymuje animacje w ukrytej karcie; po powrocie rysujemy od razu.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) odswiez(); });

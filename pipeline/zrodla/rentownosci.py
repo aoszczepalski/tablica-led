@@ -1,0 +1,200 @@
+"""Rentowności 10-letnie: dzienne z oficjalnych źródeł i miesięczne dla reszty (decyzja D3)."""
+import csv
+import io
+import json
+import re
+from datetime import date, timedelta
+
+from ..serie import data_iso, liczba, miesiac, tabela_csv, uporzadkuj
+from ..siec import BladZrodla
+from .wspolne import ecb, fred
+
+ILE_DNI = 60  # tyle historii dziennej wystarcza na zmianę miesięczną
+
+
+# ---------- Polska: fixing obligacji BondSpot ----------
+def bondspot_dzien(siec, dzien):
+    """Rentowności z drugiego fixingu danego dnia: {seria: rentowność}. Pusty słownik: brak sesji."""
+    strona = siec.tekst("https://www.bondspot.pl/fixing_obligacji",
+                        {"date": dzien.strftime("%Y%m%d"), "month": dzien.month, "year": dzien.year})
+    tekst = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style).*?</\1>", " ", strona, flags=re.S)))
+    start = tekst.find("BondSpot SA - FIXING")
+    if "Fixing obligacji" not in tekst:
+        raise BladZrodla("BondSpot: to nie jest strona fixingu")
+    if start < 0:
+        return {}
+    tekst = tekst[start:]
+    naglowek = re.search(r"Data:\s*(\d{4}-\d{2}-\d{2})", tekst)
+    if not naglowek or naglowek.group(1) != dzien.isoformat():
+        return {}
+    wiersze = re.findall(r"\b\d+ ((?:DS|PS|WS|OK)\d{4}) PL\d{10} [\d.]+ [\d.]+ (?:[\d.]+|-) (?:[\d.]+|-) [\d.]+ ([\d.]+)",
+                         tekst)
+    return {seria: float(rent) for seria, rent in wiersze}
+
+
+def wykup(seria):
+    return date(2000 + int(seria[4:6]), int(seria[2:4]), 15)
+
+
+def benchmark(rentownosci, dzien):
+    """Obligacja stałokuponowa (DS, PS, WS) z wykupem najbliżej 10 lat od dnia fixingu."""
+    kandydaci = [s for s in rentownosci if s[:2] in ("DS", "PS", "WS") and (wykup(s) - dzien).days > 7 * 365]
+    if not kandydaci:
+        raise BladZrodla("BondSpot: brak obligacji około 10-letniej")
+    cel = dzien + timedelta(days=3652)
+    return min(kandydaci, key=lambda s: abs((wykup(s) - cel).days))
+
+
+def ostatni_fixing(siec, od_dnia, wstecz=10):
+    for i in range(wstecz):
+        dzien = od_dnia - timedelta(days=i)
+        if dzien.weekday() >= 5:
+            continue
+        rentownosci = bondspot_dzien(siec, dzien)
+        if rentownosci:
+            return dzien, rentownosci
+    raise BladZrodla("BondSpot: brak fixingu w ostatnich dniach")
+
+
+def polska(siec, dzis):
+    """Dwa punkty: ostatni fixing i fixing sprzed co najmniej 30 dni dla tej samej obligacji."""
+    dzien, teraz = ostatni_fixing(siec, dzis)
+    seria = benchmark(teraz, dzien)
+    punkty = [(dzien, teraz[seria])]
+    dawny_dzien, dawne = ostatni_fixing(siec, dzien - timedelta(days=30))
+    if seria in dawne:
+        punkty.append((dawny_dzien, dawne[seria]))
+    return uporzadkuj(punkty)
+
+
+# ---------- pozostałe źródła dzienne ----------
+def stany_zjednoczone(siec, dzis):
+    punkty = []
+    for rok in sorted({(dzis - timedelta(days=ILE_DNI)).year, dzis.year}):
+        tekst = siec.tekst(
+            "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
+            f"{rok}/all", {"type": "daily_treasury_yield_curve", "field_tdr_date_value": rok, "page": "",
+                           "_format": "csv"})
+        for w in tabela_csv(tekst, ["Date", "10 Yr"]):
+            m = re.fullmatch(r"(\d\d)/(\d\d)/(\d{4})", w["Date"].strip())
+            v = liczba(w["10 Yr"])
+            if m and v is not None:
+                punkty.append((date(int(m.group(3)), int(m.group(1)), int(m.group(2))), v))
+    return uporzadkuj(punkty)
+
+
+def fred_dgs10(siec, dzis):
+    return fred(siec, "DGS10", dzis - timedelta(days=ILE_DNI))
+
+
+def niemcy(siec, dzis):
+    tekst = siec.tekst(
+        "https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A",
+        {"startPeriod": (dzis - timedelta(days=ILE_DNI)).isoformat(), "format": "sdmx_csv", "detail": "dataonly"})
+    punkty = [(data_iso(w["TIME_PERIOD"]), liczba(w["OBS_VALUE"]))
+              for w in tabela_csv(tekst, ["TIME_PERIOD", "OBS_VALUE"], separator=";")]
+    return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
+
+
+def japonia(siec, dzis):
+    """Bieżący miesiąc i plik historyczny (potrzebny na zmianę miesięczną na początku miesiąca)."""
+    baza = "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/"
+    punkty = []
+    for plik in ("historical/jgbcme_all.csv", "jgbcme.csv"):
+        wiersze = list(csv.reader(io.StringIO(siec.tekst(baza + plik))))
+        naglowek = next((w for w in wiersze if w and w[0] == "Date"), None)
+        if naglowek is None or "10Y" not in naglowek:
+            raise BladZrodla("MoF: brak kolumny 10Y")
+        k = naglowek.index("10Y")
+        for w in wiersze:
+            m = re.fullmatch(r"(\d{4})/(\d{1,2})/(\d{1,2})", w[0]) if w else None
+            if m and len(w) > k and liczba(w[k]) is not None:
+                d = date(*map(int, m.groups()))
+                if d >= dzis - timedelta(days=ILE_DNI):
+                    punkty.append((d, liczba(w[k])))
+    return uporzadkuj(punkty)
+
+
+def kanada(siec, dzis):
+    seria = "BD.CDN.10YR.DQ.YLD"
+    tekst = siec.tekst(f"https://www.bankofcanada.ca/valet/observations/{seria}/json",
+                       {"start_date": (dzis - timedelta(days=ILE_DNI)).isoformat()})
+    try:
+        punkty = [(data_iso(o["d"]), liczba(o[seria]["v"])) for o in json.loads(tekst)["observations"]]
+    except (ValueError, KeyError, TypeError) as e:
+        raise BladZrodla("Bank of Canada: zła odpowiedź") from e
+    return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
+
+
+def szwecja(siec, dzis):
+    tekst = siec.tekst("https://api.riksbank.se/swea/v1/Observations/SEGVB10YC/"
+                       f"{(dzis - timedelta(days=ILE_DNI)).isoformat()}/{dzis.isoformat()}")
+    try:
+        punkty = [(data_iso(o["date"]), liczba(o["value"])) for o in json.loads(tekst)]
+    except (ValueError, KeyError, TypeError) as e:
+        raise BladZrodla("Riksbank: zła odpowiedź") from e
+    return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
+
+
+def norwegia(siec, dzis):
+    tekst = siec.tekst("https://data.norges-bank.no/api/data/GOVT_GENERIC_RATES/B.10Y.GBON",
+                       {"format": "csv", "startPeriod": (dzis - timedelta(days=ILE_DNI)).isoformat()})
+    punkty = [(data_iso(w["TIME_PERIOD"]), liczba(w["OBS_VALUE"]))
+              for w in tabela_csv(tekst, ["TIME_PERIOD", "OBS_VALUE"], separator=";")]
+    return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
+
+
+def wielka_brytania(siec, dzis):
+    od = dzis - timedelta(days=ILE_DNI)
+    miesiace = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    zapis = lambda d: f"{d.day:02d}/{miesiace[d.month - 1]}/{d.year}"
+    tekst = siec.tekst("https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp",
+                       {"csv.x": "yes", "Datefrom": zapis(od), "Dateto": zapis(dzis), "SeriesCodes": "IUDMNPY",
+                        "CSVF": "TN", "UsingCodes": "Y", "VPD": "Y", "VFD": "N"})
+    punkty = []
+    for w in tabela_csv(tekst, ["DATE", "IUDMNPY"]):
+        m = re.fullmatch(r"(\d{1,2}) (\w{3}) (\d{4})", w["DATE"].strip())
+        v = liczba(w["IUDMNPY"])
+        if m and m.group(2) in miesiace and v is not None:
+            punkty.append((date(int(m.group(3)), miesiace.index(m.group(2)) + 1, int(m.group(1))), v))
+    return uporzadkuj(punkty)
+
+
+# ---------- miesięczne ----------
+UE = ["DE", "FR", "IT", "ES", "NL", "SE", "DK", "FI", "AT", "BE", "IE", "PT", "GR", "CZ", "HU", "SK", "SI", "EE",
+      "LV", "LT", "LU", "PL"]
+OECD_KODY = {"GB": "GBR", "CH": "CHE", "NO": "NOR", "MX": "MEX", "CL": "CHL", "CO": "COL", "CR": "CRI",
+             "AU": "AUS", "NZ": "NZL", "KR": "KOR", "IL": "ISR", "CA": "CAN", "JP": "JPN", "US": "USA"}
+
+
+def ebc_miesieczne(siec, dzis):
+    """Długoterminowe stopy konwergencji dla krajów UE: {kod: szereg}."""
+    wiersze = ecb(siec, "IRS/M." + "+".join(UE) + ".L.L40.CI.0000..N.Z",
+                  {"startPeriod": (dzis - timedelta(days=200)).strftime("%Y-%m")})
+    punkty = {}
+    for w in wiersze:
+        v = liczba(w["OBS_VALUE"])
+        if v is not None:
+            punkty.setdefault(w["REF_AREA"], []).append((miesiac(w["TIME_PERIOD"]), v))
+    return {kod: uporzadkuj(p) for kod, p in punkty.items()}
+
+
+def oecd_miesieczne(siec, dzis):
+    """OECD SDMX, długoterminowe stopy: {kod dwuliterowy: szereg}."""
+    tekst = siec.tekst("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/"
+                       + "+".join(OECD_KODY.values()) + ".M.IRLT......",
+                       {"startPeriod": (dzis - timedelta(days=200)).strftime("%Y-%m"), "format": "csvfile"})
+    odwrotnie = {v: k for k, v in OECD_KODY.items()}
+    punkty = {}
+    for w in tabela_csv(tekst, ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"]):
+        v = liczba(w["OBS_VALUE"])
+        if v is not None and w["REF_AREA"] in odwrotnie and re.fullmatch(r"\d{4}-\d\d", w["TIME_PERIOD"]):
+            punkty.setdefault(odwrotnie[w["REF_AREA"]], []).append((miesiac(w["TIME_PERIOD"]), v))
+    if not punkty:
+        raise BladZrodla("OECD: brak wartości")
+    return {kod: uporzadkuj(p) for kod, p in punkty.items()}
+
+
+def fred_miesieczne(siec, dzis, kod):
+    szereg = fred(siec, f"IRLTLT01{kod}M156N", dzis - timedelta(days=200))
+    return [(miesiac(d.strftime("%Y-%m")), v) for d, v in szereg]

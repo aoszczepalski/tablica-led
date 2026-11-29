@@ -1,0 +1,99 @@
+name: strona
+
+# Jedna publikacja na GitHub Pages: symulator i dane.json. Dane odświeżają się co pół godziny.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7,37 * * * *"  # UTC; GitHub potrafi się spóźnić, tablica to znosi
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  budowa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write  # zapis pamięci automatu na gałęzi "dane"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: pip install -r pipeline/requirements.txt
+
+      - name: Pamięć automatu (gałąź dane)
+        run: |
+          set -euo pipefail
+          if [ -n "$(git ls-remote --heads origin dane)" ]; then
+            git fetch --depth=1 origin dane
+            git worktree add --detach build/stan FETCH_HEAD
+          else
+            git worktree add --detach build/stan
+            git -C build/stan switch --orphan dane
+          fi
+
+      - name: Pobranie danych
+        run: python -m pipeline --stan build/stan --wyjscie build/stan/dane.json --raport "$GITHUB_STEP_SUMMARY"
+
+      - name: Zapis pamięci automatu
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          cd build/stan
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="automat danych" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "dane $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q origin HEAD:refs/heads/dane
+          fi
+
+      # Symulator buduje się tylko po zmianie jego źródeł; przy odświeżaniu danych bierzemy gotowy.
+      - name: Gotowy symulator z poprzednich przebiegów
+        id: symulator
+        uses: actions/cache@v6
+        with:
+          path: build/pages
+          key: symulator-${{ hashFiles('core/**', 'sim/**', 'tools/buduj_symulator.py', 'mock/dane.json', 'tests/sim/**') }}
+      - name: Kompilacja Emscriptenem
+        if: steps.symulator.outputs.cache-hit != 'true'
+        run: >
+          docker run --rm -e GITHUB_SHA -v "$PWD:/src" -w /src emscripten/emsdk:7.0.1
+          python3 tools/buduj_symulator.py --kompilator emcc
+      - name: Test zbudowanego symulatora
+        if: steps.symulator.outputs.cache-hit != 'true'
+        run: node tests/sim/dymny.mjs
+
+      - name: Strona z danymi
+        run: |
+          set -euo pipefail
+          cp -r build/pages build/strona
+          cp build/stan/dane.json build/strona/dane.json
+          cp pipeline/schemat.json build/strona/schemat.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/strona
+
+  publikacja:
+    needs: budowa
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.wdrozenie.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: wdrozenie
