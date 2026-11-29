@@ -11,5 +11,5 @@ Nic więcej nie dodawać bez prośby właściciela. Jeśli w trakcie pracy wpadn
 
 ## Propozycje
 
-- Oznaczenie rentowności miesięcznych na ekranie dziennym (np. przygaszona wartość): po utracie Stooq większość krajów ma dane miesięczne i bez znacznika wyglądałyby jak dzisiejsze.
-- Bieżące notowania SPX, NASDAQ, NIKKEI i ropy z Yahoo (teraz FRED, opóźniony o 1-4 dni, bo zgoda na Yahoo obejmuje tylko DAX, STOXX600, złoto i srebro).
+- Oznaczenie rentowności opóźnionych i miesięcznych: przyjęte i wdrożone 29.11.2026 (`01_ekrany.md`).
+- Bieżące notowania NASDAQ i NIKKEI z Yahoo (teraz FRED, ok. sesja opóźnienia; SPX i ropa już są z Yahoo).

@@ -3,6 +3,7 @@ wynik: najnowsze wiersze i wiersz z najwyższą wartością."""
 import csv
 import io
 import json
+import re
 
 OGON = 90
 
@@ -59,6 +60,21 @@ def przytnij(adres, tekst):
                 "timestamp": [wynik["timestamp"][i] for i in wybrane],
                 "indicators": {"quote": [{"close": [zamkniecia[i] for i in wybrane]}]}}
         return json.dumps({"chart": {"result": [maly]}}, separators=(",", ":"))
+    if "bde.es" in adres:
+        linie = tekst.replace("\r", "").strip("\n").split("\n")
+        dni = [l for l in linie if re.match(r'"\d\d [A-Z]{3} \d{4}"', l)]
+        return "\n".join([linie[0]] + dni[-OGON:]) + "\n"
+    if "si3.bcentral.cl" in adres:
+        naglowek = re.search(r"<thead.*?</thead>", tekst, re.S).group(0)
+        wiersz = re.search(r'data-serie="F022\.BCLP\.TIS\.AN10\.NO\.Z\.D".*?</tr>', tekst, re.S).group(0)
+        dni = re.findall(r"<th[^>]*>\s*\d\d\.\w{3}\.\d{4}\s*</th>", naglowek)[-40:]
+        komorki = re.findall(r'<td class="ar col[^"]*">.*?</td>', wiersz, re.S)[-40:]
+        return ("<table><thead><tr>" + "".join(dni) + '</tr></thead><tr><input data-serie="F022.BCLP.TIS.AN10.NO.Z.D">'
+                + "".join(komorki) + "</tr></table>\n")
+    if "rba.gov.au" in adres:
+        linie = tekst.replace("\r", "").strip("\n").split("\n")
+        dni = [l for l in linie if re.match(r"\d\d-\w{3}-\d{4},", l)]
+        return "\n".join([l for l in linie if l.startswith("Title,")] + dni[-OGON:]) + "\n"
     if "gpwbenchmark.pl" in adres:
         d = json.loads(tekst.strip())
         dane = d[0]["data"]

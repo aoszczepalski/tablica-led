@@ -65,9 +65,16 @@ Tabela (separator `SEP` w y8 i y52):
   - stopa banku centralnego F5 AMBER, prawa krawędź 53, strzałka zmiany stopy (5x3) w (55, y+2),
   - rentowność 10Y F5 WHITE, prawa krawędź 87, strzałka zmiany 1M w (89, y+2),
   - zmiana 1M F5 ze znakiem, prawa krawędź 127, zielona gdy > 0, czerwona gdy < 0, szara gdy 0.
+- **Rentowność opóźniona** (data wartości starsza niż 3 dni kalendarzowe w Warszawie; 3 dni to weekend i święto): wartość 10Y na żółto, w miejscu strzałki data odczytu `dd.mm` F3 na żółto od x90, zmiana 1M małą czcionką F3 przy prawej 127 w zwykłych kolorach. Dotyczy też PL i US.
+- **Kraje bez dziennego benchmarku** (EE, LV, LT, LU, CR; w danych `bez_benchmarku`): wartość miesięczna na żółto, data F3 od x90, w kolumnie zmiany `MIES.` F3 na żółto (zamiast zmiany).
+- Stopy banków centralnych nie mają oznaczenia opóźnienia.
   - Strzałki: w górę zielona, w dół czerwona, płasko szara kreska `#4a4a4a` (próg 0,004).
 - Brak 10Y dla kraju (np. Estonia nie ma benchmarku): `B/D` F3 GRAY przy prawej 87 i `BRAK 10Y` F3 `#4a4a4a` przy prawej 127.
-- Rotacja: lista 36 krajów OECD bez PL i US, kolejność w `dzien.js` (`DE GB JP FR IT ES NL CH SE NO DK FI AT BE IE PT GR CZ HU SK SI EE LV LT LU CA MX CL CO CR AU NZ KR IL TR IS`), pary po kolei. Indeks pary = `(dzień_roku * 15 + (godzina - 7)) mod 18`, czyli zmiana co pełną godzinę i każdy dzień zaczyna tam, gdzie skończył poprzedni.
+- Rotacja: 36 krajów bez PL i US, wszystkie zostają, kolejność bazowa jak w `dzien.js` (`DE GB JP FR IT ES NL CH SE NO DK FI AT BE IE PT GR CZ HU SK SI EE LV LT LU CA MX CL CO CR AU NZ KR IL TR IS`).
+  - Kraj z bieżącą dzienną wartością pojawia się w jednym obiegu **3 razy**, opóźniony, miesięczny albo bez danych **raz**. Proporcję ustawia stała `kFreshRotationWeight` w `core/screens/day_screen.h` (po zmianie: `python tools/golden/generuj.py`, bo zmieniają się wzorce).
+  - Powtórki są rozłożone równomiernie (płynna rotacja ważona). Gdy wszystkie kraje są świeże albo wszystkie opóźnione, idą po prostu po kolei, jak w makiecie.
+  - Pary po dwa miejsca z tak ułożonej listy; ten sam kraj nie stoi w obu wierszach. Licznik `n/N` pokazuje liczbę par w obiegu (przy kilkunastu świeżych krajach ok. 35 zamiast 18).
+  - Indeks pary = `(dzień_roku * 15 + (godzina - 7)) mod N`: zmiana co pełną godzinę, każdy dzień zaczyna tam, gdzie skończył poprzedni. Gdy w ciągu dnia dane zmienią, kto jest świeży, para może przeskoczyć poza pełną godziną.
 
 Pasek (y55, F5, przewijany w lewo o 1 diodę, ok. 22 diody/s, płynnie, w pętli):
 - 13 pozycji: SPX, NASDAQ, BTC, WIG, DAX, STOXX600, NIKKEI, EURUSD, EURPLN, USDPLN, ZLOTO, SREBRO, ROPA.
@@ -159,11 +166,13 @@ Kiedy: po 5 min w nocnym cyklu.
 
 ## Zachowania spoza makiet (dodane w Etapie 3)
 
-Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tablicy. Wzorców golden to nie zmienia.
+Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tablicy. Opóźnione i miesięczne rentowności oraz ważona rotacja (decyzja właściciela, 29.11.2026) są dopisane do makiety dnia w `tools/podglad/odstepstwa.js`, więc obejmują je wzorce golden; pozostałe wiersze tej tabeli wzorców nie zmieniają.
 
 | Sytuacja | Co robi tablica |
 |---|---|
 | Klatka wzięłaby ponad 3,5 A (dotyczy mapy przy wysokiej jasności) | jasność tej klatki spada tyle, żeby zmieścić się w limicie (decyzja właściciela, 29.11.2026) |
+| Rentowność opóźniona albo miesięczna, a jej źródło padło | wygląd opóźnionej albo miesięcznej (data przy wartości), komunikat o awarii w pasku |
+| Dane przykładowe (`mock`) | nie starzeją się: opóźnienie liczone względem chwili wygenerowania pliku |
 | Przed pierwszymi danymi | czerwona kropka błędu, w pasku `! BRAK DANYCH`, faza GPW `--`, w tabeli `B/D`, kropki giełd szare |
 | Giełda bez kalendarza w danych (np. Kostaryka) | szara kropka zamiast zielonej albo czerwonej |
 | Brak stopy kraju | `B/D` w kolumnie stopy |

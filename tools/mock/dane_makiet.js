@@ -3,6 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const SW = require('./swiezosc');
+
 const KORZEN = path.resolve(__dirname, '..', '..');
 const zrodlo = (n) => fs.readFileSync(path.join(KORZEN, 'design', 'finalna', 'zrodla_js', n), 'utf8');
 
@@ -89,7 +91,8 @@ function tlePrzykladowe() {
   ];
 }
 
-const DATA = '2026-11-30';
+const DATA = SW.DATA_SWIEZA;
+const data10y = (k) => (SW.OPOZNIONE.includes(k) || SW.BEZ_BENCHMARKU.includes(k) ? SW.DATA_STARA : DATA);
 
 // Dane z makiet jako obiekt dane.json. Sesje i fazy na dni podane jako północe UTC.
 function daneMakiet({ dni, wygenerowano, noc, mock = true }) {
@@ -100,9 +103,11 @@ function daneMakiet({ dni, wygenerowano, noc, mock = true }) {
     mock,
     wygenerowano_utc: iso(wygenerowano),
     stopy: KODY.map((k) => ({ kod: k, wartosc: D[k][0], zmiana_1m: D[k][1], data: DATA, zrodlo: 'mock' })),
-    rentownosci_10y: KODY.map((k) => (D[k][2] === null
-      ? { kod: k, wartosc: null }
-      : { kod: k, wartosc: D[k][2], zmiana_1m: D[k][3], data: DATA, zrodlo: 'mock' })),
+    rentownosci_10y: KODY.map((k) => ({
+      kod: k,
+      ...(D[k][2] === null ? { wartosc: null } : { wartosc: D[k][2], zmiana_1m: D[k][3], data: data10y(k), zrodlo: 'mock' }),
+      ...(SW.BEZ_BENCHMARKU.includes(k) ? { bez_benchmarku: true } : {}),
+    })),
     pasek: T.map(([nazwa, wartosc, zmiana, odSzczytu]) => ({
       nazwa, wartosc: Number(wartosc), zmiana_proc_1d: zmiana,
       ...(odSzczytu === null ? {} : { od_szczytu_proc: odSzczytu }),

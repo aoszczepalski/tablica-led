@@ -1,7 +1,7 @@
 """Które źródła, w jakiej kolejności, dla której liczby. Tu zapisane są decyzje właściciela
 (docs/07_rozpoznanie.md: D2 Yahoo dla DAX, STOXX600, złota i srebra; D3 10Y tylko oficjalne;
-D5 Turcja i Islandia bez 10Y; D6 górna granica stopy Fed; od 29.11.2026 także SPX i ropa z Yahoo,
-FRED jako zapas)."""
+D5 Turcja bez 10Y; D6 górna granica stopy Fed; od 29.11.2026 także SPX i ropa z Yahoo, FRED jako zapas,
+oraz kolejne oficjalne źródła dzienne z docs/08_dzienne_10y.md)."""
 from dataclasses import dataclass
 from typing import Optional
 
@@ -16,6 +16,8 @@ KRAJE = ("PL US DE GB JP FR IT ES NL CH SE NO DK FI AT BE IE PT GR CZ HU SK SI E
          "KR IL TR IS").split()
 STREFA_EURO = set("DE FR IT ES NL FI AT BE IE PT GR SK SI EE LV LT LU".split())
 assert set(KRAJE) - {"CR"} == set(GIELDY)
+# Kraje bez rynkowego dziennego benchmarku 10Y: tablica pokazuje wartość miesięczną z napisem MIES.
+BEZ_BENCHMARKU = {"EE", "LV", "LT", "LU", "CR"}
 
 
 @dataclass
@@ -34,6 +36,14 @@ NYFED = Zrodlo("nyfed", "NY FED", s.nyfed_gorna_granica, co_ile_h=6)
 FED = Zrodlo("fed", "FRED", s.fed_gorna_granica, co_ile_h=6)
 NBP_STOPA = Zrodlo("nbp_stopa", "NBP", s.nbp, co_ile_h=6)
 EBC_STOPA = Zrodlo("ebc_stopa", "EBC", s.ebc_depozytowa, co_ile_h=6)
+# Wprost z banków centralnych tam, gdzie BIS się spóźnia. Izraela tu nie ma: Bank Izraela nie pozwala
+# publikować swoich danych bez pisemnej zgody (docs/08_dzienne_10y.md).
+STOPY_Z_BANKU = {
+    "NO": Zrodlo("norges_stopa", "NORGES BANK", s.norwegia, co_ile_h=6),
+    "AU": Zrodlo("rba", "RBA", s.australia, co_ile_h=6),
+    "HU": Zrodlo("mnb", "MNB", s.wegry, co_ile_h=6),
+    "KR": Zrodlo("ecos_stopa", "ECOS", s.korea, co_ile_h=6),
+}
 
 
 def lancuch_stopy(kod):
@@ -44,6 +54,8 @@ def lancuch_stopy(kod):
     if kod in STREFA_EURO:
         return [_kraj(BIS, "XM"), _kraj(EBC_STOPA)]
     lancuch = [_kraj(BIS, kod)]
+    if kod in STOPY_Z_BANKU:
+        lancuch.insert(0, _kraj(STOPY_Z_BANKU[kod]))
     if kod == "PL":
         lancuch.append(_kraj(NBP_STOPA))
     return lancuch
@@ -58,10 +70,20 @@ DZIENNE = {
     "DE": [Zrodlo("bundesbank", "BUNDESBANK", r.niemcy)],
     "JP": [Zrodlo("mof", "MOF", r.japonia, co_ile_h=6)],
     "CA": [Zrodlo("boc", "BANK OF CANADA", r.kanada)],
-    "SE": [Zrodlo("riksbank", "RIKSBANK", r.szwecja)],
+    "SE": [Zrodlo("riksbank", "RIKSBANK", lambda siec, dzis: r.riksbank(siec, dzis, "SEGVB10YC"))],
     "NO": [Zrodlo("norges", "NORGES BANK", r.norwegia)],
-    "GB": [Zrodlo("boe", "BOE", r.wielka_brytania)],
+    # Riksbank ma brytyjskie 10Y z tego samego dnia, Bank Anglii spóźnia się o 1-2 sesje.
+    "GB": [Zrodlo("riksbank_GB", "RIKSBANK", lambda siec, dzis: r.riksbank(siec, dzis, "GBGVB10Y")),
+           Zrodlo("boe", "BOE", r.wielka_brytania)],
+    "ES": [Zrodlo("bde", "BANCO DE ESPANA", r.hiszpania, co_ile_h=6)],
+    "BE": [Zrodlo("nbb", "NBB", r.belgia)],
+    "CL": [Zrodlo("bcch", "BANCO CENTRAL CHILE", r.chile, co_ile_h=6)],
+    "KR": [Zrodlo("ecos_10y", "ECOS", r.korea)],
+    "IS": [Zrodlo("sedlabanki", "SEDLABANKI", r.islandia, co_ile_h=6)],
 }
+for _kod in ("FR", "NL", "DK", "FI"):
+    DZIENNE[_kod] = [Zrodlo("riksbank_" + _kod, "RIKSBANK",
+                            lambda siec, dzis, k=_kod: r.riksbank(siec, dzis, k + "GVB10Y"))]
 
 
 def _fred_10y(kod):
@@ -70,10 +92,10 @@ def _fred_10y(kod):
 
 
 def lancuch_10y(kod):
-    if kod in ("TR", "IS"):
+    if kod == "TR":
         return []
     lancuch = [_kraj(z) for z in DZIENNE.get(kod, [])]
-    if kod == "US":
+    if kod in ("US", "IS"):  # bez zapasu miesięcznego
         return lancuch
     if kod in r.UE:
         lancuch.append(_kraj(EBC_10Y, kod))

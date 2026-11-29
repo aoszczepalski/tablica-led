@@ -117,8 +117,8 @@ Zgodne z makietą. Od 5.10.2026 działa system WATS; według serwisów branżowy
 | D1 | Nazwa konta GitHub | Podana, repo `aoszczepalski/tablica-led` | załatwione |
 | D2 | DAX, STOXX600, złoto, srebro z Yahoo? | Przyjęte, wdrożone w Etapie 4 | załatwione |
 | D3 | 10Y: tylko oficjalne (7 dziennych, reszta miesięczne), czy dołożyć nieoficjalne? | Przyjęte, wdrożone w Etapie 4 | załatwione |
-| D4 | Jak oznaczyć na ekranie dane miesięczne? | Do pokazania w symulatorze | Etapem 3 |
-| D5 | TR i IS: założyć darmowy klucz TCMB, czy `B/D`? Islandia: `B/D` albo ręczny plik | Przyjęte: `B/D` | załatwione |
+| D4 | Jak oznaczyć na ekranie dane miesięczne? | Żółta wartość z datą, `MIES.` dla krajów bez benchmarku (29.11.2026) | załatwione |
+| D5 | TR i IS: założyć darmowy klucz TCMB, czy `B/D`? Islandia: `B/D` albo ręczny plik | Przyjęte: `B/D`; od 29.11.2026 IS ma oficjalne dzienne 10Y z Sedlabanki | załatwione |
 | D6 | Stopa US: górna granica 4,00 czy środek 3,875? | Przyjęta górna granica | załatwione |
 | D7 | Nawiasy w F5 (M2) | Dodane w Etapie 1 (rekomendacja przyjęta przy starcie etapu; cofnięcie: `tools/podglad/odstepstwa.js`) | załatwione |
 

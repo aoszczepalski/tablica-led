@@ -20,10 +20,11 @@ struct Interval {
   int64_t endMs;
 };
 
-// Miesiąc i dzień daty wartości; 0 = brak.
+// Data wartości (miesiąc i dzień od 1); 0 = brak.
 struct DataDate {
   int month = 0;
   int day = 0;
+  int year = 0;
 };
 
 struct CountryData {
@@ -34,6 +35,7 @@ struct CountryData {
   double yield = kNoValue;  // rentowność 10-letnia
   double yieldChange = 0;
   DataDate yieldDate;
+  bool noBenchmark = false;  // kraj bez dziennego benchmarku 10Y: wartość jest miesięczna
   bool hasCalendar = false;  // czy plik zawiera sesje tej giełdy
   std::vector<Interval> sessions;
 };
@@ -118,6 +120,16 @@ constexpr int kStaleAfterHours = 3;
 
 // Ostrzeżenia obowiązujące w chwili nowMs: z pliku i z jego wieku. Najpierw awarie.
 std::vector<Warning> activeWarnings(const BoardData& data, int64_t nowMs);
+
+// Rentowność starsza o więcej dni jest opóźniona: 3 dni to weekend i jedno święto.
+constexpr int kFreshYieldMaxAgeDays = 3;
+
+// Czy data rentowności jest starsza niż kFreshYieldMaxAgeDays, licząc dni kalendarzowe w Warszawie.
+// Dane przykładowe nie starzeją się: liczone są względem chwili ich wygenerowania. Bez daty: false.
+bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs);
+
+// Kraj z bieżącą, dzienną rentownością (częściej pokazywany w rotacji).
+bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t nowMs);
 
 // Czy któreś ostrzeżenie o awarii dotyczy wartości o kodzie prefix + name.
 bool hasFailure(const BoardData& data, std::string_view prefix, std::string_view name);

@@ -1,4 +1,5 @@
 """Pobieranie z sieci oraz nagrywanie i odtwarzanie odpowiedzi (testy bez sieci)."""
+import base64
 import hashlib
 import json
 import re
@@ -21,8 +22,10 @@ def pelny_adres(url, params=None):
 
 
 def bez_klucza(adres):
-    """Adres bez klucza API: nie może trafić do nagrań w repozytorium."""
-    return re.sub(r"(api_key=)[^&]+", r"\1X", adres)
+    """Adres bez klucza API: nie może trafić do nagrań, dzienników ani komunikatów.
+    FRED ma klucz w parametrze, Bank Korei (ECOS) w ścieżce."""
+    adres = re.sub(r"(api_key=)[^&]+", r"\1X", adres)
+    return re.sub(r"(ecos\.bok\.or\.kr/api/\w+/)[^/]+", r"\1X", adres)
 
 
 def klucz(adres):
@@ -38,6 +41,14 @@ class Siec:
         self.milczace = set()  # serwery, które w tym uruchomieniu nie odpowiadają
 
     def tekst(self, url, params=None, naglowki=None):
+        # Część serwerów nie podaje kodowania, a tekst jest w UTF-8.
+        return self._tresc(url, params, naglowki).decode("utf-8-sig", errors="replace")
+
+    def bajty(self, url, params=None):
+        """Plik binarny (arkusz banku centralnego)."""
+        return self._tresc(url, params, None)
+
+    def _tresc(self, url, params, naglowki):
         adres = pelny_adres(url, params)
         serwer = urlsplit(adres).netloc
         if serwer in self.milczace:
@@ -55,15 +66,14 @@ class Siec:
                 ostatni = type(e).__name__
             else:
                 if odpowiedz.status_code == 200:
-                    # Część serwerów nie podaje kodowania, a tekst jest w UTF-8.
-                    return odpowiedz.content.decode("utf-8-sig", errors="replace")
+                    return odpowiedz.content
                 ostatni = f"HTTP {odpowiedz.status_code}"
                 # 4xx to odmowa: nie ponawiamy i niczego nie obchodzimy.
                 if odpowiedz.status_code < 500:
                     break
             if proba + 1 < self.proby:
                 time.sleep(2)
-        raise BladZrodla(f"{ostatni}: {adres.split('?')[0]}")
+        raise BladZrodla(f"{ostatni}: {bez_klucza(adres).split('?')[0]}")
 
 
 class Nagrywanie(Siec):
@@ -87,6 +97,17 @@ class Nagrywanie(Siec):
         self._zapisz(adres, tresc, None)
         return tresc
 
+    def bajty(self, url, params=None):
+        adres = pelny_adres(url, params)
+        try:
+            tresc = super().bajty(url, params)
+        except BladZrodla as e:
+            self._zapisz(adres, None, str(e))
+            raise
+        # W nagraniu plik binarny leży jako tekst base64, żeby git nie zmieniał mu końców linii.
+        self._zapisz(adres, base64.b64encode(tresc).decode("ascii"), None)
+        return tresc
+
     def _zapisz(self, adres, tresc, blad):
         adres = bez_klucza(adres)
         plik = klucz(adres) + ".txt"
@@ -105,6 +126,9 @@ class Odtwarzanie:
         self.spis = json.loads((self.katalog / "spis.json").read_text(encoding="utf-8"))
         self.awarie = tuple(awarie)
         self.zapytania = []
+
+    def bajty(self, url, params=None):
+        return base64.b64decode(self.tekst(url, params))
 
     def tekst(self, url, params=None, naglowki=None):
         adres = bez_klucza(pelny_adres(url, params))

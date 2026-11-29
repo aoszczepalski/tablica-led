@@ -19,7 +19,7 @@ constexpr Rgb kFaint = rgb(0x3a3a3a);
 constexpr int kTickerY = 55;
 
 // Kraje OECD bez PL i USA, w kolejności rotacji (po dwa).
-const char* const kRotation[kCountryPairs * 2] = {
+const char* const kRotation[kRotationCountries] = {
     "DE", "GB", "JP", "FR", "IT", "ES", "NL", "CH", "SE", "NO", "DK", "FI", "AT", "BE", "IE", "PT", "GR", "CZ",
     "HU", "SK", "SI", "EE", "LV", "LT", "LU", "CA", "MX", "CL", "CO", "CR", "AU", "NZ", "KR", "IL", "TR", "IS"};
 
@@ -91,6 +91,18 @@ void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardD
     drawTextRight(frame, 127, y + 2, "BRAK 10Y", kF3, kFlat);
     return;
   }
+  // Wartość opóźniona albo miesięczna: na żółto, z datą w miejscu strzałki (docs/01_ekrany.md).
+  const bool outdated = yieldIsOutdated(data, *c, nowMs);
+  if (c->noBenchmark || outdated) {
+    drawTextRight(frame, 87, y, fmt2(c->yield), kF5, color::kYellow);
+    drawText(frame, 90, y + 2, shortDate(c->yieldDate), kF3, color::kYellow);
+    if (c->noBenchmark) {
+      drawTextRight(frame, 127, y + 2, "MIES.", kF3, color::kYellow);
+    } else {
+      drawTextRight(frame, 127, y + 2, fmtSigned(c->yieldChange), kF3, changeColor(c->yieldChange));
+    }
+    return;
+  }
   const bool broken = hasFailure(data, "10Y_", code);
   drawTextRight(frame, 87, y, fmt2(c->yield), kF5, broken ? color::kYellow : color::kWhite);
   drawArrow(frame, 89, y + 2, c->yieldChange, color::kGreen, color::kRed, kFlat);
@@ -152,9 +164,39 @@ void drawTicker(Canvas& frame, int64_t screenMs, const std::vector<Warning>& war
 
 }  // namespace
 
-int countryPairIndex(int dayOfYear, int hour) {
-  const int index = (dayOfYear * 15 + (hour - 7)) % kCountryPairs;
-  return index < 0 ? index + kCountryPairs : index;
+std::vector<const char*> countryRotation(const BoardData& data, int64_t nowMs) {
+  int weight[kRotationCountries];
+  int fresh = 0;
+  for (int i = 0; i < kRotationCountries; ++i) {
+    const bool is = yieldIsFresh(data, data.country(kRotation[i]), nowMs);
+    weight[i] = is ? kFreshRotationWeight : 1;
+    fresh += is ? 1 : 0;
+  }
+  int total = 0;
+  for (int& w : weight) {
+    if (fresh == 0 || fresh == kRotationCountries) w = 1;
+    total += w;
+  }
+  // Płynna rotacja ważona: w każdym kroku wygrywa kraj z największym "długiem", przy remisie wcześniejszy
+  // na liście. Przy równych wagach wychodzi po prostu kolejność z listy.
+  int credit[kRotationCountries] = {};
+  std::vector<const char*> order;
+  order.reserve(static_cast<std::size_t>(total));
+  for (int n = 0; n < total; ++n) {
+    int best = 0;
+    for (int i = 0; i < kRotationCountries; ++i) {
+      credit[i] += weight[i];
+      if (credit[i] > credit[best]) best = i;
+    }
+    credit[best] -= total;
+    order.push_back(kRotation[best]);
+  }
+  return order;
+}
+
+int countryPairIndex(int dayOfYear, int hour, int pairs) {
+  const int index = (dayOfYear * 15 + (hour - 7)) % pairs;
+  return index < 0 ? index + pairs : index;
 }
 
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data) {
@@ -165,13 +207,20 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   if (!warnings.empty()) frame.rect(126, 0, 2, 2, warnings.front().failure ? color::kRed : color::kYellow);
   frame.rect(0, 8, 128, 1, color::kSep);
 
-  const int pair = countryPairIndex(t.dayOfYear, t.hour);
+  const std::vector<const char*> order = countryRotation(data, nowMs);
+  const int count = static_cast<int>(order.size());
+  const int pairs = (count + 1) / 2;
+  const int pair = countryPairIndex(t.dayOfYear, t.hour, pairs);
+  const char* first = order[static_cast<std::size_t>(2 * pair)];
+  // Nieparzysta liczba miejsc: ostatnia para domyka się początkiem. Ten sam kraj nie stoi w obu wierszach.
+  const char* second = order[static_cast<std::size_t>((2 * pair + 1) % count)];
+  if (second == first) second = order[static_cast<std::size_t>((2 * pair + 2) % count)];
   drawTextRight(frame, 53, 10, "STOPA", kF3, color::kGray);
   drawTextRight(frame, 87, 10, "10Y", kF3, color::kGray);
   drawTextRight(frame, 127, 10, "ZM. 1M", kF3, color::kGray);
-  drawText(frame, 0, 10, std::to_string(pair + 1) + "/" + std::to_string(kCountryPairs), kF3, kFaint);
+  drawText(frame, 0, 10, std::to_string(pair + 1) + "/" + std::to_string(pairs), kF3, kFaint);
 
-  const char* rows[4] = {"PL", "US", kRotation[2 * pair], kRotation[2 * pair + 1]};
+  const char* rows[4] = {"PL", "US", first, second};
   for (int i = 0; i < 4; ++i) drawRow(frame, 17 + i * 9, rows[i], nowMs, data);
 
   frame.rect(0, 52, 128, 1, color::kSep);

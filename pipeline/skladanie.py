@@ -18,6 +18,8 @@ GODZIN_KALENDARZA = 48
 ZAKRES_STOPY = (-2, 60)
 ZAKRES_10Y = (-2, 40)
 MAX_WIEK_DNI = {"stopa": 60, "dzienne": 10, "miesieczne": 125, "pasek": 10}
+# Więcej komunikatów w pasku nikt nie przeczyta (schemat pliku dopuszcza 32).
+MAX_KOMUNIKATOW = 20
 # Po tylu dniach ostatnia dobra wartość przestaje być pokazywana.
 WYGASA_DNI = 125
 
@@ -108,8 +110,13 @@ def stopy(pob, wynik, reczne):
 
 
 def rentownosci(pob, wynik):
-    return [_json_wartosci(kod, _wartosc(pob, wynik, "10y_" + kod, plan.lancuch_10y(kod), "10y"))
-            for kod in plan.KRAJE]
+    lista = []
+    for kod in plan.KRAJE:
+        pozycja = _json_wartosci(kod, _wartosc(pob, wynik, "10y_" + kod, plan.lancuch_10y(kod), "10y"))
+        if kod in plan.BEZ_BENCHMARKU:
+            pozycja["bez_benchmarku"] = True
+        lista.append(pozycja)
+    return lista
 
 
 def _szczyt(pob, wynik, instrument, wartosc, dzien):
@@ -250,10 +257,19 @@ def niebo_i_orbita(pob, wynik, ustawienia):
 
 def ostrzezenia(awarie):
     """Jeden komunikat na źródło i rodzaj, z listą kodów wartości, których dotyczy
-    (tablica pokazuje tekst raz, a po kodach koloruje wartości)."""
+    (tablica pokazuje tekst raz, a po kodach koloruje wartości). Przy dużej awarii, gdy takich par
+    byłoby więcej niż MAX_KOMUNIKATOW, zostaje jeden komunikat na rodzaj."""
     grupy = {}
     for kategoria, kod, etykieta, opis, ostatnia in awarie:
         grupy.setdefault((kategoria, etykieta), []).append((kod, opis, ostatnia))
+    if len(grupy) > MAX_KOMUNIKATOW:
+        etykiety = {}
+        for kategoria, etykieta in grupy:
+            etykiety.setdefault(kategoria, set()).add(etykieta)
+        grupy = {}
+        for kategoria, kod, etykieta, opis, ostatnia in awarie:
+            wspolna = etykieta if len(etykiety[kategoria]) == 1 else "ROZNE ZRODLA"
+            grupy.setdefault((kategoria, wspolna), []).append((kod, opis, ostatnia))
     wynik = []
     for (kategoria, etykieta), pozycje in grupy.items():
         daty = [d for _, _, d in pozycje if d]

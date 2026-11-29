@@ -31,31 +31,41 @@ Symulator (przeglądarka) ─┘  ten sam plik
 | FRED (strona z CSV) | nie odpowiada | automat używa oficjalnego API z darmowym kluczem z sekretu `FRED_API_KEY` (dodany i sprawdzony 29.11.2026: 13/13 notowań). Bez klucza brak SPX, NASDAQ, NIKKEI, ROPA i ATH bitcoina. Warunki API wymagają notki na stronie; serie dostawców (S&P, Nikkei) wolno bez ich zgody używać tylko na własny użytek, a `dane.json` jest publiczny: do rozstrzygnięcia przy porządkach na końcu |
 | CelesTrak | nie odpowiada | zapas `wheretheiss.at` |
 | Open-Meteo | w pierwszym przebiegu limit zapytań (HTTP 429, adres wspólny dla wielu klientów) | prognoza z pamięci do doby; obserwować |
-| Bank of England | działa (z komputera właściciela nie) | dzienne 10Y dla GB |
+| Bank of England | działa (z komputera właściciela nie) | zapas 10Y dla GB |
 
 Serwer, który nie odpowiada w czasie, jest w danym przebiegu pytany tylko raz.
 
 ## Instrumenty i źródła
 
-Lista i kolejność: `pipeline/plan_zrodel.py`. Stooq odpadł (zabezpieczenie antybotowe, `07_rozpoznanie.md`). Wszystkie źródła działają bez klucza.
+Lista i kolejność: `pipeline/plan_zrodel.py`. Stooq odpadł (zabezpieczenie antybotowe, `07_rozpoznanie.md`). Klucze są opcjonalne: `FRED_API_KEY` (FRED z GitHuba) i `ECOS_API_KEY` (Korea).
 
 ### Rentowności 10Y
 
-| Kraje | Główne | Zapasowe |
+| Kraje | Główne (dzienne) | Zapasowe |
 |---|---|---|
 | PL | BondSpot, drugi fixing: obligacja stałokuponowa z wykupem najbliżej 10 lat | EBC, FRED (miesięczne) |
 | US | US Treasury | FRED `DGS10` |
-| DE, JP, CA, SE, NO | Bundesbank, MoF, Bank of Canada, Riksbank, Norges Bank (dzienne) | EBC albo OECD, FRED (miesięczne) |
-| GB | Bank of England (dzienne) | OECD, FRED (miesięczne) |
+| DE, JP, CA, SE, NO | Bundesbank, MoF, Bank of Canada, Riksbank, Norges Bank | EBC albo OECD, FRED (miesięczne) |
+| GB | Riksbank `GBGVB10Y` (świeższy) | Bank of England, potem OECD, FRED |
+| FR, NL, DK, FI | Riksbank `..GVB10Y` (dostawcą liczb jest Refinitiv) | EBC, FRED (miesięczne) |
+| ES | Banco de España, tabela 1.3 (1-2 sesje opóźnienia) | EBC, FRED (miesięczne) |
+| BE | Narodowy Bank Belgii (SDMX) | EBC, FRED (miesięczne) |
+| CL | Bank Centralny Chile, tabela na stronie | OECD, FRED (miesięczne) |
+| KR | ECOS Banku Korei, tylko z kluczem `ECOS_API_KEY` | OECD, FRED (miesięczne) |
+| IS | Sedlabanki, szacowana krzywa nieindeksowana 10 lat | brak |
 | pozostałe kraje UE | EBC, stopy konwergencji (miesięczne, także EE, LV, LT) | FRED (bez EE, LV, LT) |
-| CH, MX, CL, CO, CR, AU, NZ, KR, IL | OECD (miesięczne) | FRED (bez CO, CR) |
-| TR, IS | brak (`B/D`, decyzja D5) | |
+| CH, MX, CO, CR, AU, NZ, IL | OECD (miesięczne) | FRED (bez CO, CR) |
+| TR | brak (`B/D`, decyzja D5) | |
+
+EE, LV, LT, LU, CR mają w pliku `bez_benchmarku: true` (tablica pokazuje `MIES.`). Węgier z Agencji Długu ÁKK celowo nie ma: strona zastrzega wyłączne prawo do wykorzystania, a `dane.json` jest publiczny. Warunki i braki: `08_dzienne_10y.md`.
 
 Dane miesięczne mają datę końca miesiąca. Zmiana 1M: dzienne względem sesji sprzed co najmniej 30 dni, miesięczne względem poprzedniego miesiąca. Średnia miesięczna z zapasu nie zastępuje nowszej wartości dziennej.
 
 ### Stopy banków centralnych
 
 - BIS `WS_CBPOL` (strefa euro: stopa EBC). Zapas: NBP XML dla PL, EBC dla strefy euro.
+- Wprost z banku centralnego, z BIS jako zapasem (BIS bywa spóźniony o tygodnie): NO (Norges Bank, seria `KPRA`), AU (RBA, tabela F1, CC BY 4.0; serwer czasem odmawia, wtedy BIS), HU (arkusz zmian stopy MNB), KR (ECOS, tylko z kluczem `ECOS_API_KEY`).
+- IL zostaje z BIS: Bank Izraela ma adres z bieżącą stopą (`boi.org.il/PublicApi/GetInterest`), ale jego warunki zabraniają publikacji bez pisemnej zgody.
 - USA: górna granica przedziału Fed (decyzja D6) z interfejsu NY Fed (`targetRateTo`), zapas FRED `DFEDTARU`.
 - Kostaryki BIS nie ma: `B/D`, można wpisać ręcznie w `pipeline/stopy_override.json`.
 
@@ -124,9 +134,10 @@ Zasady:
 - Obowiązkowe są `wersja` równa 2 i lista `stopy`. Czego brakuje, tego tablica nie zmyśla (pokazuje `B/D`, `--` albo pomija). Pola nieznane są pomijane.
 - Godzina w `pogoda.noc` bez `czas_utc`, `T`, `Td`, `chm_n`, `chm_s` albo `chm_w` jest pomijana. `rh` jest opcjonalne (liczone z `T` i `Td`). Wiatr w m/s, chmury w procentach.
 - `pasek`: kolejność z pliku to kolejność na tablicy. Gwiazdka ATH, gdy `wartosc >= ath` albo `od_szczytu_proc >= 0`; waluty bez obu pól. Liczbę miejsc po przecinku zna rdzeń, można ją nadpisać polem `miejsca`.
-- `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kody` (albo pojedynczy `kod`) wskazują wartości do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Automat daje jeden komunikat na źródło, np. `BRAK: STOPY X36 (BIS), POKAZUJE OSTATNIE`. Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
+- `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kody` (albo pojedynczy `kod`) wskazują wartości do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Automat daje jeden komunikat na źródło, np. `BRAK: STOPY X36 (BIS), POKAZUJE OSTATNIE`; przy ponad 20 takich parach jeden na rodzaj (`ROZNE ZRODLA`). Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
 - Napisy wielkimi literami bez polskich znaków (znak spoza czcionki to spacja).
 - Liczby jako liczby. Formatowanie (miejsca po przecinku, separator tysięcy) robi rdzeń.
+- `rentownosci_10y`: `data` decyduje o wyglądzie (starsza niż 3 dni = żółta z datą), `bez_benchmarku: true` = wartość miesięczna.
 - Każda wartość ma datę i źródło. Tablica pokazuje stan danych: kropka w rogu + komunikat w pasku (patrz `01_ekrany.md`).
 - Rozmiar: cel 16 KB. Zmierzone: ok. 15,6 KB w weekend, ok. 17 KB w dzień roboczy (więcej sesji w 48 h). Czyta to własny parser rdzenia.
 - W `pasek` automat podaje `data` i `zrodlo` zamiast `czas_utc`. `opozniony: true` oznacza, że giełda odniesienia zakończyła (co najmniej 2 h temu) sesję nowszą niż `data`; dla bitcoina: data starsza niż wczoraj.

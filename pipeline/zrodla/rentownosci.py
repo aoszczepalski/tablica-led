@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from ..serie import data_iso, liczba, miesiac, tabela_csv, uporzadkuj
 from ..siec import BladZrodla
-from .wspolne import ecb, fred
+from .wspolne import ecb, ecos, fred
 
 ILE_DNI = 60  # tyle historii dziennej wystarcza na zmianę miesięczną
 
@@ -126,8 +126,9 @@ def kanada(siec, dzis):
     return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
 
 
-def szwecja(siec, dzis):
-    tekst = siec.tekst("https://api.riksbank.se/swea/v1/Observations/SEGVB10YC/"
+def riksbank(siec, dzis, seria):
+    """Riksbank publikuje dzienne 10Y także dla kilku innych krajów (dostawcą liczb jest Refinitiv)."""
+    tekst = siec.tekst(f"https://api.riksbank.se/swea/v1/Observations/{seria}/"
                        f"{(dzis - timedelta(days=ILE_DNI)).isoformat()}/{dzis.isoformat()}")
     try:
         punkty = [(data_iso(o["date"]), liczba(o["value"])) for o in json.loads(tekst)]
@@ -158,6 +159,68 @@ def wielka_brytania(siec, dzis):
         if m and m.group(2) in miesiace and v is not None:
             punkty.append((date(int(m.group(3)), miesiace.index(m.group(2)) + 1, int(m.group(1))), v))
     return uporzadkuj(punkty)
+
+
+MIESIACE_ES = "ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC".split()
+
+
+def hiszpania(siec, dzis):
+    """Banco de España, tabela 1.3: obligacje 10-letnie na rynku wtórnym (kolumna D_G0B1F0ZP)."""
+    wiersze = list(csv.reader(io.StringIO(siec.tekst(
+        "https://www.bde.es/webbe/es/estadisticas/compartido/datos/csv/ti_1_3.csv"))))
+    if not wiersze or "D_G0B1F0ZP" not in wiersze[0]:
+        raise BladZrodla("Banco de España: brak serii 10-letniej")
+    k = wiersze[0].index("D_G0B1F0ZP")
+    punkty = []
+    for w in wiersze:
+        m = re.fullmatch(r"(\d\d) ([A-Z]{3}) (\d{4})", w[0]) if w else None
+        if m and m.group(2) in MIESIACE_ES and len(w) > k and liczba(w[k]) is not None:
+            d = date(int(m.group(3)), MIESIACE_ES.index(m.group(2)) + 1, int(m.group(1)))
+            if d >= dzis - timedelta(days=ILE_DNI):
+                punkty.append((d, liczba(w[k])))
+    return uporzadkuj(punkty)
+
+
+def belgia(siec, dzis):
+    tekst = siec.tekst("https://nsidisseminate-stat.nbb.be/rest/data/BE2,DF_IROLOBE2,1.0/D.10Y.F",
+                       {"startPeriod": (dzis - timedelta(days=ILE_DNI)).isoformat(), "format": "csvfile"})
+    punkty = [(data_iso(w["TIME_PERIOD"]), liczba(w["OBS_VALUE"]))
+              for w in tabela_csv(tekst, ["TIME_PERIOD", "OBS_VALUE"])]
+    return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
+
+
+MIESIACE_CL = "Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic".split()
+
+
+def chile(siec, dzis):
+    """Bank Centralny Chile: tabela na stronie, obligacje w peso na 10 lat (dni w nagłówku, wartości w wierszu)."""
+    strona = siec.tekst("https://si3.bcentral.cl/Siete/ES/Siete/Cuadro/CAP_TASA_INTERES/MN_TASA_INTERES_09/"
+                        "TMS_15/T311")
+    naglowek = re.search(r"<thead.*?</thead>", strona, re.S)
+    wiersz = re.search(r'data-serie="F022\.BCLP\.TIS\.AN10\.NO\.Z\.D".*?</tr>', strona, re.S)
+    if not naglowek or not wiersz:
+        raise BladZrodla("Bank Chile: brak tabeli z serią 10-letnią")
+    dni = re.findall(r">\s*(\d\d)\.(\w{3})\.(\d{4})\s*</th>", naglowek.group(0))
+    komorki = re.findall(r'<td class="ar col[^"]*">(.*?)</td>', wiersz.group(0), re.S)
+    if not dni or len(dni) != len(komorki):
+        raise BladZrodla("Bank Chile: daty nie pasują do wartości")
+    punkty = [(date(int(r), MIESIACE_CL.index(m) + 1, int(d)), liczba(v.strip()))
+              for (d, m, r), v in zip(dni, komorki) if m in MIESIACE_CL]
+    return uporzadkuj((d, v) for d, v in punkty if v is not None and d >= dzis - timedelta(days=ILE_DNI))
+
+
+def islandia(siec, dzis):
+    """Bank Centralny Islandii: szacowana krzywa obligacji nieindeksowanych, 10 lat."""
+    tekst = siec.tekst("https://sedlabanki.is/xmltimeseries/Default.aspx",
+                       {"DagsFra": (dzis - timedelta(days=ILE_DNI)).isoformat(), "DagsTil": dzis.isoformat(),
+                        "TimeSeriesID": 30103, "Type": "xml"})
+    wpisy = re.findall(r"<Date>(\d{1,2})/(\d{1,2})/(\d{4})[^<]*</Date>\s*<Value>([^<]*)</Value>", tekst)
+    punkty = [(date(int(r), int(m), int(d)), liczba(v)) for m, d, r, v in wpisy]
+    return uporzadkuj((d, v) for d, v in punkty if v is not None)
+
+
+def korea(siec, dzis):
+    return ecos(siec, "817Y002", "010210000", dzis - timedelta(days=ILE_DNI), dzis)
 
 
 # ---------- miesięczne ----------

@@ -18,10 +18,11 @@ from pipeline.serie import zmiana_miesieczna
 from pipeline.siec import BladZrodla, Odtwarzanie, Siec, bez_klucza, pelny_adres
 from pipeline.skladanie import na_tekst, noc_prognozy, ostrzezenia
 from pipeline.stan import Stan
-from pipeline.zrodla import niebo, rentownosci, wspolne
+from pipeline.zrodla import niebo, rentownosci, stopy, wspolne
 from pipeline.zrodla.kalendarze import kalendarz, ostatnia_sesja
 
-os.environ.pop("FRED_API_KEY", None)  # nagrania powstały bez klucza
+for klucz_api in ("FRED_API_KEY", "ECOS_API_KEY"):
+    os.environ.pop(klucz_api, None)  # nagrania powstały bez kluczy
 NAGRANIA = Path(__file__).resolve().parent / "nagrania"
 TERAZ = datetime(2026, 11, 29, 18, 40, tzinfo=timezone.utc)
 
@@ -72,7 +73,7 @@ class Automat(unittest.TestCase):
         d = self.dane
         self.assertFalse(d["mock"])
         self.assertEqual(sum(e["wartosc"] is not None for e in d["stopy"]), 37)  # bez Kostaryki
-        self.assertEqual(sum(e["wartosc"] is not None for e in d["rentownosci_10y"]), 36)  # bez TR i IS
+        self.assertEqual(sum(e["wartosc"] is not None for e in d["rentownosci_10y"]), 37)  # bez Turcji
         self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 13)
         self.assertEqual(len(d["gieldy"]), 37)
         self.assertEqual(len(d["pogoda"]["noc"]), 14)
@@ -145,8 +146,38 @@ class Automat(unittest.TestCase):
         self.assertTrue(any("10y_PL: użyte źródło zapasowe" in u for u in wynik.uwagi))
 
     def test_brytyjskie_10y_z_zapasu(self):
-        gb = po_kodzie(self.dane["rentownosci_10y"])["GB"]
-        self.assertEqual(gb["zrodlo"], "oecd_10y")  # Bank Anglii nie odpowiedział przy nagraniu
+        self.assertEqual(po_kodzie(self.dane["rentownosci_10y"])["GB"]["zrodlo"], "riksbank_GB")
+        # Bank Anglii nie odpowiedział przy nagraniu, więc bez Riksbanku zostaje średnia miesięczna.
+        _, d, _, _ = uruchom(Podmiana(awarie=("GBGVB10Y",)), TERAZ)
+        self.assertEqual(po_kodzie(d["rentownosci_10y"])["GB"]["zrodlo"], "oecd_10y")
+
+    def test_dzienne_zrodla_bankow_centralnych(self):
+        y = po_kodzie(self.dane["rentownosci_10y"])
+        oczekiwane = {
+            "FR": ("riksbank_FR", "2026-11-27", 4.707), "NL": ("riksbank_NL", "2026-11-27", 3.398),
+            "DK": ("riksbank_DK", "2026-11-27", 3.084), "FI": ("riksbank_FI", "2026-11-27", 3.675),
+            "GB": ("riksbank_GB", "2026-11-27", 5.178), "ES": ("bde", "2026-11-25", 3.846),
+            "BE": ("nbb", "2026-11-27", 4.32), "CL": ("bcch", "2026-11-26", 6.03),
+            "IS": ("sedlabanki", "2026-11-26", 6.723),
+        }
+        for kod, (zrodlo, data, wartosc) in oczekiwane.items():
+            self.assertEqual((y[kod]["zrodlo"], y[kod]["data"]), (zrodlo, data), kod)
+            self.assertAlmostEqual(y[kod]["wartosc"], wartosc, places=3, msg=kod)
+            self.assertIn("zmiana_1m", y[kod])
+        # Korea bez klucza ECOS zostaje przy danych miesięcznych, bez ostrzeżenia.
+        self.assertEqual(y["KR"]["zrodlo"], "oecd_10y")
+        self.assertEqual({k for k, e in y.items() if e.get("bez_benchmarku")}, {"EE", "LV", "LT", "LU", "CR"})
+
+    def test_stopy_wprost_z_bankow_centralnych(self):
+        stopy = po_kodzie(self.dane["stopy"])
+        self.assertEqual((stopy["NO"]["zrodlo"], stopy["NO"]["wartosc"], stopy["NO"]["data"]),
+                         ("norges_stopa", 4.5, "2026-11-26"))
+        self.assertEqual((stopy["HU"]["zrodlo"], stopy["HU"]["wartosc"], stopy["HU"]["data"]),
+                         ("mnb", 5.5, "2026-11-29"))
+        self.assertEqual(stopy["HU"]["zmiana_1m"], 0)  # ostatnia zmiana weszła w sierpniu
+        # RBA odmówił przy nagraniu, KR nie ma klucza, Izrael celowo z BIS.
+        for kod in ("AU", "KR", "IL"):
+            self.assertEqual(stopy[kod]["zrodlo"], "bis", kod)
 
     def test_wszystko_pada_po_czterech_dniach(self):
         _, d, _, _ = uruchom(Podmiana(awarie=("http",)), TERAZ + timedelta(days=4), self.kopia_stanu())
@@ -155,9 +186,11 @@ class Automat(unittest.TestCase):
         kody = kody_awarii(d)
         self.assertTrue({"STOPA_PL", "10Y_PL", "PASEK_SPX", "PASEK_DAX", "POGODA"} <= kody, kody)
         teksty = [o["tekst"] for o in d["ostrzezenia"]]
-        self.assertLessEqual(len(teksty), 24)
+        self.assertLessEqual(len(teksty), 20)
         self.assertEqual(len(teksty), len(set(teksty)))
-        self.assertTrue(any(re.match(r"BRAK: STOPY X\d+ \(BIS\), POKAZUJE OSTATNIE", t) for t in teksty), teksty)
+        # Przy tak dużej awarii zostaje po jednym komunikacie na rodzaj.
+        self.assertTrue(any(re.match(r"BRAK: STOPY X\d+ \(ROZNE ZRODLA\), POKAZUJE OSTATNIE", t) for t in teksty), teksty)
+        self.assertIn("BRAK: POGODA (OPEN-METEO)", teksty)
         self.assertNotIn("temp", d["pogoda"]["teraz"])  # stara temperatura nie udaje bieżącej
         self.assertEqual(len(d["gieldy"]), 37)  # kalendarze liczone lokalnie
 
@@ -211,6 +244,44 @@ class ZrodlaZapasowe(unittest.TestCase):
                 siec.tekst("https://przyklad.invalid/" + sciezka)
         self.assertEqual(len(wywolania), 1)
 
+    def test_ecos_z_kluczem_nie_zdradza_klucza(self):
+        class Udawana:
+            def tekst(self, url, params=None, naglowki=None):
+                self.adres = pelny_adres(url, params)
+                return json.dumps({"StatisticSearch": {"row": [{"TIME": "20261126", "DATA_VALUE": "3.9"},
+                                                               {"TIME": "20261127", "DATA_VALUE": "3.832"}]}})
+
+        siec = Udawana()
+        with mock.patch.dict(os.environ, {"ECOS_API_KEY": "tajne456"}):
+            szereg = rentownosci.korea(siec, date(2026, 11, 29))
+        self.assertEqual(szereg[-1], (date(2026, 11, 27), 3.832))
+        self.assertIn("/817Y002/D/", siec.adres)
+        self.assertNotIn("tajne456", bez_klucza(siec.adres))
+        # Odmowa serwera: komunikat błędu też bez klucza.
+        prawdziwa = Siec()
+        prawdziwa.sesja.get = lambda adres, **kw: mock.Mock(status_code=403)
+        with self.assertRaises(BladZrodla) as blad:
+            prawdziwa.tekst(siec.adres)
+        self.assertNotIn("tajne456", str(blad.exception))
+        with self.assertRaises(BladZrodla):
+            rentownosci.korea(siec, date(2026, 11, 29))  # bez klucza w ogóle nie pytamy
+
+    def test_stopa_australii_z_arkusza_rba(self):
+        class Udawana:
+            def tekst(self, url, params=None, naglowki=None):
+                # Układ pliku F1 z 29.11.2026: nagłówek, opisy, wiersze dzienne; ostatni bywa pusty.
+                return ("F1 INTEREST RATES\r\nTitle,Cash Rate Target,Change\r\nDescription,x,y\r\n"
+                        "25-Nov-2026,4.85,\r\n26-Nov-2026,4.85,\r\n27-Nov-2026,,\r\n")
+
+        self.assertEqual(stopy.australia(Udawana(), date(2026, 11, 29))[-1], (date(2026, 11, 26), 4.85))
+
+    def test_zmiana_stopy_wegier_z_arkusza(self):
+        _, d, _, _ = uruchom(Odtwarzanie(NAGRANIA), TERAZ)
+        siec = Odtwarzanie(NAGRANIA)
+        szereg = stopy.wegry(siec, date(2026, 9, 10))  # dwa tygodnie po zmianie z 26.08
+        self.assertEqual(szereg[-1], (date(2026, 9, 10), 5.5))
+        self.assertAlmostEqual(zmiana_miesieczna(szereg, False), 5.5 - szereg[-3][1])
+
     def test_fred_z_kluczem_uzywa_api_i_nie_zdradza_klucza(self):
         class Udawana:
             def tekst(self, url, params=None, naglowki=None):
@@ -263,6 +334,12 @@ class Czesci(unittest.TestCase):
         # W piątek przed końcem skróconej sesji ostatnia pełna to środa (czwartek to święto).
         piatek = datetime(2026, 11, 27, 16, 0, tzinfo=timezone.utc)
         self.assertEqual(ostatnia_sesja("XNYS", piatek), date(2026, 11, 25))
+
+    def test_duza_awaria_daje_jeden_komunikat_na_rodzaj(self):
+        awarie = [("10Y", f"10Y_K{i}", f"ZRODLO {i}", f"10Y K{i}", None) for i in range(25)]
+        wynik = ostrzezenia(awarie)
+        self.assertEqual([o["tekst"] for o in wynik], ["BRAK: 10Y X25 (ROZNE ZRODLA)"])
+        self.assertEqual(len(wynik[0]["kody"]), 25)
 
     def test_ostrzezenia_grupowane_i_bez_polskich_znakow(self):
         awarie = [("10Y", "10Y_FR", "EBC", "10Y FR", date(2026, 10, 31)),

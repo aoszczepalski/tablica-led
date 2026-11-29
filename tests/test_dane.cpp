@@ -22,6 +22,7 @@ std::string mockText() {
   return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
+// Dzień 0 to 30.11.2026.
 int64_t warsaw(int day, int hour, int minute) { return fromWarsaw(2026, 12, day, hour, minute); }
 
 std::string wrap(const std::string& fields) { return "{\"wersja\":2,\"stopy\":[]," + fields + "}"; }
@@ -220,15 +221,68 @@ TEST(fazy_gpw_i_sesje_z_danych) {
 }
 
 TEST(rotacja_krajow_co_godzine) {
-  CHECK(countryPairIndex(335, 7) == (335 * 15) % kCountryPairs);
-  // Każdy dzień zaczyna tam, gdzie skończył poprzedni (ostatnia godzina dnia to 21).
-  for (int day = 1; day < 365; ++day) {
-    if (!CHECK(countryPairIndex(day + 1, 7) == (countryPairIndex(day, 21) + 1) % kCountryPairs)) break;
+  for (const int pairs : {18, 31, 54}) {
+    CHECK(countryPairIndex(335, 7, pairs) == (335 * 15) % pairs);
+    // Każdy dzień zaczyna tam, gdzie skończył poprzedni (ostatnia godzina dnia to 21).
+    for (int day = 1; day < 365; ++day) {
+      if (!CHECK(countryPairIndex(day + 1, 7, pairs) == (countryPairIndex(day, 21, pairs) + 1) % pairs)) break;
+    }
+    for (int hour = 0; hour < 24; ++hour) {
+      const int index = countryPairIndex(1, hour, pairs);
+      CHECK(index >= 0 && index < pairs);
+    }
   }
-  for (int hour = 0; hour < 24; ++hour) {
-    const int index = countryPairIndex(1, hour);
-    CHECK(index >= 0 && index < kCountryPairs);
-  }
+}
+
+namespace {
+std::string yieldEntry(const char* code, const char* date, const char* extra = "") {
+  return std::string("{\"kod\":\"") + code + "\",\"wartosc\":3.5,\"zmiana_1m\":0.1,\"data\":\"" + date + "\"" +
+         extra + "}";
+}
+
+int timesIn(const std::vector<const char*>& order, const std::string& code) {
+  int n = 0;
+  for (const char* c : order) n += code == c ? 1 : 0;
+  return n;
+}
+}  // namespace
+
+TEST(swiezosc_rentownosci_liczona_w_dniach) {
+  BoardData data;
+  CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("DE", "2026-11-27") + "," +
+                            yieldEntry("LU", "2026-11-30", ",\"bez_benchmarku\":true") + "]"),
+                       data) == ParseStatus::kOk);
+  const CountryData& de = *data.country("DE");
+  CHECK(de.yieldDate.year == 2026 && !de.noBenchmark && data.country("LU")->noBenchmark);
+  // Piątkowe dane są bieżące do poniedziałku włącznie, we wtorek już nie.
+  CHECK(!yieldIsOutdated(data, de, warsaw(0, 23, 59)));  // poniedziałek 30.11
+  CHECK(yieldIsOutdated(data, de, warsaw(1, 0, 0)));     // wtorek 1.12
+  CHECK(yieldIsFresh(data, &de, warsaw(0, 12, 0)) && !yieldIsFresh(data, &de, warsaw(1, 12, 0)));
+  CHECK(!yieldIsFresh(data, data.country("LU"), warsaw(0, 12, 0)));  // miesięczne nigdy nie są świeże
+  CHECK(!yieldIsFresh(data, nullptr, 0));
+  // Dane przykładowe nie starzeją się.
+  data.mock = true;
+  data.generatedMs = warsaw(0, 12, 0);
+  CHECK(!yieldIsOutdated(data, de, warsaw(20, 12, 0)));
+}
+
+TEST(rotacja_wazona_pokazuje_swieze_czesciej) {
+  const int64_t now = warsaw(1, 12, 0);
+  BoardData empty;
+  const auto plain = countryRotation(empty, now);
+  CHECK(plain.size() == static_cast<std::size_t>(kRotationCountries));
+  CHECK(std::string(plain[0]) == "DE" && std::string(plain[1]) == "GB" && std::string(plain.back()) == "IS");
+
+  BoardData data;
+  CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("DE", "2026-11-30") + "," +
+                            yieldEntry("FR", "2026-11-30") + "," + yieldEntry("IT", "2026-10-31") + "]"),
+                       data) == ParseStatus::kOk);
+  const auto order = countryRotation(data, now);
+  CHECK(order.size() == static_cast<std::size_t>(kRotationCountries + 2 * (kFreshRotationWeight - 1)));
+  CHECK(timesIn(order, "DE") == kFreshRotationWeight && timesIn(order, "FR") == kFreshRotationWeight);
+  CHECK(timesIn(order, "IT") == 1 && timesIn(order, "IS") == 1 && timesIn(order, "PL") == 0);
+  // Powtórki są rozłożone: ten sam kraj nie występuje dwa razy z rzędu.
+  for (std::size_t i = 1; i < order.size(); ++i) CHECK(order[i] != order[i - 1]);
 }
 
 TEST(rekord_w_pasku_od_razu_po_przebiciu_szczytu) {

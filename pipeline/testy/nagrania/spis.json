@@ -14,6 +14,21 @@
  "https://api.open-meteo.com/v1/forecast?latitude=52.23&longitude=21.01&timezone=UTC&forecast_days=3&past_days=1&hourly=temperature_2m%2Cdew_point_2m%2Crelative_humidity_2m%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cwind_speed_10m%2Cwind_gusts_10m%2Cwind_speed_250hPa&current=temperature_2m%2Cweather_code%2Cis_day&wind_speed_unit=ms": {
   "plik": "cfc483336e7f9fea.txt"
  },
+ "https://api.riksbank.se/swea/v1/Observations/DKGVB10Y/2026-09-30/2026-11-29": {
+  "plik": "465e018121d583e9.txt"
+ },
+ "https://api.riksbank.se/swea/v1/Observations/FIGVB10Y/2026-09-30/2026-11-29": {
+  "plik": "9447e3b32775535e.txt"
+ },
+ "https://api.riksbank.se/swea/v1/Observations/FRGVB10Y/2026-09-30/2026-11-29": {
+  "plik": "d5c8ac079a20801e.txt"
+ },
+ "https://api.riksbank.se/swea/v1/Observations/GBGVB10Y/2026-09-30/2026-11-29": {
+  "plik": "5786ae5756b47f3e.txt"
+ },
+ "https://api.riksbank.se/swea/v1/Observations/NLGVB10Y/2026-09-30/2026-11-29": {
+  "plik": "0d6fdc1604eb712c.txt"
+ },
  "https://api.riksbank.se/swea/v1/Observations/SEGVB10YC/2026-09-30/2026-11-29": {
   "plik": "7e447ab4fce6f549.txt"
  },
@@ -40,6 +55,9 @@
  },
  "https://data.norges-bank.no/api/data/GOVT_GENERIC_RATES/B.10Y.GBON?format=csv&startPeriod=2026-09-30": {
   "plik": "b41fc300a702b5e6.txt"
+ },
+ "https://data.norges-bank.no/api/data/IR/B.KPRA.SD.R?format=csv&startPeriod=2026-08-21": {
+  "plik": "489dd60e9356efc9.txt"
  },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD": {
   "plik": "a32dfd78fae5f6a7.txt"
@@ -173,6 +191,9 @@
  "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/70.json": {
   "plik": "aede92fdbe1ebd75.txt"
  },
+ "https://nsidisseminate-stat.nbb.be/rest/data/BE2,DF_IROLOBE2,1.0/D.10Y.F?startPeriod=2026-09-30&format=csvfile": {
+  "plik": "74a04ce305d3c539.txt"
+ },
  "https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?period1=0&period2=1795996800&interval=1d": {
   "plik": "8505a12446eee99c.txt"
  },
@@ -212,6 +233,12 @@
  "https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/GBR+CHE+NOR+MEX+CHL+COL+CRI+AUS+NZL+KOR+ISR+CAN+JPN+USA.M.IRLT......?startPeriod=2026-05&format=csvfile": {
   "plik": "39a2b3f5bbe295f7.txt"
  },
+ "https://sedlabanki.is/xmltimeseries/Default.aspx?DagsFra=2026-09-30&DagsTil=2026-11-29&TimeSeriesID=30103&Type=xml": {
+  "plik": "d832d3f3cb08b6a7.txt"
+ },
+ "https://si3.bcentral.cl/Siete/ES/Siete/Cuadro/CAP_TASA_INTERES/MN_TASA_INTERES_09/TMS_15/T311": {
+  "plik": "8b51961c28d50da2.txt"
+ },
  "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND=%27-31%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272026-11-29+18%3A00%27&STOP_TIME=%272026-11-29+19%3A00%27&STEP_SIZE=%271h%27&QUANTITIES=%2720%27&RANGE_UNITS=%27KM%27&CSV_FORMAT=%27YES%27": {
   "plik": "650734aca313a839.txt"
  },
@@ -227,16 +254,25 @@
  "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=30%2FSep%2F2026&Dateto=29%2FNov%2F2026&SeriesCodes=IUDMNPY&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N": {
   "blad": "ConnectionError: https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp"
  },
+ "https://www.bde.es/webbe/es/estadisticas/compartido/datos/csv/ti_1_3.csv": {
+  "plik": "2eddec1c580d765f.txt"
+ },
  "https://www.bondspot.pl/fixing_obligacji?date=20261028&month=10&year=2026": {
   "plik": "0d6bf59bbfa56b03.txt"
  },
  "https://www.bondspot.pl/fixing_obligacji?date=20261127&month=11&year=2026": {
   "plik": "cb6996aece6855ba.txt"
  },
+ "https://www.mnb.hu/root/BaseRate/BaseRateExcel/alapkamat.xlsx": {
+  "plik": "f6c1f73e1b16555e.txt"
+ },
  "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/historical/jgbcme_all.csv": {
   "plik": "f888b341bf8255a4.txt"
  },
  "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv": {
   "plik": "068d6d8e0ea24dcc.txt"
+ },
+ "https://www.rba.gov.au/statistics/tables/csv/f1-data.csv": {
+  "blad": "HTTP 403: https://www.rba.gov.au/statistics/tables/csv/f1-data.csv"
  }
 }

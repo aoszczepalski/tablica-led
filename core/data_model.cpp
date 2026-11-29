@@ -55,7 +55,7 @@ void readTime(JsonReader& r, int64_t& out) {
 void readDate(JsonReader& r, DataDate& out) {
   std::string text;
   int year = 0, month = 0, day = 0;
-  if (r.string(text) && text.size() == 10 && parseDate(text, year, month, day)) out = {month, day};
+  if (r.string(text) && text.size() == 10 && parseDate(text, year, month, day)) out = {month, day, year};
 }
 
 bool isCountryCode(const std::string& s) {
@@ -78,11 +78,13 @@ void readValues(JsonReader& r, BoardData& data, bool yields) {
     std::string code;
     double value = kNoValue, change = 0;
     DataDate date;
+    bool noBenchmark = false;
     r.object([&](std::string_view key) {
       if (key == "kod") readText(r, code);
       else if (key == "wartosc") readNumber(r, value, -20, 200);
       else if (key == "zmiana_1m") readNumber(r, change, -200, 200);
       else if (key == "data") readDate(r, date);
+      else if (key == "bez_benchmarku") r.boolean(noBenchmark);
     });
     CountryData* c = countryFor(data, code);
     if (c == nullptr) return;
@@ -90,6 +92,7 @@ void readValues(JsonReader& r, BoardData& data, bool yields) {
       c->yield = value;
       c->yieldChange = change;
       c->yieldDate = date;
+      c->noBenchmark = noBenchmark;
     } else {
       c->rate = value;
       c->rateChange = change;
@@ -357,6 +360,19 @@ std::vector<Warning> activeWarnings(const BoardData& data, int64_t nowMs) {
                    ""});
   }
   return out;
+}
+
+bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs) {
+  const DataDate& d = country.yieldDate;
+  if (d.year == 0) return false;
+  const LocalTime today = toWarsaw(data.mock && data.generatedMs != kNoTime ? data.generatedMs : nowMs);
+  return daysFromCivil(today.year, today.month, today.day) - daysFromCivil(d.year, d.month, d.day) >
+         kFreshYieldMaxAgeDays;
+}
+
+bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t nowMs) {
+  return country != nullptr && !std::isnan(country->yield) && !country->noBenchmark &&
+         !yieldIsOutdated(data, *country, nowMs);
 }
 
 bool hasFailure(const BoardData& data, std::string_view prefix, std::string_view name) {

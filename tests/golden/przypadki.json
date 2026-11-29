@@ -150,6 +150,56 @@
   "czas_ekranu_utc": "2026-12-01T20:30:00.000Z"
  },
  {
+  "nazwa": "dzien_10y_opoznione",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "12:15",
+   "stan_danych": "ok"
+  },
+  "czas_makiety_utc": "2026-12-01T11:15:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T11:15:00.000Z"
+ },
+ {
+  "nazwa": "dzien_10y_opoznione_tr",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "13:15",
+   "stan_danych": "ok"
+  },
+  "czas_makiety_utc": "2026-12-01T12:15:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T12:15:00.000Z"
+ },
+ {
+  "nazwa": "dzien_10y_mies_lv",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "20:15",
+   "stan_danych": "ok"
+  },
+  "czas_makiety_utc": "2026-12-02T19:15:00.000Z",
+  "czas_ekranu_utc": "2026-12-02T19:15:00.000Z"
+ },
+ {
+  "nazwa": "dzien_10y_mies_lt_lu",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "21:15",
+   "stan_danych": "ok"
+  },
+  "czas_makiety_utc": "2026-12-02T20:15:00.000Z",
+  "czas_ekranu_utc": "2026-12-02T20:15:00.000Z"
+ },
+ {
+  "nazwa": "dzien_10y_mies_cr",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "08:15",
+   "stan_danych": "ok"
+  },
+  "czas_makiety_utc": "2026-12-03T07:15:00.000Z",
+  "czas_ekranu_utc": "2026-12-03T07:15:00.000Z"
+ },
+ {
   "nazwa": "mapa_styczen_0300",
   "makieta": "F2_Mapa",
   "przelaczniki": {
