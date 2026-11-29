@@ -11,6 +11,9 @@ import requests
 
 # Nazwa klienta bez żadnych danych właściciela.
 KLIENT = "tablica-led-dane/1.0"
+# Najmniejszy odstęp między zapytaniami do serwera (sekundy). Riksbank bez klucza przyjmuje 5 zapytań
+# na minutę (https://www.riksbank.se, "FAQ - The API for interest rates and exchange rates").
+ODSTEPY_S = {"api.riksbank.se": 13}
 
 
 class BladZrodla(Exception):
@@ -39,6 +42,7 @@ class Siec:
         self.proby = proby
         self.limit_s = limit_s
         self.milczace = set()  # serwery, które w tym uruchomieniu nie odpowiadają
+        self.ostatnie = {}  # serwer -> chwila ostatniego zapytania (dla ODSTEPY_S)
 
     def tekst(self, url, params=None, naglowki=None):
         # Część serwerów nie podaje kodowania, a tekst jest w UTF-8.
@@ -55,6 +59,11 @@ class Siec:
             raise BladZrodla(f"pominięty, serwer {serwer} wcześniej nie odpowiedział")
         ostatni = "?"
         for proba in range(self.proby):
+            odstep = ODSTEPY_S.get(serwer)
+            if odstep:
+                if serwer in self.ostatnie:
+                    time.sleep(max(0.0, self.ostatnie[serwer] + odstep - time.monotonic()))
+                self.ostatnie[serwer] = time.monotonic()
             try:
                 odpowiedz = self.sesja.get(adres, headers=naglowki, timeout=self.limit_s)
             except requests.Timeout as e:

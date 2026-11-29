@@ -33,7 +33,7 @@ Symulator (przeglądarka) ─┘  ten sam plik
 | Open-Meteo | w pierwszym przebiegu limit zapytań (HTTP 429, adres wspólny dla wielu klientów) | prognoza z pamięci do doby; obserwować |
 | Bank of England | działa (z komputera właściciela nie) | zapas 10Y dla GB |
 
-Serwer, który nie odpowiada w czasie, jest w danym przebiegu pytany tylko raz.
+Serwer, który nie odpowiada w czasie, jest w danym przebiegu pytany tylko raz. Riksbank bez klucza przyjmuje 5 zapytań na minutę, więc automat odstępuje je o 13 s (przebieg z pobraniem trwa ok. minuty dłużej, co 6 h).
 
 ## Instrumenty i źródła
 

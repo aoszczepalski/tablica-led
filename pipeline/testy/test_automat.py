@@ -244,6 +244,19 @@ class ZrodlaZapasowe(unittest.TestCase):
                 siec.tekst("https://przyklad.invalid/" + sciezka)
         self.assertEqual(len(wywolania), 1)
 
+    def test_riksbank_najwyzej_piec_zapytan_na_minute(self):
+        zegar = [1000.0]
+        chwile = []
+        siec = Siec()
+        siec.sesja.get = lambda adres, **kw: chwile.append(zegar[0]) or mock.Mock(status_code=200, content=b"[]")
+        with mock.patch("pipeline.siec.time.monotonic", lambda: zegar[0]),                 mock.patch("pipeline.siec.time.sleep", lambda s: zegar.__setitem__(0, zegar[0] + s)):
+            for i in range(8):
+                siec.tekst(f"https://api.riksbank.se/swea/v1/Observations/{i}")
+            siec.tekst("https://przyklad.invalid/inny")
+        for i in range(len(chwile) - 6):
+            self.assertGreater(chwile[i + 5] - chwile[i], 60)  # szóste zapytanie po ponad minucie
+        self.assertEqual(chwile[8], chwile[7])  # inne serwery bez czekania
+
     def test_ecos_z_kluczem_nie_zdradza_klucza(self):
         class Udawana:
             def tekst(self, url, params=None, naglowki=None):

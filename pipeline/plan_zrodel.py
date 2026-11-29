@@ -70,10 +70,10 @@ DZIENNE = {
     "DE": [Zrodlo("bundesbank", "BUNDESBANK", r.niemcy)],
     "JP": [Zrodlo("mof", "MOF", r.japonia, co_ile_h=6)],
     "CA": [Zrodlo("boc", "BANK OF CANADA", r.kanada)],
-    "SE": [Zrodlo("riksbank", "RIKSBANK", lambda siec, dzis: r.riksbank(siec, dzis, "SEGVB10YC"))],
+    "SE": [Zrodlo("riksbank", "RIKSBANK", lambda siec, dzis: r.riksbank(siec, dzis, "SEGVB10YC"), co_ile_h=6)],
     "NO": [Zrodlo("norges", "NORGES BANK", r.norwegia)],
     # Riksbank ma brytyjskie 10Y z tego samego dnia, Bank Anglii spóźnia się o 1-2 sesje.
-    "GB": [Zrodlo("riksbank_GB", "RIKSBANK", lambda siec, dzis: r.riksbank(siec, dzis, "GBGVB10Y")),
+    "GB": [Zrodlo("riksbank_GB", "RIKSBANK", lambda siec, dzis: r.riksbank(siec, dzis, "GBGVB10Y"), co_ile_h=6),
            Zrodlo("boe", "BOE", r.wielka_brytania)],
     "ES": [Zrodlo("bde", "BANCO DE ESPANA", r.hiszpania, co_ile_h=6)],
     "BE": [Zrodlo("nbb", "NBB", r.belgia)],
@@ -83,7 +83,7 @@ DZIENNE = {
 }
 for _kod in ("FR", "NL", "DK", "FI"):
     DZIENNE[_kod] = [Zrodlo("riksbank_" + _kod, "RIKSBANK",
-                            lambda siec, dzis, k=_kod: r.riksbank(siec, dzis, k + "GVB10Y"))]
+                            lambda siec, dzis, k=_kod: r.riksbank(siec, dzis, k + "GVB10Y"), co_ile_h=6)]
 
 
 def _fred_10y(kod):
