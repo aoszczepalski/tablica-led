@@ -1,0 +1,126 @@
+// Dane przykładowe wyjęte z kodu makiet (design/finalna/zrodla_js/), w formacie dane.json.
+// Korzystają z nich mock/dane.json i testy zgodności ekranów. Żadnych liczb spoza makiet.
+const fs = require('fs');
+const path = require('path');
+
+const KORZEN = path.resolve(__dirname, '..', '..');
+const zrodlo = (n) => fs.readFileSync(path.join(KORZEN, 'design', 'finalna', 'zrodla_js', n), 'utf8');
+
+// Wycina z kodu makiety literał stojący po "const NAZWA = " i go oblicza.
+function literal(kod, nazwa) {
+  const start = kod.indexOf('const ' + nazwa + ' = ');
+  if (start < 0) throw new Error('Brak stalej ' + nazwa);
+  let i = start + ('const ' + nazwa + ' = ').length;
+  const poczatek = i;
+  let glebokosc = 0, cudzyslow = null;
+  for (; i < kod.length; i++) {
+    const c = kod[i];
+    if (cudzyslow) { if (c === cudzyslow) cudzyslow = null; continue; }
+    if (c === "'" || c === '"') cudzyslow = c;
+    else if (c === '{' || c === '[') glebokosc++;
+    else if (c === '}' || c === ']') { glebokosc--; if (glebokosc === 0) break; }
+  }
+  return new Function('return (' + kod.slice(poczatek, i + 1) + ');')();
+}
+
+// Sprawdza, że makieta nadal zawiera liczbę albo napis, który tu powtarzamy.
+function wymagaj(kod, fragment) {
+  if (!kod.includes(fragment)) throw new Error('Makieta sie zmienila, brak fragmentu: ' + fragment);
+  return fragment;
+}
+
+const dzien = zrodlo('dzien.js');
+const mapa = zrodlo('mapa.js');
+const D = literal(dzien, 'D');
+const T = literal(dzien, 'T');
+const EX = literal(dzien, 'EX');
+const OECD = literal(dzien, 'OECD');
+const SCENARIUSZE = literal(zrodlo('niebo.js'), 'S');
+const KODY = ['PL', 'US', ...OECD];
+
+const brakujace = KODY.filter((k) => !D[k] || !EX[k]);
+if (brakujace.length) throw new Error('Brak danych w makiecie dla: ' + brakujace.join(' '));
+
+const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
+// Przykładowe dni to zima, czas warszawski = UTC+1.
+const WARSZAWA = 60;
+
+// Godziny faz GPW z makiety, w minutach czasu warszawskiego.
+const FAZY = [['PRZED OTW.', 510, 540], ['NOTOWANIA', 540, 1010], ['PRZED ZAMK.', 1010, 1020], ['DOGRYWKA', 1020, 1025]];
+for (const [, a, b] of FAZY) wymagaj(dzien, 'inR(wm, ' + a + ', ' + b + ')');
+
+// Sesje giełdy w dniu podanym jako północ UTC.
+const sesje = (kod, polnoc) => {
+  const [strefa, godziny] = EX[kod];
+  return godziny.map(([a, b]) => [iso(polnoc + (a - strefa) * 60000), iso(polnoc + (b - strefa) * 60000)]);
+};
+const fazyGpw = (polnoc) => FAZY.map(([faza, a, b]) => (
+  { od: iso(polnoc + (a - WARSZAWA) * 60000), do: iso(polnoc + (b - WARSZAWA) * 60000), faza }));
+
+// Godzinowa prognoza 18:00-07:00 (krótsze tablice scenariusza trzymają ostatnią wartość).
+function prognozaNocy(scenariusz, polnoc) {
+  const sc = SCENARIUSZE[scenariusz];
+  if (!sc) throw new Error('Brak scenariusza ' + scenariusz);
+  const godz = (tab, i) => tab[Math.min(i, tab.length - 1)];
+  return Array.from({ length: 14 }, (_, i) => ({
+    czas_utc: iso(polnoc + (18 * 60 + i * 60 - WARSZAWA) * 60000),
+    T: godz(sc.T, i), Td: godz(sc.Td, i), chm_n: godz(sc.low, i), chm_s: godz(sc.mid, i), chm_w: godz(sc.high, i),
+    wiatr: godz(sc.w, i), porywy: godz(sc.g, i), wiatr_250: godz(sc.jet, i), aod: godz(sc.aod, i),
+  }));
+}
+
+// Orbita przykładowa zgodna z uproszczonym modelem ISS z makiety mapy: nachylenie, okres i długość
+// węzła w chwili 29.11.2026 00:00 UTC. To NIE są prawdziwe elementy stacji.
+function tlePrzykladowe() {
+  const nachylenie = 51.64, okres = 92.9, dlugoscWezla = 40;
+  wymagaj(mapa, 'inc = 51.64 * rad');
+  wymagaj(mapa, 'tm / 92.9');
+  wymagaj(mapa, '+ 40;');
+  wymagaj(mapa, 'Date.UTC(2026, 10, 29, 0, 0)');
+  const d = (Date.UTC(2026, 10, 29) - Date.UTC(2000, 0, 1, 12)) / 86400000;
+  const gwiazdowy = ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360;
+  const wezel = (gwiazdowy + dlugoscWezla) % 360;
+  const suma = (l) => l + String([...l].reduce((s, c) => s + (c >= '0' && c <= '9' ? Number(c) : c === '-' ? 1 : 0), 0) % 10);
+  const pole = (x, miejsca, szerokosc) => x.toFixed(miejsca).padStart(szerokosc, ' ');
+  return [
+    suma('1 25544U 98067A   26333.00000000  .00000000  00000-0  00000-0 0  999'),
+    suma('2 25544 ' + pole(nachylenie, 4, 8) + ' ' + pole(wezel, 4, 8) + ' 0000000 ' + pole(0, 4, 8) + ' ' +
+      pole(0, 4, 8) + ' ' + pole(1440 / okres, 8, 11) + '00000'),
+  ];
+}
+
+const DATA = '2026-11-30';
+
+// Dane z makiet jako obiekt dane.json. Sesje i fazy na dni podane jako północe UTC.
+function daneMakiet({ dni, wygenerowano, noc, mock = true }) {
+  wymagaj(dzien, "const temp = '-3°'");
+  wymagaj(dzien, "'part'");
+  return {
+    wersja: 2,
+    mock,
+    wygenerowano_utc: iso(wygenerowano),
+    stopy: KODY.map((k) => ({ kod: k, wartosc: D[k][0], zmiana_1m: D[k][1], data: DATA, zrodlo: 'mock' })),
+    rentownosci_10y: KODY.map((k) => (D[k][2] === null
+      ? { kod: k, wartosc: null }
+      : { kod: k, wartosc: D[k][2], zmiana_1m: D[k][3], data: DATA, zrodlo: 'mock' })),
+    pasek: T.map(([nazwa, wartosc, zmiana, odSzczytu]) => ({
+      nazwa, wartosc: Number(wartosc), zmiana_proc_1d: zmiana,
+      ...(odSzczytu === null ? {} : { od_szczytu_proc: odSzczytu }),
+      czas_utc: iso(wygenerowano),
+    })),
+    gieldy: KODY.map((k) => ({ kod: k, sesje_utc: dni.flatMap((d) => sesje(k, d)) })),
+    gpw_fazy_utc: dni.flatMap(fazyGpw),
+    // Temperatura i ikona z ekranu dziennego.
+    pogoda: { teraz: { temp: -3, ikona: 'part' }, noc },
+    iss_tle: tlePrzykladowe(),
+    ostrzezenia: [],
+  };
+}
+
+// Komunikat awarii albo starych danych z makiety, bez początkowego "! ".
+function komunikat(tekst) {
+  wymagaj(dzien, "'! " + tekst + "'");
+  return tekst;
+}
+
+module.exports = { KORZEN, KODY, daneMakiet, prognozaNocy, komunikat, iso };

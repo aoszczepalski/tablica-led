@@ -15,9 +15,11 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Etap 1 (repo, rdzeń, czcionki, testy, wzorce golden) zrobiony i wypchnięty 29.11.2026. Testy w GitHub Actions przechodzą (g++ z kontrolą pamięci na Linuksie, wzorce golden zgodne).
 - Repo: https://github.com/aoszczepalski/tablica-led (publiczne), gałąź `main`. Commity z adresem noreply GitHuba ustawionym w tym repo.
 - **Na koniec projektu:** usunąć dane osobowe z publikowanych plików i z historii git (właściciel odłożył to 29.11.2026, nie wracać wcześniej).
-- Etap 2 (symulator, plan doby, model panelu i prądu, `mock/dane.json`) zrobiony 29.11.2026. Adres: https://aoszczepalski.github.io/tablica-led/ (publikacja: `.github/workflows/symulator.yml`). Ekrany są zastępcze. Opublikowany i sprawdzony 29.11.2026 (wersja z Emscriptena).
-- Następny: Etap 3 (ekrany: Dzień, Mapa, Księżyc, Układ). Przy nim: parser `dane.json` w rdzeniu i parametr `data` w `renderScreen`, porównanie z wzorcami golden, konwersja map i Księżyca, mapa per dioda (docs/07, M1).
-- Potem: automat danych, firmware, uruchomienie na sprzęcie, instrukcja (`START_TUTAJ.md`, Etapy 4-7).
+- Etap 2 (symulator, plan doby, model panelu i prądu, `mock/dane.json`) zrobiony 29.11.2026. Adres: https://aoszczepalski.github.io/tablica-led/ (publikacja: `.github/workflows/symulator.yml`). Opublikowany i sprawdzony 29.11.2026 (wersja z Emscriptena).
+- Etap 3 (ekrany Dzień, Mapa, Księżyc i niebo, Układ) zrobiony 29.11.2026: czytanie `dane.json` w rdzeniu, 62 wzorce golden identyczne co do diody. Zachowania spoza makiet: koniec `docs/01_ekrany.md`. Format danych: `docs/03_dane.md`.
+- Następny: Etap 4 (automat danych). Potem firmware, uruchomienie na sprzęcie, instrukcja (`START_TUTAJ.md`, Etapy 5-7).
+- Czeka na decyzję właściciela: mapa przy jasności 100% bierze wg szacunku do ok. 4,1 A (ostrzeżenie od 3,5 A); zmiana ekranu zwykła czy z wygaszeniem; oznaczenie danych miesięcznych (D4).
+- Na Etap 5: ekran nieba i mapa liczą dużo w `double` (ESP32 liczy je programowo). Zmierzyć czas klatki, niebo rysować raz na minutę.
 - Każdy etap kończy działający, wypchnięty kod i krótkie podsumowanie: co działa, co sprawdzić, link.
 - Sprzęt przyjdzie później niż kod (montaż w styczniu 2027), wszystko ma najpierw działać w symulatorze.
 - Otwarte decyzje właściciela: tabela D1-D7 w `docs/07_rozpoznanie.md` oraz sekcja na końcu `docs/06_decyzje.md`.
@@ -25,7 +27,10 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 ## Praca z kodem
 
 - Wszystkie testy: `.\.venv\Scripts\python.exe tools\testy.py` (kompilator z pakietu `ziglang`, w CI g++).
-- `core/fonts/*_gen.*` i `core/assets/*_gen.*` generuje `node tools/zasoby/generuj.js`. Nie edytować ręcznie.
+- `core/fonts/*_gen.*` i `core/assets/symbols_gen.*` generuje `node tools/zasoby/generuj.js`, mapy i Księżyc (`maps_gen.*`, `moon_gen.*`) `tools/zasoby/mapy.py`. Nie edytować ręcznie.
+- Ekrany: `core/screens/` (wejście `renderScreen` w `core/render.h`). Dane: `core/data_model` i `core/json_reader`. Liczby z makiet dla mocka i testów: `tools/mock/dane_makiet.js`.
+- Porównanie ekranów z makietami: `tests/test_ekrany.cpp`, próg 0 diod, obrazki w `build/ekrany.png`.
+- `tools/buduj_symulator.py` rozciąga mock na więcej dni (tylko dla strony).
 - Zmiany względem makiet tylko przez `tools/podglad/odstepstwa.js` i za wiedzą właściciela. Plików w `design/` nie ruszać.
 - Wzorce golden: `tools/golden/generuj.py`, lista momentów w tym pliku, dane wejściowe w `tests/golden/przypadki.json`.
 - Nowe testy rdzenia: `tests/test_*.cpp`, makra `TEST` i `CHECK` z `tests/testing.h`. Rdzeń bez wyjątków i RTTI.

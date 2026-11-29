@@ -50,6 +50,12 @@ Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to
 - **Golden PNG z makiet:** wzorce generuje `tools/podglad/render_png.py` prosto z zatwierdzonych makiet (`design/finalna/*.dc.html`), z zamrożonym czasem i tymi samymi danymi przykładowymi. Rdzeń C++ zasilony tymi samymi danymi (mock) ma dać **identyczne piksele** (dopuszczalna różnica: pojedyncze diody na granicy zmierzchu i krawędzi tarczy Księżyca z powodu zaokrągleń float, do ustalenia progu). Zestaw momentów: dzień 08:45/15:42/16:55/17:02/21:30 z każdym stanem danych, mapa styczeń/kwiecień/lipiec/listopad o 03:00, 12:00, 21:00, Księżyc dla kilku faz i scenariuszy pogody, Układ dziś/+6 mies./+5 lat. Zmiana wyglądu wymaga świadomej aktualizacji wzorca.
 - CI: build firmware (bez wgrywania), testy rdzenia, walidacja schematu JSON, build symulatora.
 
+### Porównanie z wzorcami (Etap 3)
+
+- `tests/test_ekrany.cpp` rysuje wszystkie 62 przypadki i porównuje dioda po diodzie. Dane z liczb makiet tworzy `tests/gen/ekrany.js`. Obie wersje obok siebie: `build/ekrany.png`.
+- Próg: 0 różnych diod. Gdyby inny kompilator dawał różnice na granicy zmierzchu albo krawędzi tarczy Księżyca, próg ustawiamy świadomie w teście.
+- Wzorce mapy zawierają uproszczoną orbitę ISS z makiety, więc test podaje ją mapie zamiast SGP4. SGP4 sprawdzają osobne testy na opublikowanych przykładach.
+
 ## Uwagi praktyczne
 
 - Emscripten w GitHub Actions: gotowa akcja `mymindstorm/setup-emsdk` albo kontener. Wynik (`.wasm` + `.js` + `index.html`) publikować na Pages razem z `dane.json` (albo osobna gałąź `gh-pages`).

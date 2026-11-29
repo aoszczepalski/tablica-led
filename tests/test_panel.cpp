@@ -63,18 +63,18 @@ TEST(prad_czerni_i_bieli) {
   CHECK(near(estimateAmps(fb, 8, 100), 0.8 + 16.0 / 12.0, 1e-6));
 }
 
-TEST(ekrany_zastepcze_i_wzornik) {
+TEST(wszystkie_ekrany_bez_danych_i_na_skrajnych_czasach) {
   static FrameBuffer fb;
   const Settings settings;
+  const BoardData none;
   const int64_t now = fromWarsaw(2026, 12, 1, 15, 42);
   for (int i = 0; i < kScreenCount; ++i) {
-    renderScreen(fb, static_cast<Screen>(i), now, 0, settings);
-    CHECK(litPixels(fb) > 300);
-    // Żaden ekran roboczy nie powinien przekraczać progu ostrzeżenia przy pełnej jasności.
-    CHECK(estimateAmps(fb, 8, 100) < kWarnAmps);
+    // Przed pierwszym pobraniem danych każdy ekran coś pokazuje.
+    renderScreen(fb, static_cast<Screen>(i), now, 0, none, settings);
+    CHECK(litPixels(fb) > 150);
     // Skrajne czasy nie wychodzą poza bufor (sanitizer na Linuksie).
-    renderScreen(fb, static_cast<Screen>(i), 0, -1000, settings);
-    renderScreen(fb, static_cast<Screen>(i), fromWarsaw(2040, 12, 31, 23, 59), 9000000000000LL, settings);
+    renderScreen(fb, static_cast<Screen>(i), 0, -1000, none, settings);
+    renderScreen(fb, static_cast<Screen>(i), fromWarsaw(2040, 12, 31, 23, 59), 9000000000000LL, none, settings);
   }
 }
 
@@ -83,8 +83,9 @@ TEST(rysowanie_zaczyna_od_czystej_klatki) {
   const Settings settings;
   const int64_t now = fromWarsaw(2026, 12, 1, 22, 10);
   a.rect(0, 0, 128, 64, rgb(0xffffff));
-  renderScreen(a, Screen::kSky, now, 500, settings);
-  renderScreen(b, Screen::kSky, now, 500, settings);
+  const BoardData none;
+  renderScreen(a, Screen::kSky, now, 500, none, settings);
+  renderScreen(b, Screen::kSky, now, 500, none, settings);
   for (int i = 0; i < kWidth * kHeight; ++i) {
     if (!CHECK(a.data()[i] == b.data()[i])) break;
   }

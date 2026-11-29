@@ -26,6 +26,8 @@ Podglądy: [arkusz ekranów](etap0/arkusz.png), [błąd mapy w marcu](etap0/mapa
 | M8 | Dokładność wschodów | Księżyc szukany co 6 min, Słońce co 2 min | W v1 jak w makiecie (zgodność golden), potem ewentualnie interpolacja |
 | M9 | Voyager, model awaryjny | 29.11 21:00 UTC makieta: 25 925 046 617 km, Horizons: 25 923 436 584 km (różnica ok. 1,6 mln km, 0,006%) | Bez zmian, to tylko zapas |
 
+Stan po Etapie 3: M1, M4 i M5 załatwione w rdzeniu, ekran dzienny bierze sesje z danych (M6 po stronie tablicy). M7, M8 i M9 bez zmian. D4 (oznaczenie danych miesięcznych) nadal otwarte.
+
 ## Źródła danych
 
 ### Działają

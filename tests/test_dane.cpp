@@ -1,0 +1,258 @@
+// Czytanie dane.json, stan danych (ostrzeżenia) i kalendarze giełd.
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#include "civil_time.h"
+#include "data_model.h"
+#include "json_reader.h"
+#include "market_clock.h"
+#include "render.h"
+#include "screens/day_screen.h"
+#include "testing.h"
+
+using namespace tablica;
+
+namespace {
+
+// Testy uruchamiane są z katalogu głównego projektu (tools/testy.py).
+std::string mockText() {
+  std::ifstream in("mock/dane.json", std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+int64_t warsaw(int day, int hour, int minute) { return fromWarsaw(2026, 12, day, hour, minute); }
+
+std::string wrap(const std::string& fields) { return "{\"wersja\":2,\"stopy\":[]," + fields + "}"; }
+
+bool sameFrames(const FrameBuffer& a, const FrameBuffer& b) {
+  for (int i = 0; i < kWidth * kHeight; ++i) {
+    if (a.data()[i] != b.data()[i]) return false;
+  }
+  return true;
+}
+
+}  // namespace
+
+TEST(czytnik_json_typy_i_pomijanie) {
+  JsonReader r(R"( {"a": [1, -2.5e1, "x\"\u0041\n", true, null, {"b": []}], "c": "d"} )");
+  double first = 0, second = 0, notNumber = 7;
+  std::string text, last;
+  bool flag = false;
+  int fields = 0;
+  CHECK(r.object([&](std::string_view key) {
+    ++fields;
+    if (key == "a") {
+      int n = 0;
+      r.array([&]() {
+        if (n == 0) r.number(first);
+        else if (n == 1) r.number(second);
+        else if (n == 2) r.string(text);
+        else if (n == 3) r.boolean(flag);
+        else if (n == 4) CHECK(!r.number(notNumber));
+        ++n;
+      });
+      CHECK(n == 6);
+    } else {
+      r.string(last);
+    }
+  }));
+  CHECK(r.ok() && r.atEnd());
+  CHECK(fields == 2 && first == 1 && second == -25 && text == "x\"A\n" && flag && notNumber == 7 && last == "d");
+}
+
+TEST(czytnik_json_bledy) {
+  const char* bad[] = {"",       "{",          "{\"a\"}",  "{\"a\":}",  "{\"a\":1,}", "[1,]",     "{\"a\":01x}",
+                       "\"abc",  "{\"a\":tru}", "{a:1}",   "{\"a\":1}x", "[1 2]",      "\"\\q\"",  "\"\\u12G4\"",
+                       "-",      "1.",         "1e",       "{\"a\":\"\n\"}"};
+  for (const char* text : bad) {
+    JsonReader r(text);
+    r.skip();
+    testing::check(!(r.ok() && r.atEnd()), text, __FILE__, __LINE__);
+  }
+  // Bardzo głębokie zagnieżdżenie kończy się błędem, a nie przepełnieniem stosu.
+  const std::string deep(100000, '[');
+  JsonReader r(deep);
+  r.skip();
+  CHECK(!r.ok());
+}
+
+TEST(czas_utc_z_napisu) {
+  int64_t t = 0;
+  CHECK(parseUtc("2026-12-01T14:42:00Z", t) && t == utcMsFromCivil(2026, 12, 1, 14, 42));
+  CHECK(parseUtc("2026-12-01T14:42:05.25Z", t) && t == utcMsFromCivil(2026, 12, 1, 14, 42, 5) + 250);
+  const char* bad[] = {"2026-12-01", "2026-12-01 14:42:00Z", "2026-13-01T00:00:00Z", "2026-12-01T24:00:00Z",
+                       "2026-12-01T14:42:00+01:00", "2026-12-01T14:42:00.Z", "x", ""};
+  for (const char* text : bad) testing::check(!parseUtc(text, t), text, __FILE__, __LINE__);
+}
+
+TEST(mock_wczytuje_sie_w_calosci) {
+  BoardData data;
+  CHECK(parseBoardData(mockText(), data) == ParseStatus::kOk);
+  CHECK(data.loaded && data.mock);
+  CHECK(data.countries.size() == 38);
+  CHECK(data.ticker.size() == 13);
+  CHECK(data.gpwPhases.size() == 8);
+  CHECK(data.weather.night.size() == 14);
+  CHECK(data.weather.temp == -3 && data.weather.icon == "part");
+  CHECK(data.iss.valid());
+  const CountryData* pl = data.country("PL");
+  CHECK(pl != nullptr && pl->rate == 4.0 && pl->yield == 5.21 && pl->yieldChange == -0.18);
+  CHECK(pl != nullptr && pl->yieldDate.day == 30 && pl->yieldDate.month == 11 && pl->sessions.size() == 2);
+  const CountryData* estonia = data.country("EE");
+  CHECK(estonia != nullptr && std::isnan(estonia->yield) && estonia->rate == 2.0);
+  CHECK(data.country("XX") == nullptr);
+}
+
+TEST(uszkodzony_plik_nie_psuje_dobrych_danych) {
+  const std::string good = mockText();
+  BoardData data;
+  CHECK(parseBoardData(good, data) == ParseStatus::kOk);
+  // Ucięte pobieranie w dowolnym miejscu.
+  const std::size_t end = good.rfind('}');
+  for (std::size_t n = 0; n <= end; n += n + 40 > end ? 1 : 37) {
+    if (!CHECK(parseBoardData(std::string_view(good).substr(0, n), data) == ParseStatus::kBadJson)) break;
+  }
+  CHECK(parseBoardData("{\"wersja\":1,\"stopy\":[]}", data) == ParseStatus::kNotData);
+  CHECK(parseBoardData("{\"wersja\":2}", data) == ParseStatus::kNotData);
+  CHECK(parseBoardData("[1,2,3]", data) == ParseStatus::kNotData);
+  CHECK(data.countries.size() == 38 && data.ticker.size() == 13);
+}
+
+TEST(losowo_popsute_bajty_nie_wywracaja_programu) {
+  const std::string good = mockText();
+  const char junk[] = "{}[]\",:0123456789-+.eEtfn\\ x";
+  uint32_t seed = 20261129;
+  const auto next = [&seed]() { return seed = seed * 1664525u + 1013904223u; };
+  static FrameBuffer frame;
+  const Settings settings;
+  int accepted = 0;
+  for (int round = 0; round < 600; ++round) {
+    std::string text = good;
+    for (int k = 0; k <= round % 4; ++k) {
+      text[(next() >> 8) % text.size()] = junk[(next() >> 8) % (sizeof(junk) - 1)];
+    }
+    BoardData data;
+    if (parseBoardData(text, data) != ParseStatus::kOk) continue;
+    ++accepted;
+    // Dane, które przeszły, muszą dać się narysować.
+    renderScreen(frame, static_cast<Screen>(round % 4), warsaw(1, round % 24, 7), round * 91, data, settings);
+  }
+  CHECK(accepted > 20);
+}
+
+TEST(zle_wartosci_sa_pomijane) {
+  BoardData data;
+  const std::string text = wrap(
+      R"("pasek":[{"nazwa":"A","wartosc":"duzo"},{"wartosc":1},{"nazwa":"B","wartosc":-5,"zmiana_proc_1d":1e999}],)"
+      R"("rentownosci_10y":[{"kod":"PL","wartosc":9000},{"kod":"zle","wartosc":1}],)"
+      R"("gieldy":[{"kod":"PL","sesje_utc":[["2026-12-01T10:00:00Z","2026-12-01T09:00:00Z"],["x"],[]]}],)"
+      R"("pogoda":{"teraz":{"temp":500},"noc":[{"czas_utc":"2026-12-01T18:00:00Z","T":1}]},)"
+      R"("iss_tle":["1","2"],"nieznane":{"a":[1,2]})");
+  CHECK(parseBoardData(text, data) == ParseStatus::kOk);
+  CHECK(data.ticker.size() == 2 && std::isnan(data.ticker[0].value) && std::isnan(data.ticker[1].value));
+  CHECK(data.countries.size() == 1 && std::isnan(data.countries[0].yield));
+  CHECK(data.countries[0].hasCalendar && data.countries[0].sessions.empty());
+  CHECK(std::isnan(data.weather.temp) && data.weather.night.empty() && !data.iss.valid());
+  // Brak wartości też musi dać się narysować.
+  static FrameBuffer frame;
+  renderScreen(frame, Screen::kDay, warsaw(1, 12, 10), 500, data, Settings{});
+}
+
+TEST(ostrzezenia_o_wieku_danych) {
+  BoardData data;
+  CHECK(activeWarnings(data, 0).size() == 1 && activeWarnings(data, 0)[0].failure);  // brak danych
+  data.loaded = true;
+  data.generatedMs = warsaw(1, 15, 42);  // wtorek
+  CHECK(activeWarnings(data, warsaw(1, 18, 42)).empty());
+  const auto late = activeWarnings(data, warsaw(1, 18, 43));
+  CHECK(late.size() == 1 && !late[0].failure && late[0].text == "DANE Z 01.12 15:42, BRAK POLACZENIA");
+  CHECK(activeWarnings(data, warsaw(5, 12, 0)).empty());  // sobota
+  CHECK(!activeWarnings(data, warsaw(7, 12, 0)).empty());  // poniedziałek
+  data.mock = true;
+  CHECK(activeWarnings(data, warsaw(7, 12, 0)).empty());
+  data.mock = false;
+
+  data.warnings = {{false, "STARE", ""}, {true, "PADLO", "10Y_PL"}};
+  const auto both = activeWarnings(data, warsaw(7, 12, 0));
+  CHECK(both.size() == 2 && both[0].text == "PADLO" && both[1].text == "STARE");
+  CHECK(hasFailure(data, "10Y_", "PL"));
+  CHECK(!hasFailure(data, "10Y_", "US"));
+  CHECK(!hasFailure(data, "STOPA_", "PL"));
+}
+
+TEST(fazy_gpw_i_sesje_z_danych) {
+  BoardData data;
+  CHECK(parseBoardData(mockText(), data) == ParseStatus::kOk);
+  const auto phase = [&data](int h, int m) { return gpwPhaseAt(data, warsaw(1, h, m)); };
+  CHECK(phase(8, 29) == GpwPhase::kClosed);
+  CHECK(phase(8, 30) == GpwPhase::kPreOpen);
+  CHECK(phase(9, 0) == GpwPhase::kTrading);
+  CHECK(phase(16, 49) == GpwPhase::kTrading);
+  CHECK(phase(16, 50) == GpwPhase::kPreClose);
+  CHECK(phase(17, 0) == GpwPhase::kAfterHours);
+  CHECK(phase(17, 5) == GpwPhase::kClosed);
+  CHECK(gpwPhaseAt(data, warsaw(5, 12, 0)) == GpwPhase::kClosed);
+
+  // Tokio: sesja 1:00-3:30 i 4:30-7:30 czasu warszawskiego, w środku przerwa.
+  const CountryData* japan = data.country("JP");
+  CHECK(marketStateAt(japan, warsaw(1, 2, 0)) == MarketState::kOpen);
+  CHECK(marketStateAt(japan, warsaw(1, 4, 0)) == MarketState::kClosed);
+  CHECK(marketStateAt(japan, warsaw(1, 5, 0)) == MarketState::kOpen);
+  CHECK(marketStateAt(nullptr, 0) == MarketState::kUnknown);
+  const CountryData noCalendar;
+  CHECK(marketStateAt(&noCalendar, 0) == MarketState::kUnknown);
+}
+
+TEST(rotacja_krajow_co_godzine) {
+  CHECK(countryPairIndex(335, 7) == (335 * 15) % kCountryPairs);
+  // Każdy dzień zaczyna tam, gdzie skończył poprzedni (ostatnia godzina dnia to 21).
+  for (int day = 1; day < 365; ++day) {
+    if (!CHECK(countryPairIndex(day + 1, 7) == (countryPairIndex(day, 21) + 1) % kCountryPairs)) break;
+  }
+  for (int hour = 0; hour < 24; ++hour) {
+    const int index = countryPairIndex(1, hour);
+    CHECK(index >= 0 && index < kCountryPairs);
+  }
+}
+
+TEST(rekord_w_pasku_od_razu_po_przebiciu_szczytu) {
+  const auto frameFor = [](const std::string& item) {
+    BoardData data;
+    CHECK(parseBoardData(wrap("\"mock\":true,\"pasek\":[" + item + "]"), data) == ParseStatus::kOk);
+    static FrameBuffer frame;
+    renderScreen(frame, Screen::kDay, warsaw(1, 12, 10), 0, data, Settings{});
+    int gold = 0;
+    for (int y = 55; y < kHeight; ++y) {
+      for (int x = 0; x < kWidth; ++x) gold += frame.get(x, y) == color::kGold ? 1 : 0;
+    }
+    return gold;
+  };
+  CHECK(frameFor(R"({"nazwa":"WIG","wartosc":101,"ath":100,"od_szczytu_proc":-0.5})") > 0);
+  CHECK(frameFor(R"({"nazwa":"WIG","wartosc":99,"ath":100,"od_szczytu_proc":-1})") == 0);
+  CHECK(frameFor(R"({"nazwa":"WIG","wartosc":99,"od_szczytu_proc":0})") > 0);
+}
+
+TEST(pasek_przewija_sie_w_petli) {
+  BoardData data;
+  CHECK(parseBoardData(wrap(R"("mock":true,"pasek":[{"nazwa":"SPX","wartosc":1}])"), data) == ParseStatus::kOk);
+  static FrameBuffer start, later, again;
+  const int64_t now = warsaw(1, 12, 10);
+  renderScreen(start, Screen::kDay, now, 0, data, Settings{});
+  renderScreen(later, Screen::kDay, now, 1000, data, Settings{});
+  CHECK(!sameFrames(start, later));
+  // 22 diody na sekundę: po sekundzie obraz paska jest przesunięty dokładnie o 22 kolumny.
+  for (int y = 55; y < kHeight; ++y) {
+    for (int x = 0; x < kWidth - kTickerSpeed; ++x) {
+      if (!CHECK(later.get(x, y) == start.get(x + kTickerSpeed, y))) return;
+    }
+  }
+  // Krótki pasek powtarza się, aż wypełni szerokość, i wraca do początku.
+  int lit = 0;
+  for (int x = 96; x < kWidth; ++x) {
+    for (int y = 55; y < kHeight; ++y) lit += later.get(x, y) != color::kBlack ? 1 : 0;
+  }
+  CHECK(lit > 0);
+  renderScreen(again, Screen::kDay, now, 9000000000000000LL, data, Settings{});
+}

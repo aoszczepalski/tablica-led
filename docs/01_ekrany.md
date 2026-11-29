@@ -156,3 +156,21 @@ Kiedy: po 5 min w nocnym cyklu.
 ## Ekrany archiwalne
 
 `design/archiwum/` to wcześniejsze wzory (tablica odjazdów, stopy vs 10Y, rynki, hero, zegar, wersja 2 ekranu głównego i mapy). **Nie implementować**, zostają tylko do wglądu.
+
+## Zachowania spoza makiet (dodane w Etapie 3)
+
+Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tablicy. Wzorców golden to nie zmienia.
+
+| Sytuacja | Co robi tablica |
+|---|---|
+| Przed pierwszymi danymi | czerwona kropka błędu, w pasku `! BRAK DANYCH`, faza GPW `--`, w tabeli `B/D`, kropki giełd szare |
+| Giełda bez kalendarza w danych (np. Kostaryka) | szara kropka zamiast zielonej albo czerwonej |
+| Brak stopy kraju | `B/D` w kolumnie stopy |
+| Awaria stopy albo notowania (`STOPA_XX`, `PASEK_NAZWA`) | wartość na żółto, tak jak przy 10Y |
+| Plik starszy niż 3 h w dzień od poniedziałku do piątku | żółta kropka i `! DANE Z dd.mm GG:MM, BRAK POLACZENIA`; nie dotyczy danych przykładowych |
+| Pasek i pary miast | zaczynają od początku przy każdym pojawieniu się ekranu (w makiecie pary miast liczy zegar) |
+| Mapa wokół równonocy | noc liczona dla każdej diody osobno (makieta rysuje ją wtedy źle, `07_rozpoznanie.md` M1) |
+| ISS | SGP4 z TLE; orbita starsza niż 3 dni = stacja ukryta |
+| Brak prognozy na tę noc | w prawej kolumnie `--` i `BRAK DANYCH`, bez temperatury; Księżyc i Słońce liczone dalej |
+| Po północy | do południa obowiązuje noc z poprzedniego wieczoru (`07_rozpoznanie.md` M5) |
+| Układ Słoneczny | planety na 21:00 UTC tego wieczoru; Voyager z danych JPL, gdy nie starsze niż 7 dni, inaczej model z makiety |

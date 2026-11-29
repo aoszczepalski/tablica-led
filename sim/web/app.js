@@ -338,21 +338,27 @@ let wyborDanych = 0;
 
 function pokazDane(skad, dane) {
   const znacznik = $('znacznik-danych');
-  const prawdziwe = dane && dane.mock === false;
-  znacznik.classList.toggle('prawdziwe', Boolean(prawdziwe));
+  znacznik.classList.toggle('prawdziwe', Boolean(dane && !dane.mock));
   const rodzaj = dane?.mock ? 'MOCK (przykładowe)' : 'prawdziwe';
   znacznik.textContent = dane ? `DANE: ${rodzaj}, ${skad}` : `DANE: brak (${skad})`;
 }
 
+// Plik czyta rdzeń C++, ten sam parser co na tablicy.
 function przyjmij(skad, tekst) {
-  let dane;
-  try { dane = JSON.parse(tekst); } catch { throw new Error('to nie jest poprawny plik JSON'); }
-  if (typeof dane !== 'object' || dane === null || !Array.isArray(dane.stopy)) {
-    throw new Error('to nie wygląda na dane.json (brak listy "stopy")');
-  }
+  const dane = rdzen.wczytajDane(tekst);
   pokazDane(skad, dane);
-  $('opis-danych').textContent = `Wygenerowane: ${dane.wygenerowano_utc ?? '?'} (UTC). Krajów: ${dane.stopy.length}, ` +
-    `notowań: ${dane.pasek?.length ?? 0}, rozmiar: ${liczba(new Blob([tekst]).size / 1024, 1)} KB.`;
+  const kiedy = dane.wygenerowano ? new Date(dane.wygenerowano).toISOString().slice(0, 16).replace('T', ' ') : '?';
+  $('opis-danych').textContent = `Wygenerowane: ${kiedy} (UTC). Krajów: ${dane.krajow}, ` +
+    `notowań: ${dane.notowan}, rozmiar: ${liczba(new Blob([tekst]).size / 1024, 1)} KB.`;
+  odswiez();
+}
+
+// Nieudane wczytanie: tablica pokazuje "BRAK DANYCH" zamiast liczb z poprzedniego źródła.
+function brakDanych(skad, opis) {
+  rdzen.bezDanych();
+  pokazDane(skad, null);
+  $('opis-danych').textContent = opis;
+  odswiez();
 }
 
 async function pobierz(nr, skad, adres, brak) {
@@ -362,9 +368,7 @@ async function pobierz(nr, skad, adres, brak) {
     const tekst = await odpowiedz.text();
     if (nr === wyborDanych) przyjmij(skad, tekst);
   } catch (e) {
-    if (nr !== wyborDanych) return;
-    pokazDane(skad, null);
-    $('opis-danych').textContent = 'Nie wczytano: ' + e.message;
+    if (nr === wyborDanych) brakDanych(skad, 'Nie wczytano: ' + e.message);
   }
 }
 
@@ -375,10 +379,7 @@ function wybierzDane(rodzaj) {
   else if (rodzaj === 'siec') {
     pobierz(nr, 'publikowane', 'dane.json', 'jeszcze nie ma tego pliku, automat danych powstanie w Etapie 4');
   } else if ($('plik').files[0]) wczytajPlik($('plik').files[0]);
-  else {
-    pokazDane('z pliku', null);
-    $('opis-danych').textContent = 'Wybierz plik.';
-  }
+  else brakDanych('z pliku', 'Wybierz plik.');
 }
 
 async function wczytajPlik(plik) {
@@ -389,8 +390,7 @@ async function wczytajPlik(plik) {
     const tekst = await plik.text();
     if (nr === wyborDanych) przyjmij('z pliku', tekst);
   } catch (e) {
-    pokazDane('z pliku', null);
-    $('opis-danych').textContent = 'Nie wczytano: ' + e.message;
+    if (nr === wyborDanych) brakDanych('z pliku', 'Nie wczytano: ' + e.message);
   }
 }
 

@@ -22,7 +22,7 @@ for (const [g, m, ekran] of plan) {
   assert.equal(s.godzina, g);
   assert.equal(s.minuta, m);
   assert.ok(s.poczatek <= czas(g, m) && czas(g, m) < s.koniec);
-  assert.ok(s.ampery > 0.8 && s.ampery < 3.5, 'prąd poza zakresem: ' + s.ampery);
+  assert.ok(s.ampery > 0.8 && s.ampery < r.bezpiecznik, 'prąd poza zakresem: ' + s.ampery);
   assert.equal(r.klatka().length, 128 * 64 * 3);
   assert.equal(r.podglad().length, 128 * 64 * 4);
 }
@@ -46,6 +46,46 @@ const doba = r.planDoby(2026, 12, 1);
 assert.equal(doba[0].poczatek, czas(0, 0));
 assert.equal(doba.at(-1).koniec, r.czasWarszawski(2026, 12, 2, 0, 0));
 doba.slice(1).forEach((o, i) => assert.equal(o.poczatek, doba[i].koniec));
+
+// Dane: ten sam plik, który strona pobiera, czytany przez rdzeń.
+const mock = fs.readFileSync(path.join(katalog, 'dane', 'mock.json'), 'utf8');
+const klatkaDla = (opcje) => { r.rysuj(opcje); return Buffer.from(r.klatka()); };
+const opcjeDnia = { teraz: czas(15, 42), ekran: 0 };
+r.bezDanych();
+const bez = klatkaDla(opcjeDnia);
+const opis = r.wczytajDane(mock);
+assert.deepEqual([opis.mock, opis.krajow, opis.notowan], [true, 38, 13]);
+const zDanymi = klatkaDla(opcjeDnia);
+assert.ok(!zDanymi.equals(bez), 'dane nie zmieniły ekranu dziennego');
+
+// Błędny plik nie psuje wczytanych danych.
+assert.throws(() => r.wczytajDane('{"wersja": 2,'), /poprawny plik JSON/);
+assert.throws(() => r.wczytajDane('{"cos": 1}'), /dane\.json/);
+assert.throws(() => r.wczytajDane(' '.repeat(1000001)), /1 MB/);
+assert.ok(klatkaDla(opcjeDnia).equals(zDanymi));
+
+// Pasek się przewija, miasta na mapie się zmieniają, licznik Voyagera płynie.
+assert.ok(!klatkaDla({ ...opcjeDnia, naEkranie: 1000 }).equals(zDanymi));
+const mapa = { teraz: czas(12, 0), ekran: 1, naEkranie: 10000 };
+assert.ok(!klatkaDla({ ...mapa, naEkranie: 14000 }).equals(klatkaDla(mapa)));
+assert.ok(!klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla(mapa)), 'brak animacji startowej mapy');
+const uklad = { teraz: czas(22, 32), ekran: 3 };
+assert.ok(!klatkaDla({ ...uklad, teraz: uklad.teraz + 1000 }).equals(klatkaDla(uklad)));
+
+// Pobór prądu czterech ekranów przy pełnej jasności, w kilku porach roku.
+const najwiecej = [0, 0, 0, 0];
+for (let miesiac = 1; miesiac <= 12; miesiac++) {
+  for (let godzina = 0; godzina < 24; godzina++) {
+    const teraz = r.czasWarszawski(2026 + (miesiac < 12 ? 1 : 0), miesiac, 15, godzina, 0);
+    for (let ekran = 0; ekran < 4; ekran++) {
+      const s = r.rysuj({ teraz, ekran, naEkranie: 10000, trybJasnosci: 1 });
+      najwiecej[ekran] = Math.max(najwiecej[ekran], s.ampery);
+    }
+  }
+}
+console.log('najwyższy prąd przy jasności 100% (A): ' +
+  najwiecej.map((a, i) => `${EKRANY[i]} ${a.toFixed(2)}`).join(', '));
+for (const a of najwiecej) assert.ok(a < r.bezpiecznik, 'prąd ponad bezpiecznik: ' + a);
 
 // Zmiana ustawień działa od razu.
 r.ustawienia({ poczatekDnia: 480, poczatekNocy: 1200, jasnoscDzien: 60, jasnoscNoc: 10, bity: 6, wygaszenieMs: 0 });

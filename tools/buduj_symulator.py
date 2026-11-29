@@ -14,7 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parent.parent
@@ -44,6 +44,32 @@ def wersja():
         return "nieznana"
 
 
+# Dni objęte przykładowymi danymi w symulatorze (zima, więc godziny UTC się nie przesuwają).
+MOCK_OD, MOCK_DO, MOCK_BAZA = date(2026, 11, 23), date(2027, 1, 31), date(2026, 12, 1)
+
+
+def rozciagnij_mock(dane):
+    """mock/dane.json ma dwie doby. Symulator dostaje te same godziny powtórzone na więcej dni,
+    żeby po przestawieniu daty kropki giełd, faza GPW i niebo nie były puste. Świąt tu nie ma."""
+    def przesun(czas, dni):
+        t = datetime.strptime(czas, "%Y-%m-%dT%H:%M:%SZ") + timedelta(days=dni)
+        return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def pierwsza_doba(lista):
+        return lista[:len(lista) // 2]
+
+    wszystkie = [(MOCK_OD - MOCK_BAZA).days + i for i in range((MOCK_DO - MOCK_OD).days + 1)]
+    robocze = [d for d in wszystkie if (MOCK_BAZA + timedelta(days=d)).weekday() < 5]
+    for gielda in dane["gieldy"]:
+        wzor = pierwsza_doba(gielda["sesje_utc"])
+        gielda["sesje_utc"] = [[przesun(a, d), przesun(b, d)] for d in robocze for a, b in wzor]
+    wzor = pierwsza_doba(dane["gpw_fazy_utc"])
+    dane["gpw_fazy_utc"] = [{**f, "od": przesun(f["od"], d), "do": przesun(f["do"], d)} for d in robocze for f in wzor]
+    noc = dane["pogoda"]["noc"]
+    dane["pogoda"]["noc"] = [{**p, "czas_utc": przesun(p["czas_utc"], d)} for d in wszystkie for p in noc]
+    return dane
+
+
 def buduj(kompilator=None):
     if kompilator is None:
         if shutil.which("emcc"):
@@ -71,7 +97,8 @@ def buduj(kompilator=None):
 
     for plik in (KORZEN / "sim" / "web").iterdir():
         shutil.copy2(plik, WYNIK / plik.name)
-    shutil.copy2(KORZEN / "mock" / "dane.json", WYNIK / "dane" / "mock.json")
+    mock = rozciagnij_mock(json.loads((KORZEN / "mock" / "dane.json").read_text(encoding="utf-8")))
+    (WYNIK / "dane" / "mock.json").write_text(json.dumps(mock, separators=(",", ":")), encoding="utf-8")
     informacja = {"commit": wersja(), "zbudowano_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   "kompilator": kompilator}
     (WYNIK / "wersja.json").write_text(json.dumps(informacja) + "\n", encoding="utf-8")

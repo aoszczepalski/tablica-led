@@ -22,6 +22,9 @@ struct Settings {
   int brightnessNight = 25;
   int colorBits = 8;  // głębia koloru panelu na kanał, 1-8
   int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
+  // Miejsce obserwacji nieba (domyślnie Warszawa), stopnie.
+  double latitude = 52.23;
+  double longitude = 21.01;
 };
 
 // Poprawia wartości spoza zakresu, żeby reszta rdzenia nie musiała ich sprawdzać.

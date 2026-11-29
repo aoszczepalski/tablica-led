@@ -23,6 +23,22 @@ export async function wczytajRdzen(bajty) {
     progOstrzezenia: x.tl_warn_amps(),
     bezpiecznik: x.tl_fuse_amps(),
 
+    // Przekazuje treść dane.json do rdzenia. Przy błędzie rdzeń trzyma poprzednie dane.
+    wczytajDane(tekst) {
+      const bajty = new TextEncoder().encode(tekst);
+      if (bajty.length > x.tl_data_capacity()) throw new Error('plik większy niż 1 MB');
+      new Uint8Array(x.memory.buffer, x.tl_data_ptr(), bajty.length).set(bajty);
+      const status = x.tl_data_load(bajty.length);
+      if (status === 1) throw new Error('to nie jest poprawny plik JSON');
+      if (status !== 0) throw new Error('to nie wygląda na dane.json w wersji 2 (brak listy "stopy"?)');
+      const [mock, krajow, notowan, wygenerowano] = liczby(4);
+      return { mock: mock === 1, krajow, notowan, wygenerowano };
+    },
+
+    bezDanych() {
+      x.tl_data_clear();
+    },
+
     ustawienia(u) {
       x.tl_settings(u.poczatekDnia, u.poczatekNocy, u.jasnoscDzien, u.jasnoscNoc, u.bity, u.wygaszenieMs);
     },

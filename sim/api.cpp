@@ -1,8 +1,10 @@
 // Mostek między rdzeniem a stroną. Sam niczego nie rysuje i nie decyduje: przekazuje wywołania.
 // Układ tablicy wyników musi zgadzać się z sim/web/rdzen.js.
 #include <cstdint>
+#include <string_view>
 
 #include "civil_time.h"
+#include "data_model.h"
 #include "framebuffer.h"
 #include "panel_model.h"
 #include "power_estimate.h"
@@ -25,6 +27,9 @@ uint8_t preview[kPixels * 4];  // RGBA do canvasa
 double result[kResultSize];
 Segment segments[kMaxSegments];
 Settings settings;
+BoardData board;  // ostatnio wczytany dane.json
+constexpr int kDataCapacity = 1000000;
+char dataText[kDataCapacity];  // tu strona wpisuje treść pliku
 
 }  // namespace
 
@@ -47,6 +52,27 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   settings = sanitized(s);
 }
 
+TL_EXPORT(tl_data_ptr) char* tl_data_ptr() { return dataText; }
+TL_EXPORT(tl_data_capacity) int tl_data_capacity() { return kDataCapacity; }
+
+TL_EXPORT(tl_data_clear)
+void tl_data_clear() { board = BoardData{}; }
+
+// Czyta dane.json wpisany pod tl_data_ptr. Wynik jak ParseStatus (0 = w porządku); wtedy w tablicy
+// wyników: czy mock, liczba krajów, liczba notowań, czas wygenerowania (0 = brak).
+TL_EXPORT(tl_data_load)
+int tl_data_load(int length) {
+  if (length < 0 || length > kDataCapacity) return static_cast<int>(ParseStatus::kNotData);
+  const ParseStatus status = parseBoardData(std::string_view(dataText, static_cast<std::size_t>(length)), board);
+  if (status == ParseStatus::kOk) {
+    result[0] = board.mock ? 1.0 : 0.0;
+    result[1] = static_cast<double>(board.countries.size());
+    result[2] = static_cast<double>(board.ticker.size());
+    result[3] = board.generatedMs == kNoTime ? 0.0 : static_cast<double>(board.generatedMs);
+  }
+  return static_cast<int>(status);
+}
+
 TL_EXPORT(tl_local_to_utc)
 double tl_local_to_utc(int year, int month, int day, int hour, int minute) {
   return static_cast<double>(fromWarsaw(year, month, day, hour, minute));
@@ -60,7 +86,7 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   const Segment segment = segmentAt(now, settings.schedule);
   const bool forced = screen >= 0 && screen < kScreenCount;
   const Screen shown = forced ? static_cast<Screen>(screen) : segment.screen;
-  renderScreen(frame, shown, now, static_cast<int64_t>(screenMs), settings);
+  renderScreen(frame, shown, now, static_cast<int64_t>(screenMs), board, settings);
 
   double brightness = 0;
   if (brightnessMode == 1) brightness = settings.brightnessDay;

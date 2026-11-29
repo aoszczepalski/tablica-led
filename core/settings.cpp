@@ -26,6 +26,9 @@ Settings sanitized(const Settings& in) {
   s.brightnessNight = clampInt(s.brightnessNight, 0, 100);
   s.colorBits = clampInt(s.colorBits, 1, 8);
   s.fadeMs = clampInt(s.fadeMs, 0, 5000);
+  const Settings base;
+  if (!(s.latitude >= -89 && s.latitude <= 89)) s.latitude = base.latitude;
+  if (!(s.longitude >= -180 && s.longitude <= 180)) s.longitude = base.longitude;
   return s;
 }
 

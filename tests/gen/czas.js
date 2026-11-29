@@ -38,3 +38,34 @@ for (const t of [...chwile].sort((a, b) => a - b)) {
 }
 fs.writeFileSync(path.join(wyjscie, 'czas.tsv'), linie.join('\n') + '\n');
 console.log('wektory czasu: ' + linie.length + ' chwil');
+
+// Przesunięcia od UTC w miastach z mapy, z tej samej bazy stref. Kolejność jak w core/world_time.cpp.
+const STREFY = ['Pacific/Honolulu', 'America/Los_Angeles', 'America/New_York', 'America/Sao_Paulo', 'Europe/London',
+  'Asia/Dubai', 'Indian/Maldives', 'Asia/Bangkok', 'Asia/Hong_Kong', 'Asia/Seoul', 'Asia/Tokyo', 'Australia/Melbourne'];
+const miasta = [];
+STREFY.forEach((strefa, numer) => {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone: strefa, hourCycle: 'h23', year: 'numeric',
+    month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  const przesuniecie = (t) => {
+    const c = Object.fromEntries(format.formatToParts(t).map((p) => [p.type, Number(p.value)]));
+    return Math.round((Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second) - t) / 60000);
+  };
+  // Od 2026 roku (Brazylia zniosła czas letni w 2019), co 29 godzin i co minutę wokół każdej zmiany.
+  const krok = 29 * 3600000;
+  let poprzednie = null;
+  for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2037, 0, 1); t += krok) {
+    const teraz = przesuniecie(t);
+    miasta.push([numer, t, teraz].join('\t'));
+    if (poprzednie !== null && teraz !== poprzednie) {
+      let od = t - krok, po = t;
+      while (po - od > 60000) {
+        const srodek = od + Math.floor((po - od) / 120000) * 60000;
+        if (przesuniecie(srodek) === poprzednie) od = srodek; else po = srodek;
+      }
+      for (const m of [od - 3600000, od, po, po + 3600000]) miasta.push([numer, m, przesuniecie(m)].join('\t'));
+    }
+    poprzednie = teraz;
+  }
+});
+fs.writeFileSync(path.join(wyjscie, 'miasta.tsv'), miasta.join('\n') + '\n');
+console.log('wektory miast: ' + miasta.length + ' chwil');

@@ -63,10 +63,48 @@ def obrazki_wzorcowe(katalog):
     print(f"wzornik narysowany przez C++: {cel.relative_to(KORZEN)}")
 
 
+def wzorce_ekranow(katalog):
+    """Wzorce golden jako surowe bajty RGB, bo test w C++ nie czyta PNG."""
+    from PIL import Image
+
+    for plik in sorted((KORZEN / "tests" / "golden" / "ekrany").glob("*.png")):
+        with Image.open(plik) as obraz:
+            (katalog / (plik.stem + ".rgb")).write_bytes(obraz.convert("RGB").tobytes())
+
+
+def arkusz_ekranow(katalog):
+    """Pary obok siebie (wzorzec z makiety, rdzeń C++): wszystkie do build/ekrany.png."""
+    if not importlib.util.find_spec("PIL"):
+        return
+    from PIL import Image, ImageDraw
+
+    pliki = sorted(katalog.glob("ekran_*.ppm"))
+    if not pliki:
+        return
+    skala, odstep, opis = 3, 10, 14
+    w, h = 128 * skala, 64 * skala
+    kolumny = 2
+    szerokosc_pary = 2 * w + odstep
+    arkusz = Image.new("RGB", (kolumny * (szerokosc_pary + 3 * odstep), ((len(pliki) + 1) // kolumny) * (h + opis + odstep)),
+                       (70, 70, 70))
+    rysik = ImageDraw.Draw(arkusz)
+    for i, plik in enumerate(pliki):
+        nazwa = plik.stem[len("ekran_"):]
+        x = (i % kolumny) * (szerokosc_pary + 3 * odstep)
+        y = (i // kolumny) * (h + opis + odstep)
+        rysik.text((x, y + 1), nazwa + "   (makieta | rdzeń)", fill=(255, 255, 255))
+        for n, zrodlo in enumerate((KORZEN / "tests" / "golden" / "ekrany" / (nazwa + ".png"), plik)):
+            with Image.open(zrodlo) as obraz:
+                arkusz.paste(obraz.resize((w, h), Image.NEAREST), (x + n * (w + odstep), y + opis))
+    cel = BUILD / "ekrany.png"
+    arkusz.save(cel)
+    print(f"porównanie ekranów (makieta i rdzeń): {cel.relative_to(KORZEN)}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cxx", help="polecenie kompilatora C++")
-    parser.add_argument("--bez-golden", action="store_true", help="pomiń sprawdzanie wzorców ekranów")
+    parser.add_argument("--bez-golden", action="store_true", help="nie renderuj wzorców z makiet na nowo (porównanie z rdzeniem działa zawsze)")
     args = parser.parse_args()
     cxx = kompilator(args.cxx)
 
@@ -77,7 +115,10 @@ def main():
     krok("zasoby C++ zgodne z core.js", ["node", "tools/zasoby/generuj.js", "--sprawdz"])
     krok("wektory testowe z kodu makiet", ["node", "tests/gen/wektory.js", wektory])
     krok("wektory czasu warszawskiego", ["node", "tests/gen/czas.js", wektory])
+    krok("mapy i Księżyc w C++ zgodne z assets", [sys.executable, "tools/zasoby/mapy.py", "--sprawdz"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
+    krok("dane do porównania ekranów", ["node", "tests/gen/ekrany.js", wektory / "ekrany"])
+    wzorce_ekranow(wektory / "ekrany")
 
     zrodla = sorted((KORZEN / "core").rglob("*.cpp")) + sorted((KORZEN / "tests").glob("*.cpp"))
     program = BUILD / ("testy.exe" if os.name == "nt" else "testy")
@@ -86,8 +127,12 @@ def main():
         flagi += ["-g", "-fsanitize=address,undefined", "-fno-sanitize=vptr", "-fno-sanitize-recover=all"]
     program.unlink(missing_ok=True)
     krok(f"kompilacja ({len(zrodla)} plików)", cxx + flagi + ["-I", "core", "-I", "tests", "-o", program] + zrodla)
-    krok("testy natywne rdzenia", [program, wektory, wyjscie])
+    print("\n=== testy natywne rdzenia", flush=True)
+    testy = subprocess.run([str(program), str(wektory), str(wyjscie)], cwd=KORZEN)
     obrazki_wzorcowe(wyjscie)
+    arkusz_ekranow(wyjscie)
+    if testy.returncode != 0:
+        sys.exit("NIEUDANE: testy natywne rdzenia")
 
     if shutil.which("emcc") or importlib.util.find_spec("ziglang"):
         krok("budowa symulatora (WebAssembly)", [sys.executable, "tools/buduj_symulator.py"])

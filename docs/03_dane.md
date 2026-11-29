@@ -22,7 +22,7 @@ Symulator (przeglądarka) ─┘  ten sam plik
 - Co 30 min przez całą dobę (cron w UTC, filtr w skrypcie). Crony GitHub potrafią się spóźniać, tablica musi to znosić.
 - Raz rano (ok. 6:30 Warszawa): pełne przeliczenie historii, ATH, zmian 1M, kalendarzy na 3 dni.
 - Raz dziennie: TLE ISS, Voyager 1 z Horizons.
-- Co godzinę (albo przy każdym przebiegu): prognoza pogody i oceny nieba na najbliższą noc.
+- Co godzinę (albo przy każdym przebiegu): prognoza pogody na najbliższą noc (surowe wartości).
 
 ## Instrumenty i źródła
 
@@ -73,7 +73,7 @@ Zmiana 1M: wartość dziś minus wartość z ostatniej sesji sprzed co najmniej 
 
 - **Open-Meteo** (bez klucza) godzinowo: `temperature_2m`, `dew_point_2m`, `relative_humidity_2m`, `cloud_cover_low/mid/high`, `precipitation`, `wind_speed_10m`, `wind_gusts_10m`, `wind_speed_250hPa`, `weather_code` (ikona), `visibility`.
 - **Open-Meteo Air Quality**: `aerosol_optical_depth` (przejrzystość).
-- Automat liczy dla każdej godziny od 18:00 do 07:00: zachmurzenie efektywne, przejrzystość, seeing, mgłę, punkty i werdykt wg tabeli w `01_ekrany.md` i zapisuje je razem z surowymi wartościami. Tablica interpoluje do bieżącej minuty i sama liczy okno `CIEMNE NIEBO` (bo zależy od Księżyca, który liczy lokalnie).
+- Automat zapisuje dla każdej godziny od 18:00 do 07:00 surowe wartości. Tablica interpoluje je do bieżącej minuty i sama liczy ocenę według tabeli w `01_ekrany.md` (`core/sky_rating`) oraz okno `CIEMNE NIEBO`, które zależy od Księżyca. Reguły są dzięki temu w jednym miejscu.
 - Temperatura na ekranie dziennym: bieżąca godzina z tej samej prognozy (albo `current` z Open-Meteo).
 
 ### ISS
@@ -85,7 +85,9 @@ Zmiana 1M: wartość dziś minus wartość z ostatniej sesji sprzed co najmniej 
 - JPL Horizons API (`ssd.jpl.nasa.gov/api/horizons.api`, `COMMAND='-31'`, obserwator geocentryczny, zasięg `delta` i prędkość radialna `deldot`), raz na dobę. W `dane.json`: czas UTC, odległość km, prędkość radialna km/s. Tablica: `odległość + deldot · (teraz - czas)`.
 - Gdy brak danych: model z makiety (`uklad.js`).
 
-## Format `dane.json` (szkic, Claude Code ustala finalny + JSON Schema)
+## Format `dane.json` (wersja 2)
+
+Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. JSON Schema powstanie w Etapie 4.
 
 ```json
 {
@@ -100,7 +102,7 @@ Zmiana 1M: wartość dziś minus wartość z ostatniej sesji sprzed co najmniej 
   "gpw_fazy_utc": [{"od": "2026-12-01T07:30:00Z", "do": "2026-12-01T08:00:00Z", "faza": "PRZED OTW."}],
   "pogoda": {"teraz": {"temp": -3.2, "ikona": "part"},
              "noc": [{"czas_utc": "2026-12-01T17:00:00Z", "T": -1.0, "Td": -6.0, "rh": 70, "chm_n": 0, "chm_s": 10, "chm_w": 40,
-                      "eff": 0.18, "przejrz": 4, "seeing": 3, "mgla": false, "pkt": 7.1}]},
+                      "wiatr": 2.1, "porywy": 4.5, "wiatr_250": 22.0, "aod": 0.07}]},
   "iss_tle": ["1 25544U ...", "2 25544 ..."],
   "voyager1": {"czas_utc": "2026-12-01T00:00:00Z", "km": 25961234567, "kms": 21.4},
   "ostrzezenia": [{"poziom": "awaria", "tekst": "BRAK: 10Y PL (STOOQ), POKAZUJE 27.11", "kod": "10Y_PL"}]
@@ -108,6 +110,11 @@ Zmiana 1M: wartość dziś minus wartość z ostatniej sesji sprzed co najmniej 
 ```
 
 Zasady:
+- Obowiązkowe są `wersja` równa 2 i lista `stopy`. Czego brakuje, tego tablica nie zmyśla (pokazuje `B/D`, `--` albo pomija). Pola nieznane są pomijane.
+- Godzina w `pogoda.noc` bez `czas_utc`, `T`, `Td`, `chm_n`, `chm_s` albo `chm_w` jest pomijana. `rh` jest opcjonalne (liczone z `T` i `Td`). Wiatr w m/s, chmury w procentach.
+- `pasek`: kolejność z pliku to kolejność na tablicy. Gwiazdka ATH, gdy `wartosc >= ath` albo `od_szczytu_proc >= 0`; waluty bez obu pól. Liczbę miejsc po przecinku zna rdzeń, można ją nadpisać polem `miejsca`.
+- `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kod` wskazuje wartość do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
+- Napisy wielkimi literami bez polskich znaków (znak spoza czcionki to spacja).
 - Liczby jako liczby. Formatowanie (miejsca po przecinku, separator tysięcy) robi rdzeń.
 - Każda wartość ma datę i źródło. Tablica pokazuje stan danych: kropka w rogu + komunikat w pasku (patrz `01_ekrany.md`).
 - Rozmiar: mały (cel poniżej 16 KB przy 38 krajach), parsowanie strumieniowe ArduinoJson w PSRAM.
