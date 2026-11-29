@@ -45,6 +45,8 @@ struct TickerItem {
   double ath = kNoValue;        // najwyższe zamknięcie w historii
   double fromAthPct = kNoValue;
   int decimals = -1;  // -1 = według nazwy
+  DataDate date;      // dzień notowania
+  bool delayed = false;  // rynek ma już nowszą sesję: tablica pokazuje datę
 };
 
 enum class GpwPhase : uint8_t { kClosed = 0, kPreOpen, kTrading, kPreClose, kAfterHours };

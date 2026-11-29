@@ -109,6 +109,8 @@ void readTicker(JsonReader& r, BoardData& data) {
       else if (key == "ath") readNumber(r, item.ath, 0, 1e9);
       else if (key == "od_szczytu_proc") readNumber(r, item.fromAthPct, -100, 1000);
       else if (key == "miejsca") readNumber(r, decimals, 0, 6);
+      else if (key == "data") readDate(r, item.date);
+      else if (key == "opozniony") r.boolean(item.delayed);
     });
     item.decimals = static_cast<int>(decimals);
     if (!item.name.empty() && data.ticker.size() < kMaxTicker) data.ticker.push_back(item);

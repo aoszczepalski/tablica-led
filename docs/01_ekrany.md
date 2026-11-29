@@ -168,6 +168,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 | Giełda bez kalendarza w danych (np. Kostaryka) | szara kropka zamiast zielonej albo czerwonej |
 | Brak stopy kraju | `B/D` w kolumnie stopy |
 | Awaria stopy albo notowania (`STOPA_XX`, `PASEK_NAZWA`) | wartość na żółto, tak jak przy 10Y |
+| Notowanie starsze niż ostatnia zakończona sesja jego rynku (`opozniony`) | po zmianie procentowej `Z dd.mm` F3 na żółto (decyzja właściciela, 29.11.2026) |
 | Plik starszy niż 3 h w dzień od poniedziałku do piątku | żółta kropka i `! DANE Z dd.mm GG:MM, BRAK POLACZENIA`; nie dotyczy danych przykładowych |
 | Pasek i pary miast | zaczynają od początku przy każdym pojawieniu się ekranu (w makiecie pary miast liczy zegar) |
 | Mapa wokół równonocy | noc liczona dla każdej diody osobno (makieta rysuje ją wtedy źle, `07_rozpoznanie.md` M1) |

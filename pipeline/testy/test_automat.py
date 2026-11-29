@@ -19,7 +19,7 @@ from pipeline.siec import BladZrodla, Odtwarzanie, Siec, bez_klucza, pelny_adres
 from pipeline.skladanie import na_tekst, noc_prognozy, ostrzezenia
 from pipeline.stan import Stan
 from pipeline.zrodla import niebo, rentownosci, wspolne
-from pipeline.zrodla.kalendarze import kalendarz
+from pipeline.zrodla.kalendarze import kalendarz, ostatnia_sesja
 
 os.environ.pop("FRED_API_KEY", None)  # nagrania powstały bez klucza
 NAGRANIA = Path(__file__).resolve().parent / "nagrania"
@@ -100,6 +100,12 @@ class Automat(unittest.TestCase):
             if "ath" in p:
                 self.assertLessEqual(p["wartosc"], p["ath"])
                 self.assertEqual(p["od_szczytu_proc"] == 0, p["wartosc"] >= p["ath"])
+
+    def test_opoznione_notowania_sa_oznaczone(self):
+        # Niedziela 29.11: SPX z FRED kończy się na środzie 25.11, ropa na wtorku 24.11,
+        # a giełdy miały sesję w piątek 27.11.
+        opoznione = {p["nazwa"] for p in self.dane["pasek"] if p.get("opozniony")}
+        self.assertEqual(opoznione, {"SPX", "ROPA"})
 
     def test_plik_jest_maly_i_zgodny_ze_schematem(self):
         tekst = (self.katalog / "dane.json").read_text(encoding="utf-8")
@@ -243,6 +249,12 @@ class Czesci(unittest.TestCase):
         self.assertEqual(gieldy["JP"][0][1], "2026-12-01T06:30:00Z")
         self.assertEqual([f["faza"] for f in fazy[:4]], ["PRZED OTW.", "NOTOWANIA", "PRZED ZAMK.", "DOGRYWKA"])
         self.assertEqual((fazy[0]["od"], fazy[3]["do"]), ("2026-12-01T07:30:00Z", "2026-12-01T16:05:00Z"))
+
+    def test_ostatnia_zakonczona_sesja(self):
+        self.assertEqual(ostatnia_sesja("XNYS", TERAZ), date(2026, 11, 27))
+        # W piątek przed końcem skróconej sesji ostatnia pełna to środa (czwartek to święto).
+        piatek = datetime(2026, 11, 27, 16, 0, tzinfo=timezone.utc)
+        self.assertEqual(ostatnia_sesja("XNYS", piatek), date(2026, 11, 25))
 
     def test_ostrzezenia_grupowane_i_bez_polskich_znakow(self):
         awarie = [("10Y", "10Y_FR", "EBC", "10Y FR", date(2026, 10, 31)),

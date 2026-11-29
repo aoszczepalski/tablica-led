@@ -9,7 +9,7 @@ from .pobieracz import CZAS, Pobieracz, Zrodlo
 from .serie import data_iso, wartosc_przed, zmiana_miesieczna
 from .siec import BladZrodla
 from .zrodla import niebo
-from .zrodla.kalendarze import kalendarz
+from .zrodla.kalendarze import kalendarz, ostatnia_sesja
 
 KATALOG = Path(__file__).resolve().parent
 WARSZAWA = ZoneInfo("Europe/Warsaw")
@@ -165,6 +165,8 @@ def pasek(pob, wynik):
         if wpis:
             pozycja.update(wartosc=wpis["wartosc"], zmiana_proc_1d=wpis["zmiana_proc_1d"],
                            data=wpis["data"].isoformat(), zrodlo=wpis["zrodlo"])
+            if opozniony(instrument, wpis["data"], pob.teraz, wynik):
+                pozycja["opozniony"] = True
         szczyt = _szczyt(pob, wynik, instrument, wpis["wartosc"] if wpis else None,
                          wpis["data"] if wpis else None)
         if szczyt and wpis:
@@ -176,6 +178,18 @@ def pasek(pob, wynik):
             pozycja.update(ath=ath, ath_data=kiedy.isoformat(), od_szczytu_proc=od)
         lista.append(pozycja)
     return lista
+
+
+def opozniony(instrument, dzien, teraz, wynik):
+    """Czy rynek zakończył już sesję nowszą niż data notowania (bitcoin: data starsza niż wczoraj)."""
+    if instrument.gielda is None:
+        return (teraz.date() - dzien).days > 1
+    try:
+        ostatnia = ostatnia_sesja(instrument.gielda, teraz)
+    except Exception as e:  # kalendarz nie może zatrzymać automatu
+        wynik.uwagi.append(f"opóźnienie {instrument.nazwa}: {type(e).__name__}: {e}"[:200])
+        return False
+    return ostatnia is not None and dzien < ostatnia
 
 
 def noc_prognozy(godziny, teraz):

@@ -1,7 +1,7 @@
 """Które źródła, w jakiej kolejności, dla której liczby. Tu zapisane są decyzje właściciela
 (docs/07_rozpoznanie.md: D2 Yahoo tylko dla DAX, STOXX600, złota i srebra; D3 10Y tylko oficjalne;
 D5 Turcja i Islandia bez 10Y; D6 górna granica stopy Fed)."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 from .pobieracz import Zrodlo
@@ -90,36 +90,40 @@ class Instrument:
     biezace: list
     szczyt: Optional[Zrodlo] = None
     indeks: bool = False  # dzienny skok ponad 15% uznajemy za błąd źródła
-    zmiany: list = field(default_factory=list)
+    # Giełda, według której oceniamy, czy notowanie jest opóźnione; None = rynek całą dobę (bitcoin).
+    gielda: Optional[str] = None
 
 
-def _fred(nazwa, seria, indeks=True):
+def _fred(nazwa, seria, gielda, indeks=True):
     return Instrument(nazwa, [Zrodlo("fred_" + seria, "FRED", m.fred_biezace(seria), co_ile_h=2)],
-                      Zrodlo("szczyt_" + seria, "FRED", m.fred_szczyt(seria), co_ile_h=20), indeks)
+                      Zrodlo("szczyt_" + seria, "FRED", m.fred_szczyt(seria), co_ile_h=20), indeks, gielda)
 
 
-def _yahoo(nazwa, symbol, indeks):
+def _yahoo(nazwa, symbol, gielda, indeks):
     return Instrument(nazwa, [Zrodlo("yahoo_" + symbol, "YAHOO", m.yahoo_biezace(symbol), co_ile_h=0.4)],
-                      Zrodlo("szczyt_" + symbol, "YAHOO", m.yahoo_szczyt(symbol), co_ile_h=20), indeks)
+                      Zrodlo("szczyt_" + symbol, "YAHOO", m.yahoo_szczyt(symbol), co_ile_h=20), indeks, gielda)
 
 
 PASEK = [
-    _fred("SPX", "SP500"),
-    _fred("NASDAQ", "NASDAQ100"),
+    _fred("SPX", "SP500", "XNYS"),
+    _fred("NASDAQ", "NASDAQ100", "XNYS"),
     Instrument("BTC", [Zrodlo("coingecko", "COINGECKO", m.coingecko, co_ile_h=0.4),
                        Zrodlo("fred_CBBTCUSD", "FRED", m.fred_biezace("CBBTCUSD"))],
                Zrodlo("szczyt_CBBTCUSD", "FRED", m.fred_szczyt("CBBTCUSD"), co_ile_h=20)),
     Instrument("WIG", [Zrodlo("gpw", "GPW BENCHMARK", m.wig_biezace, co_ile_h=0.4)],
-               Zrodlo("szczyt_wig", "GPW BENCHMARK", m.wig_szczyt, co_ile_h=20), True),
-    _yahoo("DAX", "^GDAXI", True),
-    _yahoo("STOXX600", "^STOXX", True),
-    _fred("NIKKEI", "NIKKEI225"),
-    Instrument("EURUSD", [Zrodlo("ebc_eurusd", "EBC", m.ebc_eurusd), Zrodlo("nbp_eurusd", "NBP", m.nbp_eurusd)]),
-    Instrument("EURPLN", [Zrodlo("nbp_eur", "NBP", m.nbp_waluta("EUR")), Zrodlo("ebc_eurpln", "EBC", m.ebc_eurpln)]),
-    Instrument("USDPLN", [Zrodlo("nbp_usd", "NBP", m.nbp_waluta("USD")), Zrodlo("ebc_usdpln", "EBC", m.ebc_usdpln)]),
-    _yahoo("ZLOTO", "GC=F", False),
-    _yahoo("SREBRO", "SI=F", False),
-    _fred("ROPA", "DCOILBRENTEU", False),
+               Zrodlo("szczyt_wig", "GPW BENCHMARK", m.wig_szczyt, co_ile_h=20), True, "XWAR"),
+    _yahoo("DAX", "^GDAXI", "XETR", True),
+    _yahoo("STOXX600", "^STOXX", "XETR", True),
+    _fred("NIKKEI", "NIKKEI225", "XTKS"),
+    Instrument("EURUSD", [Zrodlo("ebc_eurusd", "EBC", m.ebc_eurusd), Zrodlo("nbp_eurusd", "NBP", m.nbp_eurusd)],
+               gielda="XETR"),
+    Instrument("EURPLN", [Zrodlo("nbp_eur", "NBP", m.nbp_waluta("EUR")), Zrodlo("ebc_eurpln", "EBC", m.ebc_eurpln)],
+               gielda="XWAR"),
+    Instrument("USDPLN", [Zrodlo("nbp_usd", "NBP", m.nbp_waluta("USD")), Zrodlo("ebc_usdpln", "EBC", m.ebc_usdpln)],
+               gielda="XWAR"),
+    _yahoo("ZLOTO", "GC=F", "XNYS", False),
+    _yahoo("SREBRO", "SI=F", "XNYS", False),
+    _fred("ROPA", "DCOILBRENTEU", "XLON", False),
 ]
 
 

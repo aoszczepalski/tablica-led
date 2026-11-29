@@ -248,6 +248,25 @@ TEST(rekord_w_pasku_od_razu_po_przebiciu_szczytu) {
   CHECK(frameFor(R"({"nazwa":"WIG","wartosc":99,"od_szczytu_proc":0})") > 0);
 }
 
+TEST(opoznione_notowanie_ma_date_na_pasku) {
+  const auto yellow = [](const std::string& item) {
+    BoardData data;
+    CHECK(parseBoardData(wrap("\"mock\":true,\"pasek\":[" + item + "]"), data) == ParseStatus::kOk);
+    static FrameBuffer frame;
+    renderScreen(frame, Screen::kDay, warsaw(1, 12, 10), 0, data, Settings{});
+    int count = 0;
+    for (int y = 55; y < kHeight; ++y) {
+      for (int x = 0; x < kWidth; ++x) count += frame.get(x, y) == color::kYellow ? 1 : 0;
+    }
+    return count;
+  };
+  const std::string base = R"({"nazwa":"SPX","wartosc":7,"zmiana_proc_1d":1,"data":"2026-11-25")";
+  CHECK(yellow(base + "}") == 0);
+  CHECK(yellow(base + R"(,"opozniony":false})") == 0);
+  CHECK(yellow(base + R"(,"opozniony":true})") > 20);
+  CHECK(yellow(R"({"nazwa":"SPX","wartosc":7,"opozniony":true})") == 0);  // bez daty nie ma czego pokazać
+}
+
 TEST(pasek_przewija_sie_w_petli) {
   BoardData data;
   CHECK(parseBoardData(wrap(R"("mock":true,"pasek":[{"nazwa":"SPX","wartosc":1}])"), data) == ParseStatus::kOk);

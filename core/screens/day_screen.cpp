@@ -118,6 +118,10 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
       const Rgb c = pct > 0 ? color::kGreen : pct < 0 ? color::kRed : color::kGray;
       x += drawText(frame, x, kTickerY, fmtSigned(pct) + "%", kF5, c) + 4;
     }
+    // Notowanie opóźnione względem rynku: data, z której pochodzi (docs/01_ekrany.md).
+    if (item.delayed && item.date.month != 0) {
+      x += drawText(frame, x, kTickerY + 2, "Z " + shortDate(item.date), kF3, color::kYellow) + 4;
+    }
     // Rekord: wartość dobiła do zapisanego szczytu (także w ciągu dnia) albo odległość od niego to zero.
     const bool record = (!std::isnan(item.ath) && item.value >= item.ath) ||
                         (!std::isnan(item.fromAthPct) && item.fromAthPct >= 0);

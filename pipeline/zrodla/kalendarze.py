@@ -47,6 +47,19 @@ def sesje(nazwa, od, do):
     return wynik
 
 
+def ostatnia_sesja(nazwa, teraz, zapas=timedelta(hours=2)):
+    """Dzień ostatniej sesji giełdy, która skończyła się co najmniej `zapas` temu (data sesji)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        poczatek = (teraz - timedelta(days=30)).strftime("%Y-%m-%d")
+        kalendarz = _kalendarz(nazwa, max(poczatek, NAJWCZESNIEJ.get(nazwa, poczatek)),
+                               (teraz + timedelta(days=7)).strftime("%Y-%m-%d"))
+        for dzien in reversed(kalendarz.sessions):
+            if kalendarz.session_close(dzien).to_pydatetime().astimezone(timezone.utc) + zapas <= teraz:
+                return dzien.date()
+    return None
+
+
 def fazy_gpw(sesje_gpw):
     """Fazy z godzin sesji GPW: 30 min przed otwarciem, 10 min przed zamknięciem, 5 min dogrywki.
     Godziny potwierdzone w Etapie 0 (08:30, 09:00, 16:50, 17:00, 17:05)."""

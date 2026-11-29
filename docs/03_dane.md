@@ -128,7 +128,8 @@ Zasady:
 - Liczby jako liczby. Formatowanie (miejsca po przecinku, separator tysięcy) robi rdzeń.
 - Każda wartość ma datę i źródło. Tablica pokazuje stan danych: kropka w rogu + komunikat w pasku (patrz `01_ekrany.md`).
 - Rozmiar: cel 16 KB. Zmierzone: ok. 15,6 KB w weekend, ok. 17 KB w dzień roboczy (więcej sesji w 48 h). Czyta to własny parser rdzenia.
-- W `pasek` automat podaje `data` i `zrodlo` zamiast `czas_utc`.
+- W `pasek` automat podaje `data` i `zrodlo` zamiast `czas_utc`. `opozniony: true` oznacza, że giełda odniesienia zakończyła (co najmniej 2 h temu) sesję nowszą niż `data`; dla bitcoina: data starsza niż wczoraj.
+- `voyager1.kms` to tempo zmiany odległości od Ziemi (Horizons `deldot`), potrzebne licznikowi. Zmienia się w ciągu roku wraz z ruchem Ziemi (29.11: 20,76 km/s). Prędkość sondy względem Słońca (ok. 16,92 km/s) to inna wielkość: licznik liczony nią myliłby się o ok. 314 tys. km po dobie.
 - `mock/dane.json` z przykładowymi danymi do symulatora (wartości z makiet), `"mock": true`, symulator wyraźnie to pokazuje.
 
 ## Walidacja
