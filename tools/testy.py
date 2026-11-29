@@ -118,7 +118,7 @@ def main():
     krok("mapy i Księżyc w C++ zgodne z assets", [sys.executable, "tools/zasoby/mapy.py", "--sprawdz"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
-         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat"])
+         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne"])
     krok("automat danych: plik z nagrań dla testu rdzenia",
          [sys.executable, "-m", "pipeline", "--odtworz", "pipeline/testy/nagrania", "--teraz", "2026-11-29T18:40:00Z",
           "--wyjscie", wektory / "automat.json"])
@@ -142,6 +142,7 @@ def main():
     if shutil.which("emcc") or importlib.util.find_spec("ziglang"):
         krok("budowa symulatora (WebAssembly)", [sys.executable, "tools/buduj_symulator.py"])
         krok("test symulatora w Node", ["node", "tests/sim/dymny.mjs"])
+        krok("odczyt z prywatnego repo (udawane odpowiedzi)", ["node", "tests/sim/prywatne.mjs"])
     else:
         print("\n=== symulator: pominięty (brak emcc i ziglang); w GitHub Actions robi to osobny przebieg")
 

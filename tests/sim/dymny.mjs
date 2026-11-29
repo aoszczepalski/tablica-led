@@ -58,6 +58,13 @@ assert.deepEqual([opis.mock, opis.krajow, opis.notowan], [true, 38, 13]);
 const zDanymi = klatkaDla(opcjeDnia);
 assert.ok(!zDanymi.equals(bez), 'dane nie zmieniły ekranu dziennego');
 
+// Odrzucone pobranie (token): inne kolory, dane zostają; udane wczytanie wraca do zwykłego widoku.
+r.brakDostepu();
+const zablokowane = klatkaDla(opcjeDnia);
+assert.ok(!zablokowane.equals(zDanymi) && !zablokowane.equals(bez), 'brak dostępu ma pokazać stare dane');
+r.wczytajDane(mock);
+assert.ok(klatkaDla(opcjeDnia).equals(zDanymi));
+
 // Błędny plik nie psuje wczytanych danych.
 assert.throws(() => r.wczytajDane('{"wersja": 2,'), /poprawny plik JSON/);
 assert.throws(() => r.wczytajDane('{"cos": 1}'), /dane\.json/);

@@ -183,6 +183,36 @@ TEST(ostrzezenia_o_wieku_danych) {
   CHECK(!hasFailure(data, "STOPA_", "PL"));
 }
 
+TEST(brak_dostepu_pokazuje_stare_dane) {
+  BoardData data;
+  data.accessDenied = true;
+  CHECK(activeWarnings(data, 0).size() == 1 && activeWarnings(data, 0)[0].text == "BRAK DANYCH: SPRAWDZ TOKEN");
+
+  const std::string text = mockText();
+  CHECK(parseBoardData(text, data) == ParseStatus::kOk);
+  CHECK(!data.accessDenied);  // udane pobranie kasuje stan
+  static FrameBuffer fresh, denied, empty;
+  const int64_t now = warsaw(1, 12, 10);
+  renderScreen(fresh, Screen::kDay, now, 0, data, Settings{});
+  data.accessDenied = true;
+  renderScreen(denied, Screen::kDay, now, 0, data, Settings{});
+  // Komunikat jest pierwszy, czerwony i podaje wiek danych; nie ma drugiego o braku połączenia.
+  data.mock = false;
+  const auto shown = activeWarnings(data, warsaw(3, 12, 0));
+  CHECK(shown.size() == 1 && shown[0].failure && shown[0].text == "BRAK DOSTEPU (TOKEN), DANE Z 01.12 15:42");
+  // To nie jest pusty ekran: wartości zostają, tylko na żółto (PL 10Y w wierszu y17, kolumny 60-87).
+  int white = 0, yellow = 0;
+  for (int y = 17; y < 24; ++y) {
+    for (int x = 60; x <= 87; ++x) {
+      white += fresh.get(x, y) == color::kWhite ? 1 : 0;
+      yellow += denied.get(x, y) == color::kYellow ? 1 : 0;
+    }
+  }
+  CHECK(white > 20 && yellow == white);
+  renderScreen(empty, Screen::kDay, now, 0, BoardData{}, Settings{});
+  CHECK(!sameFrames(denied, empty));
+}
+
 TEST(jeden_komunikat_dla_wielu_kodow) {
   BoardData data;
   std::string codes;

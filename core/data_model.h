@@ -90,6 +90,9 @@ struct Warning {
 struct BoardData {
   bool loaded = false;
   bool mock = false;  // dane przykładowe nie starzeją się
+  // Ostatnie pobranie zostało odrzucone (brak tokenu, token wygasł albo nie ma dostępu). Ustawia to
+  // tablica albo symulator po nieudanym pobraniu; dane zostają, a następny wczytany plik to kasuje.
+  bool accessDenied = false;
   int64_t generatedMs = kNoTime;
   std::vector<CountryData> countries;
   std::vector<TickerItem> ticker;

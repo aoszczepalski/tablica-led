@@ -64,7 +64,7 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
   if (!std::isnan(data.weather.temp)) {
     const std::string temp = toFixed(roundHalfUp(data.weather.temp), 0) + "°";
     const int width = textWidth(temp, kF5);
-    drawTextRight(frame, 123, 0, temp, kF5, color::kWhite);
+    drawTextRight(frame, 123, 0, temp, kF5, data.accessDenied ? color::kYellow : color::kWhite);
     drawIcon(frame, 123 - width - 9, 0, data.weather.icon);
   }
 }
@@ -80,7 +80,7 @@ void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardD
 
   if (c != nullptr && !std::isnan(c->rate)) {
     drawTextRight(frame, 53, y, fmt2(c->rate), kF5,
-                  hasFailure(data, "STOPA_", code) ? color::kYellow : color::kAmber);
+                  data.accessDenied || hasFailure(data, "STOPA_", code) ? color::kYellow : color::kAmber);
     drawArrow(frame, 55, y + 2, c->rateChange, color::kGreen, color::kRed, kFlat);
   } else {
     drawTextRight(frame, 53, y + 2, "B/D", kF3, color::kGray);
@@ -103,7 +103,8 @@ void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardD
     }
     return;
   }
-  const bool broken = hasFailure(data, "10Y_", code);
+  // Bez dostępu do nowego pliku każda wartość wygląda jak przy awarii źródła: żółta, z datą.
+  const bool broken = data.accessDenied || hasFailure(data, "10Y_", code);
   drawTextRight(frame, 87, y, fmt2(c->yield), kF5, broken ? color::kYellow : color::kWhite);
   drawArrow(frame, 89, y + 2, c->yieldChange, color::kGreen, color::kRed, kFlat);
   if (broken) {
@@ -123,7 +124,7 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
     x += drawText(frame, x, kTickerY, item.name, kF5, color::kBlue) + 4;
     const std::string value = std::isnan(item.value) ? "B/D" : toFixed(item.value, decimalsFor(item));
     x += drawText(frame, x, kTickerY, value, kF5,
-                  hasFailure(data, "PASEK_", item.name) ? color::kYellow : color::kWhite) +
+                  data.accessDenied || hasFailure(data, "PASEK_", item.name) ? color::kYellow : color::kWhite) +
          4;
     if (!std::isnan(item.changePct)) {
       const double pct = item.changePct;
@@ -131,7 +132,7 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
       x += drawText(frame, x, kTickerY, fmtSigned(pct) + "%", kF5, c) + 4;
     }
     // Notowanie opóźnione względem rynku: data, z której pochodzi (docs/01_ekrany.md).
-    if (item.delayed && item.date.month != 0) {
+    if ((item.delayed || data.accessDenied) && item.date.month != 0) {
       x += drawText(frame, x, kTickerY + 2, "Z " + shortDate(item.date), kF3, color::kYellow) + 4;
     }
     // Rekord: wartość dobiła do zapisanego szczytu (także w ciągu dnia) albo odległość od niego to zero.

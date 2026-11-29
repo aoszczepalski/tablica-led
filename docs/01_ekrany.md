@@ -180,6 +180,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 | Klatka wzięłaby ponad 3,5 A (dotyczy mapy przy wysokiej jasności) | jasność tej klatki spada tyle, żeby zmieścić się w limicie (decyzja właściciela, 29.11.2026) |
 | Rentowność opóźniona albo miesięczna, a jej źródło padło | wygląd opóźnionej albo miesięcznej (data przy wartości), komunikat o awarii w pasku |
 | Dane przykładowe (`mock`) | nie starzeją się: opóźnienie liczone względem chwili wygenerowania pliku |
+| Odrzucone pobranie: brak tokenu, token wygasł albo bez dostępu (decyzja właściciela, 29.11.2026) | stare dane jak przy awarii źródła: stopy, 10Y, pasek i temperatura na żółto, przy 10Y `Z dd.mm` (opóźnione i miesięczne zachowują swój wygląd), w pasku daty notowań; czerwona kropka i `! BRAK DOSTEPU (TOKEN), DANE Z dd.mm GG:MM`; bez zapisanych danych `BRAK DANYCH: SPRAWDZ TOKEN`; pozostałe ekrany bez zmian; udane pobranie kasuje stan |
 | Przed pierwszymi danymi | czerwona kropka błędu, w pasku `! BRAK DANYCH`, faza GPW `--`, w tabeli `B/D`, kropki giełd szare |
 | Giełda bez kalendarza w danych (np. Kostaryka) | szara kropka zamiast zielonej albo czerwonej |
 | Brak stopy kraju | `B/D` w kolumnie stopy |

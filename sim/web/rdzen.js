@@ -39,6 +39,11 @@ export async function wczytajRdzen(bajty) {
       x.tl_data_clear();
     },
 
+    // Jak tablica po odrzuconym pobraniu: zostają ostatnie dane, na żółto z datami.
+    brakDostepu(tak = true) {
+      x.tl_access_denied(tak ? 1 : 0);
+    },
+
     ustawienia(u) {
       x.tl_settings(u.poczatekDnia, u.poczatekNocy, u.jasnoscDzien, u.jasnoscNoc, u.bity, u.wygaszenieMs,
         u.ogranicznik === false ? 0 : 1);

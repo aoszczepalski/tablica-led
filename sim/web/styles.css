@@ -66,7 +66,7 @@ label.haczyk { flex-direction: row; align-items: center; gap: 8px; min-height: 2
 .opis.zly { color: var(--zly); }
 
 input, select, button { font: inherit; color: var(--tekst); }
-input[type="date"], input[type="time"], select, button, input[type="file"] {
+input[type="date"], input[type="time"], input[type="password"], select, button, input[type="file"] {
   min-height: 38px;
   padding: 6px 10px;
   background: #22252b;
@@ -110,3 +110,6 @@ footer { margin-top: 8px; color: var(--cichy); font-size: 12px; }
 @media (max-height: 500px) {
   .rama { position: static; }
 }
+#pole-tokenu { display: grid; gap: 8px; }
+#pole-tokenu[hidden] { display: none; }
+#pole-tokenu input { width: 100%; }

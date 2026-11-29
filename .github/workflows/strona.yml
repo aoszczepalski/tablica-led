@@ -99,6 +99,17 @@ jobs:
             git push -q origin HEAD:refs/heads/dane
           fi
 
+      # Równoległa kopia w prywatnym repo (docs/10_prywatne_repo.md, etap 1). Bez sekretu krok nic nie robi,
+      # a jego błąd nie wstrzymuje publikacji: widać go jako ostrzeżenie przebiegu.
+      - name: Kopia danych w prywatnym repo
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
+        run: >
+          python tools/prywatne_repo.py build/stan
+          --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
+
       # Symulator buduje się tylko po zmianie jego źródeł; przy odświeżaniu danych bierzemy gotowy.
       - name: Gotowy symulator z poprzednich przebiegów
         id: symulator
@@ -113,7 +124,7 @@ jobs:
           python3 tools/buduj_symulator.py --kompilator emcc
       - name: Test zbudowanego symulatora
         if: steps.symulator.outputs.cache-hit != 'true'
-        run: node tests/sim/dymny.mjs
+        run: node tests/sim/dymny.mjs && node tests/sim/prywatne.mjs
 
       - name: Strona z danymi
         run: |

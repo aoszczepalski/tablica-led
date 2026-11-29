@@ -71,6 +71,11 @@ def przypadki():
                                {"godzina": f"{h:02d}:15", "stan_danych": "ok", "swieze_z": "2026-12-03"},
                                utc(2026, 12, dzien, h - 1, 15)))
 
+    # Brak dostępu do prywatnego repo (token): bieżące, opóźnione i miesięczne wiersze.
+    for nazwa, dzien, h in (("token", 1, 15), ("token_mies", 2, 21)):
+        lista.append(przypadek(f"dzien_{nazwa}", "F1_Dzien", {"godzina": f"{h:02d}:15", "stan_danych": "token"},
+                               utc(2026, 12, dzien, h - 1, 15)))
+
     # Mapa: 15. dzień miesiąca. Sekundy różne, żeby w ramce były różne pary miast i obie fazy migania.
     # Uwaga: mapa w makiecie źle rysuje noc wokół równonocy (docs/07, M1), te cztery miesiące są poprawne.
     miesiace = (("styczen", 1, 1), ("kwiecien", 4, 2), ("lipiec", 7, 2), ("listopad", 11, 1))

@@ -328,9 +328,19 @@ ParseStatus parseBoardData(std::string_view json, BoardData& out) {
 std::vector<Warning> activeWarnings(const BoardData& data, int64_t nowMs) {
   std::vector<Warning> out;
   if (!data.loaded) {
-    out.push_back({true, "BRAK DANYCH", ""});
+    out.push_back({true, data.accessDenied ? "BRAK DANYCH: SPRAWDZ TOKEN" : "BRAK DANYCH", ""});
     return out;
   }
+  const auto two = [](int v) {
+    return std::string{static_cast<char>('0' + v / 10 % 10), static_cast<char>('0' + v % 10)};
+  };
+  // "DANE Z dd.mm GG:MM" według czasu warszawskiego wygenerowania pliku.
+  const auto dataFrom = [&data, &two]() {
+    if (data.generatedMs == kNoTime) return std::string("DANE Z --.--");
+    const LocalTime t = toWarsaw(data.generatedMs);
+    return "DANE Z " + two(t.day) + "." + two(t.month) + " " + two(t.hour) + ":" + two(t.minute);
+  };
+  if (data.accessDenied) out.push_back({true, "BRAK DOSTEPU (TOKEN), " + dataFrom(), ""});
   // Ten sam tekst (jeden komunikat dla wielu kodów) trafia do paska tylko raz.
   const auto add = [&out](const Warning& w) {
     for (const Warning& have : out) {
@@ -348,16 +358,10 @@ std::vector<Warning> activeWarnings(const BoardData& data, int64_t nowMs) {
       stale = true;
     }
   }
-  if (!stale && !data.mock && data.generatedMs != kNoTime &&
+  // Przy braku dostępu wiek pliku opisuje już pierwszy komunikat.
+  if (!stale && !data.accessDenied && !data.mock && data.generatedMs != kNoTime &&
       nowMs - data.generatedMs > kStaleAfterHours * 60 * kMinuteMs && toWarsaw(nowMs).weekday < 5) {
-    const LocalTime t = toWarsaw(data.generatedMs);
-    auto two = [](int v) {
-      return std::string{static_cast<char>('0' + v / 10 % 10), static_cast<char>('0' + v % 10)};
-    };
-    out.push_back({false,
-                   "DANE Z " + two(t.day) + "." + two(t.month) + " " + two(t.hour) + ":" + two(t.minute) +
-                       ", BRAK POLACZENIA",
-                   ""});
+    out.push_back({false, dataFrom() + ", BRAK POLACZENIA", ""});
   }
   return out;
 }

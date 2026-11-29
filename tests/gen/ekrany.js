@@ -33,6 +33,7 @@ const linie = przypadki.map((p) => {
   if (p.przelaczniki.swieze_z) {
     for (const r of dane.rentownosci_10y) if (r.data === SW.DATA_SWIEZA) r.data = p.przelaczniki.swieze_z;
   }
+  const bezDostepu = p.przelaczniki.stan_danych === 'token';
   if (p.przelaczniki.stan_danych === 'stare') {
     dane.ostrzezenia = [{ poziom: 'stare', tekst: komunikat('DANE Z 27.11 18:30, BRAK POLACZENIA') }];
   } else if (p.przelaczniki.stan_danych === 'awaria') {
@@ -49,7 +50,7 @@ const linie = przypadki.map((p) => {
   }
   const plik = 'dane_' + p.nazwa + '.json';
   fs.writeFileSync(path.join(wyjscie, plik), JSON.stringify(dane));
-  return [p.nazwa, ekran, teraz, naEkranie, plik].join('\t');
+  return [p.nazwa, ekran, teraz, naEkranie, plik, bezDostepu ? 1 : 0].join('\t');
 });
 fs.writeFileSync(path.join(wyjscie, 'przypadki.tsv'), linie.join('\n') + '\n');
 console.log('przypadki ekranow: ' + linie.length);

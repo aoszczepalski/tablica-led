@@ -27,7 +27,7 @@ Dojdzie: `firmware/` (Etap 5).
 
 ## Automat danych
 
-Działa w GitHub Actions (przebieg „strona”): co pół godziny pobiera dane, sprawdza je i publikuje razem z symulatorem. Co się udało i które źródło zawiodło, widać w podsumowaniu przebiegu w zakładce „Actions”. Źródła i zasady: `docs/03_dane.md`. Automat budzi co 10 minut cron-job.org; co zrobić, gdy dane przestają się odświeżać: `docs/09_odswiezanie.md`.
+Działa w GitHub Actions (przebieg „strona”): co pół godziny pobiera dane, sprawdza je i publikuje razem z symulatorem. Co się udało i które źródło zawiodło, widać w podsumowaniu przebiegu w zakładce „Actions”. Źródła i zasady: `docs/03_dane.md`. Automat budzi co 10 minut cron-job.org; co zrobić, gdy dane przestają się odświeżać: `docs/09_odswiezanie.md`. Prywatne repo z danymi i tokeny: `docs/10_prywatne_repo.md`.
 
 Próba na własnym komputerze (zapisuje `build/dane.json`):
 
@@ -75,7 +75,7 @@ Co sprawdzają:
 
 1. Czcionki, flagi, ikony, mapy i Księżyc w C++ są aktualne względem źródeł.
 2. Rdzeń C++ rysuje i formatuje identycznie jak kod makiet (te same operacje, porównanie dioda po diodzie).
-3. Cztery ekrany są identyczne z 72 wzorcami z makiet.
+3. Cztery ekrany są identyczne z 74 wzorcami z makiet.
 4. Testy jednostkowe (uszkodzone pliki danych, fazy sesji, czas w miastach, orbita ISS, ocena nieba, plan doby, prąd).
 5. Automat danych składa poprawny plik z nagranych odpowiedzi, znosi awarie źródeł, a rdzeń ten plik czyta.
 6. Symulator się buduje, czyta dane i działa w Node.
@@ -83,7 +83,7 @@ Co sprawdzają:
 
 ## Wzorce golden
 
-72 obrazki ekranów z makiet. Rdzeń C++ z tymi samymi liczbami daje identyczne obrazy; po testach obie wersje obok siebie są w `build/ekrany.png`. Świadoma aktualizacja po zmianie makiety:
+74 obrazki ekranów z makiet. Rdzeń C++ z tymi samymi liczbami daje identyczne obrazy; po testach obie wersje obok siebie są w `build/ekrany.png`. Świadoma aktualizacja po zmianie makiety:
 
 ```powershell
 .\.venv\Scripts\python.exe tools\golden\generuj.py

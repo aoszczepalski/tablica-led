@@ -223,6 +223,26 @@
   "czas_ekranu_utc": "2026-12-07T17:15:00.000Z"
  },
  {
+  "nazwa": "dzien_token",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:15",
+   "stan_danych": "token"
+  },
+  "czas_makiety_utc": "2026-12-01T14:15:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:15:00.000Z"
+ },
+ {
+  "nazwa": "dzien_token_mies",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "21:15",
+   "stan_danych": "token"
+  },
+  "czas_makiety_utc": "2026-12-02T20:15:00.000Z",
+  "czas_ekranu_utc": "2026-12-02T20:15:00.000Z"
+ },
+ {
   "nazwa": "mapa_styczen_0300",
   "makieta": "F2_Mapa",
   "przelaczniki": {

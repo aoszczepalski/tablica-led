@@ -26,6 +26,7 @@
 | Ogranicznik prądu | klatki ponad 3,5 A przyciemniane automatycznie, reszta bez zmian | mapa przy 100% brała wg szacunku do ok. 4,1 A; decyzja właściciela 29.11.2026 |
 | Sekundniki (29.11.2026) | mapa, niebo i Układ Słoneczny pokazują sekundy; Układ ma zegar w prawym dolnym rogu, `DZIS WIDAC:` skrócone do `WIDAC:` | polecenie właściciela |
 | Próg świeżości (29.11.2026) | rentowność biała, gdy ma najwyżej 2 dni robocze (pon-pt, bez kalendarza świąt) | weekend nie może sam robić danych żółtymi |
+| Prywatne repo z danymi (29.11.2026) | etapy 0-3 zatwierdzone; odczyt tokenem fine-grained (tylko to repo, Contents: Read-only, 1 rok); zapis kluczem wdrożeniowym z Secrets; przy braku dostępu stare dane na żółto; etap 3 po sprawdzeniu i osobnej zgodzie; historia git później | warunki licencji źródeł (`08_dzienne_10y.md`) |
 | Voyager 1 | odległość od Ziemi w nagłówku Układu Słonecznego | prośba właściciela; 1 dzień świetlny przekroczony 18.11.2026 |
 
 ## Wcześniejsze warianty, które odpadły

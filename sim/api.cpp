@@ -60,6 +60,10 @@ TL_EXPORT(tl_data_capacity) int tl_data_capacity() { return kDataCapacity; }
 TL_EXPORT(tl_data_clear)
 void tl_data_clear() { board = BoardData{}; }
 
+// Ostatnie pobranie odrzucone (token): dane zostają, tablica pokazuje je jako stare.
+TL_EXPORT(tl_access_denied)
+void tl_access_denied(int denied) { board.accessDenied = denied != 0; }
+
 // Czyta dane.json wpisany pod tl_data_ptr. Wynik jak ParseStatus (0 = w porządku); wtedy w tablicy
 // wyników: czy mock, liczba krajów, liczba notowań, czas wygenerowania (0 = brak).
 TL_EXPORT(tl_data_load)

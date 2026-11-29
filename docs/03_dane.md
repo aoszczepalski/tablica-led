@@ -17,6 +17,8 @@ Symulator (przeglądarka) ─┘  ten sam plik
 - Na urządzeniu HTTPS z pakietem certyfikatów (esp_crt_bundle), ETag/If-Modified-Since.
 - Tablica sama liczy tylko to, co musi się zmieniać płynnie: zegar (NTP), pozycje Słońca, Księżyca i planet, linię nocy, ISS z TLE (SGP4), odliczanie odległości Voyagera, fazy sesji z przedziałów UTC.
 
+Od 29.11.2026 automat zapisuje też kopię w prywatnym repo `tablica-led-dane`, a symulator (i docelowo tablica) może czytać ją tokenem tylko do odczytu. Publiczna publikacja zostaje do osobnej zgody na etap 3: `10_prywatne_repo.md`.
+
 ## Harmonogram automatu
 
 - Wdrożone w Etapie 4: kod w `pipeline/`, przebieg `.github/workflows/strona.yml`. Uruchamia go zewnętrzny budzik (cron-job.org, co 10 min, `workflow_dispatch`), każdy push na `main` i przycisk ręczny. Przebieg z budzika kończy się od razu, gdy opublikowane dane są młodsze niż 25 min, więc dane odświeżają się mniej więcej co pół godziny. Ustawienie i naprawa: `09_odswiezanie.md`. Harmonogram GitHuba usunięty (29.11.2026). Tablica musi znosić spóźnienia.

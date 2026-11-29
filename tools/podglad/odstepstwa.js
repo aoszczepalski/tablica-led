@@ -7,6 +7,7 @@
 // 3. Ekran dzienny: rentowności opóźnione i miesięczne oraz ważona rotacja krajów (decyzja właściciela,
 //    29.11.2026, docs/01_ekrany.md). Makieta nie zna dat wartości, więc dostaje je z tools/mock/swiezosc.js;
 //    awaria 10Y PL to w testach dane z 27.11. Przełącznik "swieze_z" zmienia datę wartości bieżących.
+// 3a. Stan "token" (brak dostępu do prywatnego repo): wszystko jak przy awarii źródła, na żółto z datą.
 const SW = require('../mock/swiezosc');
 
 // Fragment makiety F1 -> to, co ma być zamiast niego. Każdy musi wystąpić dokładnie raz.
@@ -49,6 +50,23 @@ const DZIEN = [
         return;
       }
       L.textR(fb, 87, y, L.fmt2(d[2]), L.F5, broken ? YEL : WHITE);`],
+  ["const broken = stan === 'awaria' && c === 'PL';",
+    "const broken = (stan === 'awaria' && c === 'PL') || stan === 'token';"],
+  ["L.textR(fb, 127, y + 2, 'Z 27.11', L.F3, YEL);",
+    "L.textR(fb, 127, y + 2, 'Z ' + dataWartosci(c).slice(8) + '.' + dataWartosci(c).slice(5, 7), L.F3, YEL);"],
+  ["L.textR(fb, 53, y, L.fmt2(d[0]), L.F5, AMBER);",
+    "L.textR(fb, 53, y, L.fmt2(d[0]), L.F5, stan === 'token' ? YEL : AMBER);"],
+  ["if (stan !== 'ok') L.rect(fb, 126, 0, 2, 2, stan === 'awaria' ? RED : YEL);",
+    "if (stan !== 'ok') L.rect(fb, 126, 0, 2, 2, stan === 'stare' ? YEL : RED);"],
+  ["L.textR(fb, 123, 0, temp, L.F5, WHITE);", "L.textR(fb, 123, 0, temp, L.F5, stan === 'token' ? YEL : WHITE);"],
+  ["x += L.text(strip, x, 0, t[1], L.F5, WHITE) + 4;",
+    "x += L.text(strip, x, 0, t[1], L.F5, stan === 'token' ? YEL : WHITE) + 4;"],
+  ["T.forEach((t) => {", `if (stan === 'token') {
+      const dzis = new Date(), dw = (n) => String(n).padStart(2, '0');
+      x += L.text(strip, x, 0, '! BRAK DOSTEPU (TOKEN), DANE Z ' + dw(dzis.getDate()) + '.' + dw(dzis.getMonth() + 1) +
+        ' ' + L.hm(wm), L.F5, RED) + 10;
+    }
+    T.forEach((t) => {`],
 ];
 
 // 4. Sekundy na mapie, niebie i Układzie (polecenie właściciela, 29.11.2026, docs/01_ekrany.md).

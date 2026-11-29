@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
+  <!-- Strona łączy się tylko sama ze sobą i z API GitHuba (odczyt prywatnych danych tokenem). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <title>Tablica LED: symulator</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
@@ -120,8 +122,21 @@
       <legend>Dane</legend>
       <label class="haczyk"><input type="radio" name="zrodlo" value="siec" checked> Prawdziwe (z automatu)</label>
       <label class="haczyk"><input type="radio" name="zrodlo" value="mock"> Przykładowe (mock)</label>
+      <label class="haczyk"><input type="radio" name="zrodlo" value="prywatne"> Prywatne (z tokenem)</label>
       <label class="haczyk"><input type="radio" name="zrodlo" value="plik"> Z pliku</label>
       <input type="file" id="plik" accept=".json,application/json" aria-label="Plik dane.json" hidden>
+      <div id="pole-tokenu" hidden>
+        <label class="szeroka">Token tylko do odczytu
+          <input type="password" id="token" autocomplete="off" spellcheck="false" placeholder="wklej token"></label>
+        <div class="przyciski">
+          <button type="button" id="zapisz-token">Zapisz token</button>
+          <button type="button" id="usun-token">Usuń token</button>
+          <button type="button" id="pobierz-teraz">Pobierz teraz</button>
+        </div>
+        <p id="stan-tokenu" class="opis"></p>
+        <p class="opis">Token zostaje tylko w tej przeglądarce i idzie wyłącznie do api.github.com. Nie wklejaj go na
+          cudzym komputerze.</p>
+      </div>
       <p id="opis-danych" class="opis"></p>
       <p class="opis">Prawdziwe dane obejmują sesje giełd na ok. 48 godzin i prognozę na jedną noc. Po przestawieniu
         zegara daleko w przód tablica pokaże, że dane są stare, tak jak na ścianie bez internetu.</p>

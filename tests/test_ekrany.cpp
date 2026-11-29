@@ -64,13 +64,15 @@ TEST(ekrany_zgodne_z_wzorcami) {
     std::string name, file;
     int screen = 0;
     long long now = 0, onScreen = 0;
-    s >> name >> screen >> now >> onScreen >> file;
+    int denied = 0;
+    s >> name >> screen >> now >> onScreen >> file >> denied;
 
     BoardData data;
     if (!testing::check(parseBoardData(readFile(dir + file), data) == ParseStatus::kOk, name.c_str(), __FILE__,
                         __LINE__)) {
       continue;
     }
+    data.accessDenied = denied != 0;  // stan po odrzuconym pobraniu nie jest częścią pliku
     if (static_cast<Screen>(screen) == Screen::kMap) {
       frame.clear();
       drawMapScreen(frame, now, onScreen, &mockupIss);
@@ -109,5 +111,5 @@ TEST(ekrany_zgodne_z_wzorcami) {
     testing::check(false, name.c_str(), __FILE__, __LINE__);
   }
   std::printf("      %d ekranow porownanych, identycznych co do diody: %d\n", compared, identical);
-  CHECK(compared == 72);
+  CHECK(compared == 74);
 }

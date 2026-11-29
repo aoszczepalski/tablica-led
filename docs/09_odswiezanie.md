@@ -2,6 +2,17 @@
 
 Automat (`.github/workflows/strona.yml`) budzi zewnętrzny serwis cron-job.org: co 10 minut wysyła do GitHuba jedno zapytanie. Automat buduje nowy `dane.json` tylko wtedy, gdy opublikowany ma co najmniej 25 minut, więc dane odświeżają się mniej więcej co pół godziny. Oprócz tego automat rusza po każdym wypchnięciu zmian na `main` i ręcznie. Harmonogramu GitHuba nie używamy: od 29.11.2026 nie uruchomił się ani razu, a GitHub sam wyłącza takie harmonogramy po 60 dniach bez zmian w publicznym repo.
 
+## Tokeny i daty ważności
+
+Datę wpisuje się tu po utworzeniu i po każdym odnowieniu (sam token nigdy). Przypomnienie w kalendarzu tydzień wcześniej.
+
+| Token | Do czego | Repo i uprawnienie | Gdzie wpisany | Ważny do |
+|---|---|---|---|---|
+| `budzik tablicy` | uruchamia automat | `tablica-led`, Actions: Read and write | cron-job.org | ______ (uzupełnić) |
+| `tablica odczyt` | czyta dane | `tablica-led-dane`, Contents: Read-only, ważność 1 rok | symulator (pamięć przeglądarki), później tablica | ______ (uzupełnić) |
+
+Klucz zapisu `automat tablicy (zapis)` (sekret `DANE_DEPLOY_KEY`) nie ma daty ważności.
+
 ## Zapytanie do wpisania w cron-job.org
 
 | Pole | Wartość |
@@ -62,7 +73,18 @@ Objawy: żółta kropka w rogu i napis `! DANE Z dd.mm GG:MM, BRAK POLACZENIA` (
 
 Actions → `strona` → **Run workflow** → gałąź `main` → zaznacz **Odśwież teraz** → Run workflow. Nowy plik pojawia się po kilku minutach. Bez zaznaczenia przebieg odświeży dane tylko wtedy, gdy mają co najmniej 25 minut.
 
-## Odnowienie tokenu
+## Odnowienie tokenu odczytu (`tablica odczyt`)
+
+Objawy braku dostępu: czerwona kropka, `! BRAK DOSTEPU (TOKEN), DANE Z dd.mm GG:MM`, wszystkie liczby żółte (stare dane zostają na ekranie). Bez żadnych zapisanych danych: `BRAK DANYCH: SPRAWDZ TOKEN`.
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens → `tablica odczyt` → **Regenerate token**, ważność 1 rok. Sprawdź, że zakres to nadal tylko `tablica-led-dane` i Contents: Read-only. Skopiuj do menedżera haseł.
+2. Symulator → Dane → Prywatne (z tokenem) → wklej → **Zapisz token**. Znacznik ma być `DANE: prawdziwe, prywatne`.
+3. Tablica (od Etapu 5): panel ustawień → token.
+4. Wpisz nową datę w tabeli na górze i w kalendarzu.
+
+Token wygasł albo mógł wyciec: usuń go na GitHubie i zrób nowy (kroki w `10_prywatne_repo.md`). Nie wklejaj go do czatu, pliku ani adresu strony.
+
+## Odnowienie tokenu budzika
 
 Kiedy: przed datą ważności, po odpowiedzi `401` albo od razu, gdy token mógł wyciec.
 

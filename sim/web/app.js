@@ -1,5 +1,6 @@
 // Strona symulatora. Cały obraz, plan doby i pobór prądu liczy rdzeń C++ (rdzen.js),
 // tutaj są tylko kontrolki, zegar symulacji i rysowanie diod na canvasie.
+import { pamiec, pobierzPrywatne } from './prywatne.js';
 import { EKRANY, wczytajRdzen } from './rdzen.js';
 
 const $ = (id) => document.getElementById(id);
@@ -325,6 +326,19 @@ function podlaczKontrolki() {
     r.addEventListener('change', () => wybierzDane(r.value));
   }
   $('plik').addEventListener('change', () => wczytajPlik($('plik').files[0]));
+  $('zapisz-token').addEventListener('click', () => {
+    if (!$('token').value.trim()) return opiszToken('Pole jest puste.');
+    const zapisany = prywatna.zapiszToken($('token').value);
+    $('token').value = '';
+    if (!zapisany) return opiszToken('Przeglądarka nie pozwala zapisać tokenu (tryb prywatny?).');
+    wybierzDane('prywatne');
+  });
+  $('usun-token').addEventListener('click', () => {
+    prywatna.zapiszToken('');
+    $('token').value = '';
+    wybierzDane('prywatne');
+  });
+  $('pobierz-teraz').addEventListener('click', () => wybierzDane('prywatne'));
 }
 
 function zapiszPng(c, rodzaj) {
@@ -376,9 +390,53 @@ async function pobierz(nr, skad, adres, brak) {
   }
 }
 
+// ---------- prywatne repo ----------
+const prywatna = pamiec();
+
+function opiszToken(tekst) {
+  $('stan-tokenu').textContent = tekst ?? (prywatna.token() ? 'Token zapisany w tej przeglądarce.' : 'Brak tokenu.');
+}
+
+// Zachowanie jak na tablicy: nieudane pobranie zostawia ostatni dobry plik. Odrzucony albo brakujący
+// token pokazuje go na żółto z datami i komunikatem, chwilowy kłopot z siecią niczego nie oznacza.
+async function pobierzZRepo(nr) {
+  const wynik = await pobierzPrywatne(prywatna.token());
+  if (nr !== wyborDanych) return;
+  if (wynik.stan === 'ok') {
+    try {
+      przyjmij('prywatne', wynik.tekst);
+      prywatna.zapiszPlik(wynik.tekst);
+      opiszToken('Token działa. Dane pobrane z prywatnego repo.');
+      return;
+    } catch (e) {
+      wynik.opis = 'plik z repo jest uszkodzony: ' + e.message;
+    }
+  }
+  let ostatnie = null;
+  rdzen.bezDanych();
+  try {
+    if (prywatna.plik()) ostatnie = rdzen.wczytajDane(prywatna.plik());
+  } catch { /* uszkodzona kopia: jak brak danych */ }
+  const odrzucone = wynik.stan === 'brak-dostepu';
+  rdzen.brakDostepu(odrzucone);
+  pokazDane(odrzucone ? 'prywatne, BRAK DOSTĘPU' : 'prywatne, ostatnie pobranie nieudane', ostatnie);
+  // Stare dane nie dostają zielonego znacznika.
+  $('znacznik-danych').classList.remove('prawdziwe');
+  $('opis-danych').textContent = `Nie pobrano: ${wynik.opis}. ` +
+    (ostatnie ? 'Tablica pokazuje ostatnie pobrane dane.' : 'Nie ma jeszcze żadnych pobranych danych.');
+  opiszToken();
+  odswiez();
+}
+
 function wybierzDane(rodzaj) {
   const nr = ++wyborDanych;
   $('plik').hidden = rodzaj !== 'plik';
+  $('pole-tokenu').hidden = rodzaj !== 'prywatne';
+  if (rodzaj === 'prywatne') {
+    opiszToken();
+    pobierzZRepo(nr);
+    return;
+  }
   if (rodzaj === 'mock') pobierz(nr, 'z paczki', 'dane/mock.json', 'brak pliku mock.json');
   else if (rodzaj === 'siec') {
     pobierz(nr, 'publikowane', 'dane.json', 'na tej stronie nie ma pliku dane.json');
@@ -386,8 +444,14 @@ function wybierzDane(rodzaj) {
   else brakDanych('z pliku', 'Wybierz plik.');
 }
 
-// Na start prawdziwe dane z automatu; gdy ich nie ma (np. podgląd lokalny), przykładowe.
+// Na start: z zapisanym tokenem dane prywatne; inaczej publikowane, a gdy ich nie ma (np. podgląd
+// lokalny), przykładowe.
 async function wybierzDomyslne() {
+  if (prywatna.token()) {
+    document.querySelector('input[name="zrodlo"][value="prywatne"]').checked = true;
+    wybierzDane('prywatne');
+    return;
+  }
   const nr = ++wyborDanych;
   try {
     const odpowiedz = await fetch('dane.json', { cache: 'no-cache' });
@@ -432,7 +496,8 @@ async function start() {
   wybierzDomyslne();
   // Automat publikuje nowy plik co pół godziny; otwarta strona sprawdza co 10 minut.
   setInterval(() => {
-    if (document.querySelector('input[name="zrodlo"][value="siec"]').checked) wybierzDane('siec');
+    const wybrane = document.querySelector('input[name="zrodlo"]:checked')?.value;
+    if (wybrane === 'siec' || wybrane === 'prywatne') wybierzDane(wybrane);
   }, 10 * 60 * 1000);
   petla();
   // Przeglądarka wstrzymuje animacje w ukrytej karcie; po powrocie rysujemy od razu.
