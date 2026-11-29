@@ -27,8 +27,6 @@ class Sgp4Track final : public GroundTrack {
   const Sgp4& orbit_;
 };
 
-// Czas animacji startowej: linia nocy "dojeżdża" z miejsca sprzed 3 godzin.
-constexpr int kMapIntroMs = 3200;
 constexpr int kCityPairMs = 4000;
 constexpr int kBlinkMs = 500;
 
@@ -36,6 +34,7 @@ constexpr int kBlinkMs = 500;
 enum class Daylight : uint8_t { kDay = 0, kTwilight, kNight };
 Daylight daylightAt(int x, int y, double sunLatDeg, double sunLonDeg);
 
+// Bez animacji startowej. screenMs steruje tylko parami miast i miganiem.
 // iss == nullptr: stacji nie rysujemy (brak orbity albo za stara).
 void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundTrack* iss);
 

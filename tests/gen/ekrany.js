@@ -37,8 +37,9 @@ const linie = przypadki.map((p) => {
   if (ekran === 1) {
     // Makieta liczy mapę dla pełnej godziny, a sekundy zamrożonego zegara wybierają parę miast i fazę
     // migania. W rdzeniu to dwa osobne czasy; 24 s to pełny obieg sześciu par i migania.
+    // Mapa nie ma animacji startowej, więc porównywane są też klatki z pierwszych sekund (np. 0 ms).
     teraz = Math.floor(chwila / 60000) * 60000;
-    naEkranie = (chwila % 24000) + 240000;
+    naEkranie = chwila % 24000;
   }
   const plik = 'dane_' + p.nazwa + '.json';
   fs.writeFileSync(path.join(wyjscie, plik), JSON.stringify(dane));

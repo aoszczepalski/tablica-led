@@ -97,7 +97,7 @@ Kiedy: w dzień o :00 i :30 na 2 min, w nocy bloki po 15 min.
   - górna część: prostokąt (0,29) 28x14, w nim zegar Warszawy F5 BLUE w (1,30) i data `DD.MM` F3 `#6a6a6a` w (1,38),
   - dolna część: prostokąt (0,43) 37x13, dwa wiersze miast w y44 i y50: nazwa F3 AMBER od x1, godzina F3 WHITE do prawej krawędzi 36.
   - Miasta idą **parami, od najwcześniejszej lokalnej godziny do najpóźniejszej** (sortowanie po godzinie lokalnej 0-1439 w danej chwili), zmiana pary co 4 s. 12 miast = 6 par, zawsze dwa naraz.
-- **Animacja na start**: przy każdym pojawieniu się mapy linia nocy "dojeżdża" na miejsce: przez 3,2 s czas mapy biegnie od (teraz - 3 h) do teraz z wygładzeniem `1 - (1 - t)^3`. ISS pojawia się dopiero po animacji. Dalej czas rzeczywisty (w nocy przez 15 min linia nocy przesuwa się sama).
+- **Bez animacji na start** (decyzja właściciela, 29.11.2026): od pierwszej klatki widać stan bieżący, czyli linię nocy dla tej chwili, ISS w obecnym położeniu oraz zegar i miasta w czasie rzeczywistym. Ruch linii nocy widać sam z siebie, między kolejnymi pokazami: przez 30 min przesuwa się o ok. 7,5°, prawie 3 diody. W nocy przez 15 min przesuwa się także w trakcie pokazu. Makieta `F2_Mapa.dc.html` ma jeszcze starą animację, tego fragmentu nie przenosimy.
 
 ## F3. Księżyc i niebo (`F3_Niebo.dc.html`)
 

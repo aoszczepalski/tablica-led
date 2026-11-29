@@ -16,7 +16,7 @@ Domową tablicę LED na ścianę w stylu dworcowej tablicy odjazdów, **128x64 d
 | Ekran | Kiedy | Co pokazuje |
 |---|---|---|
 | **Dzień** | 07:00-22:00 | zegar, faza sesji GPW, temperatura na dworze; stopy procentowe i rentowności 10Y: zawsze PL i USA + 2 kraje OECD zmieniane co godzinę, kropka "giełda otwarta/zamknięta"; przewijany pasek 13 notowań z ATH i odległością od szczytu; sygnalizacja awarii danych |
-| **Mapa świata** | w dzień co :00 i :30 na 2 min, w nocy po 15 min | mapa klimatów na dany miesiąc, dzień/zmierzch/noc ze światłami miast, Słońce w zenicie, ISS ze śladem, zegary 12 miast w ramce na Pacyfiku, na start animacja przesunięcia linii nocy |
+| **Mapa świata** | w dzień co :00 i :30 na 2 min, w nocy po 15 min | mapa klimatów na dany miesiąc, dzień/zmierzch/noc ze światłami miast, Słońce w zenicie, ISS ze śladem, zegary 12 miast w ramce na Pacyfiku, bez animacji na start (stan bieżący od pierwszej klatki) |
 | **Księżyc i niebo** | 22:00-22:30, potem po 5 min | tarcza Księżyca z prawdziwej mapy (faza, przechylenie, światło Ziemi), wschód/zachód Księżyca, chmury w 3 warstwach, wilgotność, punkt rosy, seeing, przejrzystość, werdykt, noc astronomiczna, okno ciemnego nieba, wschód i zachód Słońca |
 | **Układ Słoneczny** | po 5 min w nocy | planety na dzisiejszych pozycjach (elementy Keplera JPL), odległość Voyagera 1 od Ziemi w km na żywo, planety widoczne tej nocy |
 
@@ -64,7 +64,7 @@ Każdy etap kończ działającym, wypchniętym kodem i krótkim podsumowaniem: c
 
 **Etap 2. Symulator na GitHub Pages.** WebAssembly, efekt diod, sterowanie czasem i ekranami, plan doby, jasność, prąd, `mock/dane.json` z wartościami z makiet.
 
-**Etap 3. Ekrany w kolejności: Dzień, Mapa, Księżyc i niebo, Układ Słoneczny.** Każdy zgodny z wzorcami golden. Animacje: pasek, start mapy, migające miasta, licznik Voyagera.
+**Etap 3. Ekrany w kolejności: Dzień, Mapa, Księżyc i niebo, Układ Słoneczny.** Każdy zgodny z wzorcami golden. Animacje: pasek, migające miasta, licznik Voyagera.
 
 **Etap 4. Automat danych.** Python w Actions: rynki, stopy i 10Y dla 38 krajów, ATH, kalendarze giełd, pogoda i oceny nieba, TLE ISS, Voyager z Horizons, ostrzeżenia, JSON Schema, testy na prawdziwych danych.
 

@@ -2,6 +2,8 @@
 // dzięki czemu pliki w design/ zostają nietknięte. Usunięcie wpisu i ponowne generowanie cofa zmianę.
 //
 // 1. Nawiasy w F5 (docs/07_rozpoznanie.md, M2 i D7): bez nich "10Y PL (STOOQ)" gubi nawiasy.
+// 2. Mapa bez animacji startowej (decyzja właściciela, 29.11.2026, docs/01_ekrany.md). Nic do zmiany
+//    w tym pliku: wzorce golden mapy powstają z przełącznikiem "animacja: nie".
 const F5_DODATKI = {
   '(': ['..#', '.#.', '#..', '#..', '#..', '.#.', '..#'],
   ')': ['#..', '.#.', '..#', '..#', '..#', '.#.', '#..'],

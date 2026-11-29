@@ -106,9 +106,9 @@ Uwagi:
 | Mapa Księżyca 96x96 | 9 KB flash | `assets/ksiezyc/moon96.gray8.bin` |
 | Czcionki, flagi 38 krajów, ikony | kilka KB | |
 | Bufor ramki 128x64 RGB888 | 24 KB | rdzeń rysuje do niego, firmware kopiuje do DMA |
-| Bufory DMA z podwójnym buforowaniem | ok. 128 KB SRAM | potrzebne do płynnej animacji mapy i paska |
+| Bufory DMA z podwójnym buforowaniem | ok. 128 KB SRAM | potrzebne do płynnego paska i migania miast |
 | `dane.json` | do ok. 16 KB | parsowanie w PSRAM |
 
-Obliczenia: linia nocy dla 8192 diod to kilka-kilkanaście ms na ramkę (sinusy w float, FPU ESP32-S3), więc animacja startu mapy w 25-30 klatkach/s jest realna. Tarcza Księżyca z nadpróbkowaniem 4x4 to ok. 17 tys. próbek, liczyć raz na minutę i trzymać w buforze. SGP4 dla ISS: raz na sekundę wystarczy.
+Obliczenia: linia nocy dla 8192 diod to kilka-kilkanaście ms na ramkę (sinusy w float, FPU ESP32-S3). Mapa nie ma animacji startowej, więc wystarczy ją przerysować przy zmianie minuty, pary miast i fazy migania. Tarcza Księżyca z nadpróbkowaniem 4x4 to ok. 17 tys. próbek, liczyć raz na minutę i trzymać w buforze. SGP4 dla ISS: raz na sekundę wystarczy.
 
 Jasność nocna ok. 25%: przy niskiej jasności i małej głębi koloru ciemne odcienie (światło Ziemi na Księżycu, orbity `#1e1e28`, separator `#262626`) mogą zniknąć albo zrobić się nierówne. Dobrać korekcję gamma (CIE) i minimalne poziomy w symulatorze z podglądem "jak przy 25%", potem potwierdzić na panelu.

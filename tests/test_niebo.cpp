@@ -93,16 +93,16 @@ TEST(iss_z_przykladowej_orbity) {
   }
   CHECK(highest > 51.4 && highest < 52.1);
 
-  // Po animacji startowej stacja jest widoczna; orbita starsza niż 3 dni znika.
+  // Stacja jest widoczna od pierwszej klatki; orbita starsza niż 3 dni znika.
   static FrameBuffer with, without;
   const Settings settings;
   const int64_t soon = data.iss.epochMs() + 2 * kDayMs, late = data.iss.epochMs() + 4 * kDayMs;
-  renderScreen(with, Screen::kMap, soon, 10000, data, settings);
-  drawMapScreen(without, soon, 10000, nullptr);
+  renderScreen(with, Screen::kMap, soon, 0, data, settings);
+  drawMapScreen(without, soon, 0, nullptr);
   CHECK(!sameFrames(with, without));
-  renderScreen(with, Screen::kMap, late, 10000, data, settings);
+  renderScreen(with, Screen::kMap, late, 0, data, settings);
   without.clear();
-  drawMapScreen(without, late, 10000, nullptr);
+  drawMapScreen(without, late, 0, nullptr);
   CHECK(sameFrames(with, without));
 }
 
@@ -123,17 +123,31 @@ TEST(noc_na_mapie_wokol_rownonocy) {
   CHECK(night > 3200 && night < 4096 && twilight > 200);
 }
 
-TEST(animacje_mapy) {
+TEST(mapa_bez_animacji_startowej) {
   static FrameBuffer a, b;
   const int64_t now = fromWarsaw(2026, 12, 1, 12, 0);
-  // Start: czas cofnięty o 3 godziny, po 3,2 s bieżący.
+  // Pierwsza klatka pokazuje bieżącą chwilę. Pary miast i miganie powtarzają się co 24 s,
+  // więc te same fazy kilka sekund i kilka minut później muszą dać identyczny obraz.
+  for (int ms = 0; ms < 4000; ms += 100) {
+    a.clear(), b.clear();
+    drawMapScreen(a, now, ms, nullptr);
+    drawMapScreen(b, now, ms + 240000, nullptr);
+    if (!CHECK(sameFrames(a, b))) break;
+  }
+  // Poza dwiema kropkami miast pierwsza sekunda niczego nie zmienia.
+  a.clear(), b.clear();
   drawMapScreen(a, now, 0, nullptr);
-  drawMapScreen(b, now - 180 * kMinuteMs, 10000, nullptr);
+  drawMapScreen(b, now, 999, nullptr);
   int different = 0;
   for (int y = 0; y < 29; ++y) {
     for (int x = 0; x < kWidth; ++x) different += a.get(x, y) != b.get(x, y) ? 1 : 0;
   }
-  CHECK(different <= 12);  // tylko kropki migających miast
+  CHECK(different <= 2);
+}
+
+TEST(miasta_na_mapie) {
+  static FrameBuffer a, b;
+  const int64_t now = fromWarsaw(2026, 12, 1, 12, 0);
   // Co 4 s inna para miast, co 500 ms druga faza migania.
   a.clear(), b.clear();
   drawMapScreen(a, now, 8000, nullptr);

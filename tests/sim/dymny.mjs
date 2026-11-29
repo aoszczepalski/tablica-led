@@ -68,7 +68,9 @@ assert.ok(klatkaDla(opcjeDnia).equals(zDanymi));
 assert.ok(!klatkaDla({ ...opcjeDnia, naEkranie: 1000 }).equals(zDanymi));
 const mapa = { teraz: czas(12, 0), ekran: 1, naEkranie: 10000 };
 assert.ok(!klatkaDla({ ...mapa, naEkranie: 14000 }).equals(klatkaDla(mapa)));
-assert.ok(!klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla(mapa)), 'brak animacji startowej mapy');
+// Bez animacji startowej: pierwsza klatka jest taka sama jak po pełnym obiegu par miast (24 s).
+assert.ok(klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla({ ...mapa, naEkranie: 24000 })),
+  'mapa nie może mieć animacji startowej');
 const uklad = { teraz: czas(22, 32), ekran: 3 };
 assert.ok(!klatkaDla({ ...uklad, teraz: uklad.teraz + 1000 }).equals(klatkaDla(uklad)));
 

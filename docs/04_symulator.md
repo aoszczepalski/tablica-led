@@ -9,7 +9,7 @@ Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to
 1. **Ten sam rdzeń.** Rdzeń C++ kompilowany przez Emscripten do WebAssembly. Strona tylko pobiera bufor 128x64 RGB i rysuje go.
 2. **Wygląd diod.** Każda dioda jako okrągła kropka na czarnym tle, ok. 8 px na diodę przy oglądaniu na komputerze, z lekką poświatą. Przełącznik "płasko/diody". Opcjonalnie podział na 4 panele (cienka linia) do wyłapania błędów kolejności.
 3. **Sterowanie czasem.** Data i godzina do ustawienia (suwak, pola), przyspieszenie (x1, x60, x600), przycisk "teraz". Dzięki temu widać wszystkie fazy sesji, przejście dnia i nocy na mapie, zmiany miesięcy.
-4. **Wybór ekranu** i podgląd harmonogramu (co tablica pokazałaby o danej porze, według planu doby z `01_ekrany.md`). Animacje (start mapy, pasek, miasta co 4 s, licznik Voyagera) mają działać jak na tablicy.
+4. **Wybór ekranu** i podgląd harmonogramu (co tablica pokazałaby o danej porze, według planu doby z `01_ekrany.md`). Animacje (pasek, miasta co 4 s, licznik Voyagera) mają działać jak na tablicy.
 5. **Dane:** prawdziwy `dane.json` z GitHub Pages, `mock/dane.json` albo plik wgrany ręcznie. Wyraźna etykieta, które dane są użyte.
 6. **Jasność** (dzienna, nocna) jak w firmware.
 7. **Licznik prądu i mocy na żywo**: szacunek z aktualnej klatki (wzór w `02_sprzet.md`), z ostrzeżeniem powyżej ustalonego progu (np. 3,5 A). To bezpiecznik dla projektowania ekranów. Domyślnie działa ogranicznik jak na tablicy (klatki ponad 3,5 A są przyciemniane); po odznaczeniu widać klatkę bez niego i ostrzeżenie.

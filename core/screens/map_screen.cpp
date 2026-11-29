@@ -80,17 +80,12 @@ Daylight daylightAt(int x, int y, double sunLatDeg, double sunLonDeg) {
 
 void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundTrack* iss) {
   const LocalTime t = toWarsaw(nowMs);
+  // Zegar ekranu steruje tylko parami miast i miganiem. Mapa od pierwszej klatki pokazuje bieżącą chwilę.
   const int64_t elapsed = screenMs > 0 ? screenMs : 0;
-  const bool intro = elapsed < kMapIntroMs;
-  double rewindMin = 0;
-  if (intro) {
-    const double left = 1 - static_cast<double>(elapsed) / kMapIntroMs;
-    rewindMin = left * left * left * 180;
-  }
 
-  // Czas pokazywany przez mapę i zegary (w trakcie animacji cofnięty), w minutach od północy UTC.
+  // Czas pokazywany przez mapę i zegary, w minutach od północy UTC.
   const int64_t sinceMidnight = nowMs - utcMsFromCivil(t.year, t.month, t.day) + t.offsetMinutes * kMinuteMs;
-  const double utcMin = static_cast<double>(sinceMidnight) / kMinuteMs - t.offsetMinutes - rewindMin;
+  const double utcMin = static_cast<double>(sinceMidnight) / kMinuteMs - t.offsetMinutes;
 
   const double sunLat = -23.44 * std::cos(2 * kPi / 365 * (t.dayOfYear + 10));
   double sunLon = std::fmod(-(utcMin / 60 - 12) * 15 + 540, 360);
@@ -98,7 +93,7 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
   sunLon -= 180;
 
   drawMap(frame, t.month, sunLat, sunLon);
-  if (!intro && iss != nullptr) drawStation(frame, nowMs, *iss);
+  if (iss != nullptr) drawStation(frame, nowMs, *iss);
 
   const Led sun = ledAt(sunLon, sunLat);
   frame.rect(sun.x - 1, sun.y - 1, 3, 3, color::kGold);

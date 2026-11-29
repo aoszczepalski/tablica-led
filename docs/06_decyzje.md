@@ -18,7 +18,7 @@
 | Pobór prądu | priorytet: niski | tło czarne, limit jasności, nocne ściemnianie; szacunek 90-150 zł rocznie |
 | Zestaw ekranów (29.11.2026) | 4 ekrany: dzień (notowania), mapa świata, Księżyc i niebo, Układ Słoneczny + plan doby | zatwierdzone na makietach `design/finalna/`; wcześniejsze wzory w archiwum |
 | Ekran dzienny | zawsze PL i US + 2 kraje OECD rotowane co godzinę; kropka sesji giełdy; temperatura w górnym rzędzie; bez rzędu z zegarami NY/LON/TKY | decyzja właściciela |
-| Mapa | w dzień co 30 min na 2 min, w nocy 15 min; zegary 12 miast w ramce na Pacyfiku, parami, od najwcześniejszej godziny; animacja przesunięcia nocy na start | właściciel chce widzieć ruch linii nocy przy każdym pokazie |
+| Mapa | w dzień co 30 min na 2 min, w nocy 15 min; zegary 12 miast w ramce na Pacyfiku, parami, od najwcześniejszej godziny; bez animacji na start (zmiana z 29.11.2026) | właściciel nie chce widocznych przejść na żywo; ruch linii nocy widać między pokazami (ok. 7,5° co 30 min) |
 | Noc | 22:00-22:30 sam Księżyc, potem cykl 5 min Układ / 15 min mapa / 5 min Księżyc / 15 min mapa | decyzja właściciela |
 | Pomysły z listy | zostały tylko ISS (na mapie) i ATH / odległość od szczytu (w pasku) | pozostałe pomysły odrzucone na teraz, nie implementować bez prośby |
 | Błędy danych | kropka w rogu + żółta wartość z datą + komunikat na początku paska | właściciel ma widzieć, że coś się zepsuło |
