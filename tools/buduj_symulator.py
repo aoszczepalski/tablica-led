@@ -57,7 +57,15 @@ def buduj(kompilator=None):
     zrodla = [*sorted((KORZEN / "core").rglob("*.cpp")), API]
     cel = WYNIK / "symulator.wasm"
     cmd = [str(c) for c in polecenie(kompilator, zrodla, cel)]
-    if subprocess.run(cmd, cwd=KORZEN).returncode != 0 or not cel.exists():
+    proba = subprocess.run(cmd, cwd=KORZEN, capture_output=True, text=True, errors="replace")
+    komunikaty = (proba.stdout + proba.stderr).strip()
+    if komunikaty:
+        print(komunikaty, flush=True)
+    if proba.returncode != 0 or not cel.exists():
+        if os.environ.get("GITHUB_SHA"):
+            # Adnotacja widoczna na stronie przebiegu bez otwierania logów.
+            skrot = komunikaty[-3500:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+            print(f"::error title=Kompilacja symulatora::{skrot}", flush=True)
         sys.exit("NIEUDANE: kompilacja do WebAssembly")
 
     for plik in (KORZEN / "sim" / "web").iterdir():
