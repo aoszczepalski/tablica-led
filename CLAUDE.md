@@ -15,7 +15,7 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Etap 1 (repo, rdzeń, czcionki, testy, wzorce golden) zrobiony i wypchnięty 29.11.2026. Testy w GitHub Actions przechodzą (g++ z kontrolą pamięci na Linuksie, wzorce golden zgodne).
 - Repo: https://github.com/aoszczepalski/tablica-led (publiczne), gałąź `main`. Commity z adresem noreply GitHuba ustawionym w tym repo.
 - **Na koniec projektu:** usunąć dane osobowe z publikowanych plików i z historii git (właściciel odłożył to 29.11.2026, nie wracać wcześniej).
-- Etap 2 (symulator, plan doby, model panelu i prądu, `mock/dane.json`) zrobiony 29.11.2026. Adres: https://aoszczepalski.github.io/tablica-led/ (publikacja: `.github/workflows/symulator.yml`, Pages ze źródłem "GitHub Actions"). Ekrany są zastępcze.
+- Etap 2 (symulator, plan doby, model panelu i prądu, `mock/dane.json`) zrobiony 29.11.2026. Adres: https://aoszczepalski.github.io/tablica-led/ (publikacja: `.github/workflows/symulator.yml`). Ekrany są zastępcze. **Publikacja czeka, aż właściciel włączy Pages** (Settings, Pages, Source "GitHub Actions"); potem wypchnąć cokolwiek, sprawdzić przebieg i stronę, i usunąć to zdanie.
 - Następny: Etap 3 (ekrany: Dzień, Mapa, Księżyc, Układ). Przy nim: parser `dane.json` w rdzeniu i parametr `data` w `renderScreen`, porównanie z wzorcami golden, konwersja map i Księżyca, mapa per dioda (docs/07, M1).
 - Potem: automat danych, firmware, uruchomienie na sprzęcie, instrukcja (`START_TUTAJ.md`, Etapy 4-7).
 - Każdy etap kończy działający, wypchnięty kod i krótkie podsumowanie: co działa, co sprawdzić, link.
