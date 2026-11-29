@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-11-29T20:23:43Z",
+"wygenerowano_utc":"2026-11-29T20:27:03Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-11-24","zrodlo":"bis"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-11-25","zrodlo":"nyfed"},
@@ -83,7 +83,7 @@
 {"kod":"IS","wartosc":null}
 ],
 "pasek":[
-{"nazwa":"SPX","wartosc":7182.78,"zmiana_proc_1d":-0.25,"data":"2026-11-25","zrodlo":"fred_SP500","opozniony":true,"ath":7818.93,"ath_data":"2026-10-06","od_szczytu_proc":-8.14},
+{"nazwa":"SPX","wartosc":7297.49,"zmiana_proc_1d":1.6,"data":"2026-11-27","zrodlo":"yahoo_^GSPC","ath":7818.9302,"ath_data":"2026-10-06","od_szczytu_proc":-6.67},
 {"nazwa":"NASDAQ","wartosc":26726.39,"zmiana_proc_1d":2.61,"data":"2026-11-27","zrodlo":"fred_NASDAQ100","ath":31224.69,"ath_data":"2026-10-06","od_szczytu_proc":-14.41},
 {"nazwa":"BTC","wartosc":60482.0,"zmiana_proc_1d":1.94,"data":"2026-11-29","zrodlo":"coingecko","ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-51.51},
 {"nazwa":"WIG","wartosc":154629.67,"zmiana_proc_1d":1.08,"data":"2026-11-27","zrodlo":"gpw","ath":161968.32,"ath_data":"2026-11-16","od_szczytu_proc":-4.53},
@@ -95,7 +95,7 @@
 {"nazwa":"USDPLN","wartosc":4.0754,"zmiana_proc_1d":-0.2,"data":"2026-11-27","zrodlo":"nbp_usd"},
 {"nazwa":"ZLOTO","wartosc":3668.5,"zmiana_proc_1d":2.92,"data":"2026-11-27","zrodlo":"yahoo_GC=F","ath":5318.3999,"ath_data":"2026-01-29","od_szczytu_proc":-31.02},
 {"nazwa":"SREBRO","wartosc":43.702,"zmiana_proc_1d":7.8,"data":"2026-11-27","zrodlo":"yahoo_SI=F","ath":115.08,"ath_data":"2026-01-26","od_szczytu_proc":-62.02},
-{"nazwa":"ROPA","wartosc":91.8,"zmiana_proc_1d":0.66,"data":"2026-11-24","zrodlo":"fred_DCOILBRENTEU","opozniony":true,"ath":143.95,"ath_data":"2008-07-03","od_szczytu_proc":-36.23}
+{"nazwa":"ROPA","wartosc":90.84,"zmiana_proc_1d":0.22,"data":"2026-11-27","zrodlo":"yahoo_BZ=F","ath":146.08,"ath_data":"2008-07-03","od_szczytu_proc":-37.81}
 ],
 "gieldy":[
 {"kod":"PL","sesje_utc":[["2026-11-30T08:00:00Z","2026-11-30T16:00:00Z"],["2026-12-01T08:00:00Z","2026-12-01T16:00:00Z"]]},

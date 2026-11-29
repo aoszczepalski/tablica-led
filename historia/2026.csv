@@ -85,3 +85,5 @@ data,klucz,wartosc,zrodlo
 2026-11-27,pasek_NASDAQ,26726.39,fred_NASDAQ100
 2026-11-27,pasek_NIKKEI,58711.11,fred_NIKKEI225
 2026-11-24,pasek_ROPA,91.8,fred_DCOILBRENTEU
+2026-11-27,pasek_SPX,7297.49,yahoo_^GSPC
+2026-11-27,pasek_ROPA,90.84,yahoo_BZ=F
