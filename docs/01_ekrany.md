@@ -163,6 +163,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 
 | Sytuacja | Co robi tablica |
 |---|---|
+| Klatka wzięłaby ponad 3,5 A (dotyczy mapy przy wysokiej jasności) | jasność tej klatki spada tyle, żeby zmieścić się w limicie (decyzja właściciela, 29.11.2026) |
 | Przed pierwszymi danymi | czerwona kropka błędu, w pasku `! BRAK DANYCH`, faza GPW `--`, w tabeli `B/D`, kropki giełd szare |
 | Giełda bez kalendarza w danych (np. Kostaryka) | szara kropka zamiast zielonej albo czerwonej |
 | Brak stopy kraju | `B/D` w kolumnie stopy |

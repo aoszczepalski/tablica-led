@@ -7,7 +7,7 @@ const KLUCZ = 'tablica-led-symulator';
 
 const DOMYSLNE = {
   poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
-  ekran: -1, trybJasnosci: 0, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
+  ekran: -1, trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
 };
 
 // Ustawienia widoku pamiętane w przeglądarce; brak pamięci niczego nie psuje.
@@ -177,7 +177,10 @@ function opisz(teraz) {
   $('s-czas').textContent = `${dni[stan.dzienTygodnia]} ${dwie(stan.dzien)}.${dwie(stan.miesiac)}.${stan.rok} ` +
     `${hm(minuta)}:${dwie(stan.sekunda)}`;
   const pora = u.trybJasnosci === 1 ? 'dzienna' : u.trybJasnosci === 2 ? 'nocna' : stan.noc ? 'nocna' : 'dzienna';
-  $('s-jasnosc').textContent = `${Math.round(stan.jasnosc)}% (${pora})`;
+  const przyciemnione = stan.jasnosc < stan.jasnoscUstawiona;
+  $('s-jasnosc').textContent = `${Math.round(stan.jasnosc)}% (${pora})` +
+    (przyciemnione ? `, przyciemnione z ${Math.round(stan.jasnoscUstawiona)}%: bez tego ` +
+      `${liczba(stan.amperyBezLimitu, 2)} A` : '');
   $('s-prad').textContent = `${liczba(stan.ampery, 2)} A (${liczba(stan.ampery * 5, 1)} W)`;
   const zaDuzo = stan.ampery > rdzen.progOstrzezenia;
   $('s-prad-pole').classList.toggle('za-duzo', zaDuzo);
@@ -290,6 +293,7 @@ function podlaczKontrolki() {
     ['wygaszenie', 'wygaszenieMs', (e) => Number(e.value)],
     ['poczatek-dnia', 'poczatekDnia', (e) => naMinuty(e.value), hm],
     ['poczatek-nocy', 'poczatekNocy', (e) => naMinuty(e.value), hm],
+    ['ogranicznik', 'ogranicznik', (e) => e.checked],
     ['wyglad-panelu', 'wygladPanelu', (e) => e.checked],
     ['kropki', 'kropki', (e) => e.checked],
     ['poswiata', 'poswiata', (e) => e.checked],

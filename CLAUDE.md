@@ -18,7 +18,8 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Etap 2 (symulator, plan doby, model panelu i prądu, `mock/dane.json`) zrobiony 29.11.2026. Adres: https://aoszczepalski.github.io/tablica-led/ (publikacja: `.github/workflows/symulator.yml`). Opublikowany i sprawdzony 29.11.2026 (wersja z Emscriptena).
 - Etap 3 (ekrany Dzień, Mapa, Księżyc i niebo, Układ) zrobiony 29.11.2026: czytanie `dane.json` w rdzeniu, 62 wzorce golden identyczne co do diody. Zachowania spoza makiet: koniec `docs/01_ekrany.md`. Format danych: `docs/03_dane.md`. Opublikowany i sprawdzony 29.11.2026 (commit 7062a23: przebiegi `testy` i `symulator` zielone, cztery ekrany na stronie).
 - Następny: Etap 4 (automat danych). Potem firmware, uruchomienie na sprzęcie, instrukcja (`START_TUTAJ.md`, Etapy 5-7).
-- Czeka na decyzję właściciela: mapa przy jasności 100% bierze wg szacunku do ok. 4,1 A (ostrzeżenie od 3,5 A); zmiana ekranu zwykła czy z wygaszeniem; oznaczenie danych miesięcznych (D4).
+- Ogranicznik prądu (decyzja właściciela 29.11.2026): `limitedBrightness` w `core/power_estimate`, limit `Settings::powerLimitAmps` = 3,5 A. Firmware (Etap 5) musi go wołać dla każdej klatki; w Etapie 6 sprawdzić miernikiem i czy drobne zmiany jasności na mapie nie są widoczne.
+- Czeka na decyzję właściciela: zmiana ekranu zwykła czy z wygaszeniem; oznaczenie danych miesięcznych (D4).
 - Na Etap 5: ekran nieba i mapa liczą dużo w `double` (ESP32 liczy je programowo). Zmierzyć czas klatki, niebo rysować raz na minutę.
 - Każdy etap kończy działający, wypchnięty kod i krótkie podsumowanie: co działa, co sprawdzić, link.
 - Sprzęt przyjdzie później niż kod (montaż w styczniu 2027), wszystko ma najpierw działać w symulatorze.

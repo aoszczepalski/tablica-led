@@ -27,6 +27,8 @@ Settings sanitized(const Settings& in) {
   s.colorBits = clampInt(s.colorBits, 1, 8);
   s.fadeMs = clampInt(s.fadeMs, 0, 5000);
   const Settings base;
+  // Od 1 A (spoczynek to 0,8 A) do 5 A (bezpiecznik).
+  if (!(s.powerLimitAmps >= 1 && s.powerLimitAmps <= 5)) s.powerLimitAmps = base.powerLimitAmps;
   if (!(s.latitude >= -89 && s.latitude <= 89)) s.latitude = base.latitude;
   if (!(s.longitude >= -180 && s.longitude <= 180)) s.longitude = base.longitude;
   return s;

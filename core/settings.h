@@ -22,6 +22,8 @@ struct Settings {
   int brightnessNight = 25;
   int colorBits = 8;  // głębia koloru panelu na kanał, 1-8
   int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
+  // Klatki, które wzięłyby więcej, są automatycznie przyciemniane (ampery przy 5 V).
+  double powerLimitAmps = 3.5;
   // Miejsce obserwacji nieba (domyślnie Warszawa), stopnie.
   double latitude = 52.23;
   double longitude = 21.01;

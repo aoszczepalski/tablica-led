@@ -22,7 +22,7 @@ for (const [g, m, ekran] of plan) {
   assert.equal(s.godzina, g);
   assert.equal(s.minuta, m);
   assert.ok(s.poczatek <= czas(g, m) && czas(g, m) < s.koniec);
-  assert.ok(s.ampery > 0.8 && s.ampery < r.bezpiecznik, 'prąd poza zakresem: ' + s.ampery);
+  assert.ok(s.ampery > 0.8 && s.ampery <= r.progOstrzezenia, 'prąd poza zakresem: ' + s.ampery);
   assert.equal(r.klatka().length, 128 * 64 * 3);
   assert.equal(r.podglad().length, 128 * 64 * 4);
 }
@@ -72,19 +72,33 @@ assert.ok(!klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla(mapa)), 'brak a
 const uklad = { teraz: czas(22, 32), ekran: 3 };
 assert.ok(!klatkaDla({ ...uklad, teraz: uklad.teraz + 1000 }).equals(klatkaDla(uklad)));
 
-// Pobór prądu czterech ekranów przy pełnej jasności, w kilku porach roku.
+// Pobór prądu czterech ekranów przy pełnej jasności, w kilku porach roku: bez ogranicznika i z nim.
 const najwiecej = [0, 0, 0, 0];
+const najnizszaJasnosc = [100, 100, 100, 100];
 for (let miesiac = 1; miesiac <= 12; miesiac++) {
   for (let godzina = 0; godzina < 24; godzina++) {
     const teraz = r.czasWarszawski(2026 + (miesiac < 12 ? 1 : 0), miesiac, 15, godzina, 0);
     for (let ekran = 0; ekran < 4; ekran++) {
       const s = r.rysuj({ teraz, ekran, naEkranie: 10000, trybJasnosci: 1 });
-      najwiecej[ekran] = Math.max(najwiecej[ekran], s.ampery);
+      najwiecej[ekran] = Math.max(najwiecej[ekran], s.amperyBezLimitu);
+      najnizszaJasnosc[ekran] = Math.min(najnizszaJasnosc[ekran], s.jasnosc);
+      assert.equal(s.jasnoscUstawiona, 100);
+      assert.ok(s.ampery <= r.progOstrzezenia, 'ogranicznik przepuścił ' + s.ampery);
+      // Przyciemniane są tylko klatki, które bez tego przekroczyłyby limit.
+      assert.equal(s.jasnosc < 100, s.amperyBezLimitu > r.progOstrzezenia);
     }
   }
 }
-console.log('najwyższy prąd przy jasności 100% (A): ' +
-  najwiecej.map((a, i) => `${EKRANY[i]} ${a.toFixed(2)}`).join(', '));
+console.log('przy jasności 100%, bez ogranicznika (A) i najniższa jasność z nim: ' +
+  najwiecej.map((a, i) => `${EKRANY[i]} ${a.toFixed(2)} A, ${najnizszaJasnosc[i].toFixed(1)}%`).join('; '));
+assert.ok(najnizszaJasnosc[1] < 100, 'mapa powinna być czasem przyciemniana');
+
+// Wyłączony ogranicznik pokazuje klatkę tak, jak ją ustawiono.
+r.ustawienia({ poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
+  ogranicznik: false });
+const bezLimitu = r.rysuj({ teraz: czas(12, 0), ekran: 1, naEkranie: 10000, trybJasnosci: 1 });
+assert.equal(bezLimitu.jasnosc, 100);
+assert.ok(bezLimitu.ampery > r.progOstrzezenia);
 for (const a of najwiecej) assert.ok(a < r.bezpiecznik, 'prąd ponad bezpiecznik: ' + a);
 
 // Zmiana ustawień działa od razu.

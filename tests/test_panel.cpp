@@ -63,6 +63,32 @@ TEST(prad_czerni_i_bieli) {
   CHECK(near(estimateAmps(fb, 8, 100), 0.8 + 16.0 / 12.0, 1e-6));
 }
 
+TEST(ogranicznik_pradu) {
+  static FrameBuffer fb;
+  fb.clear();
+  // Czerń i ciemne klatki zostają przy ustawionej jasności.
+  CHECK(limitedBrightness(fb, 8, 100, 3.5) == 100);
+  fb.rect(0, 0, 128, 64, rgb(0xffffff));
+  // Pełna biel: 0,8 A + 16 A * jasność, więc w limicie mieści się 16,8%.
+  const double white = limitedBrightness(fb, 8, 100, 3.5);
+  CHECK(near(white, 16.8, 1e-9));
+  CHECK(estimateAmps(fb, 8, white) <= 3.5);
+  CHECK(estimateAmps(fb, 8, white + 0.1) > 3.5);
+  // Jasność niższa od granicy nie jest podnoszona.
+  CHECK(limitedBrightness(fb, 8, 10, 3.5) == 10);
+  CHECK(limitedBrightness(fb, 8, 0, 3.5) == 0);
+  // Limit poniżej poboru spoczynkowego: nic więcej nie da się zrobić niż zgasić diody.
+  CHECK(limitedBrightness(fb, 8, 100, 0.5) == 0);
+  for (int bits = 4; bits <= 8; ++bits) {
+    CHECK(estimateAmps(fb, bits, limitedBrightness(fb, bits, 100, 3.5)) <= 3.5);
+  }
+  Settings wrong;
+  wrong.powerLimitAmps = 50;
+  CHECK(sanitized(wrong).powerLimitAmps == 3.5);
+  wrong.powerLimitAmps = 2.5;
+  CHECK(sanitized(wrong).powerLimitAmps == 2.5);
+}
+
 TEST(wszystkie_ekrany_bez_danych_i_na_skrajnych_czasach) {
   static FrameBuffer fb;
   const Settings settings;

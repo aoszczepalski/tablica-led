@@ -12,7 +12,7 @@ Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to
 4. **Wybór ekranu** i podgląd harmonogramu (co tablica pokazałaby o danej porze, według planu doby z `01_ekrany.md`). Animacje (start mapy, pasek, miasta co 4 s, licznik Voyagera) mają działać jak na tablicy.
 5. **Dane:** prawdziwy `dane.json` z GitHub Pages, `mock/dane.json` albo plik wgrany ręcznie. Wyraźna etykieta, które dane są użyte.
 6. **Jasność** (dzienna, nocna) jak w firmware.
-7. **Licznik prądu i mocy na żywo**: szacunek z aktualnej klatki (wzór w `02_sprzet.md`), z ostrzeżeniem powyżej ustalonego progu (np. 3,5 A). To bezpiecznik dla projektowania ekranów.
+7. **Licznik prądu i mocy na żywo**: szacunek z aktualnej klatki (wzór w `02_sprzet.md`), z ostrzeżeniem powyżej ustalonego progu (np. 3,5 A). To bezpiecznik dla projektowania ekranów. Domyślnie działa ogranicznik jak na tablicy (klatki ponad 3,5 A są przyciemniane); po odznaczeniu widać klatkę bez niego i ostrzeżenie.
 8. **Zrzut PNG** klatki (do porównań i do pokazania mi).
 9. **Responsywność:** na telefonie tablica na całą szerokość, sterowanie pod spodem.
 10. Hosting: GitHub Pages w tym samym repo, automatyczny deploy przy każdym pushu na main.

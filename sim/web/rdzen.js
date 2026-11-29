@@ -40,7 +40,8 @@ export async function wczytajRdzen(bajty) {
     },
 
     ustawienia(u) {
-      x.tl_settings(u.poczatekDnia, u.poczatekNocy, u.jasnoscDzien, u.jasnoscNoc, u.bity, u.wygaszenieMs);
+      x.tl_settings(u.poczatekDnia, u.poczatekNocy, u.jasnoscDzien, u.jasnoscNoc, u.bity, u.wygaszenieMs,
+        u.ogranicznik === false ? 0 : 1);
     },
 
     czasWarszawski(rok, miesiac, dzien, godzina, minuta) {
@@ -50,10 +51,11 @@ export async function wczytajRdzen(bajty) {
     rysuj({ teraz, naEkranie = 0, ekran = -1, trybJasnosci = 0, wygladPanelu = true }) {
       x.tl_render(teraz, naEkranie, ekran, trybJasnosci, wygladPanelu ? 1 : 0);
       const [pokazany, wedlugPlanu, noc, poczatek, koniec, jasnosc, ampery, rok, miesiac, dzien, godzina, minuta,
-        sekunda, przesuniecie, dzienTygodnia] = liczby(15);
+        sekunda, przesuniecie, dzienTygodnia, jasnoscUstawiona, amperyBezLimitu] = liczby(17);
       return {
         pokazany, wedlugPlanu, noc: noc === 1, poczatek, koniec, jasnosc, ampery,
         rok, miesiac, dzien, godzina, minuta, sekunda, przesuniecie, dzienTygodnia,
+        jasnoscUstawiona, amperyBezLimitu,
       };
     },
 

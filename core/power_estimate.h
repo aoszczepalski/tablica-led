@@ -14,4 +14,9 @@ constexpr double kSupplyVolts = 5.0;
 // Ampery przy 5 V dla klatki o rozmiarze tablicy.
 double estimateAmps(const Canvas& frame, int bits, double brightnessPercent);
 
+// Ogranicznik: największa jasność, nie większa niż requestedPercent, przy której szacowany prąd klatki
+// nie przekracza limitAmps. Przyciemnienie zaokrąglone w dół do 0,1%. Tablica i symulator pytają o to
+// każdą klatkę.
+double limitedBrightness(const Canvas& frame, int bits, double requestedPercent, double limitAmps);
+
 }  // namespace tablica

@@ -28,6 +28,7 @@ double result[kResultSize];
 Segment segments[kMaxSegments];
 Settings settings;
 BoardData board;  // ostatnio wczytany dane.json
+bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
 constexpr int kDataCapacity = 1000000;
 char dataText[kDataCapacity];  // tu strona wpisuje treść pliku
 
@@ -41,7 +42,8 @@ TL_EXPORT(tl_fuse_amps) double tl_fuse_amps() { return kFuseAmps; }
 
 TL_EXPORT(tl_settings)
 void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brightnessNight, int colorBits,
-                 int fadeMs) {
+                 int fadeMs, int powerLimitOn) {
+  limitPower = powerLimitOn != 0;
   Settings s;
   s.schedule.dayStartMin = dayStartMin;
   s.schedule.nightStartMin = nightStartMin;
@@ -93,6 +95,8 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   else if (brightnessMode == 2) brightness = settings.brightnessNight;
   else if (forced) brightness = segment.night ? settings.brightnessNight : settings.brightnessDay;
   else brightness = brightnessAt(segment, now, settings);
+  const double requested = brightness;
+  if (limitPower) brightness = limitedBrightness(frame, settings.colorBits, requested, settings.powerLimitAmps);
 
   uint8_t lookup[256];
   for (int v = 0; v < 256; ++v) {
@@ -122,7 +126,9 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
                          static_cast<double>(t.minute),
                          static_cast<double>(t.second),
                          static_cast<double>(t.offsetMinutes),
-                         static_cast<double>(t.weekday)};
+                         static_cast<double>(t.weekday),
+                         requested,
+                         estimateAmps(frame, settings.colorBits, requested)};
   for (unsigned i = 0; i < sizeof(info) / sizeof(info[0]); ++i) result[i] = info[i];
 }
 
