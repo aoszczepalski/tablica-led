@@ -35,6 +35,8 @@ Próba na własnym komputerze (zapisuje `build/dane.json`):
 .\.venv\Scripts\python.exe -m pipeline --stan build/stan --wyjscie build/dane.json
 ```
 
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. Serie należące do dostawców (np. S&P 500, Nikkei) mają ich prawa autorskie.
+
 ## Symulator na komputerze
 
 Wersja w internecie buduje się i publikuje sama po każdej zmianie na gałęzi `main` (Emscripten w GitHub Actions). Podgląd lokalny pokazuje dane przykładowe. Lokalnie, po przygotowaniu opisanym niżej:

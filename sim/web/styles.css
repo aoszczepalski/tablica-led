@@ -97,7 +97,8 @@ button[aria-pressed="true"] { background: var(--akcent); border-color: var(--akc
 .legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .legenda li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--kolor); border-radius: 2px; }
 
-footer { margin-top: 16px; color: var(--cichy); font-size: 12px; }
+.nota { margin-top: 16px; }
+footer { margin-top: 8px; color: var(--cichy); font-size: 12px; }
 
 /* Telefon: tablica na całą szerokość, zostaje na górze przy przewijaniu ustawień. */
 @media (max-width: 700px) {
