@@ -2,6 +2,7 @@
 // pilnuje limitu prądu. Przytrzymany BOOT (3 s) otwiera ustawienia na telefonie.
 #include <Arduino.h>
 #include <LittleFS.h>
+#include <esp_heap_caps.h>
 
 #include <memory>
 #include <new>
@@ -176,8 +177,10 @@ void loop() {
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {
     reported = millis();
-    Serial.printf("klatka %u ms, ekran %d, jasnosc %.0f%%, wolna pamiec %u B\n", static_cast<unsigned>(spent),
-                  static_cast<int>(segment.screen), brightness, static_cast<unsigned>(ESP.getFreeHeap()));
+    Serial.printf("klatka %u ms, ekran %d, jasnosc %.0f%%, wolna pamiec %u B (wewnetrzna najmniej %u B)\n",
+                  static_cast<unsigned>(spent), static_cast<int>(segment.screen), brightness,
+                  static_cast<unsigned>(ESP.getFreeHeap()),
+                  static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
   }
   delay(spent < interval ? interval - spent : 1);
 }

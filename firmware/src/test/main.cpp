@@ -57,6 +57,7 @@ void describe() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.setTxTimeoutMs(0);
   button.begin();
   loadConfig(config);
   page = takeBootNote("strona") % kPages;

@@ -42,8 +42,7 @@ bool Panels::begin(int variant) {
   panel_->clearScreen();
   panel_->flipDMABuffer();
   panel_->clearScreen();
-  Serial.printf("panele: %d bitow na kolor, wolna pamiec wewnetrzna %u B
-", colorBits(),
+  Serial.printf("panele: %d bitow na kolor, wolna pamiec wewnetrzna %u B\n", colorBits(),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
   return true;
 }
