@@ -171,8 +171,8 @@ void loop() {
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   panels.show(frame, config.layout, config.colorOrder, brightness);
 
-  // Ekran dzienny ok. 30 klatek/s (pasek notowań i minuty), pozostałe 10.
-  const uint32_t interval = segment.screen == Screen::kDay ? 33 : 100;
+  // Ekran dzienny ok. 30 klatek/s (pasek notowań i minuty), świąteczny 20 (jak w makiecie), pozostałe 10.
+  const uint32_t interval = segment.screen == Screen::kDay ? 33 : segment.screen == Screen::kXmas ? 50 : 100;
   const uint32_t spent = millis() - started;
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {

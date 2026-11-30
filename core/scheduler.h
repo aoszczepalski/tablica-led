@@ -12,8 +12,9 @@ enum class Screen : uint8_t {
   kSky = 2,    // Księżyc i niebo
   kSolar = 3,  // Układ Słoneczny
   kTest = 4,   // wzornik diod (poza planem)
+  kXmas = 5,   // świąteczny F5, w sezonie zamiast mapy w dzień
 };
-constexpr int kScreenCount = 5;
+constexpr int kScreenCount = 6;
 
 // Nieprzerwany pokaz jednego ekranu: startMs <= t < endMs (UTC).
 struct Segment {
@@ -22,6 +23,9 @@ struct Segment {
   int64_t startMs;
   int64_t endMs;
 };
+
+// Sezon świąteczny (czas warszawski): od 1.12 do 6.01 włącznie.
+constexpr bool isHolidaySeason(int month, int day) { return month == 12 || (month == 1 && day <= 6); }
 
 // Odcinek planu obejmujący chwilę utcMs. `schedule` musi być po sanitized().
 Segment segmentAt(int64_t utcMs, const Schedule& schedule);

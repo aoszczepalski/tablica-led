@@ -41,13 +41,35 @@ void checkRange(int64_t from, int64_t to, int64_t step, const Schedule& p) {
 }  // namespace
 
 TEST(dzien_z_mapa_co_pol_godziny) {
-  CHECK(is(at(1, 7, 0), Screen::kMap, at(1, 7, 0), at(1, 7, 2)));
-  CHECK(is(at(1, 7, 1, 59), Screen::kMap, at(1, 7, 0), at(1, 7, 2)));
+  // Grudzień: w okienkach mapy jest ekran świąteczny.
+  CHECK(is(at(1, 7, 0), Screen::kXmas, at(1, 7, 0), at(1, 7, 2)));
+  CHECK(is(at(1, 7, 1, 59), Screen::kXmas, at(1, 7, 0), at(1, 7, 2)));
   CHECK(is(at(1, 7, 2), Screen::kDay, at(1, 7, 2), at(1, 7, 30)));
-  CHECK(is(at(1, 15, 30, 5), Screen::kMap, at(1, 15, 30), at(1, 15, 32)));
+  CHECK(is(at(1, 15, 30, 5), Screen::kXmas, at(1, 15, 30), at(1, 15, 32)));
   CHECK(is(at(1, 15, 42), Screen::kDay, at(1, 15, 32), at(1, 16, 0)));
   CHECK(is(at(1, 21, 59, 59), Screen::kDay, at(1, 21, 32), at(1, 22, 0)));
   CHECK(!segmentAt(at(1, 21, 59), kDefault).night);
+}
+
+TEST(sezon_swiateczny_od_1_12_do_6_01) {
+  const auto shown = [](int year, int month, int day, int hour, int minute) {
+    return segmentAt(fromWarsaw(year, month, day, hour, minute), kDefault).screen;
+  };
+  CHECK(shown(2026, 11, 30, 21, 30) == Screen::kMap);
+  CHECK(shown(2026, 12, 1, 7, 0) == Screen::kXmas);
+  CHECK(shown(2026, 12, 24, 12, 31) == Screen::kXmas);
+  CHECK(shown(2026, 12, 31, 21, 30) == Screen::kXmas);
+  CHECK(shown(2027, 1, 1, 7, 1) == Screen::kXmas);
+  CHECK(shown(2027, 1, 6, 21, 31) == Screen::kXmas);
+  CHECK(shown(2027, 1, 7, 7, 0) == Screen::kMap);
+  CHECK(shown(2027, 7, 15, 12, 0) == Screen::kMap);
+  // Poza okienkami ekran dzienny, a w nocy bez F5 (cykl nocny bez zmian).
+  CHECK(shown(2026, 12, 24, 12, 32) == Screen::kDay);
+  CHECK(shown(2026, 12, 24, 22, 35) == Screen::kMap);
+  CHECK(shown(2027, 1, 6, 6, 59) != Screen::kXmas);
+  Segment night[256];
+  const int n = daySegments(2026, 12, 24, kDefault, night, 256);
+  for (int i = 0; i < n; ++i) CHECK(!(night[i].night && night[i].screen == Screen::kXmas));
 }
 
 TEST(noc_wstep_i_cykl) {
@@ -60,7 +82,7 @@ TEST(noc_wstep_i_cykl) {
   // Po północy cykl biegnie dalej od 22:30 poprzedniego dnia; o 7:00 się urywa.
   CHECK(is(at(2, 0, 30), Screen::kSolar, at(2, 0, 30), at(2, 0, 35)));
   CHECK(is(at(2, 6, 59, 59), Screen::kMap, at(2, 6, 55), at(2, 7, 0)));  // mapa urwana po 5 z 15 minut
-  CHECK(is(at(2, 7, 0), Screen::kMap, at(2, 7, 0), at(2, 7, 2)));
+  CHECK(is(at(2, 7, 0), Screen::kXmas, at(2, 7, 0), at(2, 7, 2)));
   CHECK(segmentAt(at(2, 3, 0), kDefault).night);
 }
 
@@ -106,7 +128,7 @@ TEST(inne_ustawienia_planu) {
   checkRange(fromWarsaw(2026, 12, 1, 0, 0), fromWarsaw(2026, 12, 4, 0, 0), 17000, p);
   // Dzień od 6:15: pierwsza mapa dopiero o 6:30.
   CHECK(segmentAt(fromWarsaw(2026, 12, 1, 6, 20), p).screen == Screen::kDay);
-  CHECK(segmentAt(fromWarsaw(2026, 12, 1, 6, 30), p).screen == Screen::kMap);
+  CHECK(segmentAt(fromWarsaw(2026, 12, 1, 6, 30), p).screen == Screen::kXmas);
 
   s.schedule.mapEveryMin = 0;
   p = sanitized(s).schedule;

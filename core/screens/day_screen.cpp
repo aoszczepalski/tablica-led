@@ -102,7 +102,8 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
     const std::string temp = toFixed(roundHalfUp(data.weather.temp), 0) + "°";
     const int width = textWidth(temp, kF5);
     drawTextRight(frame, 123, 0, temp, kF5, data.accessDenied ? color::kYellow : color::kWhite);
-    drawIcon(frame, 123 - width - 9, 0, data.weather.icon);
+    // Mgłę osobną ikoną pokazuje tylko ekran świąteczny; tu zostaje chmura, jak dotąd.
+    drawIcon(frame, 123 - width - 9, 0, data.weather.icon == "fog" ? std::string_view("cloud") : data.weather.icon);
   }
 }
 

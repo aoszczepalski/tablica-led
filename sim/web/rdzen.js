@@ -1,7 +1,7 @@
 // Ładuje rdzeń C++ (WebAssembly) i daje stronie wygodne funkcje. Używa go też test w Node.
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
-export const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod'];
+export const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny'];
 const PIKSELE = 128 * 64;
 
 export async function wczytajRdzen(bajty) {

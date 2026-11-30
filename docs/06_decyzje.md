@@ -29,7 +29,7 @@
 | Ekran dzienny, notowania ciągłe | sekundy F3 przy zegarze + pasek minuty w y8 z główką (wariant C), tylko w fazie NOTOWANIA, bez milisekund cyframi | właściciel wybrał C 2026-11-29 spośród A, B, C; ms cyframi migają i męczą oko |
 | Próg świeżości (29.11.2026) | rentowność biała, gdy ma najwyżej 2 dni robocze (pon-pt, bez kalendarza świąt) | weekend nie może sam robić danych żółtymi |
 | Prywatne repo z danymi (29.11.2026) | etapy 0-3 zatwierdzone; odczyt tokenem fine-grained (tylko to repo, Contents: Read-only, 1 rok); zapis kluczem wdrożeniowym z Secrets; przy braku dostępu stare dane na żółto; etap 3 po sprawdzeniu i osobnej zgodzie; historia git później | warunki licencji źródeł (`08_dzienne_10y.md`) |
-| Ekran świąteczny F5 (hobby, 30.11.2026) | pełnokolorowa scena: Mikołaj na saniach, choinka, domek, śnieg, godzina z sekundnikiem, data, temperatura z chmurką, odliczanie do Wigilii, tryb event (6.12, 24-26.12, 31.12, 1.01), okres 1.12-6.01, opcjonalny; poza podstawową rotacją, po firmware; tylko NTP i pole pogody, bez nowych danych w `dane.json` | dodatek właściciela, niski priorytet |
+| Ekran świąteczny F5 (hobby, 30.11.2026) | pełnokolorowa scena: Mikołaj na saniach, choinka, domek, śnieg, godzina z sekundnikiem, data, temperatura z chmurką, odliczanie do Wigilii, tryb event (6.12, 24-26.12, 31.12, 1.01), okres 1.12-6.01 w dziennych okienkach zamiast mapy (noc bez zmian), 2-5.01 sama data na dole, 6.01 TRZECH KROLI, mgła ikoną `fog`, limit prądu jak wszędzie (zaprogramowany 30.11.2026); tylko NTP i pole pogody, bez nowych danych w `dane.json` | dodatek właściciela |
 | Voyager 1 | odległość od Ziemi w nagłówku Układu Słonecznego | prośba właściciela; 1 dzień świetlny przekroczony 18.11.2026 |
 
 ## Wcześniejsze warianty, które odpadły

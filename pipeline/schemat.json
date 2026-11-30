@@ -23,7 +23,7 @@
    "type": "object", "required": ["teraz", "noc"], "additionalProperties": false,
    "properties": {
     "teraz": {"type": "object", "additionalProperties": false, "properties": {
-     "temp": {"$ref": "#/$defs/temperatura"}, "ikona": {"enum": ["sun", "cloud", "part", "rain", "snow", "moon"]}}},
+     "temp": {"$ref": "#/$defs/temperatura"}, "ikona": {"enum": ["sun", "cloud", "part", "rain", "snow", "moon", "fog"]}}},
     "noc": {"type": "array", "maxItems": 14, "items": {
      "type": "object", "required": ["czas_utc", "T", "Td", "chm_n", "chm_s", "chm_w"], "additionalProperties": false,
      "properties": {

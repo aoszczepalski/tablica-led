@@ -93,6 +93,7 @@ button[aria-pressed="true"] { background: var(--akcent); border-color: var(--akc
 .e2 { --kolor: #d8cf9a; }
 .e3 { --kolor: #8d74e8; }
 .e4 { --kolor: #7a7a7a; }
+.e5 { --kolor: #d4333c; }
 .os > i { background: var(--kolor); }
 .legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .legenda li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--kolor); border-radius: 2px; }

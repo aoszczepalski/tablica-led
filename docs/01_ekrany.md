@@ -29,6 +29,8 @@ Czas Warszawy, wszystko konfigurowalne w panelu ustawień.
 | 22:00-22:30 | **Księżyc i niebo** |
 | 22:30-07:00 | cykl 40 min w kółko: **Układ Słoneczny 5 min, mapa 15 min, Księżyc 5 min, mapa 15 min** |
 
+Od 1.12 do 6.01 w dziennych okienkach (:00 i :30, 2 min) zamiast mapy jest **ekran świąteczny F5** (decyzja właściciela, 30.11.2026). Noc bez zmian, bez F5.
+
 Jasność: dzień 100% ustawionego limitu, noc ok. 25% (konfigurowalne). Przejścia między ekranami: krótkie wygaszenie albo zwykłe przełączenie (do decyzji w symulatorze, bez fajerwerków).
 
 ## F1. Ekran dzienny 7-22 (`F1_Dzien.dc.html`)
@@ -179,10 +181,9 @@ Kiedy: po 5 min w nocnym cyklu.
 - y59: `WIDAC:` (skrócone z `DZIS WIDAC:`, żeby zrobić miejsce na zegar) + skróty planet (MER, WEN, MAR, JOW, SAT w ich kolorach), które tej nocy z Warszawy są > 10° nad horyzontem (Merkury > 5°) przy Słońcu < -8°. **Zegar w prawym dolnym rogu**: `HH:MM` F3 `#5ab4ff` + `:SS` F3 `#3a7fc0`, wyrównany do prawej krawędzi (x127), y59, odświeżany co 1 s. Jeśli lista planet jest tak długa, że `:SS` by na nią wchodziło (pozostaje < 2 px odstępu), pokazuj samo `HH:MM`. Przy 4 planetach mieści się pełne `HH:MM:SS`.
   - Dokładny warunek jak w makiecie: sekundy widać, gdy kolumna następnego napisu listy (za ostatnią planetą i odstępem 4) plus 2 i szerokość `HH:MM:SS` mieści się w 128.
 
-## F5. Wersja świąteczna (hobby, osobny ekran F5, nie wchodzi do podstawowej rotacji)
+## F5. Wersja świąteczna (hobby, w sezonie 1.12-6.01)
 
-**Stan: nie zaprogramowane, niski priorytet, po firmware** (30.11.2026). Poniżej opis od właściciela.
-Poniżej opis od właściciela.
+**Stan: zaprogramowane 30.11.2026** (`core/screens/xmas_screen`), identyczne z makietą co do diody. Na panelach jeszcze nie widziane. Poniżej opis od właściciela i jego decyzje.
 
 Plik: `design/finalna/F5_Swieta.dc.html`, źródło `zrodla_js/xmas.js`, podglądy `podglad/swieta_*.png`. Ekran w pełnych kolorach, 20 klatek na sekundę (tick 50 ms). Cała grafika jest rysowana z prymitywów (prostokąty, sprite'y znakowe), bez bitmap z zewnątrz. Czas ze wspólnego NTP, strefa Europe/Warsaw.
 
@@ -206,18 +207,18 @@ Plik: `design/finalna/F5_Swieta.dc.html`, źródło `zrodla_js/xmas.js`, podglą
 
 **Tweaks makiety:** godzina (teraz/stałe), data (teraz lub każdy event), pogoda (snieg, zachmurzenie, przejasnienia, pogodnie, deszcz, mgla), sanie (co jakis czas / bez przerwy).
 
-**Uwagi do firmware:** ok. 2200 przebiegów poziomych na klatkę w makiecie, w C++ rysuj prosto do bufora 128x64 (jasność panelu ograniczyć, jasne tło to większy pobór prądu). Ekran jest opcjonalny i wchodzi do rotacji tylko w okresie świątecznym (propozycja: 1.12 do 6.01, lub ręczny wybór w ustawieniach).
+**Decyzje właściciela (30.11.2026):**
 
-**Do ustalenia przed programowaniem** (zauważone przy dodawaniu plików, 30.11.2026):
+- Okres 1.12-6.01. F5 zastępuje wtedy mapę świata w dziennych okienkach (:00 i :30, 2 min). W nocy bez F5, nocny cykl bez zmian (więc także o północy w Sylwestra).
+- Od 2 do 5.01 na dole sama data (`SB 02.01`, czerwona, w miejscu odliczania) i śnieg, bez napisu; data nie powtarza się wtedy u góry. 6.01 `TRZECH KROLI` w trybie event.
+- Mgła: ta sama ikona `fog` co na F3. Automat daje `pogoda.teraz.ikona = "fog"` przy kodach 45 i 48; ekran dzienny pokazuje wtedy chmurę, jak dotąd.
+- Limit prądu przyciemnia F5 tak samo jak resztę: bezpieczeństwo ważniejsze od kolorów.
 
-- Jak długo trwa pokaz i który ekran z planu doby zastępuje. Opis mówi: w rotacji tylko w okresie świątecznym (propozycja 1.12-6.01) albo ręczny wybór w ustawieniach.
-- Od 2.01 do 6.01 makieta odlicza do następnej Wigilii (sprawdzone: 2.01.2027 pokazuje `WIGILIA ZA 356D`). Potrzebny inny napis albo koniec okresu 1.01.
-- Mgła: pole `pogoda.teraz.ikona` nie ma wartości `fog` (automat mapuje mgłę na `cloud`). Albo chmura, albo nowa wartość tego pola (bez nowego pola). `npart` (noc z chmurami) tablica może wyliczyć sama.
-- Prąd: wg modelu z `core/power_estimate` scena bierze ok. 4,8-5,1 A przy 100% (bezpiecznik 5 A), więc ogranicznik 3,5 A przyciemni ją do ok. 62-68%. Przy jasności nocnej 25% ok. 1,8 A. Do sprawdzenia na sprzęcie.
+**Jak to działa na tablicy:** 20 klatek na sekundę, animacja zależy od aktualnej chwili (jak w makiecie). Z danych bierze tylko obecną temperaturę i ikonę: `part` rysuje jako `npart` (jak makieta przy przejaśnieniach, także w południe), `sun` i `moon` jako słońce od 7 do 16 i księżyc poza tym. Bez danych o pogodzie prawy górny róg jest pusty. Prąd wg modelu: ok. 4,6-5,3 A bez ogranicznika, więc limit 3,5 A ściemnia scenę do ok. 60-75%; między klatkami jasność zmienia się najwyżej o 2 stopnie z 255 (do sprawdzenia na panelach, czy tego nie widać).
 
 ## Odświeżanie
 
-Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
+Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Ekran świąteczny: co 50 ms. Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
 
 ## Ekrany archiwalne
 
@@ -232,7 +233,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 | Klatka wzięłaby ponad 3,5 A (dotyczy mapy przy wysokiej jasności) | jasność tej klatki spada tyle, żeby zmieścić się w limicie (decyzja właściciela, 29.11.2026) |
 | Rentowność opóźniona albo miesięczna, a jej źródło padło | wygląd opóźnionej albo miesięcznej (data przy wartości), komunikat o awarii w pasku |
 | Dane przykładowe (`mock`) | nie starzeją się: opóźnienie liczone względem chwili wygenerowania pliku |
-| Odrzucone pobranie: brak tokenu, token wygasł albo bez dostępu (decyzja właściciela, 29.11.2026) | stare dane jak przy awarii źródła: stopy, 10Y, pasek i temperatura na żółto, przy 10Y `Z dd.mm` (opóźnione i miesięczne zachowują swój wygląd), w pasku daty notowań; czerwona kropka i `! BRAK DOSTEPU (TOKEN), DANE Z dd.mm GG:MM`; bez zapisanych danych `BRAK DANYCH: SPRAWDZ TOKEN`; pozostałe ekrany bez zmian; udane pobranie kasuje stan |
+| Odrzucone pobranie: brak tokenu, token wygasł albo bez dostępu (decyzja właściciela, 29.11.2026) | stare dane jak przy awarii źródła: stopy, 10Y, pasek i temperatura na żółto, przy 10Y `Z dd.mm` (opóźnione i miesięczne zachowują swój wygląd), w pasku daty notowań; czerwona kropka i `! BRAK DOSTEPU (TOKEN), DANE Z dd.mm GG:MM`; bez zapisanych danych `BRAK DANYCH: SPRAWDZ TOKEN`; na F5 żółta temperatura; pozostałe ekrany bez zmian; udane pobranie kasuje stan |
 | Przed pierwszymi danymi | czerwona kropka błędu, w pasku `! BRAK DANYCH`, faza GPW `--`, w tabeli `B/D`, kropki giełd szare |
 | Giełda bez kalendarza w danych (np. Kostaryka) | szara kropka zamiast zielonej albo czerwonej |
 | Brak stopy kraju | `B/D` w kolumnie stopy |

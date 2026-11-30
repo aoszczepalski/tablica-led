@@ -4,6 +4,8 @@ Stan na 30.11.2026. Program kompiluje się i ma testy logiki na komputerze, ale 
 
 ## 0. Zanim zaczniesz
 
+Po dostawie, przed łączeniem czegokolwiek, zrób zdjęcia i wyślij: napis na module płytki (ma być **N8R8**), gniazda USB płytki i napis wersji na nakładce (**Rev 2.2**).
+
 Potrzebne: płytka ESP32-S3-DevKitC-1-N8R8, nakładka Seengreat Adapter (E), 4 panele, zasilacz 5 V 10 A z gniazdem DC, złącza Wago, oprawka z bezpiecznikiem 5 A, kabel micro-USB **do przesyłania danych**, ładowarka USB, komputer z Chrome albo Edge, telefon, watomierz do gniazdka (DPM).
 
 Zasady, których nie łamiemy:
@@ -84,7 +86,7 @@ Wejście w ustawienia później: **przytrzymaj BOOT 3 sekundy**, puść, gdy poj
 
 ## 7. Zwykła praca
 
-Po starcie: `LACZE Z WIFI`, `USTAWIAM CZAS`, potem ekrany. Po zaniku prądu tablica pokazuje ostatnie pobrane dane od razu, gdy ustawi zegar. Dane pobiera co 30 minut i włącza WiFi tylko na ten czas.
+Po starcie: `LACZE Z WIFI`, `USTAWIAM CZAS`, potem ekrany. Po zaniku prądu tablica pokazuje ostatnie pobrane dane od razu, gdy ustawi zegar. Dane pobiera co 30 minut i włącza WiFi tylko na ten czas. Od 1.12 do 6.01 o każdej :00 i :30 w dzień zamiast mapy przez 2 minuty jest scena świąteczna. Sprawdź wtedy po godzinie temperaturę (to najjaśniejszy ekran) i czy jasność nie pulsuje.
 
 Komunikaty z wykrzyknikiem jadą dolnym paskiem na ekranie dziennym.
 

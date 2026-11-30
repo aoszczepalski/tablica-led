@@ -18,7 +18,9 @@ def ikona(kod, dzien):
         return "sun" if dzien else "moon"
     if kod in (1, 2):
         return "part"
-    if kod in (3, 45, 48):
+    if kod in (45, 48):
+        return "fog"
+    if kod == 3:
         return "cloud"
     if kod in (71, 73, 75, 77, 85, 86):
         return "snow"

@@ -123,6 +123,28 @@ def przypadki():
     for nazwa, sekunda in (("sekundy_09", 9), ("sekundy_58", 58)):
         czas = teraz + timedelta(seconds=sekunda)
         lista.append(przypadek(f"uklad_{nazwa}", "F4_Uklad", {"data": "dzis"}, czas))
+    # Ekran świąteczny (czas warszawski = UTC+1). Cała animacja zależy od chwili, więc ułamki sekund
+    # wybierają położenie sań, klatkę reniferów, fajerwerki i spadającą gwiazdę.
+    swieta = (
+        ("odliczanie", (2026, 12, 1), 12, 0, 20.3, "snieg"),
+        ("gwiazda", (2026, 12, 1), 12, 0, 0.3, "snieg"),
+        ("sanie_rano", (2026, 12, 3), 7, 30, 5.3, "pogodnie"),
+        ("mikolajki", (2026, 12, 6), 15, 0, 3.1, "zachmurzenie"),
+        ("dwa_dni", (2026, 12, 22), 10, 30, 8.9, "pogodnie"),
+        ("jutro", (2026, 12, 23), 16, 0, 7.5, "przejasnienia"),
+        ("wigilia", (2026, 12, 24), 18, 0, 2.2, "pogodnie"),
+        ("swieta", (2026, 12, 25), 8, 0, 11.0, "mgla"),
+        ("do_sylwestra", (2026, 12, 27), 12, 30, 0.4, "deszcz"),
+        ("jeden_dzien", (2026, 12, 30), 14, 0, 14.7, "snieg"),
+        ("sylwester", (2026, 12, 31), 20, 0, 1.0, "pogodnie"),
+        ("fajerwerki", (2026, 12, 31), 14, 0, 2.9, "snieg"),
+        ("nowy_rok", (2027, 1, 1), 11, 0, 6.0, "zachmurzenie"),
+        ("data_02", (2027, 1, 2), 13, 0, 1.7, "snieg"),
+        ("data_05", (2027, 1, 5), 13, 30, 9.2, "pogodnie"),
+        ("trzech_kroli", (2027, 1, 6), 13, 30, 4.4, "snieg"),
+    )
+    for nazwa, (rok, miesiac, dzien), h, m, s, pogoda in swieta:
+        lista.append(przypadek(f"swieta_{nazwa}", "F5_Swieta", {"pogoda": pogoda}, utc(rok, miesiac, dzien, h - 1, m, s)))
     return lista
 
 

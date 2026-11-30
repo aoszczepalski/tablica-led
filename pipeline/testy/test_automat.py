@@ -366,8 +366,8 @@ class Czesci(unittest.TestCase):
         linia = "1 25544U 98067A   26332.87866778  .00004847  00000+0  93977-4 0  9994"
         self.assertTrue(niebo.suma_kontrolna_ok(linia))
         self.assertFalse(niebo.suma_kontrolna_ok(linia[:-1] + "5"))
-        self.assertEqual([niebo.ikona(k, d) for k, d in ((0, 1), (0, 0), (2, 1), (3, 1), (61, 1), (73, 0))],
-                         ["sun", "moon", "part", "cloud", "rain", "snow"])
+        self.assertEqual([niebo.ikona(k, d) for k, d in ((0, 1), (0, 0), (2, 1), (3, 1), (61, 1), (73, 0), (45, 1), (48, 0))],
+                         ["sun", "moon", "part", "cloud", "rain", "snow", "fog", "fog"])
 
     def test_stan_przetrwa_zapis(self):
         with tempfile.TemporaryDirectory() as k:

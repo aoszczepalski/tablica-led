@@ -12,7 +12,13 @@ if (!wyjscie) throw new Error('Podaj katalog wyjsciowy');
 fs.mkdirSync(wyjscie, { recursive: true });
 
 const DOBA = 86400000;
-const EKRAN = { F1_Dzien: 0, F2_Mapa: 1, F3_Niebo: 2, F4_Uklad: 3 };
+const EKRAN = { F1_Dzien: 0, F2_Mapa: 1, F3_Niebo: 2, F4_Uklad: 3, F5_Swieta: 5 };
+// Przełącznik "pogoda" makiety F5 -> obecna pogoda w pliku danych (temperatury z makiety).
+// "pogodnie" daje zawsze "sun": słońce albo księżyc rdzeń wybiera sam według godziny.
+const POGODA_F5 = {
+  snieg: [-2, 'snow'], zachmurzenie: [3, 'cloud'], przejasnienia: [5, 'part'], pogodnie: [1, 'sun'], deszcz: [6, 'rain'],
+  mgla: [0, 'fog'],
+};
 const przypadki = JSON.parse(fs.readFileSync(path.join(KORZEN, 'tests', 'golden', 'przypadki.json'), 'utf8'));
 
 const linie = przypadki.map((p) => {
@@ -26,12 +32,16 @@ const linie = przypadki.map((p) => {
   const dane = daneMakiet({
     dni: [dzien],
     wygenerowano: chwila,
-    noc: prognozaNocy(p.przelaczniki.pogoda ?? 'pogodnie', wieczor),
+    noc: prognozaNocy(ekran === 5 ? 'pogodnie' : p.przelaczniki.pogoda ?? 'pogodnie', wieczor),
     mock: false,
   });
   // Inna data wartości bieżących (próg świeżości liczony w dniach roboczych).
   if (p.przelaczniki.swieze_z) {
     for (const r of dane.rentownosci_10y) if (r.data === SW.DATA_SWIEZA) r.data = p.przelaczniki.swieze_z;
+  }
+  if (ekran === 5) {
+    const [temp, ikona] = POGODA_F5[p.przelaczniki.pogoda ?? 'snieg'];
+    dane.pogoda.teraz = { temp, ikona };
   }
   const bezDostepu = p.przelaczniki.stan_danych === 'token';
   if (p.przelaczniki.stan_danych === 'stare') {

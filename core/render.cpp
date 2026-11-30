@@ -6,6 +6,7 @@
 #include "screens/sky_screen.h"
 #include "screens/solar_screen.h"
 #include "screens/test_card.h"
+#include "screens/xmas_screen.h"
 
 namespace tablica {
 
@@ -24,6 +25,7 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
     case Screen::kSky: drawSkyScreen(frame, nowMs, data, settings, cache); break;
     case Screen::kSolar: drawSolarScreen(frame, nowMs, data, settings, cache); break;
     case Screen::kTest: drawTestCard(frame); break;
+    case Screen::kXmas: drawXmasScreen(frame, nowMs, data); break;
   }
 }
 

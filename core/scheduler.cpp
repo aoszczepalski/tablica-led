@@ -8,7 +8,8 @@ namespace {
 int64_t smaller(int64_t a, int64_t b) { return a < b ? a : b; }
 
 // Dzień: ekran dzienny, a co mapEveryMin minut (od północy) mapa na mapDayMin.
-Segment daytime(int64_t utcMs, int64_t midnightMs, int minuteOfDay, const Schedule& p) {
+// W sezonie świątecznym w tych okienkach jest ekran F5 (noc bez zmian).
+Segment daytime(int64_t utcMs, int64_t midnightMs, int minuteOfDay, bool holidays, const Schedule& p) {
   const auto at = [midnightMs](int minute) { return midnightMs + minute * kMinuteMs; };
   if (p.mapEveryMin <= 0 || p.mapDayMin <= 0) {
     return {Screen::kDay, false, at(p.dayStartMin), at(p.nightStartMin)};
@@ -18,7 +19,7 @@ Segment daytime(int64_t utcMs, int64_t midnightMs, int minuteOfDay, const Schedu
   // Gdy dzień zaczyna się w środku przedziału, mapa czeka do następnego.
   if (slot < p.dayStartMin) return {Screen::kDay, false, at(p.dayStartMin), slotEnd};
   const int64_t mapEnd = smaller(at(slot + p.mapDayMin), at(p.nightStartMin));
-  if (utcMs < mapEnd) return {Screen::kMap, false, at(slot), mapEnd};
+  if (utcMs < mapEnd) return {holidays ? Screen::kXmas : Screen::kMap, false, at(slot), mapEnd};
   return {Screen::kDay, false, mapEnd, slotEnd};
 }
 
@@ -57,7 +58,7 @@ Segment segmentAt(int64_t utcMs, const Schedule& p) {
   if (minuteOfDay >= p.dayStartMin && minuteOfDay < p.nightStartMin) {
     // Północ czasu lokalnego wyrażona przy bieżącym przesunięciu strefy.
     const int64_t midnight = utcMsFromCivil(t.year, t.month, t.day) - t.offsetMinutes * kMinuteMs;
-    return daytime(utcMs, midnight, minuteOfDay, p);
+    return daytime(utcMs, midnight, minuteOfDay, isHolidaySeason(t.month, t.day), p);
   }
   // Przed świtem noc zaczęła się poprzedniego dnia.
   const int evening = t.day - (minuteOfDay < p.dayStartMin ? 1 : 0);

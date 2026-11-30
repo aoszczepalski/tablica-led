@@ -15,7 +15,7 @@ assert.equal(czas(15, 42), Date.UTC(2026, 11, 1, 14, 42));
 assert.equal(r.progOstrzezenia, 3.5);
 assert.equal(r.bezpiecznik, 5);
 
-const plan = [[7, 0, 1], [7, 2, 0], [15, 42, 0], [22, 0, 2], [22, 30, 3], [22, 35, 1], [22, 50, 2]];
+const plan = [[7, 0, 5], [7, 2, 0], [15, 42, 0], [22, 0, 2], [22, 30, 3], [22, 35, 1], [22, 50, 2]];
 for (const [g, m, ekran] of plan) {
   const s = r.rysuj({ teraz: czas(g, m) });
   assert.equal(s.pokazany, ekran, `${g}:${m} powinno być: ${EKRANY[ekran]}`);
@@ -103,6 +103,22 @@ for (let miesiac = 1; miesiac <= 12; miesiac++) {
     }
   }
 }
+// Ekran świąteczny: cały sezon, różne chwile animacji (sanie, fajerwerki), pełna jasność.
+let swietaMin = 100, swietaMax = 0, swietaNajmniej = Infinity;
+for (let d = 0; d <= 36; d++) {
+  for (let ms = 0; ms < 24000; ms += 700) {
+    const s = r.rysuj({ teraz: r.czasWarszawski(2026, 12, 1 + d, 12, 0) + ms, ekran: 5, trybJasnosci: 1 });
+    swietaMax = Math.max(swietaMax, s.amperyBezLimitu);
+    swietaNajmniej = Math.min(swietaNajmniej, s.amperyBezLimitu);
+    swietaMin = Math.min(swietaMin, s.jasnosc);
+    assert.ok(s.ampery <= r.progOstrzezenia, 'ogranicznik przepuścił ' + s.ampery);
+  }
+}
+console.log(`ekran świąteczny: ${swietaNajmniej.toFixed(2)}-${swietaMax.toFixed(2)} A bez ogranicznika, ` +
+  `z nim jasność co najmniej ${swietaMin.toFixed(1)}%`);
+const noca = r.rysuj({ teraz: czas(12, 0), ekran: 5, trybJasnosci: 2 });
+assert.ok(noca.jasnosc === 25 && noca.ampery < r.progOstrzezenia);
+
 console.log('przy jasności 100%, bez ogranicznika (A) i najniższa jasność z nim: ' +
   najwiecej.map((a, i) => `${EKRANY[i]} ${a.toFixed(2)} A, ${najnizszaJasnosc[i].toFixed(1)}%`).join('; '));
 assert.ok(najnizszaJasnosc[1] < 100, 'mapa powinna być czasem przyciemniana');
