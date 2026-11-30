@@ -161,6 +161,40 @@ Kiedy: po 5 min w nocnym cyklu.
 - y59, prawy dolny róg: zegar Warszawy F3 `#5ab4ff` i sekundy `:SS` F3 `#3a7fc0`, wyrównane do kolumny 127. Gdy lista planet nie zostawia przed zegarem z sekundami dwóch wolnych kolumn, widać samo `HH:MM`.
 - y59: `WIDAC:` + skróty planet (MER, WEN, MAR, JOW, SAT w ich kolorach), które tej nocy z Warszawy są > 10° nad horyzontem (Merkury > 5°) przy Słońcu < -8°.
 
+## F5. Wersja świąteczna (hobby, osobny ekran F5, nie wchodzi do podstawowej rotacji)
+
+**Stan: nie zaprogramowane, niski priorytet, po firmware** (30.11.2026). Poniżej opis od właściciela.
+
+Plik: `design/finalna/F5_Swieta.dc.html`, źródło `zrodla_js/xmas.js`, podglądy `podglad/swieta_*.png`. Ekran w pełnych kolorach, 20 klatek na sekundę (tick 50 ms). Cała grafika jest rysowana z prymitywów (prostokąty, sprite'y znakowe), bez bitmap z zewnątrz. Czas ze wspólnego NTP, strefa Europe/Warsaw.
+
+**Warstwy od tyłu:**
+1. Niebo: 8 pasów granatu `#091a52` do `#5a8ccf` z ditheringiem (szachownica) na granicach pasów. 14 gwiazd mrugających sinusem (3 odcienie, jaśniejsze mają krzyżyk). Księżyc: dysk r=8 w (82,27) `#fff6c8`, kratery `#ecd985`, aura r<=10.8 w szachownicy `#4a7fd0`.
+2. Daleki wzgórek `#2e5fa6` z konturem `hillY(x)=48+round(1.8 sin(x/9+0.4)+1.2 sin(x/3.1))`, 11 sosenek `#17506a` z białym czubkiem.
+3. Domek (x 99-121, y 32-57): dach `#b3121c` z czapą śniegu, ściany w poziome belki `#c9895a/#b8774a`, dwa okna `#ffd45a` z krzyżakiem (losowe lekkie migotanie na `#ffb02e`), drzwi, komin z dymem (4 obłoczki wznoszące się i znoszone w prawo).
+4. Śnieg na ziemi: kontur `gY(x)=53+round(1.5 sin(x/7)+sin(x/2.7+1))`, biały brzeg, niżej `#f4f9ff/#e8f1fc/#d9e8fa`, ciepła poświata okien na śniegu.
+5. Choinka (środek x=16): 4 piętra (wysokość, szerokość: 6/9, 8/13, 9/17, 10/21 od y=22), światło z prawej (jasna zieleń `#2fd05a` po prawej krawędzi), śnieg na dolnych krawędziach pięter, złota girlanda, 13 lampek (5 kolorów, kolor przesuwa się co 350 ms, część na chwilę gaśnie), 5 bombek 2x2, gwiazda na czubku (pulsuje co 400 ms), pień, trzy prezenty (czerwono-złoty, biało-zielony, niebiesko-czerwony).
+6. Mikołaj na saniach, lecą w prawo: sprite sań 26x16 z Mikołajem, workiem, złotą płozą; dwa renifery 12x8 (dwie klatki galopu co 170 ms, bujanie sinusem), złota lina, pierwszy renifer ma świecący nos (miga co 250 ms), za saniami 12 migających iskier (jasny żółty do niebieskiego). Cykl 24 s: przelot 15,5 s od x=-62 do x=134, potem pauza (w trybie eventu cykl 14 s, przelot 9,5 s). Tor: y=17+4 sin(t/1500). Przelot mija księżyc.
+7. Spadająca gwiazda co 9 s (0,7 s) w prawej górnej części nieba.
+8. Śnieg: 62 płatki przy pogodzie `snieg`, inaczej 30, prędkość 5 do 14 px/s, kołysanie sinusem, 20% płatków "bliskich" z krzyżykiem, znikają przy ziemi.
+9. Fajerwerki tylko 31.12 i 1.01: 4 wyrzutnie w różnych kolorach, rakieta, rozbłysk w dwóch kręgach opadający grawitacyjnie.
+
+**Napisy:**
+- Lewy górny róg: godzina F5 biała w (2,1), sekundnik `:SS` F3 `#8fc2ff` w y=3, data `DN DD.MM` F3 `#bcd8ff` w (2,10), dni `ND PN WT SR CZ PT SB`.
+- Prawy górny róg jak na Księżycu: temperatura F5 biała do x=127, termometr (`therm` od 0 stopni, niebieski `thermc` poniżej), 9 px dalej ikona pogody 7x7 (słońce 7-16, księżyc poza tym).
+- Dół (tekst F3 y=57 na śniegu): odliczanie czerwone `#d4141f`, np. `DO WIGILII 25 DNI` (1 dzień: `DZIEN`), 23.12 `WIGILIA JUTRO!`, 27-30.12 `DO SYLWESTRA N DNI` (jeśli szerzej niż 66 px, wariant skrócony `SYLWESTER ZA ND`). Napisy bez polskich znaków.
+
+**Tryb event** (włącza się sam po dacie): 6.12 `MIKOLAJKI DZIS!`, 24.12 `WESOLEJ WIGILII!`, 25-26.12 `WESOLYCH SWIAT!`, 31.12 `SYLWESTER DZIS!`, 1.01 `SZCZESLIWEGO <rok>`. W evencie: czerwony baner (y=55-63, szerokość tekst+8, maks. 72) z białym napisem F3 w y=58 i złotymi lampkami na górnej krawędzi biegnącymi co 150 ms, lampki choinki migają szybciej (180 ms), sanie latają częściej.
+
+**Tweaks makiety:** godzina (teraz/stałe), data (teraz lub każdy event), pogoda (snieg, zachmurzenie, przejasnienia, pogodnie, deszcz, mgla), sanie (co jakis czas / bez przerwy).
+
+**Do ustalenia przed programowaniem** (zauważone przy dodawaniu plików, 30.11.2026):
+
+- Jak ekran się włącza, jak długo trwa i który ekran z planu doby zastępuje. Opis mówi tylko "opcjonalny, poza rotacją, okres 1.12-6.01".
+- Od 2.01 do 6.01 makieta odlicza do następnej Wigilii (sprawdzone: 2.01.2027 pokazuje `WIGILIA ZA 356D`). Potrzebny inny napis albo koniec okresu 1.01.
+- Mgła: pole `pogoda.teraz.ikona` nie ma wartości `fog` (automat mapuje mgłę na `cloud`). Albo chmura, albo nowa wartość tego pola (bez nowego pola). `npart` (noc z chmurami) tablica może wyliczyć sama.
+- Ikony `fog`, `npart`, `storm`, `thermc` są w kodzie wewnątrz `F5_Swieta.dc.html`, a nie ma ich w `zrodla_js/core.js`, z którego generowane są symbole rdzenia.
+- Prąd: wg modelu z `core/power_estimate` scena bierze ok. 4,8-5,1 A przy 100% (bezpiecznik 5 A), więc ogranicznik 3,5 A przyciemni ją do ok. 62-68%. Przy jasności nocnej 25% ok. 1,8 A. Do sprawdzenia na sprzęcie.
+
 ## Odświeżanie
 
 Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: tablica rysuje je co sekundę, równo z początkiem sekundy (mapa i tak co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco. Firmware (Etap 5) jeszcze nie istnieje, to wymaganie dla niego.
