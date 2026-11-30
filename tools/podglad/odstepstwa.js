@@ -79,7 +79,9 @@ const UKLAD = [
 
 // 5. Ekran świąteczny F5 (decyzja właściciela, 30.11.2026): od 2 do 5.01 na dole sama data bez napisu
 //    (data znika wtedy z góry, żeby nie była dwa razy), 6.01 napis TRZECH KROLI w trybie event.
+//    Przejaśnienia od 7 do 16 to słońce z chmurką (1.12.2026), poza tym księżyc z chmurką jak w makiecie.
 const SWIETA = [
+  ["'przejasnienia': [5, 'npart']", "'przejasnienia': [5, (hh >= 7 && hh < 16) ? 'part' : 'npart']"],
   ["else if (M === 0 && D === 1) { event = true; msgs = ['SZCZESLIWEGO ' + Y]; }",
     "else if (M === 0 && D === 1) { event = true; msgs = ['SZCZESLIWEGO ' + Y]; }\n    " +
     "else if (M === 0 && D === 6) { event = true; msgs = ['TRZECH KROLI']; }\n    " +

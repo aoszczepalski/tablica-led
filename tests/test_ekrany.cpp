@@ -111,5 +111,5 @@ TEST(ekrany_zgodne_z_wzorcami) {
     testing::check(false, name.c_str(), __FILE__, __LINE__);
   }
   std::printf("      %d ekranow porownanych, identycznych co do diody: %d\n", compared, identical);
-  CHECK(compared == 94);
+  CHECK(compared == 95);
 }

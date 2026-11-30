@@ -200,7 +200,7 @@ Plik: `design/finalna/F5_Swieta.dc.html`, źródło `zrodla_js/xmas.js`, podglą
 
 **Napisy:**
 - Lewy górny róg: godzina F5 biała w (2,1), sekundnik `:SS` F3 `#8fc2ff` w y=3, data `DN DD.MM` F3 `#bcd8ff` w (2,10), dni `ND PN WT SR CZ PT SB`.
-- Prawy górny róg jak na Księżycu: temperatura F5 biała do x=127, termometr (`therm` od 0 stopni, niebieski `thermc` poniżej), 9 px dalej ikona pogody 7x7 (słońce 7-16, księżyc poza tym).
+- Prawy górny róg jak na Księżycu: temperatura F5 biała do x=127, termometr (`therm` od 0 stopni, niebieski `thermc` poniżej), 9 px dalej ikona pogody 7x7 (słońce 7-16, księżyc poza tym; tak samo przejaśnienia: słońce z chmurką 7-16, poza tym księżyc z chmurką).
 - Dół (tekst F3 y=57 na śniegu): odliczanie czerwone `#d4141f`, np. `DO WIGILII 25 DNI` (1 dzień: `DZIEN`), 23.12 `WIGILIA JUTRO!`, 27-30.12 `DO SYLWESTRA N DNI` (jeśli szerzej niż 66 px, wariant skrócony `SYLWESTER ZA ND`). Napisy bez polskich znaków.
 
 **Tryb event** (włącza się sam po dacie): 6.12 `MIKOLAJKI DZIS!`, 24.12 `WESOLEJ WIGILII!`, 25-26.12 `WESOLYCH SWIAT!`, 31.12 `SYLWESTER DZIS!`, 1.01 `SZCZESLIWEGO <rok>`. W evencie: czerwony baner (y=55-63, szerokość tekst+8, maks. 72) z białym napisem F3 w y=58 i złotymi lampkami na górnej krawędzi biegnącymi co 150 ms, lampki choinki migają szybciej (180 ms), sanie latają częściej.
@@ -213,8 +213,9 @@ Plik: `design/finalna/F5_Swieta.dc.html`, źródło `zrodla_js/xmas.js`, podglą
 - Od 2 do 5.01 na dole sama data (`SB 02.01`, czerwona, w miejscu odliczania) i śnieg, bez napisu; data nie powtarza się wtedy u góry. 6.01 `TRZECH KROLI` w trybie event.
 - Mgła: ta sama ikona `fog` co na F3. Automat daje `pogoda.teraz.ikona = "fog"` przy kodach 45 i 48; ekran dzienny pokazuje wtedy chmurę, jak dotąd.
 - Limit prądu przyciemnia F5 tak samo jak resztę: bezpieczeństwo ważniejsze od kolorów.
+- Przejaśnienia od 7 do 16 pokazuje słońce z chmurką (`part`), poza tymi godzinami księżyc z chmurką (`npart`), choć makieta ma zawsze `npart` (1.12.2026).
 
-**Jak to działa na tablicy:** 20 klatek na sekundę, animacja zależy od aktualnej chwili (jak w makiecie). Z danych bierze tylko obecną temperaturę i ikonę: `part` rysuje jako `npart` (jak makieta przy przejaśnieniach, także w południe), `sun` i `moon` jako słońce od 7 do 16 i księżyc poza tym. Bez danych o pogodzie prawy górny róg jest pusty. Prąd wg modelu: ok. 4,6-5,3 A bez ogranicznika, więc limit 3,5 A ściemnia scenę do ok. 60-75%; między klatkami jasność zmienia się najwyżej o 2 stopnie z 255 (do sprawdzenia na panelach, czy tego nie widać).
+**Jak to działa na tablicy:** 20 klatek na sekundę, animacja zależy od aktualnej chwili (jak w makiecie). Z danych bierze tylko obecną temperaturę i ikonę: `sun` i `moon` rysuje jako słońce od 7 do 16 i księżyc poza tym, `part` tak samo jako `part` albo `npart`. Bez danych o pogodzie prawy górny róg jest pusty. Prąd wg modelu: ok. 4,6-5,3 A bez ogranicznika, więc limit 3,5 A ściemnia scenę do ok. 60-75%; między klatkami jasność zmienia się najwyżej o 2 stopnie z 255 (do sprawdzenia na panelach, czy tego nie widać).
 
 ## Odświeżanie
 

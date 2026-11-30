@@ -870,6 +870,15 @@
   "czas_ekranu_utc": "2026-12-22T09:30:08.900Z"
  },
  {
+  "nazwa": "swieta_przejasnienia_dzien",
+  "makieta": "F5_Swieta",
+  "przelaczniki": {
+   "pogoda": "przejasnienia"
+  },
+  "czas_makiety_utc": "2026-12-04T14:59:12.000Z",
+  "czas_ekranu_utc": "2026-12-04T14:59:12.000Z"
+ },
+ {
   "nazwa": "swieta_jutro",
   "makieta": "F5_Swieta",
   "przelaczniki": {

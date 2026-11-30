@@ -1,6 +1,7 @@
 // Przeniesione z design/finalna/zrodla_js/xmas.js: te same wzory i ta sama kolejność rysowania,
 // więc wynik zgadza się z makietą co do diody. Różnice zatwierdzone przez właściciela (30.11.2026):
-// od 2 do 5.01 na dole sama data bez napisu, 6.01 TRZECH KROLI w trybie event.
+// od 2 do 5.01 na dole sama data bez napisu, 6.01 TRZECH KROLI w trybie event,
+// przejaśnienia od 7 do 16 ze słońcem zamiast księżyca (1.12.2026).
 #include "xmas_screen.h"
 
 #include <cmath>
@@ -396,8 +397,9 @@ void drawSnowfall(Canvas& frame, double t, int flakes) {
 
 // Nazwa ikony z danych na ikonę z tego ekranu; nullptr = brak.
 const char* iconFor(std::string_view icon, int hour) {
-  if (icon == "sun" || icon == "moon") return hour >= 7 && hour < 16 ? "sun" : "moon";
-  if (icon == "part") return "npart";
+  const bool daylight = hour >= 7 && hour < 16;
+  if (icon == "sun" || icon == "moon") return daylight ? "sun" : "moon";
+  if (icon == "part") return daylight ? "part" : "npart";
   if (icon == "cloud") return "cloud";
   if (icon == "rain") return "rain";
   if (icon == "snow") return "snow";

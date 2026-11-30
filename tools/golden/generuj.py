@@ -131,6 +131,7 @@ def przypadki():
         ("sanie_rano", (2026, 12, 3), 7, 30, 5.3, "pogodnie"),
         ("mikolajki", (2026, 12, 6), 15, 0, 3.1, "zachmurzenie"),
         ("dwa_dni", (2026, 12, 22), 10, 30, 8.9, "pogodnie"),
+        ("przejasnienia_dzien", (2026, 12, 4), 15, 59, 12.0, "przejasnienia"),
         ("jutro", (2026, 12, 23), 16, 0, 7.5, "przejasnienia"),
         ("wigilia", (2026, 12, 24), 18, 0, 2.2, "pogodnie"),
         ("swieta", (2026, 12, 25), 8, 0, 11.0, "mgla"),
