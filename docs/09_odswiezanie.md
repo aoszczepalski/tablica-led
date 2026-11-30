@@ -9,7 +9,7 @@ Datę wpisuje się tu po utworzeniu i po każdym odnowieniu (sam token nigdy). P
 | Token | Do czego | Repo i uprawnienie | Gdzie wpisany | Ważny do |
 |---|---|---|---|---|
 | `budzik tablicy` | uruchamia automat | `tablica-led`, Actions: Read and write | cron-job.org | ______ (uzupełnić) |
-| `tablica odczyt` | czyta dane | `tablica-led-dane`, Contents: Read-only, ważność 1 rok | symulator (pamięć przeglądarki), później tablica | ______ (uzupełnić) |
+| `tablica odczyt` | czyta dane | `tablica-led-dane`, Contents: Read-only, ważność 1 rok | symulator (pamięć przeglądarki), później tablica | **29.11.2027** (przypomnieć 22.11.2027) |
 
 Klucz zapisu `automat tablicy (zapis)` (sekret `DANE_DEPLOY_KEY`) nie ma daty ważności.
 

@@ -4,10 +4,10 @@ Plan zatwierdzony przez właściciela 29.11.2026 (etapy 0-3; etap 4 osobno, jesz
 
 | Etap | Co | Stan |
 |---|---|---|
-| 0 | prywatne repo `tablica-led-dane`, klucz zapisu, token odczytu | repo, klucz wdrożeniowy (Read/write) i sekret dodane 30.11.2026; pliki klucza usunięte z komputera; token wpisuje właściciel |
-| 1 | automat zapisuje tam równolegle: `dane.json` i pamięć, jeden nadpisywany commit | kod gotowy; rusza sam, gdy jest sekret `DANE_DEPLOY_KEY` |
-| 2 | symulator czyta z prywatnego repo tokenem | gotowe; sprawdzone na udawanych odpowiedziach, nie na prawdziwym repo |
-| 3 | dane znikają z publicznego repo i strony | **nie zaczynać bez osobnej zgody**, dopiero po sprawdzeniu etapów 1 i 2 |
+| 0 | prywatne repo `tablica-led-dane`, klucz zapisu, token odczytu | repo, klucz wdrożeniowy (Read/write) i sekret dodane 30.11.2026; pliki klucza usunięte z komputera; token wygasa 29.11.2027 |
+| 1 | automat zapisuje tam równolegle: `dane.json` i pamięć, jeden nadpisywany commit | działa od 30.11.2026 |
+| 2 | symulator czyta z prywatnego repo tokenem | działa na prawdziwym repo, sprawdzone przez właściciela 30.11.2026 |
+| 3 | dane znikają z publicznego repo i strony | **nie zaczynać, dopóki właściciel nie potwierdzi** (warunek z 30.11.2026) |
 | 4 | czyszczenie historii git | osobno, później |
 
 ## Etap 0: kroki
