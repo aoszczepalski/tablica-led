@@ -115,3 +115,6 @@ data,klucz,wartosc,zrodlo
 2026-11-27,stopa_NO,4.5,norges_stopa
 2026-11-26,10y_ES,3.854,bde
 2026-11-30,10y_PL,6.04,bondspot
+2026-11-30,10y_DE,3.34,bundesbank
+2026-11-30,pasek_EURPLN,4.4732,nbp_eur
+2026-11-30,pasek_USDPLN,4.1031,nbp_usd
