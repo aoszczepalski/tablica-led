@@ -46,8 +46,17 @@ class PrywatneRepo(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DANE_DEPLOY_KEY": ""}), redirect_stdout(wyjscie), \
                 mock.patch.object(sys, "argv", ["x", str(self.stan), "--adres", str(self.cel)]):
             prywatne_repo.main()
-        self.assertIn("Brak sekretu", wyjscie.getvalue())
+        self.assertIn("::notice title=Prywatne repo::Brak sekretu", wyjscie.getvalue())
         self.assertEqual(git(self.cel, "for-each-ref").strip(), "")
+
+    def test_udany_zapis_potwierdza_adnotacja_bez_liczb(self):
+        (self.stan / "dane.json").write_text('{"wartosc":6.05}
+')
+        wyjscie = io.StringIO()
+        with mock.patch.dict(os.environ, {"DANE_DEPLOY_KEY": "udawany"}), redirect_stdout(wyjscie),                 mock.patch.object(sys, "argv", ["x", str(self.stan), "--adres", str(self.cel)]):
+            prywatne_repo.main()
+        self.assertIn("::notice title=Prywatne repo::Zapisane w prywatnym repo: 4 plik", wyjscie.getvalue())
+        self.assertNotIn("6.05", wyjscie.getvalue())
 
     def test_blad_nie_wypisuje_klucza(self):
         (self.stan / "dane.json").write_text("x\n")

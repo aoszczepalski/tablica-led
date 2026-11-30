@@ -4,7 +4,7 @@ Plan zatwierdzony przez właściciela 29.11.2026 (etapy 0-3; etap 4 osobno, jesz
 
 | Etap | Co | Stan |
 |---|---|---|
-| 0 | prywatne repo `tablica-led-dane`, klucz zapisu, token odczytu | czeka na właściciela (kroki niżej) |
+| 0 | prywatne repo `tablica-led-dane`, klucz zapisu, token odczytu | repo, klucz wdrożeniowy (Read/write) i sekret dodane 30.11.2026; pliki klucza usunięte z komputera; token wpisuje właściciel |
 | 1 | automat zapisuje tam równolegle: `dane.json` i pamięć, jeden nadpisywany commit | kod gotowy; rusza sam, gdy jest sekret `DANE_DEPLOY_KEY` |
 | 2 | symulator czyta z prywatnego repo tokenem | gotowe; sprawdzone na udawanych odpowiedziach, nie na prawdziwym repo |
 | 3 | dane znikają z publicznego repo i strony | **nie zaczynać bez osobnej zgody**, dopiero po sprawdzeniu etapów 1 i 2 |
@@ -85,7 +85,7 @@ W kroku 4 skopiuj token do menedżera haseł. Wpiszesz go w symulatorze (niżej)
 
 ## Sprawdzenie etapów 1 i 2
 
-1. GitHub → `tablica-led` → Actions → `strona` → Run workflow → zaznacz **Odśwież teraz**. W zadaniu `budowa` krok "Kopia danych w prywatnym repo" ma napisać `Zapisane w prywatnym repo: ...`. `Brak sekretu` znaczy, że krok 3 się nie udał. Żółte ostrzeżenie przy przebiegu znaczy, że zapis padł (zwykle klucz bez "Allow write access").
+1. GitHub → `tablica-led` → Actions → `strona` → Run workflow → zaznacz **Odśwież teraz**. W zadaniu `budowa` na stronie przebiegu (Annotations) ma być `Zapisane w prywatnym repo: ...`. `Brak sekretu` znaczy, że krok 3 się nie udał. Żółte ostrzeżenie znaczy, że zapis padł (zwykle klucz bez "Allow write access").
 2. W `tablica-led-dane` jest `dane.json` i dokładnie jeden commit.
 3. Symulator (https://aoszczepalski.github.io/tablica-led/) → Dane → **Prywatne (z tokenem)** → wklej token → **Zapisz token**. Znacznik u góry: `DANE: prawdziwe, prywatne`.
 4. Odświeżanie: przy działającym budziku (`09_odswiezanie.md`) po ok. 40 minutach **Pobierz teraz** pokazuje nowszą godzinę w "Wygenerowane".

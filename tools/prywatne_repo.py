@@ -63,7 +63,7 @@ def main():
     a = parser.parse_args()
     klucz = os.environ.get("DANE_DEPLOY_KEY", "").strip()
     if not klucz:
-        print("Brak sekretu DANE_DEPLOY_KEY: pomijam kopię w prywatnym repo (etap 0 niezrobiony).")
+        print("::notice title=Prywatne repo::Brak sekretu DANE_DEPLOY_KEY: kopia pominięta (etap 0 niezrobiony).")
         return
     try:
         pliki = wyslij(a.stan, a.adres, klucz)
@@ -72,7 +72,8 @@ def main():
         print("::warning title=Prywatne repo::Kopia danych nie została zapisana: "
               + str(e).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
         sys.exit(1)
-    print(f"Zapisane w prywatnym repo: {len(pliki)} plików ({', '.join(pliki)}).")
+    # Adnotacje widać na stronie przebiegu (także bez logowania): potwierdzenie bez żadnych liczb z danych.
+    print(f"::notice title=Prywatne repo::Zapisane w prywatnym repo: {len(pliki)} plików ({', '.join(pliki)}).")
 
 
 if __name__ == "__main__":
