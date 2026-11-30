@@ -111,3 +111,4 @@ Usunięcie `dane.json` z publicznej strony, skasowanie gałęzi `dane` (pamięć
 - Ostatni dobry `dane.json` w pamięci nieulotnej; po restarcie wczytywany przed pierwszym pobraniem.
 - Brak tokenu, `401`, `404` albo `403` (poza wyczerpanym limitem: `x-ratelimit-remaining: 0`): ustawić `BoardData::accessDenied` i zostawić dane. Błędy sieci, `429` i `5xx` tej flagi nie ustawiają. Udane pobranie ją kasuje.
 - Ten sam podział przypadków ma `sim/web/prywatne.js` z testem `tests/sim/prywatne.mjs`.
+- Wykonane w Etapie 5 (30.11.2026, `firmware/`), do sprawdzenia na sprzęcie. Szyfrowanie pamięci NVS nie jest włączone: kto ma płytkę w ręku, może odczytać token (tylko do odczytu jednego repo; w razie utraty płytki usuń token na GitHubie).

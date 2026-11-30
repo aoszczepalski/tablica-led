@@ -79,7 +79,7 @@ Objawy braku dostępu: czerwona kropka, `! BRAK DOSTEPU (TOKEN), DANE Z dd.mm GG
 
 1. GitHub → Settings → Developer settings → Fine-grained tokens → `tablica odczyt` → **Regenerate token**, ważność 1 rok. Sprawdź, że zakres to nadal tylko `tablica-led-dane` i Contents: Read-only. Skopiuj do menedżera haseł.
 2. Symulator → Dane → Prywatne (z tokenem) → wklej → **Zapisz token**. Znacznik ma być `DANE: prawdziwe, prywatne`.
-3. Tablica (od Etapu 5): panel ustawień → token.
+3. Tablica: przytrzymaj BOOT 3 sekundy, na telefonie wklej token i zapisz (`INSTRUKCJA.md`, punkt 6).
 4. Wpisz nową datę w tabeli na górze i w kalendarzu.
 
 Token wygasł albo mógł wyciec: usuń go na GitHubie i zrób nowy (kroki w `10_prywatne_repo.md`). Nie wklejaj go do czatu, pliku ani adresu strony.

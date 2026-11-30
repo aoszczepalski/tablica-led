@@ -2,16 +2,25 @@
 
 ## Lista części (zamówienie listopad/grudzień 2026)
 
-### Kamami.pl (jedna paczka, wysyłka po skompletowaniu, płytka ok. 1 tydzień oczekiwania)
+ESP32 i panele mają przyjść 1-2.12.2026 (stan z 30.11). Nakładkę Seengreat właściciel potwierdzi.
+
+### SOS electronic
 
 | Część | Ilość | Uwagi |
 |---|---|---|
-| Waveshare RGB-Matrix-P5-64x32 (SKU 25848) | 4 | 320x160 mm, 1/16 scan, 5 V, max 4 A/szt., zasilanie gniazdem VH4. W zestawie: taśma 16-pin 30 cm, przewód zasilający, przewód IDC, adapter zasilania |
-| Espressif ESP32-S3-DevKitC-1-N8R8 (oryginał) | 1 | 8 MB flash, 8 MB PSRAM (octal), **gniazda micro-USB**, piny przylutowane |
-| Wago 221-615 (5 przewodów) | 2 | szyna +5 V i GND do 4 paneli |
-| Wago 221-613 (3 przewody) | 1 | połączenie gniazda DC z oprawką bezpiecznika |
-| Gniazdo bezpiecznika MINI z przewodem 1,0 mm² | 1 | w linii +5 V |
-| Bezpieczniki samochodowe MINI 5 A | 10 szt. | |
+| Espressif ESP32-S3-DevKitC-1-N8R8 (oryginał) | 2 (1 do tej tablicy, 1 dla kolegi) | 8 MB flash, 8 MB PSRAM (octal), **gniazda micro-USB**, piny przylutowane; przeniesione tu z Kamami |
+
+### Kamami.pl (jedna paczka, wysyłka po skompletowaniu)
+
+Zamówienie podwojone dla kolegi: "na tablicę" to liczba potrzebna do jednej.
+
+| Część | Na tablicę | Zamówione | Uwagi |
+|---|---|---|---|
+| Waveshare RGB-Matrix-P5-64x32 (SKU 25848) | 4 | 8 | 320x160 mm, 1/16 scan, 5 V, max 4 A/szt., zasilanie gniazdem VH4. W zestawie: taśma 16-pin 30 cm, przewód zasilający, przewód IDC, adapter zasilania |
+| Wago 221-615 (5 przewodów) | 2 | 4 | szyna +5 V i GND do 4 paneli |
+| Wago 221-613 (3 przewody) | 1 | 2 | połączenie gniazda DC z oprawką bezpiecznika |
+| Gniazdo bezpiecznika MINI z przewodem 1,0 mm² | 1 | 2 | w linii +5 V |
+| Bezpieczniki samochodowe MINI 5 A | 10 szt. | 20 szt. | |
 
 ### Allegro (dwie paczki)
 
@@ -71,7 +80,8 @@ Uwagi:
 
 ## Biblioteka i ustawienia firmware
 
-- Biblioteka: **mrcodetastic/ESP32-HUB75-MatrixPanel-DMA** (Arduino/ESP-IDF). Wymaga rdzenia Arduino-ESP32 3.x (w PlatformIO platforma pioarduino). **Przypiąć wersję** w `platformio.ini`, gdy zadziała (zgłoszenie #745: aktualizacja zepsuła WiFi na N16R8).
+- Biblioteka: **mrcodetastic/ESP32-HUB75-MatrixPanel-DMA 3.1.3** na rdzeniu **Arduino-ESP32 3.3.13** (pioarduino 55.03.313). Wersje przypięte w `firmware/platformio.ini` (zgłoszenie #745: aktualizacja zepsuła WiFi na N16R8). Zmieniać tylko świadomie, z testem na sprzęcie.
+- Ustawienia w `firmware/src/wspolne/panele.cpp`: 8 bitów na kolor (6, gdy zabraknie pamięci), podwójny bufor, `clkphase = false`, odświeżanie min. 120 Hz. Wariant sterownika (FM6126A / SHIFTREG / ICN2038S, 16 albo 10 MHz) wybiera się programem testowym.
 - Rozmiar: 4 panele 64x32 = bufor DMA ok. 64 KB SRAM (128 KB z podwójnym buforowaniem), mieści się bez PSRAM.
 - **Scalak paneli:** Waveshare podaje dla P5 `--led-panel-type=FM6127` (Raspberry Pi). Biblioteka nie ma osobnego FM6127. Plan: `mxconfig.driver = HUB75_I2S_CFG::FM6126A`, zapasowo `SHIFTREG`. Oficjalny przykład Waveshare dla rodziny 64x32 na ESP32-S3 używa `SHIFTREG`, `clkphase = false`, `i2sspeed = HZ_16M`, `min_refresh_rate = 240`; przykłady płytki ESP32-S3-RGB-Matrix używają `FM6126A`. Partie paneli bywają różne (zgłoszenie #859: Waveshare P3 z ICN2037BP wymagał ICN2038S). Przy pierwszym uruchomieniu zrobić zdjęcie scalaków na panelu.
 - Śmieci na ekranie przy starcie (zgłoszenie #469): opóźnienie ok. 500 ms przed `begin()`.

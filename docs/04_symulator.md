@@ -34,7 +34,7 @@ Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to
 │   ├─ astro.*                Słońce, Księżyc, planety (Kepler JPL), SGP4, Voyager
 │   ├─ scheduler.*            co pokazać o danej porze, jasność
 │   └─ power_estimate.*       szacunek prądu z klatki
-├─ firmware/                  PlatformIO, ESP32-S3: HUB75, WiFi, NTP, OTA, panel ustawień
+├─ firmware/                  PlatformIO, ESP32-S3: HUB75, WiFi, NTP, OTA, portal ustawień, test paneli, instalator
 ├─ sim/                       Emscripten + strona HTML/JS (canvas)
 ├─ tests/                     testy rdzenia (natywnie) + golden PNG ekranów
 ├─ pipeline/                  Python: pobieranie, walidacja, dane.json
@@ -52,7 +52,7 @@ Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to
 
 ### Porównanie z wzorcami (Etap 3)
 
-- `tests/test_ekrany.cpp` rysuje wszystkie 74 przypadki i porównuje dioda po diodzie. Dane z liczb makiet tworzy `tests/gen/ekrany.js`. Obie wersje obok siebie: `build/ekrany.png`.
+- `tests/test_ekrany.cpp` rysuje wszystkie 78 przypadków i porównuje dioda po diodzie. Dane z liczb makiet tworzy `tests/gen/ekrany.js`. Obie wersje obok siebie: `build/ekrany.png`.
 - Próg: 0 różnych diod. Gdyby inny kompilator dawał różnice na granicy zmierzchu albo krawędzi tarczy Księżyca, próg ustawiamy świadomie w teście.
 - Wzorce mapy zawierają uproszczoną orbitę ISS z makiety, więc test podaje ją mapie zamiast SGP4. SGP4 sprawdzają osobne testy na opublikowanych przykładach.
 

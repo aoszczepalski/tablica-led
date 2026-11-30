@@ -1,0 +1,123 @@
+# Instrukcja: pierwsze uruchomienie tablicy
+
+Stan na 30.11.2026. Program kompiluje się i ma testy logiki na komputerze, ale **na prawdziwym sprzęcie nie był jeszcze uruchamiany**. Przy pierwszym uruchomieniu coś może wymagać poprawki: rób zdjęcia i przepisuj komunikaty.
+
+## 0. Zanim zaczniesz
+
+Potrzebne: płytka ESP32-S3-DevKitC-1-N8R8, nakładka Seengreat Adapter (E), 4 panele, zasilacz 5 V 10 A z gniazdem DC, złącza Wago, oprawka z bezpiecznikiem 5 A, kabel micro-USB **do przesyłania danych**, ładowarka USB, komputer z Chrome albo Edge, telefon, watomierz do gniazdka (DPM).
+
+Zasady, których nie łamiemy:
+- Kable łączysz **przy wyjętej wtyczce** zasilacza i ładowarki.
+- Czerwony to zawsze +5 V, czarny to masa (GND). Zamiana niszczy panele.
+- Bezpiecznik 5 A jest w czerwonym przewodzie paneli. Nie zakładaj większego.
+- Gniazdo DC na nakładce Seengreat zostaje **puste**.
+- Płytka dostaje zasilanie tylko z jednego kabla USB naraz. Niczego nie podłączaj do pinu 5V.
+- Na nakładce ma być napis wersji **V2.x (Rev 2.2)**. Jeśli widzisz V1.x, nie podłączaj: ma inne piny i program nie zadziała.
+
+## 1. Okablowanie
+
+Pełny schemat: `02_sprzet.md`. Po kolei:
+
+1. Wepnij płytkę w nakładkę tak, żeby opisy pinów na płytce i nakładce się zgadzały (każdy pin w swoim otworze, bez przesunięcia o jeden rząd). Jeśli gniazda na nakładce nie są fabrycznie zamontowane (listwa 40-pin leży luzem), nie lutuj: zrób zdjęcie i napisz.
+2. Zasilanie paneli: przewód z gniazda DC, czerwony do Wago (3 otwory), z niego przez oprawkę bezpiecznika do drugiego Wago (5 otworów, +5 V). Czarny z gniazda DC do trzeciego Wago (5 otworów, GND).
+3. Przewody zasilające paneli: czerwone do Wago +5 V, czarne do Wago GND, wtyczki do gniazd zasilania na panelach. Jeśli końcówki przewodów nie wchodzą w Wago (np. metalowe widełki), odetnij je i zdejmij ok. 11 mm izolacji. Przed włączeniem sprawdź, że przy każdym panelu czerwony trafia na styk opisany +5V (albo VCC), a czarny na GND.
+4. Taśmy z danymi, patrząc na tył paneli (na płytkach paneli są napisy IN/OUT albo strzałka kierunku):
+   - wyjście nakładki (HUB75) do **IN** panelu nr 1,
+   - OUT panelu 1 do IN panelu 2, OUT 2 do IN 3, OUT 3 do IN 4.
+5. Układ patrząc **od przodu**: 1 lewy górny, 2 prawy górny, 3 prawy dolny, 4 lewy dolny; dolny rząd obrócony o 180° (do góry nogami), wtedy taśmy 30 cm sięgają. Jeśli ułożysz inaczej, nic nie szkodzi: program testowy pozwala to dopasować.
+6. Na pierwszy raz możesz podłączyć tylko panel nr 1: zobaczysz na nim jedynkę.
+
+## 2. Wgranie programu testowego (z przeglądarki)
+
+1. Odłącz ładowarkę. Podłącz płytkę kablem micro-USB do komputera, do gniazda opisanego **USB**.
+2. Otwórz w Chrome albo Edge: https://aoszczepalski.github.io/tablica-led/instalator/
+3. Przy "1. Test paneli" kliknij **Wgraj test paneli**, wybierz port (zwykle "USB JTAG/serial debug unit") i potwierdź. Przy pierwszym wgraniu możesz zgodzić się na kasowanie pamięci.
+4. Po wgraniu naciśnij na płytce **RESET**.
+
+Zasilanie paneli włączaj dopiero, gdy płytka ma już swoje zasilanie.
+
+## 3. Test paneli
+
+Włącz zasilacz paneli (płytka może zostać zasilana z komputera). Przycisk **BOOT** na płytce: krótko to następna strona, przytrzymany ok. 2 sekundy to zmiana na tej stronie. Zmiany zapisują się i korzysta z nich program tablicy.
+
+| Strona | Co ma być widać | Co robić |
+|---|---|---|
+| 1. Numery | na panelach duże 1, 2, 3, 4 ze strzałką "GORA" | zapisz, który numer jest gdzie (patrząc od przodu) i czy stoi prosto |
+| 2. Układ | napisy LG (lewy górny), PG, LD, PD w rogach, ciągłe linie przez środek | przytrzymuj BOOT, aż każdy napis będzie w swoim rogu i nic nie będzie do góry nogami (8 gotowych układów) |
+| 3. Kolory | czerwony pasek z napisem CZERWONY, zielony ZIELONY, niebieski NIEBIESKI | przytrzymuj BOOT, aż kolory się zgodzą |
+| 4. Sterownik | nazwa sterownika i równa kratka na dole | jeśli obraz jest pusty, przesunięty, powielony albo miga, przytrzymaj BOOT (płytka uruchomi się ponownie z następnym wariantem); jest ich 5 |
+| 5. Czarny | prawie nic (jedna ciemna kropka) | pomiar watomierzem, punkt 4 |
+| 6. Szary | cała tablica równo szara | pomiar watomierzem, punkt 4 |
+
+Zacznij od strony 4, jeśli na stronie 1 w ogóle nic nie widać albo są śmieci. Jeśli żaden gotowy układ nie pasuje, zapisz numery z punktu 1 i ustaw je ręcznie w ustawieniach tablicy ("własny").
+
+## 4. Pomiar prądu i kalibracja
+
+1. Wyłącz zasilacz paneli i odłącz płytkę od komputera. Włóż **watomierz** do gniazdka, a zasilacz paneli do watomierza. Płytkę zasil ładowarką z **innego** gniazdka (nie przez watomierz): mierzymy tylko panele.
+2. Włącz zasilacz paneli, przejdź na stronę 5 (czarny; po starcie to cztery krótkie naciśnięcia BOOT od strony 1), odczekaj minutę i zapisz waty.
+3. Strona 6 (szary), po minucie zapisz waty.
+4. Spodziewane rzędy wielkości (szacunek, nie pomiar): czarny kilka watów, szary kilkanaście. **Jeśli szary pokazuje więcej niż 25 W, wyłącz zasilacz** i napisz.
+5. Wpisz obie liczby w ustawieniach tablicy (punkt 6) i w symulatorze: w obu miejscach pola nazywają się "Watomierz: czarny ekran" i "Watomierz: szary wzór". Program przeliczy z nich model prądu (przyjmuje sprawność zasilacza 90%, co daje raczej za duży prąd niż za mały) i ogranicznik 3,5 A będzie liczył dokładniej.
+6. Po godzinie pracy dotknij zasilacza, złączy Wago i tyłu paneli: mają być co najwyżej ciepłe. Gorące złącze to zły styk: wyłącz i popraw.
+
+## 5. Wgranie programu tablicy
+
+1. Płytka znów w komputerze (gniazdo USB). Na stronie instalatora kliknij **Wgraj tablicę**.
+2. **Nie zaznaczaj kasowania pamięci** ("Erase device"), inaczej zniknie układ paneli z testu.
+3. Po wgraniu naciśnij RESET, odłącz od komputera i zasil płytkę ładowarką.
+
+## 6. WiFi i token (portal na telefonie)
+
+Przy pierwszym uruchomieniu tablica pokazuje **USTAWIENIA**: nazwę swojej sieci (`TABLICA-....`) i 8 cyfr hasła.
+
+1. W telefonie połącz się z tą siecią WiFi, wpisując hasło z tablicy. Telefon może ostrzec, że sieć nie ma internetu: zostań w niej.
+2. Strona ustawień powinna otworzyć się sama; jeśli nie, wpisz w przeglądarce `192.168.4.1`.
+3. Wpisz:
+   - nazwę i hasło domowego WiFi (**2,4 GHz**; tablica nie widzi sieci 5 GHz),
+   - **token** `tablica odczyt` (wklej z menedżera haseł; nie przepisuj go nigdzie indziej),
+   - ewentualnie waty z punktu 4 i własny układ paneli.
+4. Naciśnij **Zapisz i uruchom ponownie**.
+
+Jasność na start jest niska (dzień 20%, noc 8%). Podnieś ją w tym samym miejscu dopiero po sprawdzeniu temperatur i prądu.
+
+Wejście w ustawienia później: **przytrzymaj BOOT 3 sekundy**, puść, gdy pojawi się napis. Wyjście bez zapisu: krótko BOOT (albo 10 minut bezczynności).
+
+## 7. Zwykła praca
+
+Po starcie: `LACZE Z WIFI`, `USTAWIAM CZAS`, potem ekrany. Po zaniku prądu tablica pokazuje ostatnie pobrane dane od razu, gdy ustawi zegar. Dane pobiera co 30 minut i włącza WiFi tylko na ten czas.
+
+Komunikaty z wykrzyknikiem jadą dolnym paskiem na ekranie dziennym.
+
+| Co widać | Co to znaczy | Co zrobić |
+|---|---|---|
+| `LACZE Z WIFI` na zmianę z `BRAK WIFI: SPRAWDZ HASLO` | złe hasło, sieć 5 GHz albo słaby zasięg | BOOT 3 s, popraw; przenieś bliżej routera |
+| `BRAK CZASU Z SIECI` | WiFi działa, ale zegar z internetu nie odpowiada | sprawdź internet; tablica sama ponowi |
+| `! BRAK DOSTEPU (TOKEN), DANE Z ...` i żółte liczby | token wygasł, źle wklejony albo bez dostępu | `09_odswiezanie.md` (Odnowienie tokenu odczytu), potem wklej token w ustawieniach |
+| `! BRAK DANYCH: SPRAWDZ TOKEN` | brak tokenu albo odrzucony, i brak zapisanych danych | wpisz token |
+| `! DANE Z ..., BRAK POLACZENIA` | od ponad 3 godzin w dzień roboczy nie ma nowego pliku | sprawdź internet i `09_odswiezanie.md` (budzik) |
+
+## 8. Aktualizacja programu
+
+- **Przez WiFi:** BOOT 3 s, na telefonie na dole strony **Pobierz i zainstaluj najnowszą** (tablica łączy się wtedy z domowym WiFi). Telefon może na chwilę stracić sieć tablicy i nie dostać odpowiedzi: odczekaj 2 minuty, numer wersji pokazuje strona ustawień. Albo pobierz `tablica.ota.bin` ze strony instalatora i wyślij go przyciskiem **Wgraj plik**.
+- **Przez kabel:** instalator, **Wgraj tablicę**, bez kasowania pamięci.
+
+## 9. Gdy płytka się nie zgłasza
+
+1. Inny kabel: wiele kabli micro-USB tylko ładuje. Inne gniazdo w komputerze, bez przejściówek i hubów.
+2. Przytrzymaj **BOOT**, naciśnij i puść **RESET**, puść BOOT. Płytka czeka teraz na wgrywanie: wybierz port jeszcze raz. Po wgraniu naciśnij RESET.
+3. Spróbuj drugiego gniazda płytki (**UART**). Windows może wtedy potrzebować sterownika układu USB-UART (CP210x ze strony Silicon Labs).
+4. Zamknij inne programy, które mogą trzymać port (np. terminal, Arduino IDE).
+5. Nadal nic: napisz, co pokazuje Menedżer urządzeń po podłączeniu płytki.
+
+## 10. Inne kłopoty
+
+| Objaw | Co sprawdzić |
+|---|---|
+| Panele zupełnie ciemne | zasilacz w gniazdku, bezpiecznik, kierunek taśm (IN/OUT), strona 4 testu (sterownik) |
+| Śmieci albo migotanie | sterownik w teście (warianty 10 MHz są wolniejsze i pewniejsze), dociśnięte taśmy |
+| Jeden panel w złym kolorze albo przesunięty | jego taśma wejściowa; zamień taśmy miejscami, żeby sprawdzić |
+| Kolory zamienione | strona 3 testu |
+| Obraz miga, gdy tablica pobiera dane | napisz: da się obniżyć moc WiFi albo zegar paneli |
+| Płytka restartuje się w kółko | ładowarka za słaba (min. 1 A), inny kabel; napisz, co pokazuje port szeregowy |
+
+Dziennik płytki (115200 bodów) można obejrzeć w instalatorze po połączeniu z płytką ("Logs & console"). Nie ma w nim tokenu ani hasła WiFi. Hasło sieci ustawień jest w nim wypisane.

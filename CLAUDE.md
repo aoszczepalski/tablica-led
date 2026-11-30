@@ -20,16 +20,15 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Etap 4 (automat danych) zrobiony 29.11.2026: `pipeline/`, `.github/workflows/strona.yml` (zastąpił `symulator.yml`), pamięć na gałęzi `dane`. Opis źródeł: `docs/03_dane.md`. Przyjęte rekomendacje D2, D3, D5, D6. Z GitHub Actions nie odpowiadają strona FRED i CelesTrak (`docs/03_dane.md`); FRED idzie przez API z sekretem `FRED_API_KEY` (działa od 29.11.2026).
 - Dane dzienne i oznaczenia (decyzja właściciela, 29.11.2026): rentowność starsza niż 2 dni robocze żółta z datą (`kFreshYieldMaxBusinessDays`), EE LV LT LU CR z `MIES.`, świeże kraje 3 razy częściej w rotacji (`kFreshRotationWeight`). Nowe źródła w bankach centralnych: `docs/03_dane.md`. Czekają na właściciela: klucz `ECOS_API_KEY` (Korea), zgoda Banku Izraela i ÁKK, decyzja o EODHD (`docs/08_dzienne_10y.md`).
 - Prywatne repo z danymi (zatwierdzone 29.11.2026, `docs/10_prywatne_repo.md`): etapy 1 i 2 w kodzie; w etapie 0 repo, klucz wdrożeniowy i sekret dodane 30.11.2026 (parę kluczy wygenerował Claude na wyraźną prośbę, pliki usunięte). Etapy 1 i 2 działają na prawdziwym repo (30.11.2026), token odczytu wygasa 29.11.2027. **Etap 3 dopiero po osobnym potwierdzeniu właściciela; etap 4 (historia git) jeszcze nie.** Kluczy ani tokenów Claude nie tworzy bez wyraźnej prośby i nie ogląda ich tajnej części.
-- Na Etap 5: odczyt z prywatnego repo według "Wymagania dla firmware" w `docs/10_prywatne_repo.md` (HTTPS z weryfikacją certyfikatu, token w NVS, `BoardData::accessDenied`).
 - Ekran F5 świąteczny (decyzja właściciela, 30.11.2026): hobby, opcjonalny, poza podstawową rotacją, **niski priorytet, po firmware; właściciel chce go na święta, jeśli zdąży się przed 20.12.2026**. Potrzebuje tylko NTP i pola pogody, bez nowych danych w `dane.json`. Pliki są w `design/finalna/` (`F5_Swieta.dc.html`, `zrodla_js/xmas.js`, `podglad/swieta_*.png`), opis i lista rzeczy do ustalenia w sekcji F5 w `docs/01_ekrany.md`. Nie zaprogramowane. "F5" to też nazwa dużej czcionki.
-- Następny: Etap 5 (firmware). Potem uruchomienie na sprzęcie i instrukcja (`START_TUTAJ.md`, Etapy 6-7).
+- Makiety z 29.11 (dostarczone 30.11) wdrożone: sekundnik z paskiem minuty na F1 (tylko NOTOWANIA), ikony pogody na F3 (pola `opad`, `kod` w prognozie), 78 wzorców golden identycznych z rdzeniem.
+- Etap 5 (firmware) napisany 30.11.2026: `firmware/` (PlatformIO, wersje przypięte), program tablicy i test paneli kompilują się w workflow `firmware`; z `main` trafiają na gałąź `wydanie`, a `strona` publikuje je pod `/instalator/`. Logika w `firmware/logika` testowana na komputerze. **Na sprzęcie nieuruchomiony.** Instrukcja: `docs/INSTRUKCJA.md`.
+- Sprzęt: ESP32 i panele 1-2.12.2026, nakładkę właściciel potwierdzi. Następny: Etap 6 (uruchomienie na sprzęcie, czas klatek, pamięć, poprawki).
 - Ogranicznik prądu (decyzja właściciela 29.11.2026): `limitedBrightness` w `core/power_estimate`, limit `Settings::powerLimitAmps` = 3,5 A. Firmware (Etap 5) musi go wołać dla każdej klatki; w Etapie 6 sprawdzić miernikiem i czy drobne zmiany jasności na mapie nie są widoczne.
 - Mapa bez animacji startowej (decyzja właściciela, 29.11.2026: "żadnych widocznych przejść na żywo"). Stan bieżący od pierwszej klatki. Nie przywracać.
 - Czeka na decyzję właściciela: zmiana ekranu zwykła czy z wygaszeniem.
-- Na Etap 5: mapę rysować co najmniej co 500 ms, niebo i Układ co sekundę na granicy sekundy (sekundniki, 29.11.2026). Pełne obliczenia nieba można trzymać na minutę, ale zegar musi iść co sekundę.
-- Na Etap 5: ekran nieba i mapa liczą dużo w `double` (ESP32 liczy je programowo). Zmierzyć czas klatki, niebo rysować raz na minutę.
 - Każdy etap kończy działający, wypchnięty kod i krótkie podsumowanie: co działa, co sprawdzić, link.
-- Sprzęt przyjdzie później niż kod (montaż w styczniu 2027), wszystko ma najpierw działać w symulatorze.
+- Montaż w styczniu 2027; wygląd najpierw w symulatorze, potem na panelach.
 - Otwarte decyzje właściciela: tabela D1-D7 w `docs/07_rozpoznanie.md` oraz sekcja na końcu `docs/06_decyzje.md`.
 
 ## Praca z kodem
@@ -43,6 +42,7 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 - Wzorce golden: `tools/golden/generuj.py`, lista momentów w tym pliku, dane wejściowe w `tests/golden/przypadki.json`.
 - Nowe testy rdzenia: `tests/test_*.cpp`, makra `TEST` i `CHECK` z `tests/testing.h`. Rdzeń bez wyjątków i RTTI.
 - Automat: `python -m pipeline`; testy `pipeline/testy` na nagraniach prawdziwych odpowiedzi (`--nagraj`, `--odtworz`). Wersje bibliotek: `pipeline/requirements.txt`. Nazwa klienta bez danych właściciela, odmów źródeł (4xx, strony antybotowe) nie obchodzić.
+- Firmware: logika bez Arduino w `firmware/logika` (testy `tests/test_firmware.cpp`), sprzęt w `firmware/src`. Kompilacja tylko w GitHub Actions (gałąź `firmware` do prób, `main` publikuje). Token i hasło nigdy w dzienniku ani w .bin.
 - Symulator: `tools/buduj_symulator.py` (lokalnie zig, w CI Emscripten), podgląd z `build/pages`. Układ wyników `sim/api.cpp` i `sim/web/rdzen.js` musi się zgadzać. W JS nie rysujemy ekranów ani nie liczymy planu.
 - Model panelu (`core/panel_model`) i prąd (`core/power_estimate`) to przybliżenie: potwierdzić na sprzęcie w Etapie 6.
 - `mock/dane.json` generuje `node tools/mock/generuj.js` z wartości makiet.
