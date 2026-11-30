@@ -1,0 +1,24 @@
+#pragma once
+// Cztery panele HUB75 przez bibliotekę ESP32-HUB75-MatrixPanel-DMA, z podwójnym buforem.
+#include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
+
+#include "framebuffer.h"
+#include "uklad_paneli.h"
+
+class Panels {
+ public:
+  // variant: numer z tablica::fw::driverName. false, gdy zabrakło pamięci na bufory.
+  bool begin(int variant);
+  // Klatka 128x64 według układu paneli. brightness w procentach (po ograniczniku prądu).
+  void show(const tablica::Canvas& frame, const tablica::fw::PanelLayout& layout, int colorOrder, double brightness);
+  // Bufor łańcucha 256x32 bez przestawiania (numery paneli w programie testowym).
+  void showChain(const tablica::Canvas& chain, int colorOrder, double brightness);
+  // Głębia koloru, której biblioteka faktycznie używa (do szacunku prądu).
+  int colorBits() const;
+
+ private:
+  void present(double brightness, bool before);
+
+  MatrixPanel_I2S_DMA* panel_ = nullptr;
+  int brightness_ = 0;
+};

@@ -6,6 +6,11 @@ void Canvas::clear(Rgb c) {
   for (int i = 0; i < width_ * height_; ++i) pixels_[i] = c;
 }
 
+void Canvas::copy(const Canvas& from) {
+  if (from.width_ != width_ || from.height_ != height_) return;
+  for (int i = 0; i < width_ * height_; ++i) pixels_[i] = from.pixels_[i];
+}
+
 void Canvas::set(int x, int y, Rgb c) {
   if (x >= 0 && y >= 0 && x < width_ && y < height_) pixels_[y * width_ + x] = c;
 }

@@ -6,3 +6,5 @@ __pycache__/
 # Klucze nigdy do repo (docs/03_dane.md: tylko GitHub Secrets).
 .env
 *.secret
+firmware/.pio/
+firmware/dist/

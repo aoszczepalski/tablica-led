@@ -46,7 +46,7 @@ export async function wczytajRdzen(bajty) {
 
     ustawienia(u) {
       x.tl_settings(u.poczatekDnia, u.poczatekNocy, u.jasnoscDzien, u.jasnoscNoc, u.bity, u.wygaszenieMs,
-        u.ogranicznik === false ? 0 : 1);
+        u.ogranicznik === false ? 0 : 1, u.watyCzarny ?? 0, u.watySzary ?? 0);
     },
 
     czasWarszawski(rok, miesiac, dzien, godzina, minuta) {

@@ -1,0 +1,65 @@
+name: firmware
+
+# Kompiluje program tablicy i test paneli. Z gałęzi main publikuje pliki instalatora na gałęzi "wydanie";
+# workflow "strona" dołącza je do GitHub Pages przy następnej publikacji.
+on:
+  push:
+    branches: [main, firmware]
+    paths: [".github/workflows/firmware.yml", "core/**", "firmware/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kompilacja:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install "platformio>=6.1.18,<7" "esptool==5.1.0"
+      - name: Kompilacja
+        run: |
+          set -o pipefail
+          pio run -d firmware 2>&1 | tee build.log || {
+            # Adnotacja z błędami widoczna na stronie przebiegu bez logowania.
+            skrot=$(grep -E "error|Error|undefined reference|No such file" build.log | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Kompilacja firmware::${skrot:-$(tail -n 20 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')}"
+            exit 1
+          }
+          echo "::notice title=Pamięć::$(grep -E "^(RAM|Flash):" build.log | awk '{printf "%s%%0A", $0}')"
+      - name: Katalog instalatora
+        run: python firmware/wydanie.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalator
+          path: firmware/dist/instalator
+
+  wydanie:
+    needs: kompilacja
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalator
+          path: /tmp/instalator
+      - name: Gałąź wydanie (jeden nadpisywany commit)
+        run: |
+          set -euo pipefail
+          cd /tmp/instalator
+          git init -q && git symbolic-ref HEAD refs/heads/wydanie
+          git add -A
+          git -c user.name="budowa firmware" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "instalator ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" wydanie

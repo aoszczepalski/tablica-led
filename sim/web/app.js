@@ -9,6 +9,7 @@ const KLUCZ = 'tablica-led-symulator';
 const DOMYSLNE = {
   poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
   ekran: -1, trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
+  watyCzarny: 0, watySzary: 0,
 };
 
 // Ustawienia widoku pamiętane w przeglądarce; brak pamięci niczego nie psuje.
@@ -291,6 +292,8 @@ function podlaczKontrolki() {
     ['jasnosc-dzien', 'jasnoscDzien', (e) => Number(e.value)],
     ['jasnosc-noc', 'jasnoscNoc', (e) => Number(e.value)],
     ['bity', 'bity', (e) => Number(e.value)],
+    ['waty-czarny', 'watyCzarny', (e) => Number(e.value) || 0],
+    ['waty-szary', 'watySzary', (e) => Number(e.value) || 0],
     ['wygaszenie', 'wygaszenieMs', (e) => Number(e.value)],
     ['poczatek-dnia', 'poczatekDnia', (e) => naMinuty(e.value), hm],
     ['poczatek-nocy', 'poczatekNocy', (e) => naMinuty(e.value), hm],

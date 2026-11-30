@@ -2,7 +2,7 @@ name: testy
 
 on:
   push:
-    branches-ignore: [dane]  # gałąź z pamięcią automatu danych
+    branches-ignore: [dane, wydanie]  # pamięć automatu danych i gotowy instalator
   pull_request:
 
 permissions:

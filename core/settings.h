@@ -16,6 +16,13 @@ struct Schedule {
   int skyMin = 5;
 };
 
+// Model poboru prądu paneli (ampery przy 5 V). Domyślne wartości to szacunek z docs/02_sprzet.md;
+// po pomiarze watomierzem można je skalibrować (core/power_estimate: calibratedPower).
+struct PowerModel {
+  double idleAmps = 0.8;        // cztery panele, czarny ekran
+  double fullWhiteAmps = 16.0;  // ile dochodzi przy pełnej bieli na pełnej jasności
+};
+
 struct Settings {
   Schedule schedule;
   int brightnessDay = 100;  // procent
@@ -24,6 +31,7 @@ struct Settings {
   int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
   // Klatki, które wzięłyby więcej, są automatycznie przyciemniane (ampery przy 5 V).
   double powerLimitAmps = 3.5;
+  PowerModel power;
   // Miejsce obserwacji nieba (domyślnie Warszawa), stopnie.
   double latitude = 52.23;
   double longitude = 21.01;

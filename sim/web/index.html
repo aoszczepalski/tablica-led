@@ -105,6 +105,14 @@
       <label class="haczyk"><input type="checkbox" id="ogranicznik"> Przyciemniaj klatki ponad 3,5 A (tak jak tablica)</label>
       <label class="haczyk"><input type="checkbox" id="wyglad-panelu"> Jak na panelu (gamma, głębia koloru, jasność)</label>
       <p class="opis">Przybliżenie do potwierdzenia na prawdziwych panelach. Bez haczyka widać surowe kolory z makiet.</p>
+      <div class="wiersz">
+        <label>Watomierz: czarny ekran [W]
+          <input type="number" id="waty-czarny" min="0" max="15" step="0.1" inputmode="decimal"></label>
+        <label>Watomierz: szary wzór [W]
+          <input type="number" id="waty-szary" min="0" max="80" step="0.1" inputmode="decimal"></label>
+      </div>
+      <p class="opis">Pomiary z programu testowego paneli (docs/INSTRUKCJA.md) poprawiają szacunek prądu. 0 = wartości
+        domyślne.</p>
     </fieldset>
 
     <fieldset>

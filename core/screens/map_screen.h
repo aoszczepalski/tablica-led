@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "../framebuffer.h"
+#include "../render_cache.h"
 #include "../sgp4.h"
 
 namespace tablica {
@@ -36,6 +37,6 @@ Daylight daylightAt(int x, int y, double sunLatDeg, double sunLonDeg);
 
 // Bez animacji startowej. screenMs steruje tylko parami miast i miganiem.
 // iss == nullptr: stacji nie rysujemy (brak orbity albo za stara).
-void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundTrack* iss);
+void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundTrack* iss, RenderCache* cache = nullptr);
 
 }  // namespace tablica

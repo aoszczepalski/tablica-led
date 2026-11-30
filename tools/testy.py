@@ -125,13 +125,15 @@ def main():
     krok("dane do porównania ekranów", ["node", "tests/gen/ekrany.js", wektory / "ekrany"])
     wzorce_ekranow(wektory / "ekrany")
 
-    zrodla = sorted((KORZEN / "core").rglob("*.cpp")) + sorted((KORZEN / "tests").glob("*.cpp"))
+    zrodla = (sorted((KORZEN / "core").rglob("*.cpp")) + sorted((KORZEN / "firmware" / "logika").glob("*.cpp"))
+              + sorted((KORZEN / "tests").glob("*.cpp")))
     program = BUILD / ("testy.exe" if os.name == "nt" else "testy")
     flagi = list(FLAGI)
     if sys.platform.startswith("linux"):
         flagi += ["-g", "-fsanitize=address,undefined", "-fno-sanitize=vptr", "-fno-sanitize-recover=all"]
     program.unlink(missing_ok=True)
-    krok(f"kompilacja ({len(zrodla)} plików)", cxx + flagi + ["-I", "core", "-I", "tests", "-o", program] + zrodla)
+    krok(f"kompilacja ({len(zrodla)} plików)",
+         cxx + flagi + ["-I", "core", "-I", "firmware/logika", "-I", "tests", "-o", program] + zrodla)
     print("\n=== testy natywne rdzenia", flush=True)
     testy = subprocess.run([str(program), str(wektory), str(wyjscie)], cwd=KORZEN)
     obrazki_wzorcowe(wyjscie)

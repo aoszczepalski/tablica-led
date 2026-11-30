@@ -66,7 +66,7 @@ label.haczyk { flex-direction: row; align-items: center; gap: 8px; min-height: 2
 .opis.zly { color: var(--zly); }
 
 input, select, button { font: inherit; color: var(--tekst); }
-input[type="date"], input[type="time"], input[type="password"], select, button, input[type="file"] {
+input[type="date"], input[type="time"], input[type="password"], input[type="number"], select, button, input[type="file"] {
   min-height: 38px;
   padding: 6px 10px;
   background: #22252b;

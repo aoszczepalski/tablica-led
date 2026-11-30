@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <!-- Skrypty tylko z tej strony; instalator nie łączy się z niczym innym. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Tablica LED: instalator</title>
+  <style>
+    body { font: 16px/1.5 sans-serif; background: #111; color: #eee; max-width: 40em; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 1.5em; } h2 { font-size: 1.15em; margin-top: 1.8em; color: #5ab4ff; }
+    .opis { color: #aaa; font-size: .9em; } code { color: #ffb000; }
+    esp-web-install-button { display: block; margin: 12px 0; }
+  </style>
+  <script type="module" src="esp-web-tools/install-button.js"></script>
+</head>
+<body>
+  <h1>Tablica LED: wgrywanie programu</h1>
+  <p>Potrzebny komputer z przeglądarką <b>Chrome</b> albo <b>Edge</b> i kabel micro-USB do przesyłania danych.
+    Podłącz płytkę (gniazdo opisane <code>USB</code>), kliknij przycisk i wybierz jej port.</p>
+  <p class="opis">Przy aktualizacji nie zaznaczaj kasowania pamięci ("Erase device"), inaczej znikną ustawienia WiFi,
+    token i układ paneli. Przy pierwszym wgraniu kasowanie nie szkodzi.</p>
+
+  <h2>1. Test paneli (najpierw)</h2>
+  <p>Numery paneli, układ 2x2, kolory i pomiar prądu. Bez WiFi.</p>
+  <esp-web-install-button manifest="manifest-test.json">
+    <button slot="activate">Wgraj test paneli</button>
+    <span slot="unsupported">Ta przeglądarka nie obsługuje wgrywania. Użyj Chrome albo Edge na komputerze.</span>
+    <span slot="not-allowed">Strona musi być otwarta przez https.</span>
+  </esp-web-install-button>
+
+  <h2>2. Program tablicy</h2>
+  <esp-web-install-button manifest="manifest-tablica.json">
+    <button slot="activate">Wgraj tablicę</button>
+    <span slot="unsupported">Ta przeglądarka nie obsługuje wgrywania. Użyj Chrome albo Edge na komputerze.</span>
+    <span slot="not-allowed">Strona musi być otwarta przez https.</span>
+  </esp-web-install-button>
+
+  <h2>Gdy płytka się nie zgłasza</h2>
+  <p>Przytrzymaj przycisk <code>BOOT</code>, naciśnij i puść <code>RESET</code>, potem puść <code>BOOT</code>.
+    Wybierz port jeszcze raz. Po wgraniu naciśnij <code>RESET</code>.</p>
+  <p><a href="https://github.com/aoszczepalski/tablica-led/blob/main/docs/INSTRUKCJA.md" style="color:#5ab4ff">Pełna
+    instrukcja krok po kroku</a></p>
+  <p class="opis" id="pliki">Pliki: <a href="tablica.factory.bin" style="color:#aaa">tablica.factory.bin</a>,
+    <a href="test_paneli.factory.bin" style="color:#aaa">test_paneli.factory.bin</a>,
+    <a href="tablica.ota.bin" style="color:#aaa">tablica.ota.bin</a> (aktualizacja przez WiFi).</p>
+</body>
+</html>

@@ -29,6 +29,9 @@ Settings sanitized(const Settings& in) {
   const Settings base;
   // Od 1 A (spoczynek to 0,8 A) do 5 A (bezpiecznik).
   if (!(s.powerLimitAmps >= 1 && s.powerLimitAmps <= 5)) s.powerLimitAmps = base.powerLimitAmps;
+  const PowerModel plain;
+  if (!(s.power.idleAmps >= 0.4 && s.power.idleAmps <= 1.6)) s.power.idleAmps = plain.idleAmps;
+  if (!(s.power.fullWhiteAmps >= 8 && s.power.fullWhiteAmps <= 24)) s.power.fullWhiteAmps = plain.fullWhiteAmps;
   if (!(s.latitude >= -89 && s.latitude <= 89)) s.latitude = base.latitude;
   if (!(s.longitude >= -180 && s.longitude <= 180)) s.longitude = base.longitude;
   return s;

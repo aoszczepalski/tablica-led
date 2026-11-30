@@ -79,6 +79,21 @@ TEST(ogranicznik_pradu) {
   CHECK(limitedBrightness(fb, 8, 0, 3.5) == 0);
   // Limit poniżej poboru spoczynkowego: nic więcej nie da się zrobić niż zgasić diody.
   CHECK(limitedBrightness(fb, 8, 100, 0.5) == 0);
+  // Kalibracja watomierzem: model odtwarza zmierzone prądy.
+  const double idle = 6.0 * kSupplyEfficiency / 5, gray = 17.0 * kSupplyEfficiency / 5;
+  const PowerModel measured = calibratedPower(6.0, 17.0, 8);
+  fb.clear(rgb(0x606060));  // 0x60 = 96, wzór kalibracyjny
+  CHECK(near(estimateAmps(fb, 8, 100, measured), gray, 1e-9));
+  fb.clear();
+  CHECK(near(estimateAmps(fb, 8, 100, measured), idle, 1e-9));
+  // Bzdurne albo brakujące pomiary: model domyślny.
+  for (const double black : {0.0, 40.0, 6.0}) CHECK(calibratedPower(black, 6.5, 8).fullWhiteAmps == 16.0);
+  CHECK(calibratedPower(0, 0, 8).idleAmps == 0.8);
+  // Model z większym prądem przyciemnia mocniej.
+  fb.clear(rgb(0xffffff));
+  PowerModel strong;
+  strong.fullWhiteAmps = 22;
+  CHECK(limitedBrightness(fb, 8, 100, 3.5, strong) < limitedBrightness(fb, 8, 100, 3.5));
   for (int bits = 4; bits <= 8; ++bits) {
     CHECK(estimateAmps(fb, bits, limitedBrightness(fb, bits, 100, 3.5)) <= 3.5);
   }

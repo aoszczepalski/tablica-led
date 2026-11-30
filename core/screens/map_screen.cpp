@@ -78,7 +78,7 @@ Daylight daylightAt(int x, int y, double sunLatDeg, double sunLonDeg) {
   return sine < 0 ? Daylight::kTwilight : Daylight::kDay;
 }
 
-void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundTrack* iss) {
+void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundTrack* iss, RenderCache* cache) {
   const LocalTime t = toWarsaw(nowMs);
   // Zegar ekranu steruje tylko parami miast i miganiem. Mapa od pierwszej klatki pokazuje bieżącą chwilę.
   const int64_t elapsed = screenMs > 0 ? screenMs : 0;
@@ -93,7 +93,17 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
   if (sunLon < 0) sunLon += 360;
   sunLon -= 180;
 
-  drawMap(frame, t.month, sunLat, sunLon);
+  if (cache == nullptr) {
+    drawMap(frame, t.month, sunLat, sunLon);
+  } else {
+    // Mapa z linią nocy zmienia się raz na minutę, a liczy się długo (8192 diody).
+    const int64_t minute = nowMs / kMinuteMs;
+    if (cache->mapMinute != minute) {
+      drawMap(cache->map, t.month, sunLat, sunLon);
+      cache->mapMinute = minute;
+    }
+    frame.copy(cache->map);
+  }
   if (iss != nullptr) drawStation(frame, nowMs, *iss);
 
   const Led sun = ledAt(sunLon, sunLat);

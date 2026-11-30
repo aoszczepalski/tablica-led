@@ -10,7 +10,7 @@
 namespace tablica {
 
 void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs, const BoardData& data,
-                  const Settings& settings) {
+                  const Settings& settings, RenderCache* cache) {
   frame.clear();
   switch (screen) {
     case Screen::kDay: drawDayScreen(frame, nowMs, screenMs, data); break;
@@ -18,11 +18,11 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
       const Sgp4Track track(data.iss);
       const int64_t age = nowMs - data.iss.epochMs();
       const bool fresh = data.mock || (age > -kTleMaxAgeDays * kDayMs && age < kTleMaxAgeDays * kDayMs);
-      drawMapScreen(frame, nowMs, screenMs, data.iss.valid() && fresh ? &track : nullptr);
+      drawMapScreen(frame, nowMs, screenMs, data.iss.valid() && fresh ? &track : nullptr, cache);
       break;
     }
-    case Screen::kSky: drawSkyScreen(frame, nowMs, data, settings); break;
-    case Screen::kSolar: drawSolarScreen(frame, nowMs, data, settings); break;
+    case Screen::kSky: drawSkyScreen(frame, nowMs, data, settings, cache); break;
+    case Screen::kSolar: drawSolarScreen(frame, nowMs, data, settings, cache); break;
     case Screen::kTest: drawTestCard(frame); break;
   }
 }

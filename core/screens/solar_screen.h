@@ -4,6 +4,7 @@
 
 #include "../data_model.h"
 #include "../framebuffer.h"
+#include "../render_cache.h"
 #include "../settings.h"
 
 namespace tablica {
@@ -15,6 +16,7 @@ constexpr int kVoyagerFixMaxDays = 7;
 double voyagerDistanceKm(const BoardData& data, int64_t nowMs);
 
 // Planety na 21:00 UTC wieczoru, do którego należy nowMs; licznik Voyagera co sekundę.
-void drawSolarScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Settings& settings);
+void drawSolarScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Settings& settings,
+                     RenderCache* cache = nullptr);
 
 }  // namespace tablica

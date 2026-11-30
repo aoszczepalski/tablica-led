@@ -72,6 +72,26 @@ TEST(niebo_sekundy_nie_dotykaja_ikony_temperatury) {
   CHECK(has(frame, 64, 2, 72, 6, color::kSeconds));
 }
 
+TEST(pamiec_ekranow_daje_te_same_diody) {
+  const BoardData data = mockData();
+  static FrameBuffer plain, cached;
+  static RenderCache cache;
+  cache.invalidate();
+  const Settings settings;
+  // Przez minuty, północ i zmianę wieczoru, dla mapy, nieba i Układu na przemian.
+  const int64_t start = fromWarsaw(2026, 12, 1, 22, 58) + 31000;
+  for (int step = 0; step < 90; ++step) {
+    const int64_t now = start + step * 7300 + (step > 60 ? 14 * 60 * kMinuteMs : 0);
+    for (const Screen screen : {Screen::kMap, Screen::kSky, Screen::kSolar}) {
+      renderScreen(plain, screen, now, step * 250, data, settings);
+      renderScreen(cached, screen, now, step * 250, data, settings, &cache);
+      for (int i = 0; i < kWidth * kHeight; ++i) {
+        if (!CHECK(plain.data()[i] == cached.data()[i])) return;
+      }
+    }
+  }
+}
+
 TEST(niebo_ikona_burzy_z_kodu_pogody) {
   BoardData data = mockData();
   static FrameBuffer calm, storm;

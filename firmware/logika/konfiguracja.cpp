@@ -1,0 +1,284 @@
+#include "konfiguracja.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+#include "power_estimate.h"
+
+namespace tablica {
+namespace fw {
+namespace {
+
+constexpr std::size_t kMaxName = 32;
+constexpr std::size_t kMaxPassword = 64;
+constexpr std::size_t kMaxToken = 255;
+
+int hexValue(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+std::string trimmed(std::string s) {
+  while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r' || s.front() == '\n')) s.erase(0, 1);
+  while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r' || s.back() == '\n')) s.pop_back();
+  return s;
+}
+
+// Liczba dziesiętna z kropką albo przecinkiem; false dla pustego pola i napisów.
+bool parseNumber(std::string text, double& out) {
+  text = trimmed(text);
+  for (char& c : text) {
+    if (c == ',') c = '.';
+  }
+  if (text.empty()) return false;
+  char* end = nullptr;
+  const double value = std::strtod(text.c_str(), &end);
+  if (end != text.c_str() + text.size() || !std::isfinite(value)) return false;
+  out = value;
+  return true;
+}
+
+bool parseClock(const std::string& text, int& minutes) {
+  int h = 0, m = 0;
+  char rest = 0;
+  if (std::sscanf(text.c_str(), "%d:%d%c", &h, &m, &rest) != 2 || h < 0 || h > 23 || m < 0 || m > 59) return false;
+  minutes = h * 60 + m;
+  return true;
+}
+
+double clamped(double v, double low, double high) { return v < low ? low : v > high ? high : v; }
+
+std::string number(double v, int decimals) {
+  char buffer[32];
+  std::snprintf(buffer, sizeof buffer, "%.*f", decimals, v);
+  return buffer;
+}
+
+std::string clockValue(int minutes) {
+  char buffer[24];
+  std::snprintf(buffer, sizeof buffer, "%02d:%02d", minutes / 60, minutes % 60);
+  return buffer;
+}
+
+}  // namespace
+
+const char* driverName(int variant) {
+  static const char* const names[kDriverVariants] = {"FM6126A 16 MHZ", "FM6126A 10 MHZ", "SHIFTREG 16 MHZ",
+                                                     "SHIFTREG 10 MHZ", "ICN2038S 10 MHZ"};
+  return variant >= 0 && variant < kDriverVariants ? names[variant] : names[0];
+}
+
+Settings DeviceConfig::firstRunSettings() {
+  Settings s;
+  s.brightnessDay = 20;
+  s.brightnessNight = 8;
+  return s;
+}
+
+std::string urlDecode(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '+') {
+      out += ' ';
+    } else if (text[i] == '%' && i + 2 < text.size() && hexValue(text[i + 1]) >= 0 && hexValue(text[i + 2]) >= 0) {
+      out += static_cast<char>(hexValue(text[i + 1]) * 16 + hexValue(text[i + 2]));
+      i += 2;
+    } else {
+      out += text[i];
+    }
+  }
+  return out;
+}
+
+std::string htmlEscape(std::string_view text) {
+  std::string out;
+  for (const char c : text) {
+    if (c == '&') out += "&amp;";
+    else if (c == '<') out += "&lt;";
+    else if (c == '>') out += "&gt;";
+    else if (c == '"') out += "&quot;";
+    else if (c == '\'') out += "&#39;";
+    else out += c;
+  }
+  return out;
+}
+
+std::string formField(std::string_view body, std::string_view name, bool& found) {
+  found = false;
+  while (!body.empty()) {
+    const std::size_t amp = body.find('&');
+    const std::string_view pair = body.substr(0, amp);
+    const std::size_t eq = pair.find('=');
+    if (urlDecode(pair.substr(0, eq)) == name) {
+      found = true;
+      return eq == std::string_view::npos ? std::string() : urlDecode(pair.substr(eq + 1));
+    }
+    if (amp == std::string_view::npos) break;
+    body.remove_prefix(amp + 1);
+  }
+  return {};
+}
+
+std::string applyForm(DeviceConfig& config, std::string_view body) {
+  DeviceConfig next = config;
+  bool has = false;
+  const auto field = [&body, &has](const char* name) { return formField(body, name, has); };
+
+  const std::string name = field("wifi");
+  if (has && !name.empty()) {
+    if (name.size() > kMaxName) return "Nazwa sieci WiFi jest za długa.";
+    // Nowa sieć bez hasła w formularzu: stare hasło do niej nie pasuje.
+    if (name != next.wifiName) next.wifiPassword.clear();
+    next.wifiName = name;
+  }
+  const std::string password = field("haslo");
+  if (has && !password.empty()) {
+    if (password.size() < 8 || password.size() > kMaxPassword) return "Hasło WiFi ma od 8 do 64 znaków.";
+    next.wifiPassword = password;
+  }
+  field("bez_hasla");
+  if (has) next.wifiPassword.clear();
+
+  const std::string token = trimmed(field("token"));
+  if (has && !token.empty()) {
+    if (token.size() > kMaxToken) return "Token jest za długi.";
+    for (const char c : token) {
+      if (c <= ' ' || c > '~') return "Token zawiera niedozwolone znaki (spacje?).";
+    }
+    next.token = token;
+  }
+  field("usun_token");
+  if (has) next.token.clear();
+
+  double v = 0;
+  Settings& s = next.settings;
+  if (parseNumber(field("jasnosc_dzien"), v)) s.brightnessDay = static_cast<int>(clamped(v, 1, 100));
+  if (parseNumber(field("jasnosc_noc"), v)) s.brightnessNight = static_cast<int>(clamped(v, 0, 100));
+  // Poniżej bezpiecznika 5 A, z zapasem.
+  if (parseNumber(field("limit"), v)) s.powerLimitAmps = clamped(v, 1, 4.5);
+  if (parseNumber(field("szerokosc"), v)) s.latitude = clamped(v, -89, 89);
+  if (parseNumber(field("dlugosc"), v)) s.longitude = clamped(v, -180, 180);
+  int minutes = 0;
+  if (parseClock(field("dzien_od"), minutes)) s.schedule.dayStartMin = minutes;
+  if (parseClock(field("noc_od"), minutes)) s.schedule.nightStartMin = minutes;
+  if (s.schedule.dayStartMin >= s.schedule.nightStartMin) return "Dzień musi zaczynać się przed nocą.";
+  if (parseNumber(field("odswiezanie"), v)) next.fetchMinutes = static_cast<int>(clamped(v, 10, 120));
+
+  if (parseNumber(field("waty_czarny"), v)) next.wattsBlack = clamped(v, 0, 15);
+  if (parseNumber(field("waty_szary"), v)) next.wattsGray = clamped(v, 0, 80);
+
+  const std::string layout = field("uklad");
+  if (has && layout == "wlasny") {
+    PanelLayout custom;
+    for (int place = 0; place < kPanels; ++place) {
+      const std::string key = std::string("odcinek") + static_cast<char>('0' + place);
+      if (!parseNumber(formField(body, key, has), v) || v < 1 || v > kPanels) return "Układ paneli: wybierz numery 1-4.";
+      custom.segment[place] = static_cast<uint8_t>(static_cast<int>(v) - 1);
+      formField(body, std::string("obrot") + static_cast<char>('0' + place), has);
+      custom.rotated[place] = has;
+    }
+    if (!isValid(custom)) return "Układ paneli: każdy numer 1-4 dokładnie raz.";
+    next.layout = custom;
+  } else if (has && parseNumber(layout, v) && v >= 0 && v < kLayoutPresets) {
+    next.layout = layoutPreset(static_cast<int>(v));
+  }
+  if (parseNumber(field("kolory"), v) && v >= 0 && v < kColorOrders) next.colorOrder = static_cast<int>(v);
+  if (parseNumber(field("sterownik"), v) && v >= 0 && v < kDriverVariants) next.driver = static_cast<int>(v);
+
+  s.power = calibratedPower(next.wattsBlack, next.wattsGray, s.colorBits);
+  s = sanitized(s);
+  config = next;
+  return {};
+}
+
+std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice) {
+  const Settings& s = config.settings;
+  std::string h =
+      "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\">"
+      "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Tablica LED</title><style>"
+      "body{font:16px sans-serif;background:#111;color:#eee;margin:0 auto;max-width:34em;padding:16px}"
+      "h1{font-size:1.4em}h2{font-size:1.1em;margin-top:1.6em;color:#5ab4ff}"
+      "label{display:block;margin:10px 0 2px}input,select{width:100%;box-sizing:border-box;font:inherit;padding:8px;"
+      "background:#222;color:#eee;border:1px solid #555;border-radius:6px}input[type=checkbox]{width:auto;margin-right:8px}"
+      "button{font:inherit;padding:12px;width:100%;margin-top:16px;background:#5ab4ff;border:0;border-radius:6px}"
+      ".opis{color:#999;font-size:.85em}.uwaga{background:#443300;padding:10px;border-radius:6px}</style></head><body>"
+      "<h1>Tablica LED: ustawienia</h1>";
+  if (!notice.empty()) h += "<p class=\"uwaga\">" + htmlEscape(notice) + "</p>";
+
+  const auto input = [&h](const char* label, const char* name, const std::string& value, const char* type,
+                          const char* extra = "") {
+    h += std::string("<label for=\"") + name + "\">" + label + "</label><input id=\"" + name + "\" name=\"" + name +
+         "\" type=\"" + type + "\" value=\"" + htmlEscape(value) + "\" " + extra + ">";
+  };
+  const auto check = [&h](const char* label, const std::string& name, bool on) {
+    h += "<label><input type=\"checkbox\" name=\"" + name + "\" value=\"1\"" + (on ? " checked" : "") + ">" + label +
+         "</label>";
+  };
+  const auto option = [&h](int value, const std::string& label, bool selected) {
+    h += "<option value=\"" + std::to_string(value) + "\"" + (selected ? " selected" : "") + ">" + label + "</option>";
+  };
+
+  h += "<form method=\"post\" action=\"/zapisz\" autocomplete=\"off\"><h2>WiFi (2,4 GHz)</h2>";
+  input("Nazwa sieci", "wifi", config.wifiName, "text", "maxlength=\"32\" autocapitalize=\"none\"");
+  input("Hasło", "haslo", "", "password",
+        config.wifiPassword.empty() ? "placeholder=\"wpisz hasło\""
+                                    : "placeholder=\"zapisane (wpisz tylko, żeby zmienić)\"");
+  check("Sieć bez hasła", "bez_hasla", false);
+
+  h += "<h2>Token do odczytu danych</h2>";
+  input("Token", "token", "", "password",
+        config.token.empty() ? "placeholder=\"wklej token\""
+                             : "placeholder=\"zapisany (wklej tylko, żeby zmienić)\"");
+  h += std::string("<p class=\"opis\">") + (config.token.empty() ? "Brak tokenu." : "Token jest zapisany.") +
+       " Nigdy nie jest tu pokazywany.</p>";
+  check("Usuń zapisany token", "usun_token", false);
+
+  h += "<h2>Jasność i prąd</h2>";
+  input("Jasność w dzień (%)", "jasnosc_dzien", std::to_string(s.brightnessDay), "number", "min=\"1\" max=\"100\"");
+  input("Jasność w nocy (%)", "jasnosc_noc", std::to_string(s.brightnessNight), "number", "min=\"0\" max=\"100\"");
+  input("Limit prądu paneli (A, 1-4,5)", "limit", number(s.powerLimitAmps, 1), "number", "min=\"1\" max=\"4.5\" step=\"0.1\"");
+  input("Watomierz: czarny ekran (W)", "waty_czarny", number(config.wattsBlack, 1), "number", "min=\"0\" max=\"15\" step=\"0.1\"");
+  input("Watomierz: szary wzór (W)", "waty_szary", number(config.wattsGray, 1), "number", "min=\"0\" max=\"80\" step=\"0.1\"");
+  h += "<p class=\"opis\">Przyjęty model: " + number(s.power.idleAmps, 2) + " A bez świecenia, " +
+       number(s.power.fullWhiteAmps, 1) + " A więcej przy pełnej bieli. Zera = wartości domyślne.</p>";
+
+  h += "<h2>Miejsce i godziny</h2>";
+  input("Szerokość geograficzna", "szerokosc", number(s.latitude, 4), "text", "inputmode=\"decimal\"");
+  input("Długość geograficzna", "dlugosc", number(s.longitude, 4), "text", "inputmode=\"decimal\"");
+  input("Dzień od", "dzien_od", clockValue(s.schedule.dayStartMin), "time");
+  input("Noc od", "noc_od", clockValue(s.schedule.nightStartMin), "time");
+  input("Pobieranie danych co (minuty)", "odswiezanie", std::to_string(config.fetchMinutes), "number", "min=\"10\" max=\"120\"");
+
+  h += "<h2>Panele</h2><p class=\"opis\">Wartości ustala program testowy paneli.</p><label for=\"uklad\">Układ</label>"
+       "<select id=\"uklad\" name=\"uklad\">";
+  const int preset = presetOf(config.layout);
+  for (int n = 0; n < kLayoutPresets; ++n) option(n, "gotowy układ " + std::to_string(n + 1), n == preset);
+  h += std::string("<option value=\"wlasny\"") + (preset < 0 ? " selected" : "") + ">własny (poniżej)</option></select>";
+  static const char* const places[kPanels] = {"Lewy górny", "Prawy górny", "Lewy dolny", "Prawy dolny"};
+  for (int place = 0; place < kPanels; ++place) {
+    const std::string n(1, static_cast<char>('0' + place));
+    h += std::string("<label>") + places[place] + ": numer panelu</label><select name=\"odcinek" + n + "\">";
+    for (int k = 0; k < kPanels; ++k) option(k + 1, std::to_string(k + 1), config.layout.segment[place] == k);
+    h += "</select>";
+    check("obrócony o 180°", "obrot" + n, config.layout.rotated[place]);
+  }
+  h += "<label for=\"kolory\">Kolejność kolorów</label><select id=\"kolory\" name=\"kolory\">";
+  for (int n = 0; n < kColorOrders; ++n) option(n, colorOrderName(n), n == config.colorOrder);
+  h += "</select><label for=\"sterownik\">Sterownik paneli</label><select id=\"sterownik\" name=\"sterownik\">";
+  for (int n = 0; n < kDriverVariants; ++n) option(n, driverName(n), n == config.driver);
+  h += "</select><button type=\"submit\">Zapisz i uruchom ponownie</button></form>";
+
+  h += "<h2>Aktualizacja programu</h2><p class=\"opis\">Obecna wersja: " + htmlEscape(version) + "</p>"
+       "<form method=\"post\" action=\"/aktualizuj\"><button type=\"submit\">Pobierz i zainstaluj najnowszą</button></form>"
+       "<form method=\"post\" action=\"/wgraj\" enctype=\"multipart/form-data\"><label>Albo plik .ota.bin z komputera</label>"
+       "<input type=\"file\" name=\"plik\" accept=\".bin\" required><button type=\"submit\">Wgraj plik</button></form>"
+       "</body></html>";
+  return h;
+}
+
+}  // namespace fw
+}  // namespace tablica

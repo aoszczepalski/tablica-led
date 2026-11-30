@@ -302,10 +302,10 @@ int64_t eveningOf(int64_t nowMs) {
   return fromWarsaw(t.year, t.month, t.hour < 12 ? t.day - 1 : t.day, 18, 0);
 }
 
-void drawSkyScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Settings& settings) {
-  // Wszystko liczone dla pełnej minuty: godziny wschodów nie drgają co sekundę.
-  const int64_t inMinute = nowMs % kMinuteMs;
-  const int64_t now = nowMs - (inMinute < 0 ? inMinute + kMinuteMs : inMinute);
+namespace {
+
+// Cały ekran poza sekundami, dla pełnej minuty `now`. Zwraca kolumnę sekundnika.
+int drawSkyMinute(Canvas& frame, int64_t now, const BoardData& data, const Settings& settings) {
   const double lat = settings.latitude, lon = settings.longitude;
   const int64_t evening = eveningOf(now);
   const MoonState moon = moonState(now, lat, lon);
@@ -314,14 +314,35 @@ void drawSkyScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Se
 
   const LocalTime t = toWarsaw(now);
   const int clock = drawText(frame, 37, 0, fmtHm(t.hour * 60 + t.minute), kF5, color::kBlue);
-  // Sekundy z bieżącej chwili (reszta ekranu liczona dla pełnej minuty), 2 diody za zegarem.
-  drawText(frame, 37 + clock + 2, 2, fmtSeconds(toWarsaw(nowMs).second), kF3, color::kSeconds);
   NightPoint weather;
   const bool known = forecastAt(data.weather, evening, now, weather);
   drawConditions(frame, known ? &weather : nullptr);
   frame.rect(0, 52, 128, 1, color::kSep);
   drawDarkness(frame, now, evening, moon, data.weather, known ? &weather : nullptr, lat, lon);
   drawSunTimes(frame, now, lat, lon);
+  return 37 + clock + 2;
+}
+
+}  // namespace
+
+void drawSkyScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Settings& settings, RenderCache* cache) {
+  // Wszystko liczone dla pełnej minuty: godziny wschodów nie drgają co sekundę.
+  const int64_t inMinute = nowMs % kMinuteMs;
+  const int64_t now = nowMs - (inMinute < 0 ? inMinute + kMinuteMs : inMinute);
+  const LocalTime t = toWarsaw(now);
+  // Sekundy 2 diody za zegarem HH:MM, z bieżącej chwili.
+  const int secondsX = 37 + textWidth(fmtHm(t.hour * 60 + t.minute), kF5) + 2;
+  if (cache == nullptr) {
+    drawSkyMinute(frame, now, data, settings);
+  } else {
+    if (cache->skyMinute != now) {
+      cache->sky.clear();
+      drawSkyMinute(cache->sky, now, data, settings);
+      cache->skyMinute = now;
+    }
+    frame.copy(cache->sky);
+  }
+  drawText(frame, secondsX, 2, fmtSeconds(toWarsaw(nowMs).second), kF3, color::kSeconds);
 }
 
 }  // namespace tablica

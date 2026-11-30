@@ -1,0 +1,8 @@
+# Nazwa,   Typ,  Podtyp,   Poczatek, Rozmiar
+# Ustawienia (nvs) leza za programem, zeby jeden plik wgrywany od adresu 0 ich nie kasowal.
+otadata,  data, ota,      0xe000,   0x2000,
+app0,     app,  ota_0,    0x10000,  0x330000,
+app1,     app,  ota_1,    0x340000, 0x330000,
+nvs,      data, nvs,      0x670000, 0x10000,
+spiffs,   data, spiffs,   0x680000, 0x170000,
+coredump, data, coredump, 0x7F0000, 0x10000,

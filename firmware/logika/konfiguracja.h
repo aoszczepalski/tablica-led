@@ -1,0 +1,48 @@
+#pragma once
+// Ustawienia urządzenia i formularz portalu na telefonie. Bez Arduino: testowane na komputerze.
+// Hasło WiFi i token nigdy nie wracają do formularza.
+#include <string>
+#include <string_view>
+
+#include "settings.h"
+#include "uklad_paneli.h"
+
+namespace tablica {
+namespace fw {
+
+// Warianty sterownika paneli (docs/02_sprzet.md): scalak i zegar.
+constexpr int kDriverVariants = 5;
+const char* driverName(int variant);
+
+struct DeviceConfig {
+  std::string wifiName;
+  std::string wifiPassword;
+  std::string token;  // token odczytu prywatnego repo
+  Settings settings = firstRunSettings();
+  PanelLayout layout;
+  int colorOrder = 0;
+  int driver = 0;
+  int fetchMinutes = 30;
+  // Pomiary watomierzem z gniazdka (docs/INSTRUKCJA.md), 0 = brak kalibracji.
+  double wattsBlack = 0;
+  double wattsGray = 0;
+
+  // Pierwsze uruchomienie: niska jasność, dopóki ktoś jej świadomie nie podniesie.
+  static Settings firstRunSettings();
+  bool hasWifi() const { return !wifiName.empty(); }
+};
+
+std::string urlDecode(std::string_view text);
+std::string htmlEscape(std::string_view text);
+// Wartość pola z treści "a=1&b=2" (zdekodowana). found = false, gdy pola nie ma.
+std::string formField(std::string_view body, std::string_view name, bool& found);
+
+// Wpisuje do `config` pola formularza. Pola puste dla sekretów zostawiają dotychczasową wartość,
+// liczby poza zakresem są przycinane albo pomijane. Zwraca pusty napis albo opis problemu.
+std::string applyForm(DeviceConfig& config, std::string_view body);
+
+// Cała strona ustawień (HTML). `notice` pokazywany u góry.
+std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice);
+
+}  // namespace fw
+}  // namespace tablica

@@ -132,6 +132,15 @@ jobs:
           cp -r build/pages build/strona
           cp build/stan/dane.json build/strona/dane.json
           cp pipeline/schemat.json build/strona/schemat.json
+      # Pliki programu tablicy i instalator w przeglądarce (workflow "firmware" kładzie je na gałęzi "wydanie").
+      - name: Instalator firmware
+        run: |
+          set -euo pipefail
+          if [ -n "$(git ls-remote --heads origin wydanie)" ]; then
+            git fetch --depth=1 origin wydanie
+            mkdir -p build/strona/instalator
+            git archive FETCH_HEAD | tar -x -C build/strona/instalator
+          fi
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/strona

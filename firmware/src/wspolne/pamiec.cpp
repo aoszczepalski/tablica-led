@@ -1,0 +1,99 @@
+#include "pamiec.h"
+
+#include <Preferences.h>
+
+#include "power_estimate.h"
+
+using tablica::fw::DeviceConfig;
+
+namespace {
+constexpr const char* kSpace = "tablica";
+
+String read(Preferences& p, const char* key, const std::string& fallback) {
+  return p.isKey(key) ? p.getString(key) : String(fallback.c_str());
+}
+}  // namespace
+
+void loadConfig(DeviceConfig& config) {
+  config = DeviceConfig{};
+  Preferences p;
+  // Przy pierwszym uruchomieniu przestrzeni jeszcze nie ma: zostają wartości domyślne.
+  if (!p.begin(kSpace, false)) return;
+  config.wifiName = read(p, "wifi", config.wifiName).c_str();
+  config.wifiPassword = read(p, "haslo", config.wifiPassword).c_str();
+  config.token = read(p, "token", config.token).c_str();
+  tablica::Settings& s = config.settings;
+  s.brightnessDay = p.getInt("jd", s.brightnessDay);
+  s.brightnessNight = p.getInt("jn", s.brightnessNight);
+  s.powerLimitAmps = p.getDouble("limit", s.powerLimitAmps);
+  s.latitude = p.getDouble("lat", s.latitude);
+  s.longitude = p.getDouble("lon", s.longitude);
+  s.schedule.dayStartMin = p.getInt("dzien", s.schedule.dayStartMin);
+  s.schedule.nightStartMin = p.getInt("noc", s.schedule.nightStartMin);
+  config.fetchMinutes = p.getInt("co", config.fetchMinutes);
+  config.wattsBlack = p.getDouble("wc", 0);
+  config.wattsGray = p.getDouble("wg", 0);
+  if (p.isKey("uklad")) {
+    uint8_t raw[5] = {};
+    if (p.getBytes("uklad", raw, sizeof raw) == sizeof raw) {
+      tablica::fw::PanelLayout layout;
+      for (int i = 0; i < 4; ++i) {
+        layout.segment[i] = raw[i];
+        layout.rotated[i] = (raw[4] >> i & 1) != 0;
+      }
+      if (tablica::fw::isValid(layout)) config.layout = layout;
+    }
+  }
+  config.colorOrder = p.getInt("kolory", 0);
+  config.driver = p.getInt("sterownik", 0);
+  p.end();
+  if (config.fetchMinutes < 10 || config.fetchMinutes > 120) config.fetchMinutes = 30;
+  if (config.driver < 0 || config.driver >= tablica::fw::kDriverVariants) config.driver = 0;
+  if (config.colorOrder < 0 || config.colorOrder >= tablica::fw::kColorOrders) config.colorOrder = 0;
+  s.power = tablica::calibratedPower(config.wattsBlack, config.wattsGray, s.colorBits);
+  s = tablica::sanitized(s);
+}
+
+void saveConfig(const DeviceConfig& config) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  p.putString("wifi", config.wifiName.c_str());
+  p.putString("haslo", config.wifiPassword.c_str());
+  p.putString("token", config.token.c_str());
+  const tablica::Settings& s = config.settings;
+  p.putInt("jd", s.brightnessDay);
+  p.putInt("jn", s.brightnessNight);
+  p.putDouble("limit", s.powerLimitAmps);
+  p.putDouble("lat", s.latitude);
+  p.putDouble("lon", s.longitude);
+  p.putInt("dzien", s.schedule.dayStartMin);
+  p.putInt("noc", s.schedule.nightStartMin);
+  p.putInt("co", config.fetchMinutes);
+  p.putDouble("wc", config.wattsBlack);
+  p.putDouble("wg", config.wattsGray);
+  uint8_t raw[5] = {};
+  for (int i = 0; i < 4; ++i) {
+    raw[i] = config.layout.segment[i];
+    if (config.layout.rotated[i]) raw[4] = static_cast<uint8_t>(raw[4] | 1 << i);
+  }
+  p.putBytes("uklad", raw, sizeof raw);
+  p.putInt("kolory", config.colorOrder);
+  p.putInt("sterownik", config.driver);
+  p.end();
+}
+
+void setBootNote(const char* key, int value) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  p.putInt(key, value);
+  p.end();
+}
+
+int takeBootNote(const char* key) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return 0;
+  const int value = p.isKey(key) ? p.getInt(key) : 0;
+  if (p.isKey(key)) p.remove(key);
+  p.end();
+  return value;
+}

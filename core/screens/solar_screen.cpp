@@ -204,21 +204,41 @@ double voyagerDistanceKm(const BoardData& data, int64_t nowMs) {
   return voyagerModelKm(nowMs);
 }
 
-void drawSolarScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Settings& settings) {
-  const int64_t evening = eveningOf(nowMs);
+namespace {
+
+// Układ planet i lista widocznych: zależą tylko od wieczoru. Zwraca koniec listy.
+int drawSolarEvening(Canvas& frame, int64_t evening, const Settings& settings) {
   const LocalTime day = toWarsaw(evening);
   const int64_t planetsAt = utcMsFromCivil(day.year, day.month, day.day, 21);
 
   Heliocentric positions[kPlanetCount];
   drawSystem(frame, planetsAt, positions);
+  drawText(frame, 0, 0, "VOYAGER 1", kF3, color::kGray);
+  return drawVisible(frame, utcMsFromCivil(day.year, day.month, day.day, 14), positions, settings.latitude,
+                     settings.longitude);
+}
+
+}  // namespace
+
+void drawSolarScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Settings& settings,
+                     RenderCache* cache) {
+  const int64_t evening = eveningOf(nowMs);
+  int listNext = 0;
+  if (cache == nullptr) {
+    listNext = drawSolarEvening(frame, evening, settings);
+  } else {
+    if (cache->solarEvening != evening) {
+      cache->solar.clear();
+      cache->solarListNext = drawSolarEvening(cache->solar, evening, settings);
+      cache->solarEvening = evening;
+    }
+    frame.copy(cache->solar);
+    listNext = cache->solarListNext;
+  }
 
   const int64_t inSecond = nowMs % 1000;
   const int64_t wholeSecond = nowMs - (inSecond < 0 ? inSecond + 1000 : inSecond);
-  drawText(frame, 0, 0, "VOYAGER 1", kF3, color::kGray);
   drawTextRight(frame, 127, 0, groupedKm(voyagerDistanceKm(data, wholeSecond)), kF3, color::kWhite);
-
-  const int listNext = drawVisible(frame, utcMsFromCivil(day.year, day.month, day.day, 14), positions,
-                                  settings.latitude, settings.longitude);
   drawClock(frame, nowMs, listNext);
 }
 

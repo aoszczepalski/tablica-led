@@ -20,6 +20,8 @@ class Canvas {
   const Rgb* data() const { return pixels_; }
 
   void clear(Rgb c = color::kBlack);
+  // Przepisuje obraz z płótna tego samego rozmiaru (inne rozmiary: nic nie robi).
+  void copy(const Canvas& from);
   void set(int x, int y, Rgb c);
   // Poza brzegami zwraca czerń.
   Rgb get(int x, int y) const;
