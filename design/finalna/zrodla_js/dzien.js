@@ -6,8 +6,9 @@
     const [hh, mm] = pick.split(':').map(Number);
     const wm = hh * 60 + mm;
     const fb = L.make(128, 64);
-    // wiersz A: zegar + faza GPW
-    L.text(fb, 0, 0, L.hm(wm), L.F5, BLUE);
+    // wiersz A: zegar + faza GPW. W trakcie notowan ciaglych (NOTOWANIA) male sekundy i pasek minuty z jasna glowka (milisekundy) w linii y8
+    const V = (this.props.sekundnik ?? 'tak') === 'tak' ? 'C' : 'x';
+    const nowD = new Date(); const ss = nowD.getSeconds(), ms = nowD.getMilliseconds();
     const inR = (x, a, b) => x >= a && x < b;
     let ph;
     if (inR(wm, 510, 540)) ph = ['PRZED OTW.', YEL];
@@ -15,15 +16,42 @@
     else if (inR(wm, 1010, 1020)) ph = ['PRZED ZAMK.', YEL];
     else if (inR(wm, 1020, 1025)) ph = ['DOGRYWKA', YEL];
     else ph = ['ZAMKNIETA', RED];
-    L.text(fb, 33, 1, 'GPW', L.F3, GRAY);
-    L.rect(fb, 47, 2, 3, 3, ph[1]);
-    L.text(fb, 52, 1, ph[0], L.F3, ph[1]);
+    const live = ph[0] === 'NOTOWANIA' && V !== 'x';
+    const p2 = (n) => String(n).padStart(2, '0');
+    const dim = (c, k) => { const h = c.replace('#', ''); const v = [0, 2, 4].map((i) => Math.round(parseInt(h.substr(i, 2), 16) * k)); return '#' + v.map((n) => n.toString(16).padStart(2, '0')).join(''); };
+    let bar = false;
+    if (!live) {
+      L.text(fb, 0, 0, L.hm(wm), L.F5, BLUE);
+      L.text(fb, 33, 1, 'GPW', L.F3, GRAY);
+      L.rect(fb, 47, 2, 3, 3, ph[1]);
+      L.text(fb, 52, 1, ph[0], L.F3, ph[1]);
+    } else {
+      // zegar HH:MM bez zmian, male sekundy, a linia pod nim jest paskiem minuty z jasna glowka (plynna dzieki milisekundom)
+      const t1 = L.hm(wm);
+      L.text(fb, 0, 0, t1, L.F5, BLUE);
+      const x1 = L.textW(t1, L.F5) + 1;
+      L.text(fb, x1, 2, ':' + p2(ss), L.F3, dim(BLUE, 0.62));
+      const x3 = x1 + L.textW(':00', L.F3) + 5;
+      L.rect(fb, x3, 2, 3, 3, ph[1]);
+      L.text(fb, x3 + 5, 1, ph[0], L.F3, ph[1]);
+      bar = true;
+    }
     if (stan !== 'ok') L.rect(fb, 126, 0, 2, 2, stan === 'awaria' ? RED : YEL);
     const temp = '-3°';
     const tw = L.textW(temp, L.F5);
     L.textR(fb, 123, 0, temp, L.F5, WHITE);
     L.icon(fb, 123 - tw - 9, 0, 'part');
-    L.rect(fb, 0, 8, 128, 1, SEP);
+    if (bar) {
+      const pos = (ss + ms / 1000) / 60 * 128, i0 = Math.floor(pos), fr = pos - i0;
+      const HEAD = '#9fdcff';
+      for (let i = 0; i < 128; i++) {
+        let c = i < i0 ? dim(BLUE, 0.28) : SEP;
+        if (i === i0) c = dim(HEAD, 1 - fr * 0.35);
+        else if (i === i0 + 1) c = dim(HEAD, fr * 0.65);
+        else if (i === i0 - 1) c = dim(HEAD, 0.45);
+        L.set(fb, i, 8, c);
+      }
+    } else L.rect(fb, 0, 8, 128, 1, SEP);
     // gieldy: [strefa zima min, sesje lokalne] - makieta zaklada dzien roboczy (docelowo kalendarze gield z danych)
     const EX = {
       PL:[60,[[540,1020]]], US:[-300,[[570,960]]], CA:[-300,[[570,960]]], MX:[-360,[[510,900]]], CL:[-180,[[570,960]]], CO:[-300,[[570,960]]], CR:[-360,[[540,780]]],

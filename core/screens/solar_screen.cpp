@@ -151,7 +151,7 @@ std::string groupedKm(double km) {
 }
 
 // Planety widoczne tej nocy: powyżej 10 st. (Merkury 5 st.) przy Słońcu poniżej -8 st.
-// Zwraca ostatnią kolumnę zajętą przez listę.
+// Zwraca kolumnę, w której zacząłby się następny napis listy.
 int drawVisible(Canvas& frame, int64_t afternoonMs, const Heliocentric (&positions)[kPlanetCount], double lat,
                  double lon) {
   int x = drawText(frame, 0, 59, "WIDAC:", kF3, color::kGray) + 3;
@@ -170,19 +170,20 @@ int drawVisible(Canvas& frame, int64_t afternoonMs, const Heliocentric (&positio
       }
     }
   }
-  if (!any) return x + drawText(frame, x, 59, "BRAK PLANET", kF3, color::kGray) - 1;
-  return x - 4 - 1;  // po ostatniej nazwie został odstęp 4
+  if (!any) x += drawText(frame, x, 59, "BRAK PLANET", kF3, color::kGray);
+  return x;
 }
 
-// Zegar w prawym dolnym rogu. Gdy lista planet nie zostawia przed nim dwóch wolnych kolumn,
-// znikają sekundy.
-void drawClock(Canvas& frame, int64_t nowMs, int listEnd) {
+// Zegar w prawym dolnym rogu. Sekundy znikają, gdy za listą (kolumna listNext) nie ma na nie miejsca
+// z zapasem 2 diod.
+void drawClock(Canvas& frame, int64_t nowMs, int listNext) {
   const LocalTime t = toWarsaw(nowMs);
   const std::string time = fmtHm(t.hour * 60 + t.minute);
   const std::string seconds = fmtSeconds(t.second);
   const int timeWidth = textWidth(time, kF3);
-  const int start = kWidth - (timeWidth + 1 + textWidth(seconds, kF3));  // razem jak jeden napis
-  if (start - listEnd - 1 >= 2) {
+  const int fullWidth = timeWidth + 1 + textWidth(seconds, kF3);  // razem jak jeden napis
+  const int start = kWidth - fullWidth;
+  if (listNext + 2 + fullWidth <= kWidth) {
     drawText(frame, start, 59, time, kF3, color::kBlue);
     drawText(frame, start + timeWidth + 1, 59, seconds, kF3, color::kSeconds);
   } else {
@@ -216,9 +217,9 @@ void drawSolarScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const 
   drawText(frame, 0, 0, "VOYAGER 1", kF3, color::kGray);
   drawTextRight(frame, 127, 0, groupedKm(voyagerDistanceKm(data, wholeSecond)), kF3, color::kWhite);
 
-  const int listEnd = drawVisible(frame, utcMsFromCivil(day.year, day.month, day.day, 14), positions,
+  const int listNext = drawVisible(frame, utcMsFromCivil(day.year, day.month, day.day, 14), positions,
                                   settings.latitude, settings.longitude);
-  drawClock(frame, nowMs, listEnd);
+  drawClock(frame, nowMs, listNext);
 }
 
 }  // namespace tablica

@@ -68,6 +68,7 @@ function prognozaNocy(scenariusz, polnoc) {
     czas_utc: iso(polnoc + (18 * 60 + i * 60 - WARSZAWA) * 60000),
     T: godz(sc.T, i), Td: godz(sc.Td, i), chm_n: godz(sc.low, i), chm_s: godz(sc.mid, i), chm_w: godz(sc.high, i),
     wiatr: godz(sc.w, i), porywy: godz(sc.g, i), wiatr_250: godz(sc.jet, i), aod: godz(sc.aod, i),
+    opad: godz(sc.pr ?? [0], i),
   }));
 }
 

@@ -67,6 +67,8 @@ struct NightPoint {
   double low = 0, mid = 0, high = 0;
   double wind = 0, gust = 0, jetWind = 0;  // jetWind: na poziomie 250 hPa
   double aerosols = 0;                     // grubość optyczna aerozoli
+  double precipitation = 0;                // opad w tej godzinie, mm
+  int code = -1;                           // kod pogody WMO, -1 = brak
 };
 
 struct Weather {

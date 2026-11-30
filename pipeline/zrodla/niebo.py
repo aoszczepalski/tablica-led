@@ -8,7 +8,8 @@ from ..siec import BladZrodla
 
 POLA = {"temperature_2m": "T", "dew_point_2m": "Td", "relative_humidity_2m": "rh", "cloud_cover_low": "chm_n",
         "cloud_cover_mid": "chm_s", "cloud_cover_high": "chm_w", "wind_speed_10m": "wiatr",
-        "wind_gusts_10m": "porywy", "wind_speed_250hPa": "wiatr_250"}
+        "wind_gusts_10m": "porywy", "wind_speed_250hPa": "wiatr_250", "precipitation": "opad",
+        "weather_code": "kod"}
 
 
 def ikona(kod, dzien):

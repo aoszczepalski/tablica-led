@@ -18,13 +18,15 @@
 | Pobór prądu | priorytet: niski | tło czarne, limit jasności, nocne ściemnianie; szacunek 90-150 zł rocznie |
 | Zestaw ekranów (29.11.2026) | 4 ekrany: dzień (notowania), mapa świata, Księżyc i niebo, Układ Słoneczny + plan doby | zatwierdzone na makietach `design/finalna/`; wcześniejsze wzory w archiwum |
 | Ekran dzienny | zawsze PL i US + 2 kraje OECD rotowane co godzinę; kropka sesji giełdy; temperatura w górnym rzędzie; bez rzędu z zegarami NY/LON/TKY | decyzja właściciela |
-| Mapa | w dzień co 30 min na 2 min, w nocy 15 min; zegary 12 miast w ramce na Pacyfiku, parami, od najwcześniejszej godziny; bez animacji na start (zmiana z 29.11.2026) | właściciel nie chce widocznych przejść na żywo; ruch linii nocy widać między pokazami (ok. 7,5° co 30 min) |
+| Mapa | w dzień co 30 min na 2 min, w nocy 15 min; zegary 12 miast w ramce na Pacyfiku, parami, od najwcześniejszej godziny; bez animacji startu, od razu stan bieżący | animacja przesunięcia o 3 h wyglądała jak skok czasu, właściciel nie chce widocznych przejść na żywo |
 | Noc | 22:00-22:30 sam Księżyc, potem cykl 5 min Układ / 15 min mapa / 5 min Księżyc / 15 min mapa | decyzja właściciela |
 | Pomysły z listy | zostały tylko ISS (na mapie) i ATH / odległość od szczytu (w pasku) | pozostałe pomysły odrzucone na teraz, nie implementować bez prośby |
 | Błędy danych | kropka w rogu + żółta wartość z datą + komunikat na początku paska | właściciel ma widzieć, że coś się zepsuło |
 | Opóźnione notowania | data na żółto przy notowaniu starszym niż ostatnia sesja rynku | właściciel chce widzieć, że SPX z FRED i ropa są z wcześniejszego dnia (29.11.2026) |
 | Ogranicznik prądu | klatki ponad 3,5 A przyciemniane automatycznie, reszta bez zmian | mapa przy 100% brała wg szacunku do ok. 4,1 A; decyzja właściciela 29.11.2026 |
-| Sekundniki (29.11.2026) | mapa, niebo i Układ Słoneczny pokazują sekundy; Układ ma zegar w prawym dolnym rogu, `DZIS WIDAC:` skrócone do `WIDAC:` | polecenie właściciela |
+| Ekran Księżyca, góra | ikona obecnej pogody przed termometrem (moon, npart, cloud, rain, snow, fog, storm); termometr niebieski poniżej 0° | prośba właściciela 2026-11-29 |
+| Księżyc, Geochron, Układ | sekundnik `:SS` (F3, ciemny niebieski `#3a7fc0`) przy zegarze na Księżycu, obok daty na Geochronie; zegar `HH:MM:SS` w prawym dolnym rogu Układu (napis `WIDAC:` skrócony); ekrany odświeżane co 1 s | |
+| Ekran dzienny, notowania ciągłe | sekundy F3 przy zegarze + pasek minuty w y8 z główką (wariant C), tylko w fazie NOTOWANIA, bez milisekund cyframi | właściciel wybrał C 2026-11-29 spośród A, B, C; ms cyframi migają i męczą oko |
 | Próg świeżości (29.11.2026) | rentowność biała, gdy ma najwyżej 2 dni robocze (pon-pt, bez kalendarza świąt) | weekend nie może sam robić danych żółtymi |
 | Prywatne repo z danymi (29.11.2026) | etapy 0-3 zatwierdzone; odczyt tokenem fine-grained (tylko to repo, Contents: Read-only, 1 rok); zapis kluczem wdrożeniowym z Secrets; przy braku dostępu stare dane na żółto; etap 3 po sprawdzeniu i osobnej zgodzie; historia git później | warunki licencji źródeł (`08_dzienne_10y.md`) |
 | Ekran świąteczny F5 (hobby, 30.11.2026) | pełnokolorowa scena: Mikołaj na saniach, choinka, domek, śnieg, godzina z sekundnikiem, data, temperatura z chmurką, odliczanie do Wigilii, tryb event (6.12, 24-26.12, 31.12, 1.01), okres 1.12-6.01, opcjonalny; poza podstawową rotacją, po firmware; tylko NTP i pole pogody, bez nowych danych w `dane.json` | dodatek właściciela, niski priorytet |

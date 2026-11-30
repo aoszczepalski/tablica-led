@@ -243,6 +243,26 @@
   "czas_ekranu_utc": "2026-12-02T20:15:00.000Z"
  },
  {
+  "nazwa": "dzien_sekundnik",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:42",
+   "stan_danych": "ok"
+  },
+  "czas_makiety_utc": "2026-12-01T14:42:27.400Z",
+  "czas_ekranu_utc": "2026-12-01T14:42:27.400Z"
+ },
+ {
+  "nazwa": "dzien_pasek_koniec",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:42",
+   "stan_danych": "ok"
+  },
+  "czas_makiety_utc": "2026-12-01T14:42:59.900Z",
+  "czas_ekranu_utc": "2026-12-01T14:42:59.900Z"
+ },
+ {
   "nazwa": "mapa_styczen_0300",
   "makieta": "F2_Mapa",
   "przelaczniki": {
@@ -725,6 +745,28 @@
   },
   "czas_makiety_utc": "2026-11-29T22:00:00.000Z",
   "czas_ekranu_utc": "2026-11-30T01:00:00.000Z"
+ },
+ {
+  "nazwa": "niebo_00d_deszcz",
+  "makieta": "F3_Niebo",
+  "przelaczniki": {
+   "godzina": "23:14",
+   "dzien": "dzis",
+   "pogoda": "deszcz"
+  },
+  "czas_makiety_utc": "2026-11-29T22:14:00.000Z",
+  "czas_ekranu_utc": "2026-11-29T22:14:00.000Z"
+ },
+ {
+  "nazwa": "niebo_00d_snieg",
+  "makieta": "F3_Niebo",
+  "przelaczniki": {
+   "godzina": "23:14",
+   "dzien": "dzis",
+   "pogoda": "snieg"
+  },
+  "czas_makiety_utc": "2026-11-29T22:14:00.000Z",
+  "czas_ekranu_utc": "2026-11-29T22:14:00.000Z"
  },
  {
   "nazwa": "niebo_00d_sekundy",

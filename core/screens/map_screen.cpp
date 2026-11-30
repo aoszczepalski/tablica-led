@@ -85,7 +85,8 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
 
   // Czas pokazywany przez mapę i zegary, w minutach od północy UTC.
   const int64_t sinceMidnight = nowMs - utcMsFromCivil(t.year, t.month, t.day) + t.offsetMinutes * kMinuteMs;
-  const double utcMin = static_cast<double>(sinceMidnight) / kMinuteMs - t.offsetMinutes;
+  // Linia nocy i zegary liczone dla pełnej minuty (jak w makiecie); sekundy i ISS idą na bieżąco.
+  const double utcMin = std::floor(static_cast<double>(sinceMidnight) / kMinuteMs) - t.offsetMinutes;
 
   const double sunLat = -23.44 * std::cos(2 * kPi / 365 * (t.dayOfYear + 10));
   double sunLon = std::fmod(-(utcMin / 60 - 12) * 15 + 540, 360);

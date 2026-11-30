@@ -184,7 +184,7 @@ void readWeather(JsonReader& r, Weather& weather) {
     } else if (key == "noc") {
       r.array([&]() {
         NightPoint p;
-        double low = kNoValue, mid = kNoValue, high = kNoValue;
+        double low = kNoValue, mid = kNoValue, high = kNoValue, code = -1;
         r.object([&](std::string_view field) {
           if (field == "czas_utc") readTime(r, p.timeMs);
           else if (field == "T") readNumber(r, p.temp, -90, 60);
@@ -197,12 +197,15 @@ void readWeather(JsonReader& r, Weather& weather) {
           else if (field == "porywy") readNumber(r, p.gust, 0, 300);
           else if (field == "wiatr_250") readNumber(r, p.jetWind, 0, 300);
           else if (field == "aod") readNumber(r, p.aerosols, 0, 10);
+          else if (field == "opad") readNumber(r, p.precipitation, 0, 500);
+          else if (field == "kod") readNumber(r, code, 0, 99);
         });
         // Bez czasu, temperatur i chmur nie da się ocenić nieba.
         if (p.timeMs == kNoTime || std::isnan(p.temp) || std::isnan(p.dew) || std::isnan(low) || std::isnan(mid) ||
             std::isnan(high) || weather.night.size() >= kMaxNightPoints) {
           return;
         }
+        p.code = static_cast<int>(code);
         p.low = low;
         p.mid = mid;
         p.high = high;

@@ -3,12 +3,8 @@
     const now = new Date();
     const pick = this.props.godzina ?? '12:00';
     const [hh, mm] = pick.split(':').map(Number);
-    // start ekranu: przewiniecie ostatnich 3 h w 3 s, potem czas rzeczywisty (makieta zapetla co 12 s)
-    const anim = (this.props.animacja ?? 'tak') === 'tak';
-    const el = anim ? (Date.now() % 12000) / 1000 : 99;
-    const replay = el < 3.2;
-    const k = replay ? 1 - Math.pow(1 - Math.min(1, el / 3.2), 3) : 1;
-    const wm = hh * 60 + mm - (1 - k) * 180;
+    // stan biezacy od razu przy wejsciu na ekran, bez zadnej animacji
+    const wm = hh * 60 + mm;
     const names = ['styczen','luty','marzec','kwiecien','maj','czerwiec','lipiec','sierpien','wrzesien','pazdziernik','listopad','grudzien'];
     const mp = this.props.miesiac ?? 'teraz';
     const mon = mp === 'teraz' ? now.getMonth() : names.indexOf(mp);
@@ -49,7 +45,6 @@
       const lon = (Math.atan2(Math.cos(inc) * Math.sin(u), Math.cos(u)) / rad) - 360 * tm / 1436.07 + 40;
       return [((lon % 360) + 540) % 360 - 180, lat];
     };
-    if (!replay) {
     for (let m = 1; m <= 45; m++) { const [lo, la] = iss(utcMs - m * 60000); const [x, y] = P(lo, la); if (m % 2 === 0) L.set(fb, x, y, '#1f6f8b'); }
     for (let m = 1; m <= 30; m++) { const [lo, la] = iss(utcMs + m * 60000); const [x, y] = P(lo, la); if (m % 4 === 0) L.set(fb, x, y, '#174a5c'); }
     const [ix, iy] = P(...iss(utcMs));
@@ -57,7 +52,6 @@
     const lab = 'ISS';
     const lx = ix + 3 + 13 > 127 ? ix - 3 - 11 : ix + 3;
     L.rect(fb, lx - 1, iy - 3, 13, 7, BLACK); L.text(fb, lx, iy - 2, lab, L.F3, '#7fe7ff');
-    }
     // slonce
     const [sx, sy] = P(sunLon, dec);
     L.rect(fb, sx - 1, sy - 1, 3, 3, '#ffd23f');
@@ -74,10 +68,15 @@
     const sel = order.slice(2 * step, 2 * step + 2);
     C.forEach((c, i) => { const [x, y] = P(c[1], c[2]); const on = sel.includes(i); L.set(fb, x, y, on ? (Math.floor(Date.now() / 500) % 2 ? '#ffffff' : '#ffd23f') : '#8a8a8a'); });
     // ramka w ksztalcie L na Pacyfiku: nie zaslania zadnego ladu (wybrzeze Ameryki Pd. zaczyna sie od kolumny 37)
-    L.rect(fb, 0, 29, 28, 14, BLACK);
+    // ramka: gorna czesc poszerzona o sekundy obok daty (nadal tylko Pacyfik)
+    const dTxt = String(day).padStart(2, '0') + '.' + String(mon + 1).padStart(2, '0');
+    const secX = 1 + L.textW(dTxt, L.F3) + 3;
+    const topW = Math.max(28, secX + L.textW(':00', L.F3) + 2);
+    L.rect(fb, 0, 29, topW, 14, BLACK);
     L.rect(fb, 0, 43, 37, 13, BLACK);
     L.text(fb, 1, 30, L.hm(wm), L.F5, '#5ab4ff');
-    L.text(fb, 1, 38, String(day).padStart(2, '0') + '.' + String(mon + 1).padStart(2, '0'), L.F3, '#6a6a6a');
+    L.text(fb, 1, 38, dTxt, L.F3, '#6a6a6a');
+    L.text(fb, secX, 38, ':' + String(now.getSeconds()).padStart(2, '0'), L.F3, '#3a7fc0');   // sekundnik obok daty
     sel.forEach((ci, r) => {
       const c = C[ci], y = 44 + r * 6;
       L.text(fb, 1, y, c[0], L.F3, '#ffb000');

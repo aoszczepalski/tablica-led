@@ -11,8 +11,8 @@
  "https://api.nbp.pl/api/exchangerates/rates/A/USD/last/20/?format=json": {
   "plik": "ce930bff1f681a9a.txt"
  },
- "https://api.open-meteo.com/v1/forecast?latitude=52.23&longitude=21.01&timezone=UTC&forecast_days=3&past_days=1&hourly=temperature_2m%2Cdew_point_2m%2Crelative_humidity_2m%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cwind_speed_10m%2Cwind_gusts_10m%2Cwind_speed_250hPa&current=temperature_2m%2Cweather_code%2Cis_day&wind_speed_unit=ms": {
-  "plik": "cfc483336e7f9fea.txt"
+ "https://api.open-meteo.com/v1/forecast?latitude=52.23&longitude=21.01&timezone=UTC&forecast_days=3&past_days=1&hourly=temperature_2m%2Cdew_point_2m%2Crelative_humidity_2m%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cwind_speed_10m%2Cwind_gusts_10m%2Cwind_speed_250hPa%2Cprecipitation%2Cweather_code&current=temperature_2m%2Cweather_code%2Cis_day&wind_speed_unit=ms": {
+  "plik": "66c09652c95309a6.txt"
  },
  "https://api.riksbank.se/swea/v1/Observations/DKGVB10Y/2026-09-30/2026-11-29": {
   "plik": "465e018121d583e9.txt"

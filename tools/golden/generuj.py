@@ -76,6 +76,11 @@ def przypadki():
         lista.append(przypadek(f"dzien_{nazwa}", "F1_Dzien", {"godzina": f"{h:02d}:15", "stan_danych": "token"},
                                utc(2026, 12, dzien, h - 1, 15)))
 
+    # Sekundnik z paskiem minuty (tylko NOTOWANIA): chwila z opisu i koniec minuty.
+    for nazwa, sekunda in (("sekundnik", 27.4), ("pasek_koniec", 59.9)):
+        lista.append(przypadek(f"dzien_{nazwa}", "F1_Dzien", {"godzina": "15:42", "stan_danych": "ok"},
+                               utc(2026, 12, 1, 14, 42, sekunda)))
+
     # Mapa: 15. dzień miesiąca. Sekundy różne, żeby w ramce były różne pary miast i obie fazy migania.
     # Uwaga: mapa w makiecie źle rysuje noc wokół równonocy (docs/07, M1), te cztery miesiące są poprawne.
     miesiace = (("styczen", 1, 1), ("kwiecien", 4, 2), ("lipiec", 7, 2), ("listopad", 11, 1))
@@ -102,6 +107,10 @@ def przypadki():
                                {"godzina": "02:00", "dzien": "dzis", "pogoda": pogoda},
                                utc(2026, 11, 29, 22, 0), utc(2026, 11, 30, 1, 0)))
 
+    # Ikony pogody: deszcz i śnieg (przy śniegu termometr niebieski).
+    for pogoda in ("deszcz", "snieg"):
+        lista.append(przypadek(f"niebo_00d_{pogoda}", "F3_Niebo",
+                               {"godzina": "23:14", "dzien": "dzis", "pogoda": pogoda}, wieczor))
     # Sekundy na zegarze nieba (pozostałe przypadki nieba mają ":00").
     lista.append(przypadek("niebo_00d_sekundy", "F3_Niebo",
                            {"godzina": "23:14", "dzien": "dzis", "pogoda": "pogodnie"},

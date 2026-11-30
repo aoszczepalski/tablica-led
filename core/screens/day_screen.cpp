@@ -17,6 +17,34 @@ namespace {
 constexpr Rgb kFlat = rgb(0x4a4a4a);
 constexpr Rgb kFaint = rgb(0x3a3a3a);
 constexpr int kTickerY = 55;
+constexpr Rgb kBarHead = rgb(0x9fdcff);
+
+// Kolor przyciemniony do ułamka k, zaokrąglany jak w makiecie.
+Rgb dimmed(Rgb c, double k) {
+  const auto channel = [k](uint8_t v) { return static_cast<uint8_t>(roundHalfUp(v * k)); };
+  return {channel(c.r), channel(c.g), channel(c.b)};
+}
+
+// Linia w y8 jako pasek minuty: 128 diod to 60 sekund, jasna główka płynie dzięki milisekundom.
+void drawMinuteBar(Canvas& frame, int64_t nowMs) {
+  const int64_t inMinute = ((nowMs % kMinuteMs) + kMinuteMs) % kMinuteMs;
+  const double position = static_cast<double>(inMinute / 1000) / 60 * kWidth +
+                          static_cast<double>(inMinute % 1000) / 1000 / 60 * kWidth;
+  const int head = static_cast<int>(std::floor(position));
+  const double fraction = position - head;
+  for (int x = 0; x < kWidth; ++x) {
+    Rgb c = x < head ? dimmed(color::kBlue, 0.28) : color::kSep;
+    if (x == head) c = dimmed(kBarHead, 1 - fraction * 0.35);
+    else if (x == head + 1) c = dimmed(kBarHead, fraction * 0.65);
+    else if (x == head - 1) c = dimmed(kBarHead, 0.45);
+    frame.set(x, 8, c);
+  }
+}
+
+// Sekundnik widać tylko w fazie notowań ciągłych.
+bool isLive(const BoardData& data, int64_t nowMs) {
+  return data.loaded && gpwPhaseAt(data, nowMs) == GpwPhase::kTrading;
+}
 
 // Kraje OECD bez PL i USA, w kolejności rotacji (po dwa).
 const char* const kRotation[kRotationCountries] = {
@@ -44,7 +72,7 @@ Rgb changeColor(double change) {
 }
 
 void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardData& data) {
-  drawText(frame, 0, 0, fmtHm(t.hour * 60 + t.minute), kF5, color::kBlue);
+  const int clock = drawText(frame, 0, 0, fmtHm(t.hour * 60 + t.minute), kF5, color::kBlue);
 
   const char* phase = "ZAMKNIETA";
   Rgb phaseColor = color::kRed;
@@ -57,9 +85,18 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
   }
   // Przed pierwszym pobraniem nie wiadomo, czy giełda działa.
   if (!data.loaded) phase = "--", phaseColor = color::kGray;
-  drawText(frame, 33, 1, "GPW", kF3, color::kGray);
-  frame.rect(47, 2, 3, 3, phaseColor);
-  drawText(frame, 52, 1, phase, kF3, phaseColor);
+  if (isLive(data, nowMs)) {
+    // Bez napisu "GPW": za zegarem sekundy, potem kropka i nazwa fazy.
+    const int secondsX = clock + 1;
+    drawText(frame, secondsX, 2, fmtSeconds(t.second), kF3, dimmed(color::kBlue, 0.62));
+    const int dotX = secondsX + textWidth(":00", kF3) + 5;
+    frame.rect(dotX, 2, 3, 3, phaseColor);
+    drawText(frame, dotX + 5, 1, phase, kF3, phaseColor);
+  } else {
+    drawText(frame, 33, 1, "GPW", kF3, color::kGray);
+    frame.rect(47, 2, 3, 3, phaseColor);
+    drawText(frame, 52, 1, phase, kF3, phaseColor);
+  }
 
   if (!std::isnan(data.weather.temp)) {
     const std::string temp = toFixed(roundHalfUp(data.weather.temp), 0) + "°";
@@ -219,7 +256,8 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
 
   drawHeader(frame, nowMs, t, data);
   if (!warnings.empty()) frame.rect(126, 0, 2, 2, warnings.front().failure ? color::kRed : color::kYellow);
-  frame.rect(0, 8, 128, 1, color::kSep);
+  if (isLive(data, nowMs)) drawMinuteBar(frame, nowMs);
+  else frame.rect(0, 8, 128, 1, color::kSep);
 
   const std::vector<const char*> order = countryRotation(data, nowMs);
   const int count = static_cast<int>(order.size());

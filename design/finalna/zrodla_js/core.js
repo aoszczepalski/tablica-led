@@ -122,7 +122,11 @@
       drop:['...L...','..LLL..','.LLLLL.','LLLLLLL','LLLLLLL','.LLLLL.','..LLL..'],
       therm:['..W....','.W.W...','.WRW...','.WRW...','WRRRW..','WRRRW..','.WWW...'],
       star:['...Y...','...Y...','YYYYYYY','.YYYYY.','..YYY..','.YY.YY.','YY...YY'],
-      eye:['.......','..WWW..','.W.L.W.','W.LLL.W','.W.L.W.','..WWW..','.......']
+      eye:['.......','..WWW..','.W.L.W.','W.LLL.W','.W.L.W.','..WWW..','.......'],
+      npart:['.YY....','YY.WW..','YYWWWWW','.WWWWWW','WWWWWWW','.......','.......'],
+      fog:['.WWWW..','WWWWWWW','.......','WWWWWW.','.......','.WWWWWW','.......'],
+      storm:['..WW...','.WWWWW.','WWWWWWW','..YY...','.YY....','.YYYY..','...YY..'],
+      thermc:['..W....','.W.W...','.WLW...','.WLW...','WLLLW..','WLLLW..','.WWW...']
     };
     const IC = { Y:'#ffd23f', W:'#c8c8d2', L:'#5ab4ff', R:'#ff3b2f' };
     const make = (w, h) => ({ w, h, px: new Array(w * h).fill(null) });

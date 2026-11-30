@@ -62,13 +62,33 @@ TEST(niebo_sekundy_nie_dotykaja_ikony_temperatury) {
   BoardData data = mockData();
   for (NightPoint& p : data.weather.night) p.temp = -28;  // najszersza temperatura
   static FrameBuffer frame;
-  draw(frame, Screen::kSky, fromWarsaw(2026, 11, 29, 23, 14) + 38000, data);
+  draw(frame, Screen::kSky, fromWarsaw(2026, 12, 1, 23, 14) + 38000, data);
+  CHECK(has(frame, 108, 0, 127, 6, color::kWhite));  // temperatura z prognozy jest narysowana
   for (int y = 0; y < 8; ++y) {
     for (int x = 73; x < 80; ++x) {
       if (!CHECK(frame.get(x, y) == color::kBlack)) return;
     }
   }
   CHECK(has(frame, 64, 2, 72, 6, color::kSeconds));
+}
+
+TEST(niebo_ikona_burzy_z_kodu_pogody) {
+  BoardData data = mockData();
+  static FrameBuffer calm, storm;
+  const int64_t now = fromWarsaw(2026, 12, 1, 23, 14);  // noc z prognozą w danych przykładowych
+  draw(calm, Screen::kSky, now, data);
+  for (NightPoint& p : data.weather.night) p.code = 95;
+  draw(storm, Screen::kSky, now, data);
+  // Zmienia się tylko ikona przed termometrem; błyskawica jest żółta.
+  int changed = 0;
+  for (int y = 0; y < kHeight; ++y) {
+    for (int x = 0; x < kWidth; ++x) {
+      if (calm.get(x, y) == storm.get(x, y)) continue;
+      ++changed;
+      if (!CHECK(y < 7 && x >= 80 && x < 120)) return;
+    }
+  }
+  CHECK(changed > 5);
 }
 
 TEST(mapa_ma_sekundy_w_poszerzonej_ramce) {

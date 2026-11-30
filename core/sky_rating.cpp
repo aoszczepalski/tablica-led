@@ -47,6 +47,7 @@ bool forecastAt(const Weather& weather, int64_t eveningMs, int64_t ms, NightPoin
     out.gust = mix(before->gust, after->gust, f);
     out.jetWind = mix(before->jetWind, after->jetWind, f);
     out.aerosols = mix(before->aerosols, after->aerosols, f);
+    out.precipitation = mix(before->precipitation, after->precipitation, f);  // kod pogody: z godziny przed
   }
   out.timeMs = ms;
   if (std::isnan(out.humidity)) out.humidity = relativeHumidity(out.temp, out.dew);

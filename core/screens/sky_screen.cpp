@@ -163,6 +163,15 @@ void drawRow(Canvas& frame, int y, const char* label, const std::string& value, 
   drawTextRight(frame, 127, y, value, kF3, c);
 }
 
+// Ikona obecnej pogody (ekran widać tylko nocą). Burzę zgłasza kod WMO, resztę liczymy z prognozy.
+const char* weatherIcon(const NightPoint& w, const SkyRating& r) {
+  if (w.code >= 95) return "storm";
+  if (w.precipitation > 0.1) return w.temp <= 0.5 ? "snow" : "rain";
+  if (r.fog) return "fog";
+  if (r.effectiveClouds < 0.2) return "moon";
+  return r.effectiveClouds < 0.6 ? "npart" : "cloud";
+}
+
 // Prawa kolumna: temperatura, warunki i werdykt. weather == nullptr: brak prognozy na tę noc.
 void drawConditions(Canvas& frame, const NightPoint* weather) {
   const char* labels[5] = {"CHMURY", "WILGOTN.", "PKT ROSY", "SEEING", "PRZEJRZ."};
@@ -176,9 +185,12 @@ void drawConditions(Canvas& frame, const NightPoint* weather) {
   const NightPoint& w = *weather;
   const std::string temp = toFixed(roundHalfUp(w.temp), 0) + "°";
   drawTextRight(frame, 127, 0, temp, kF5, color::kWhite);
-  drawIcon(frame, 127 - textWidth(temp, kF5) - 8, 0, "therm");
+  // Poniżej zera (według liczby na ekranie) termometr jest niebieski; przed nim ikona pogody.
+  const int thermometerX = 127 - textWidth(temp, kF5) - 8;
+  drawIcon(frame, thermometerX, 0, roundHalfUp(w.temp) < 0 ? "thermc" : "therm");
 
   const SkyRating r = rateSky(w);
+  drawIcon(frame, thermometerX - 9, 0, weatherIcon(w, r));
   drawRow(frame, rows[0], labels[0], toFixed(roundHalfUp(r.effectiveClouds * 100), 0) + "%",
           scoreColor(r.cloudScore));
   const double layers[3] = {w.low, w.mid, w.high};

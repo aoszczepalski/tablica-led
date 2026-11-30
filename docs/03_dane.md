@@ -94,7 +94,7 @@ Dane miesięczne mają datę końca miesiąca. Zmiana 1M: dzienne względem sesj
 
 ### Pogoda i niebo (Warszawa, potem adres nowego mieszkania)
 
-- **Open-Meteo** (bez klucza) godzinowo: `temperature_2m`, `dew_point_2m`, `relative_humidity_2m`, `cloud_cover_low/mid/high`, `precipitation`, `wind_speed_10m`, `wind_gusts_10m`, `wind_speed_250hPa`, `weather_code` (ikona), `visibility`.
+- **Open-Meteo** (bez klucza) godzinowo: `temperature_2m`, `dew_point_2m`, `relative_humidity_2m`, `cloud_cover_low/mid/high`, `precipitation`, `wind_speed_10m`, `wind_gusts_10m`, `wind_speed_250hPa`, `precipitation` (pole `opad`, mm), `weather_code` (pole `kod`; ikona), `visibility`.
 - **Open-Meteo Air Quality**: `aerosol_optical_depth` (przejrzystość).
 - Automat zapisuje dla każdej godziny od 18:00 do 07:00 surowe wartości. Tablica interpoluje je do bieżącej minuty i sama liczy ocenę według tabeli w `01_ekrany.md` (`core/sky_rating`) oraz okno `CIEMNE NIEBO`, które zależy od Księżyca. Reguły są dzięki temu w jednym miejscu.
 - Temperatura na ekranie dziennym: bieżąca godzina z tej samej prognozy (albo `current` z Open-Meteo).
@@ -125,7 +125,7 @@ Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. Schemat:
   "gpw_fazy_utc": [{"od": "2026-12-01T07:30:00Z", "do": "2026-12-01T08:00:00Z", "faza": "PRZED OTW."}],
   "pogoda": {"teraz": {"temp": -3.2, "ikona": "part"},
              "noc": [{"czas_utc": "2026-12-01T17:00:00Z", "T": -1.0, "Td": -6.0, "rh": 70, "chm_n": 0, "chm_s": 10, "chm_w": 40,
-                      "wiatr": 2.1, "porywy": 4.5, "wiatr_250": 22.0, "aod": 0.07}]},
+                      "wiatr": 2.1, "porywy": 4.5, "wiatr_250": 22.0, "aod": 0.07, "opad": 0.0, "kod": 0}]},
   "iss_tle": ["1 25544U ...", "2 25544 ..."],
   "voyager1": {"czas_utc": "2026-12-01T00:00:00Z", "km": 25961234567, "kms": 21.4},
   "ostrzezenia": [{"poziom": "awaria", "tekst": "BRAK: 10Y PL (BONDSPOT), POKAZUJE 27.11", "kody": ["10Y_PL"]}]
@@ -134,7 +134,7 @@ Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. Schemat:
 
 Zasady:
 - Obowiązkowe są `wersja` równa 2 i lista `stopy`. Czego brakuje, tego tablica nie zmyśla (pokazuje `B/D`, `--` albo pomija). Pola nieznane są pomijane.
-- Godzina w `pogoda.noc` bez `czas_utc`, `T`, `Td`, `chm_n`, `chm_s` albo `chm_w` jest pomijana. `rh` jest opcjonalne (liczone z `T` i `Td`). Wiatr w m/s, chmury w procentach.
+- Godzina w `pogoda.noc` bez `czas_utc`, `T`, `Td`, `chm_n`, `chm_s` albo `chm_w` jest pomijana. `rh` jest opcjonalne (liczone z `T` i `Td`), tak samo `opad` (brak = 0) i `kod` (brak = bez burzy). Wiatr w m/s, chmury w procentach.
 - `pasek`: kolejność z pliku to kolejność na tablicy. Gwiazdka ATH, gdy `wartosc >= ath` albo `od_szczytu_proc >= 0`; waluty bez obu pól. Liczbę miejsc po przecinku zna rdzeń, można ją nadpisać polem `miejsca`.
 - `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kody` (albo pojedynczy `kod`) wskazują wartości do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Automat daje jeden komunikat na źródło, np. `BRAK: STOPY X36 (BIS), POKAZUJE OSTATNIE`; przy ponad 20 takich parach jeden na rodzaj (`ROZNE ZRODLA`). Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
 - Napisy wielkimi literami bez polskich znaków (znak spoza czcionki to spacja).

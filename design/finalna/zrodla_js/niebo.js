@@ -23,7 +23,9 @@
       cirrusy:       { low: [0], mid: [10], high: [40, 60, 75, 80, 80, 80, 70, 70, 60, 60, 50, 50, 50, 40], T: [1, 0, 0, -1, -1, -2, -2, -2, -3, -3, -3, -3, -3, -3], Td: [-6], w: [3], g: [7], jet: [48], aod: [0.12] },
       mgla:          { low: [0, 0, 0, 0, 0, 0, 10, 40, 80, 90, 90, 90, 90, 90], mid: [0], high: [0], T: [3, 2, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1], Td: [-1, -1, -1, -1, -1, -1, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5, -1.5], w: [1], g: [2], jet: [18], aod: [0.25] },
       przejasnienia: { low: [95, 95, 90, 90, 85, 80, 70, 40, 15, 5, 5, 5, 5, 10], mid: [40, 40, 30, 20, 10, 5, 0], high: [10], T: [2, 2, 1, 1, 0, 0, -1, -2, -3, -3, -4, -4, -4, -4], Td: [-1, -1, -2, -2, -3, -3, -4, -5, -6, -6, -6, -6, -6, -6], w: [5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2], g: [11, 10, 9, 8, 7, 6, 5, 4, 4, 4, 4, 4, 4, 4], jet: [32], aod: [0.06] },
-      pochmurno:     { low: [95], mid: [70], high: [50], T: [3], Td: [1], w: [4], g: [8], jet: [35], aod: [0.2] }
+      pochmurno:     { low: [95], mid: [70], high: [50], T: [3], Td: [1], w: [4], g: [8], jet: [35], aod: [0.2] },
+      deszcz:        { low: [100], mid: [90], high: [70], T: [4], Td: [3.5], w: [6], g: [12], jet: [40], aod: [0.15], pr: [1.2] },
+      snieg:         { low: [100], mid: [95], high: [80], T: [-2], Td: [-2.5], w: [4], g: [8], jet: [30], aod: [0.15], pr: [0.8] }
     };
     const sc = S[this.props.pogoda ?? 'pogodnie'] || S.pogodnie;
     const at = (arr, m) => { if (arr.length === 1) return arr[0]; const x = Math.max(0, Math.min(arr.length - 1.001, m / 60)); const i = Math.floor(x), f = x - i; const a = arr[Math.min(i, arr.length - 1)], b = arr[Math.min(i + 1, arr.length - 1)]; return a + (b - a) * f; };
@@ -95,10 +97,20 @@
     // --- prawa kolumna ---
     const X0 = 37;
     L.text(fb, X0, 0, L.hm((hh * 60 + mm)), L.F5, BLUE);
+    L.text(fb, X0 + L.textW(L.hm((hh * 60 + mm)), L.F5) + 2, 2, ':' + String(now.getSeconds()).padStart(2, '0'), L.F3, '#3a7fc0');   // sekundnik
     const T = at(sc.T, tMin), Td = at(sc.Td, tMin);
     const tS = Math.round(T) + '°';
     L.textR(fb, 127, 0, tS, L.F5, WHITE);
-    L.icon(fb, 127 - L.textW(tS, L.F5) - 8, 0, 'therm');
+    const thX = 127 - L.textW(tS, L.F5) - 8;
+    L.icon(fb, thX, 0, Math.round(T) < 0 ? 'thermc' : 'therm');   // ponizej 0 st. termometr na niebiesko
+    // ikona obecnej pogody (noc) tuz przy termometrze
+    {
+      const lo0 = at(sc.low, tMin) / 100, mi0 = at(sc.mid, tMin) / 100, hi0 = at(sc.high, tMin) / 100;
+      const eff0 = 1 - (1 - lo0) * (1 - 0.85 * mi0) * (1 - 0.45 * hi0);
+      const dm0 = T - Td, h0 = rh(T, Td), pr0 = at(sc.pr || [0], tMin);
+      const wi = pr0 > 0.1 ? (T <= 0.5 ? 'snow' : 'rain') : (dm0 < 1.5 && h0 > 90) ? 'fog' : eff0 < 0.2 ? 'moon' : eff0 < 0.6 ? 'npart' : 'cloud';
+      L.icon(fb, thX - 9, 0, wi);
+    }
 
     // ocena dla minuty m (od 18:00)
     const rate = (m) => {

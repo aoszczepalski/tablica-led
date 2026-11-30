@@ -94,8 +94,15 @@
       for (let m = 0; m <= 18 * 60 && !ok; m += 15) { const t = night + m * 60000; if (L.sunAlt(52.23, 21.01, t).alt < -8 && L.altOf(ra, dec, 52.23, 21.01, t).alt > (n === 'MERKURY' ? 5 : 10)) ok = true; }
       if (ok) vis.push(n);
     });
-    let lx = L.text(fb, 0, 59, 'DZIS WIDAC:', L.F3, '#7a7a7a') + 3;
-    if (!vis.length) L.text(fb, lx, 59, 'BRAK PLANET', L.F3, '#7a7a7a');
+    let lx = L.text(fb, 0, 59, 'WIDAC:', L.F3, '#7a7a7a') + 3;
+    if (!vis.length) lx += L.text(fb, lx, 59, 'BRAK PLANET', L.F3, '#7a7a7a');
     vis.forEach((n) => { lx += L.text(fb, lx, 59, SH[n][0], L.F3, SH[n][1]) + 4; });
+    // zegar w prawym dolnym rogu: HH:MM:SS, a gdy lista planet jest zbyt dluga, samo HH:MM
+    const p2 = (v) => String(v).padStart(2, '0');
+    const hm = p2(now.getHours()) + ':' + p2(now.getMinutes()), sec = ':' + p2(now.getSeconds());
+    const withSec = lx + 2 + L.textW(hm + sec, L.F3) <= 128;
+    const cw = L.textW(hm + (withSec ? sec : ''), L.F3), cx0 = 127 - cw + 1;
+    L.text(fb, cx0, 59, hm, L.F3, '#5ab4ff');
+    if (withSec) L.text(fb, cx0 + L.textW(hm, L.F3) + 1, 59, sec, L.F3, '#3a7fc0');
     return { px: L.runs(fb) };
   }

@@ -46,7 +46,8 @@ y55  SPX 6812 +0.31% ★ATH · NASDAQ 23950 +0.52% ATH -4.2% · ...   (przewijan
 ```
 
 Rząd górny:
-- Zegar F5 BLUE w (0,0).
+- Zegar F5 BLUE w (0,0). W fazie `NOTOWANIA` (i tylko wtedy) działa **sekundnik z paskiem minuty**, wariant C wybrany przez właściciela 2026-11-29 (szczegóły w podrozdziale niżej).
+- Podczas `NOTOWANIA` zmienia się układ rzędu: bez napisu "GPW", zegar `HH:MM`, zaraz za nim sekundy, potem kropka fazy i nazwa fazy (rozmieszczenie w podrozdziale "Sekundnik" niżej).
 - "GPW" F3 GRAY w (33,1), kropka fazy 3x3 w (47,2), nazwa fazy F3 od x52, kolor jak kropka:
   - 08:30-09:00 `PRZED OTW.` żółty
   - 09:00-16:50 `NOTOWANIA` zielony
@@ -57,7 +58,23 @@ Rząd górny:
 - Temperatura na dworze F5 WHITE wyrównana do prawej krawędzi x123, ikona pogody (sun/cloud/part/rain/snow/moon) 9 px na lewo od liczby.
 - Kropka błędu danych 2x2 w (126,0): brak = wszystko świeże, żółta = dane stare, czerwona = źródło padło (szczegóły niżej).
 
-Tabela (separator `SEP` w y8 i y52):
+### Sekundnik i pasek minuty (tylko `NOTOWANIA`, wariant C, zatwierdzony)
+
+Wzorzec: `design/finalna/F1_Dzien.dc.html`, kod `zrodla_js/dzien.js` (blok `V === 'C'`). Poza `NOTOWANIA` ekran wygląda jak wyżej i nic nie tyka.
+- Zegar `HH:MM` F5 BLUE w (0,0), jak zawsze. Szerokość `w1` = szerokość tekstu `HH:MM` + 1 diody odstępu.
+- Sekundy `:SS` F3 w (w1, 2) (dół znaków na linii dołu zegara), kolor BLUE przyciemniony do 62%.
+- Kropka fazy 3x3 w (w1 + szerokość `:00` F3 + 5, 2), nazwa fazy F3 (`NOTOWANIA`, zielone) 5 diod na prawo od kropki, y1. Bez napisu "GPW".
+- **Pasek minuty w y8** (zamiast zwykłej linii `SEP`), 128 diod = 60 s:
+  - `pos = (ss + ms/1000) / 60 * 128`, `i0 = floor(pos)`, `fr = pos - i0`;
+  - diody `i < i0`: BLUE przyciemniony do 28%; reszta: `SEP`;
+  - główka: dioda `i0` = `#9fdcff` jasność `1 - 0.35*fr`; dioda `i0+1` = `#9fdcff` jasność `0.65*fr`; dioda `i0-1` = `#9fdcff` jasność 45%;
+  - na pełnej minucie pasek zaczyna od nowa (bez efektów).
+- Odświeżanie: ekran w tej fazie przerysowywany co 33-50 ms (cel 20-30 klatek/s), tylko wiersze y0-y8, reszta ekranu jak dotąd. Poza `NOTOWANIA` powrót do odświeżania co minutę.
+- Cyfry sekund **o stałej szerokości** (monospace, np. każda cyfra 3 diody + 1 odstępu), żeby napis nie drgał przy zmianie cyfr.
+- Czas z NTP, sekundy i milisekundy z tego samego zegara co zegar `HH:MM` (jeden `now`), żeby pasek i sekundy się nie rozjeżdżały.
+- Test golden: zamrozić czas z sekundami i milisekundami (np. `2026-12-01T14:42:27.400Z`) i porównać z `design/finalna/podglad/dzien_1542.png`. Odrzucone pomysły A (same sekundy) i B (sekundy + ms cyframi) są w `design/archiwum/` tylko do wglądu.
+
+Tabela (separator `SEP` w y8 i y52; w y8 w fazie `NOTOWANIA` pasek minuty):
 - Nagłówki F3 GRAY w y10: `STOPA` prawa krawędź 53, `10Y` prawa 87, `ZM. 1M` prawa 127. Licznik pary `n/18` F3 `#3a3a3a` w (0,10).
 - Wiersze w y = 17 + 9·i, **zawsze PL i US**, potem 2 kraje z rotacji:
   - flaga 7x5 w (0, y+1), kod kraju F5 WHITE od x9,
@@ -101,10 +118,10 @@ Kiedy: w dzień o :00 i :30 na 2 min, w nocy bloki po 15 min.
   - Kolejność od zachodu: HON, LA, NY, RIO, LON, DUB, MALE, BANG, HONG, SEUL, TOK, MELB (Honolulu, Los Angeles, Nowy Jork, Rio de Janeiro, Londyn, Dubaj, Malé, Bangkok, Hongkong, Seul, Tokio, Melbourne).
   - Strefy z regułami czasu letniego (POSIX TZ, np. Melbourne `AEST-10AEDT,M10.1.0,M4.1.0/3`), nie stałe offsety.
 - **Ramka zegarów** (czarna `#050505`, w kształcie litery L na Pacyfiku, nie zasłania lądu):
-  - górna część: prostokąt (0,29) o wysokości 14, w nim zegar Warszawy F5 BLUE w (1,30), data `DD.MM` F3 `#6a6a6a` w (1,38) i sekundy `:SS` F3 `#3a7fc0` w (`1 + szerokość daty + 3`, 38). Szerokość prostokąta: `max(28, x_sekund + szerokość ":00" + 2)`, przy obecnej czcionce 32 kolumny. Zasłania tylko Pacyfik,
+  - górna część: prostokąt (0,29) o szerokości `max(28, secX + textW(":00") + 2)` i wysokości 14 (przy dacie `DD.MM` wychodzi 32 kolumny, nadal tylko Pacyfik), w nim zegar Warszawy F5 BLUE w (1,30), data `DD.MM` F3 `#6a6a6a` w (1,38) i **sekundnik** `:SS` F3 `#3a7fc0` w (secX,38), gdzie `secX = 1 + textW(DD.MM) + 3`. Sekundy rosną co 1 s, cyfry o stałej szerokości, zegar HH:MM bez zmian,
   - dolna część: prostokąt (0,43) 37x13, dwa wiersze miast w y44 i y50: nazwa F3 AMBER od x1, godzina F3 WHITE do prawej krawędzi 36.
   - Miasta idą **parami, od najwcześniejszej lokalnej godziny do najpóźniejszej** (sortowanie po godzinie lokalnej 0-1439 w danej chwili), zmiana pary co 4 s. 12 miast = 6 par, zawsze dwa naraz.
-- **Bez animacji na start** (decyzja właściciela, 29.11.2026): od pierwszej klatki widać stan bieżący, czyli linię nocy dla tej chwili, ISS w obecnym położeniu oraz zegar i miasta w czasie rzeczywistym. Ruch linii nocy widać sam z siebie, między kolejnymi pokazami: przez 30 min przesuwa się o ok. 7,5°, prawie 3 diody. W nocy przez 15 min przesuwa się także w trakcie pokazu. Makieta `F2_Mapa.dc.html` ma jeszcze starą animację, tego fragmentu nie przenosimy.
+- **Bez animacji startu**: przy każdym pojawieniu się mapy od razu rysujesz stan bieżący (linia nocy, ISS, zegar i miasta na czasie rzeczywistym). Żadnych widocznych przejść na żywo. Zmiana położenia linii nocy między kolejnymi pokazami (co 30 min, ok. 7,5 stopnia, prawie 3 diody) jest widoczna sama z siebie. ISS jest od razu na swoim miejscu. W nocy w trakcie 15-minutowego pokazu linia nocy przesuwa się sama, razem z czasem rzeczywistym.
 
 ## F3. Księżyc i niebo (`F3_Niebo.dc.html`)
 
@@ -120,7 +137,8 @@ Lewa kolumna:
 - y47: najbliższy **wschód lub zachód Księżyca**: gdy Księżyc jest nad horyzontem, pomarańczowa strzałka w dół + godzina zachodu; gdy pod, zielona strzałka w górę + godzina wschodu. Próg wysokości +0,13°.
 
 Prawa kolumna (od x37):
-- y0: zegar F5 BLUE, 2 diody za nim sekundy `:SS` F3 `#3a7fc0` w y2 (cyfry F3 mają stałą szerokość), po prawej temperatura F5 WHITE z ikoną termometru.
+- y0: zegar F5 BLUE w X0=37, zaraz za nim **sekundnik** `:SS` F3 `#3a7fc0` (y2, odstęp 2 px od HH:MM), po prawej temperatura F5 WHITE z ikoną termometru. **Termometr**: od 0° w górę ikona `therm` (czerwona rtęć), poniżej 0° ikona `thermc` (niebieska rtęć, `L`); decyduje zaokrąglona wartość pokazana na ekranie. **Ikona obecnej pogody** 7x7 w (x termometra - 9, 0), czyli tuż przed termometrem. Wybór ikony dla bieżącej minuty (noc): opad > 0,1 mm/h => `snow` (T <= 0,5°) albo `rain`; mgła (T - Td < 1,5 i wilgotność > 90%) => `fog`; zachmurzenie efektywne < 20% => `moon`; < 60% => `npart` (Księżyc z chmurką); w przeciwnym razie `cloud`. Kod pogodowy burzy z Open-Meteo => `storm`. Wzorzec: `F3_Niebo.dc.html`, bitmapy w `zrodla_js/core.js` (`ICONS`: `npart`, `fog`, `storm`, `thermc` są nowe).
+  - W `dane.json` opad i kod pogody każdej godziny to pola `opad` i `kod` (`03_dane.md`); burzę rozpoznajemy po kodzie 95 i wyższym.
 - Wiersze F3 (etykieta GRAY od x37, wartość do prawej 127) w y9, 16, 23, 30, 37:
   - `CHMURY`: zachmurzenie efektywne % + trzy słupki 2x5 w x104/107/110 (niskie, średnie, wysokie),
   - `WILGOTN.`: % (zielony <= 80, żółty <= 90, czerwony > 90),
@@ -158,12 +176,13 @@ Kiedy: po 5 min w nocnym cyklu.
 - Słońce w (64,32): rdzeń 5x5 `#ffd23f`, środek `#fff4c0`, poświata pierścieniem `#5a3a00`.
 - Orbity jako elipsy (pochylenie widoku: y × 0,46), promienie **nie w skali**: Merkury 8,5, Wenus 13, Ziemia 17,5, Mars 22,5, Jowisz 31, Saturn 40, Uran 49, Neptun 57 (w diodach). Kształt orbity i pozycja z elementów Keplera JPL (tabela 1800-2050, w `uklad.js`), odległość wyświetlana = promień_orbity × r/a, więc widać mimośród Merkurego i Marsa. Orbita Ziemi `#1a2440`, pozostałe `#1e1e28`.
 - Planety: 1x1, Jowisz 3x3 z pasem, Saturn 2x2 z pierścieniem, kolory w `uklad.js`. Podpisy F3 dla Ziemi, Jowisza, Saturna, Urana, Neptuna, układane bez nachodzenia (lista pozycji kandydackich).
-- y59, prawy dolny róg: zegar Warszawy F3 `#5ab4ff` i sekundy `:SS` F3 `#3a7fc0`, wyrównane do kolumny 127. Gdy lista planet nie zostawia przed zegarem z sekundami dwóch wolnych kolumn, widać samo `HH:MM`.
-- y59: `WIDAC:` + skróty planet (MER, WEN, MAR, JOW, SAT w ich kolorach), które tej nocy z Warszawy są > 10° nad horyzontem (Merkury > 5°) przy Słońcu < -8°.
+- y59: `WIDAC:` (skrócone z `DZIS WIDAC:`, żeby zrobić miejsce na zegar) + skróty planet (MER, WEN, MAR, JOW, SAT w ich kolorach), które tej nocy z Warszawy są > 10° nad horyzontem (Merkury > 5°) przy Słońcu < -8°. **Zegar w prawym dolnym rogu**: `HH:MM` F3 `#5ab4ff` + `:SS` F3 `#3a7fc0`, wyrównany do prawej krawędzi (x127), y59, odświeżany co 1 s. Jeśli lista planet jest tak długa, że `:SS` by na nią wchodziło (pozostaje < 2 px odstępu), pokazuj samo `HH:MM`. Przy 4 planetach mieści się pełne `HH:MM:SS`.
+  - Dokładny warunek jak w makiecie: sekundy widać, gdy kolumna następnego napisu listy (za ostatnią planetą i odstępem 4) plus 2 i szerokość `HH:MM:SS` mieści się w 128.
 
 ## F5. Wersja świąteczna (hobby, osobny ekran F5, nie wchodzi do podstawowej rotacji)
 
 **Stan: nie zaprogramowane, niski priorytet, po firmware** (30.11.2026). Poniżej opis od właściciela.
+Poniżej opis od właściciela.
 
 Plik: `design/finalna/F5_Swieta.dc.html`, źródło `zrodla_js/xmas.js`, podglądy `podglad/swieta_*.png`. Ekran w pełnych kolorach, 20 klatek na sekundę (tick 50 ms). Cała grafika jest rysowana z prymitywów (prostokąty, sprite'y znakowe), bez bitmap z zewnątrz. Czas ze wspólnego NTP, strefa Europe/Warsaw.
 
@@ -187,19 +206,18 @@ Plik: `design/finalna/F5_Swieta.dc.html`, źródło `zrodla_js/xmas.js`, podglą
 
 **Tweaks makiety:** godzina (teraz/stałe), data (teraz lub każdy event), pogoda (snieg, zachmurzenie, przejasnienia, pogodnie, deszcz, mgla), sanie (co jakis czas / bez przerwy).
 
+**Uwagi do firmware:** ok. 2200 przebiegów poziomych na klatkę w makiecie, w C++ rysuj prosto do bufora 128x64 (jasność panelu ograniczyć, jasne tło to większy pobór prądu). Ekran jest opcjonalny i wchodzi do rotacji tylko w okresie świątecznym (propozycja: 1.12 do 6.01, lub ręczny wybór w ustawieniach).
+
 **Do ustalenia przed programowaniem** (zauważone przy dodawaniu plików, 30.11.2026):
 
-- Jak ekran się włącza, jak długo trwa i który ekran z planu doby zastępuje. Opis mówi tylko "opcjonalny, poza rotacją, okres 1.12-6.01".
+- Jak długo trwa pokaz i który ekran z planu doby zastępuje. Opis mówi: w rotacji tylko w okresie świątecznym (propozycja 1.12-6.01) albo ręczny wybór w ustawieniach.
 - Od 2.01 do 6.01 makieta odlicza do następnej Wigilii (sprawdzone: 2.01.2027 pokazuje `WIGILIA ZA 356D`). Potrzebny inny napis albo koniec okresu 1.01.
 - Mgła: pole `pogoda.teraz.ikona` nie ma wartości `fog` (automat mapuje mgłę na `cloud`). Albo chmura, albo nowa wartość tego pola (bez nowego pola). `npart` (noc z chmurami) tablica może wyliczyć sama.
-- Ikony `fog`, `npart`, `storm`, `thermc` są w kodzie wewnątrz `F5_Swieta.dc.html`, a nie ma ich w `zrodla_js/core.js`, z którego generowane są symbole rdzenia.
 - Prąd: wg modelu z `core/power_estimate` scena bierze ok. 4,8-5,1 A przy 100% (bezpiecznik 5 A), więc ogranicznik 3,5 A przyciemni ją do ok. 62-68%. Przy jasności nocnej 25% ok. 1,8 A. Do sprawdzenia na sprzęcie.
 
 ## Odświeżanie
 
-Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: tablica rysuje je co sekundę, równo z początkiem sekundy (mapa i tak co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco. Firmware (Etap 5) jeszcze nie istnieje, to wymaganie dla niego.
-
-Sekundniki (29.11.2026) powstały z opisu słownego: nowych makiet ani obrazków w `design/finalna/` w repo jeszcze nie ma. Wzorce golden robi `tools/podglad/odstepstwa.js` z obecnych makiet; po dostarczeniu nowych trzeba je porównać i zastąpić ten fragment.
+Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
 
 ## Ekrany archiwalne
 

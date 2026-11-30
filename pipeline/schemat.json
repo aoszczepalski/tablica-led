@@ -30,7 +30,8 @@
       "czas_utc": {"$ref": "#/$defs/czas"}, "T": {"$ref": "#/$defs/temperatura"}, "Td": {"type": "number", "minimum": -60, "maximum": 40},
       "rh": {"$ref": "#/$defs/procent"}, "chm_n": {"$ref": "#/$defs/procent"}, "chm_s": {"$ref": "#/$defs/procent"}, "chm_w": {"$ref": "#/$defs/procent"},
       "wiatr": {"type": "number", "minimum": 0, "maximum": 100}, "porywy": {"type": "number", "minimum": 0, "maximum": 150},
-      "wiatr_250": {"type": "number", "minimum": 0, "maximum": 200}, "aod": {"type": "number", "minimum": 0, "maximum": 10}}}}}},
+      "wiatr_250": {"type": "number", "minimum": 0, "maximum": 200}, "aod": {"type": "number", "minimum": 0, "maximum": 10},
+      "opad": {"type": "number", "minimum": 0, "maximum": 500}, "kod": {"type": "integer", "minimum": 0, "maximum": 99}}}}}},
   "iss_tle": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string", "minLength": 69, "maxLength": 69}},
   "voyager1": {"type": "object", "required": ["czas_utc", "km", "kms"], "additionalProperties": false, "properties": {
    "czas_utc": {"$ref": "#/$defs/czas"}, "km": {"type": "number", "minimum": 2.0e10, "maximum": 1.0e11}, "kms": {"type": "number", "minimum": -60, "maximum": 60}}},

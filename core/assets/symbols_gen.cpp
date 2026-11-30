@@ -337,8 +337,40 @@ const Sprite kIcons[] = {
      ".W.L.W."
      "..WWW.."
      "......."},
+    {"npart", 7, 7,
+     ".YY...."
+     "YY.WW.."
+     "YYWWWWW"
+     ".WWWWWW"
+     "WWWWWWW"
+     "......."
+     "......."},
+    {"fog", 7, 7,
+     ".WWWW.."
+     "WWWWWWW"
+     "......."
+     "WWWWWW."
+     "......."
+     ".WWWWWW"
+     "......."},
+    {"storm", 7, 7,
+     "..WW..."
+     ".WWWWW."
+     "WWWWWWW"
+     "..YY..."
+     ".YY...."
+     ".YYYY.."
+     "...YY.."},
+    {"thermc", 7, 7,
+     "..W...."
+     ".W.W..."
+     ".WLW..."
+     ".WLW..."
+     "WLLLW.."
+     "WLLLW.."
+     ".WWW..."},
 };
-const int kIconCount = 10;
+const int kIconCount = 14;
 const PaletteEntry kIconPalette[] = {
     {'Y', rgb(0xffd23f)},
     {'W', rgb(0xc8c8d2)},
