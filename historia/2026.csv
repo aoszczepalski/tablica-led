@@ -110,3 +110,5 @@ data,klucz,wartosc,zrodlo
 2026-11-30,pasek_SREBRO,44.67,yahoo_SI=F
 2026-11-30,pasek_ROPA,91.87,yahoo_BZ=F
 2026-11-27,10y_NO,4.108,norges
+2026-11-30,pasek_DAX,25509.87,yahoo_^GDAXI
+2026-11-30,pasek_STOXX600,646.52,yahoo_^STOXX
