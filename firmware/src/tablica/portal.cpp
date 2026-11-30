@@ -107,7 +107,7 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
   Serial.printf("Tryb ustawien. Siec: %s  haslo: %s  strona: http://%s\n", network, password,
                 address.toString().c_str());
 
-  static tablica::FrameBuffer frame;
+  tablica::FrameBuffer& frame = *new tablica::FrameBuffer();  // z pamięci tylko w trybie ustawień
   fw::drawSetupScreen(frame, network, password, address.toString().c_str());
   const int brightness = config.settings.brightnessDay > 20 ? config.settings.brightnessDay : 20;
   panels.show(frame, config.layout, config.colorOrder,

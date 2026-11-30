@@ -1,6 +1,7 @@
 #include "panele.h"
 
 #include <Arduino.h>
+#include <esp_heap_caps.h>
 
 using tablica::Canvas;
 using tablica::Rgb;
@@ -26,14 +27,24 @@ bool Panels::begin(int variant) {
   config.clkphase = false;
   config.double_buff = true;
   config.min_refresh_rate = 120;
-  panel_ = new MatrixPanel_I2S_DMA(config);
   delay(500);  // bez tej przerwy po włączeniu zasilania panele pokazują śmieci
-  if (!panel_->begin()) return false;
+  // Bufory obrazu muszą leżeć w pamięci wewnętrznej. Gdy 8 bitów na kolor się nie mieści, 6 wystarczy.
+  for (const int bits : {8, 6}) {
+    config.setPixelColorDepthBits(static_cast<uint8_t>(bits));
+    panel_ = new MatrixPanel_I2S_DMA(config);
+    if (panel_->begin()) break;
+    delete panel_;
+    panel_ = nullptr;
+  }
+  if (panel_ == nullptr) return false;
   panel_->setBrightness8(0);
   brightness_ = 0;
   panel_->clearScreen();
   panel_->flipDMABuffer();
   panel_->clearScreen();
+  Serial.printf("panele: %d bitow na kolor, wolna pamiec wewnetrzna %u B
+", colorBits(),
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
   return true;
 }
 

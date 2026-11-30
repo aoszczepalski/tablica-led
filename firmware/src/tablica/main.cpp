@@ -20,6 +20,8 @@
 
 using namespace tablica;
 
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);  // rysowanie i czytanie pliku mają głębsze wywołania niż zwykły szkic
+
 namespace {
 
 constexpr const char* kDataFile = "/dane.json";
@@ -116,6 +118,7 @@ void showMessage(const char* line) {
 
 void setup() {
   Serial.begin(115200);
+  Serial.setTxTimeoutMs(0);  // bez podłączonego komputera dziennik nie może wstrzymywać tablicy
   button.begin();
   loadConfig(config);
   const bool wantsSettings = takeBootNote("portal") != 0;
