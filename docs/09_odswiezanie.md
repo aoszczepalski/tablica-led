@@ -8,7 +8,7 @@ Datę wpisuje się tu po utworzeniu i po każdym odnowieniu (sam token nigdy). P
 
 | Token | Do czego | Repo i uprawnienie | Gdzie wpisany | Ważny do |
 |---|---|---|---|---|
-| `budzik tablicy` | uruchamia automat | `tablica-led`, Actions: Read and write | cron-job.org | ______ (uzupełnić) |
+| `tablica-led budzik` | uruchamia automat | `tablica-led`, Actions: Read and write | cron-job.org | **29.11.2027** (przypomnieć 22.11.2027) |
 | `tablica odczyt` | czyta dane | `tablica-led-dane`, Contents: Read-only, ważność 1 rok | symulator (pamięć przeglądarki), później tablica | **29.11.2027** (przypomnieć 22.11.2027) |
 
 Klucz zapisu `automat tablicy (zapis)` (sekret `DANE_DEPLOY_KEY`) nie ma daty ważności.
@@ -41,7 +41,7 @@ W miejsce `TOKEN` wpisujesz swój token, zostawiając słowo `Bearer` i spację 
 ## Ustawienie (raz)
 
 1. **Token na GitHubie:** zdjęcie profilu → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
-   - Token name: `budzik tablicy`.
+   - Token name: `tablica-led budzik`.
    - Expiration: np. rok. Zapisz datę w kalendarzu z przypomnieniem tydzień wcześniej.
    - Repository access: **Only select repositories** → tylko `tablica-led`.
    - Permissions → Repository permissions → **Actions: Read and write**. Nic więcej.
@@ -88,7 +88,7 @@ Token wygasł albo mógł wyciec: usuń go na GitHubie i zrób nowy (kroki w `10
 
 Kiedy: przed datą ważności, po odpowiedzi `401` albo od razu, gdy token mógł wyciec.
 
-1. GitHub → Settings → Developer settings → Fine-grained tokens → `budzik tablicy` → **Regenerate token**, ustaw nową datę ważności, skopiuj.
+1. GitHub → Settings → Developer settings → Fine-grained tokens → `tablica-led budzik` → **Regenerate token**, ustaw nową datę ważności, skopiuj.
 2. cron-job.org → zadanie → nagłówek `Authorization` → podmień token (`Bearer ` zostaje).
 3. Przebieg próbny: ma wrócić `200` lub `204`. Zapisz nową datę w kalendarzu.
 
