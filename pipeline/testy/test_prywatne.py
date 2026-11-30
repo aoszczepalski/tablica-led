@@ -50,10 +50,10 @@ class PrywatneRepo(unittest.TestCase):
         self.assertEqual(git(self.cel, "for-each-ref").strip(), "")
 
     def test_udany_zapis_potwierdza_adnotacja_bez_liczb(self):
-        (self.stan / "dane.json").write_text('{"wartosc":6.05}
-')
+        (self.stan / "dane.json").write_text('{"wartosc":6.05}')
         wyjscie = io.StringIO()
-        with mock.patch.dict(os.environ, {"DANE_DEPLOY_KEY": "udawany"}), redirect_stdout(wyjscie),                 mock.patch.object(sys, "argv", ["x", str(self.stan), "--adres", str(self.cel)]):
+        with mock.patch.dict(os.environ, {"DANE_DEPLOY_KEY": "udawany"}), redirect_stdout(wyjscie), \
+                mock.patch.object(sys, "argv", ["x", str(self.stan), "--adres", str(self.cel)]):
             prywatne_repo.main()
         self.assertIn("::notice title=Prywatne repo::Zapisane w prywatnym repo: 4 plik", wyjscie.getvalue())
         self.assertNotIn("6.05", wyjscie.getvalue())
