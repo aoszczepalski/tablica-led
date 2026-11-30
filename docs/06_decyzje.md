@@ -27,6 +27,7 @@
 | Sekundniki (29.11.2026) | mapa, niebo i Układ Słoneczny pokazują sekundy; Układ ma zegar w prawym dolnym rogu, `DZIS WIDAC:` skrócone do `WIDAC:` | polecenie właściciela |
 | Próg świeżości (29.11.2026) | rentowność biała, gdy ma najwyżej 2 dni robocze (pon-pt, bez kalendarza świąt) | weekend nie może sam robić danych żółtymi |
 | Prywatne repo z danymi (29.11.2026) | etapy 0-3 zatwierdzone; odczyt tokenem fine-grained (tylko to repo, Contents: Read-only, 1 rok); zapis kluczem wdrożeniowym z Secrets; przy braku dostępu stare dane na żółto; etap 3 po sprawdzeniu i osobnej zgodzie; historia git później | warunki licencji źródeł (`08_dzienne_10y.md`) |
+| Ekran F5 świąteczny (30.11.2026) | hobby, opcjonalny, poza podstawową rotacją; po firmware; tylko NTP i pole pogody, bez nowych danych w `dane.json` | dodatek właściciela, niski priorytet |
 | Voyager 1 | odległość od Ziemi w nagłówku Układu Słonecznego | prośba właściciela; 1 dzień świetlny przekroczony 18.11.2026 |
 
 ## Wcześniejsze warianty, które odpadły
