@@ -140,3 +140,12 @@ data,klucz,wartosc,zrodlo
 2026-12-01,pasek_DAX,25517.52,yahoo_^GDAXI
 2026-12-01,pasek_STOXX600,646.67,yahoo_^STOXX
 2026-12-01,10y_PL,6.03,bondspot
+2026-11-30,stopa_NO,4.5,norges_stopa
+2026-11-30,10y_GB,5.179,riksbank_GB
+2026-11-30,10y_FR,4.614,riksbank_FR
+2026-11-27,10y_ES,3.855,bde
+2026-11-30,10y_NL,3.374,riksbank_NL
+2026-11-30,10y_SE,2.974,riksbank
+2026-11-30,10y_DK,3.061,riksbank_DK
+2026-11-30,10y_FI,3.644,riksbank_FI
+2026-11-30,10y_IS,6.726,sedlabanki
