@@ -12,4 +12,7 @@ Nic więcej nie dodawać bez prośby właściciela. Jeśli w trakcie pracy wpadn
 ## Propozycje
 
 - Oznaczenie rentowności opóźnionych i miesięcznych: przyjęte i wdrożone 29.11.2026 (`01_ekrany.md`).
+- F8: przy nowym odczycie przez 1,5 s płynnie przesuwać samolot do nowej pozycji, żeby nie skakał o 1-2 diody na zakrętach (propozycja ze specyfikacji, czeka na decyzję).
+- F8: mała szara kropka, gdy samoloty przestają przychodzić, bo inaczej pusta mapa wygląda jak brak ruchu (czeka na decyzję).
+- F8: szary napis `ADSB.FI` w lewym dolnym rogu jako podpis źródła na samej tablicy (czeka na decyzję).
 - Bieżące notowania NASDAQ i NIKKEI z Yahoo (teraz FRED, ok. sesja opóźnienia; SPX i ropa już są z Yahoo).

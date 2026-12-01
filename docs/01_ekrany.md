@@ -233,9 +233,33 @@ Wzorzec: `design/finalna/F7_Mandelbrot.dc.html`, logika w `zrodla_js/mandelbrot.
 
 **Prąd (model symulatora):** to najbardziej prądożerny ekran. Przy 100% jasności klatka bierze 1,3-12,2 A (średnio ok. 4-4,6 A), więc limit 3,5 A przyciemnia 56-66% klatek, najmocniej do ok. 25%; jasność zmienia się wtedy między klatkami do 11 stopni z 255, co może być widać jako pulsowanie. Przy jasności dziennej 20% limit nie działa, przy 25% sięga go tylko paleta `lód`.
 
+## F8. Warszawa z samolotami na żywo (hobby, poza planem doby)
+
+**Stan: zaprogramowane 1.12.2026** (etapy F8.1-F8.5, specyfikacja `docs/F8_warszawa.md`). Działa w testach i w symulatorze z nagrań; firmware tylko się kompiluje. **Na sprzęcie nieuruchomione.**
+
+Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 30 wzorców golden `f8_*` (14 samego miasta w różnych porach dnia, 16 klatek z nagrania) liczy `tools/podglad/makieta_f8.js` i rdzeń daje obrazy identyczne co do diody. Na nagraniu z 1.12 rodzaje samolotów i napisy zgadzają się z `tests/f8/oczekiwane.json` (przeliczanym z makiety: `node tools/f8/oczekiwane.js`).
+
+**Gdzie to jest:** mapa i rysowanie `core/screens/f8_screen`, model ruchu `core/f8_traffic`, czytanie odpowiedzi i nagrań `core/f8_data`, zasady sieci `firmware/logika/f8_siec`, pobieranie `firmware/src/tablica/samoloty.cpp`.
+
+**Plan doby i ustawienia (decyzja właściciela, 1.12.2026):** poza planem. W portalu tablicy jest przełącznik prób (domyślnie wyłączony), położenie domu (puste: bez znacznika) i przycisk "Pokaż F8 przez 5 minut". W symulatorze ekran wybiera się z listy i odtwarza nagrania z `tests/f8` w pętli; trasy w symulatorze są zmyślone.
+
+**Gdzie różni się od makiety albo specyfikacji:**
+
+- Dodatkowy filtr rzetelności: samolot w powietrzu bez wysokości jest pomijany (w nagraniu taki przypadek niczego nie zmienia w wyniku).
+- Odpowiedź większa niż 64 KB nie jest przerywana w trakcie: nadmiar nie jest zapisywany, a całość liczy się jak błąd (punkt 6.1 mówi "przerwać").
+- Utrzymywane połączenie z adsb.fi jest zamykane, gdy trzeba pobrać `dane.json` albo trasę, bo nie wolno mieć dwóch sesji TLS naraz. Następne zapytanie o samoloty łączy się od nowa.
+- Wzorce golden samego miasta rysuje makieta z wyłączonymi samolotami (jedyne odstępstwo, `tools/podglad/odstepstwa_f8.js`).
+- W kopii makiety w repo trasy i nazwy miast są zmyślone (warunek adsbdb).
+
+**Prąd (model symulatora, nagranie dzienne):** do 3,71 A przy 100% bez ogranicznika, więc limit 3,5 A lekko przyciemnia dzień; przy jasności 25% do 1,53 A.
+
+**Niesprawdzone, wymaga sprzętu (Etap 6):** czas klatki, najmniejsza wolna pamięć wewnętrzna w czasie pokazu, stabilność WiFi obok paneli przez godzinę, prąd, certyfikaty adsb.fi, adsbdb i airplanes.live, zapas stosu zadania samolotów (12 KB), przełączenie na zapas i reakcja na błędy serwerów na żywo. Dziennik płytki wypisuje co minutę czas klatki i pamięć, a zadanie samolotów kod odpowiedzi i liczbę samolotów.
+
+**Nowe nagranie:** `.\.venv\Scripts\python.exe tools\f8\nagraj.py` (15 minut, `--minuty` do 60, `--trasy` zapisuje trasy tylko lokalnie w `build/f8/`). Plik trafia do `tests/f8/`; w symulatorze w internecie pojawi się dopiero po dodaniu do repo.
+
 ## Odświeżanie
 
-Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Ekran świąteczny: co 50 ms. Mandelbrot: tak często, jak płytka zdąży liczyć (do 20 na sekundę). Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
+Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Ekran świąteczny: co 50 ms. Mandelbrot: tak często, jak płytka zdąży liczyć (do 20 na sekundę). Warszawa z samolotami: 10 razy na sekundę. Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
 
 ## Ekrany archiwalne
 

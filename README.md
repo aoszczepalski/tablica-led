@@ -1,12 +1,12 @@
 # Tablica LED z rentownościami
 
-Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i rentowności 10Y, notowania, mapa świata, Księżyc i niebo, Układ Słoneczny. Ten sam rdzeń C++ rysuje na tablicy i w symulatorze w przeglądarce.
+Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i rentowności 10Y, notowania, mapa świata, Księżyc i niebo, Układ Słoneczny, w sezonie ekran świąteczny, a dla przyjemności Mandelbrot i Warszawa z samolotami. Ten sam rdzeń C++ rysuje na tablicy i w symulatorze w przeglądarce.
 
 **Symulator:** https://aoszczepalski.github.io/tablica-led/
 
 **Dane:** https://aoszczepalski.github.io/tablica-led/dane.json (odświeżane co pół godziny)
 
-**Stan:** Etap 4 z 7 (automat danych). Symulator pokazuje cztery ekrany na prawdziwych albo przykładowych danych. Firmware jeszcze nie istnieje.
+**Stan:** ekrany działają w symulatorze na prawdziwych albo przykładowych danych. Firmware kompiluje się w GitHub Actions, ale na sprzęcie nie był jeszcze uruchamiany.
 
 ## Struktura
 
@@ -18,12 +18,11 @@ Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i 
 | `pipeline/` | automat danych (Python): źródła, składanie `dane.json`, schemat, testy na nagranych odpowiedziach |
 | `mock/` | przykładowe dane z makiet (`dane.json` z `"mock": true`) |
 | `tests/` | testy natywne, test symulatora i wzorce golden ekranów (`tests/golden/`) |
-| `tools/` | testy, generatory, podgląd makiet, skrypty map |
+| `tools/` | testy, generatory, podgląd makiet, skrypty map, nagrywanie samolotów |
+| `firmware/` | program tablicy i test paneli (PlatformIO, ESP32-S3) |
 | `design/` | zatwierdzone makiety (`finalna/`) i archiwum |
 | `assets/` | mapy świata i mapa Księżyca |
 | `docs/` | opis ekranów, sprzętu, danych, symulatora i decyzji |
-
-Dojdzie: `firmware/` (Etap 5).
 
 ## Automat danych
 
@@ -36,6 +35,18 @@ Próba na własnym komputerze (zapisuje `build/dane.json`):
 ```
 
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. Serie należące do dostawców (np. S&P 500, Nikkei) mają ich prawa autorskie.
+
+## Warszawa z samolotami: źródła i nagrania
+
+- Samoloty: [adsb.fi](https://adsb.fi) (użytek osobisty, niekomercyjny); zapas: airplanes.live.
+- Mapa: [© OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
+- Trasy: adsbdb, tylko w pamięci tablicy. W repo wyłącznie zmyślone trasy testowe.
+
+Nowe nagranie ruchu (15 minut, plik w `tests/f8/`):
+
+```powershell
+.\.venv\Scripts\python.exe tools\f8\nagraj.py
+```
 
 ## Symulator na komputerze
 
@@ -75,18 +86,18 @@ Co sprawdzają:
 
 1. Czcionki, flagi, ikony, mapy i Księżyc w C++ są aktualne względem źródeł.
 2. Rdzeń C++ rysuje i formatuje identycznie jak kod makiet (te same operacje, porównanie dioda po diodzie).
-3. Sześć ekranów (w tym świąteczny i Mandelbrot) jest identycznych ze 126 wzorcami z makiet.
-4. Testy jednostkowe (uszkodzone pliki danych, fazy sesji, czas w miastach, orbita ISS, ocena nieba, plan doby, prąd).
+3. Siedem ekranów (w tym świąteczny, Mandelbrot i Warszawa) jest identycznych ze 156 wzorcami z makiet.
+4. Testy jednostkowe (uszkodzone pliki danych, fazy sesji, czas w miastach, orbita ISS, ocena nieba, plan doby, prąd, ruch samolotów na nagraniu, zasady sieciowe firmware).
 5. Automat danych składa poprawny plik z nagranych odpowiedzi, znosi awarie źródeł, a rdzeń ten plik czyta.
 6. Symulator się buduje, czyta dane i działa w Node.
 7. Wzorce golden w `tests/golden/` i `mock/dane.json` zgadzają się z makietami.
 
 ## Wzorce golden
 
-126 obrazków ekranów z makiet. Rdzeń C++ z tymi samymi liczbami daje identyczne obrazy; po testach obie wersje obok siebie są w `build/ekrany.png`. Świadoma aktualizacja po zmianie makiety:
+156 obrazków ekranów z makiet. Rdzeń C++ z tymi samymi liczbami daje identyczne obrazy; po testach obie wersje obok siebie są w `build/ekrany.png`. Świadoma aktualizacja po zmianie makiety:
 
 ```powershell
 .\.venv\Scripts\python.exe tools\golden\generuj.py
 ```
 
-Zmiany wyglądu względem makiet są zapisane w `tools/podglad/odstepstwa.js` (nawiasy w dużej czcionce, opóźnione i miesięczne rentowności z rotacją, sekundniki). Zachowania w sytuacjach, których makiety nie pokazują, opisuje koniec `docs/01_ekrany.md`.
+Zmiany wyglądu względem makiet są zapisane w `tools/podglad/odstepstwa.js` (nawiasy w dużej czcionce, opóźnione i miesięczne rentowności z rotacją, sekundniki), a dla F5 i F8 w `makieta_f5.js` i `odstepstwa_f8.js`. Zachowania w sytuacjach, których makiety nie pokazują, opisuje koniec `docs/01_ekrany.md`.
