@@ -167,7 +167,7 @@ bool parseF8Recording(std::string_view text, F8Recording& out) {
     if (key != "s") return;
     second.array([&]() {
       out.readings.emplace_back();
-      second.array([&]() {
+      const bool read = second.array([&]() {
         std::string id;
         double values[7] = {kMissing, kMissing, kMissing, kMissing, kMissing, kMissing, kMissing};
         int n = 0;
@@ -197,6 +197,7 @@ bool parseF8Recording(std::string_view text, F8Recording& out) {
         a.positionAge = values[6];
         out.readings.back().push_back(a);
       });
+      out.missed.push_back(!read);
     });
   });
   return first.ok() && second.ok() && !out.readings.empty() && out.startMs > 0;
@@ -259,6 +260,7 @@ void F8Playback::start(const F8Recording* recording) {
 
 void F8Playback::view(int64_t atMs, const F8RouteList& routes, F8View& out, int64_t& clockMs) {
   out.count = out.labelCount = 0;
+  out.lastDataMs = -1;
   if (recording_ == nullptr || recording_->readings.empty()) return;
   const int64_t length = recording_->lengthMs();
   const int64_t at = ((atMs % length) + length) % length;
@@ -269,6 +271,7 @@ void F8Playback::view(int64_t atMs, const F8RouteList& routes, F8View& out, int6
   }
   while (fed_ < index) {
     ++fed_;
+    if (recording_->missed[static_cast<std::size_t>(fed_)]) continue;
     const std::vector<F8Aircraft>& rows = recording_->readings[static_cast<std::size_t>(fed_)];
     snapshot_.receivedMs = recording_->startMs + fed_ * recording_->stepMs;
     snapshot_.count = static_cast<int>(rows.size());

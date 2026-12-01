@@ -99,7 +99,7 @@ def nagraj(minuty, z_trasami, katalog_nagran, katalog_lokalny):
             time.sleep(max(0.0, nastepny - time.monotonic()))
             wyslane = time.monotonic()
             nastepny = wyslane + KROK_S  # nigdy częściej niż co 10 s
-            wiersze = []
+            wiersze = None  # None: nieudany odczyt, to nie to samo co puste niebo
             if przerwa > 0:
                 przerwa -= 1
             else:
@@ -121,7 +121,7 @@ def nagraj(minuty, z_trasami, katalog_nagran, katalog_lokalny):
                     print(f"odczyt {numer + 1}: HTTP {kod}, przerwa {przerwa * KROK_S} s")
             if t0 is not None:
                 odczyty.append(wiersze)
-            print(f"{numer + 1:4d}  samolotów: {len(wiersze)}", flush=True)
+            print(f"{numer + 1:4d}  samolotów: {'-' if wiersze is None else len(wiersze)}", flush=True)
     if not odczyty:
         sys.exit("Nic nie nagrano.")
     wynik = {
@@ -129,7 +129,7 @@ def nagraj(minuty, z_trasami, katalog_nagran, katalog_lokalny):
                   f"{KROK_S} s, od {start:%d.%m.%Y %H:%M} czasu warszawskiego. Użytek osobisty, niekomercyjny.",
         "format": {"t0": "ms UTC pierwszego odczytu", "krok_s": KROK_S,
                    "ac": "hex -> [znak, zrodlo (a = adsb_icao, mlat), kategoria, typ samolotu]",
-                   "s": "odczyty; wiersz = [hex, lat*1e4, lon*1e4, alt_baro ft (-1 = ground), gs kt, track st, "
+                   "s": "odczyty (null = nieudany); wiersz = [hex, lat*1e4, lon*1e4, alt_baro ft (-1 = ground), gs kt, track st, "
                         "baro_rate ft/min, seen_pos s]"},
         "t0": t0, "krok_s": KROK_S, "ac": znane, "s": odczyty,
     }

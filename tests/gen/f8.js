@@ -13,7 +13,7 @@ const linie = lista.map((p) => {
   const s = p.przelaczniki;
   const dom = s.dom ? s.dom.split(',').map(Number) : [-1, -1];
   return [p.nazwa, s.samoloty === 'brak' ? 0 : 1, Date.parse(p.czas_ekranu_utc), Math.round(s.t * 1000), PORY[s.pora],
-    IKONY[s.pogoda], s.temp, dom[0], dom[1]].join('\t');
+    IKONY[s.pogoda], s.temp, dom[0], dom[1], s.kropka ? 1 : 0].join('\t');
 });
 fs.writeFileSync(path.join(wyjscie, 'f8.tsv'), linie.join('\n') + '\n');
 console.log('przypadki F8: ' + lista.length);

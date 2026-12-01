@@ -216,6 +216,7 @@ void planesWanted(bool value) { wanted = value; }
 
 void planesView(int64_t nowMs, F8View& out) {
   out.count = out.labelCount = 0;
+  out.lastDataMs = -1;
   if (planes == nullptr) return;
   xSemaphoreTake(lock, portMAX_DELAY);
   f8Evaluate(planes->traffic, nowMs, &lookup, &planes->routes, out);

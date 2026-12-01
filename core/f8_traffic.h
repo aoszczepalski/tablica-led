@@ -12,6 +12,8 @@ constexpr int kF8MaxLabels = 2;
 constexpr int kF8IdSize = 8;      // adres Mode-S jako tekst (z ewentualnym "~")
 constexpr int kF8CallSize = 9;    // znak wywoławczy
 constexpr int kF8CitySize = 15;   // nazwa miasta, najwyżej 14 znaków
+// Tyle bez udanego odczytu i na ekranie pojawia się szara kropka (samoloty już wtedy zgasły).
+constexpr int64_t kF8NoDataMs = 30000;
 
 // Jeden samolot z jednego odczytu. Brakująca liczba to NaN.
 struct F8Aircraft {
@@ -75,6 +77,7 @@ struct F8View {
   F8Plane planes[kF8MaxAircraft];
   int labelCount = 0;
   F8Label labels[kF8MaxLabels];
+  int64_t lastDataMs = -1;  // chwila ostatniego udanego odczytu, -1: jeszcze żadnego
 };
 
 // Pamięć modelu: ostatnie odczyty i znacznik "wystartował z Okęcia" (ok. 20 KB).

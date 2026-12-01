@@ -264,8 +264,10 @@ void f8Add(F8Traffic& t, const F8Snapshot& snapshot) {
 void f8Evaluate(const F8Traffic& t, int64_t nowMs, F8RouteLookup routes, const void* context, F8View& out) {
   out.count = 0;
   out.labelCount = 0;
+  out.lastDataMs = -1;
   if (t.size == 0) return;
   const F8Snapshot& latest = reading(t, 0);
+  out.lastDataMs = latest.receivedMs;
   const double elapsed = nowMs > latest.receivedMs ? static_cast<double>(nowMs - latest.receivedMs) / 1000 : 0;
   F8Label found[kF8MaxAircraft];
   int foundPlane[kF8MaxAircraft];

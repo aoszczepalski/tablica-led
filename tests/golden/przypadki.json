@@ -1564,6 +1564,36 @@
   "czas_ekranu_utc": "2026-12-01T17:00:07.000Z"
  },
  {
+  "nazwa": "f8_brak_danych_dzien",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "kropka": true,
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 31.0
+  },
+  "czas_makiety_utc": "2026-12-01T11:05:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T11:05:07.000Z"
+ },
+ {
+  "nazwa": "f8_brak_danych_noc",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "kropka": true,
+   "pora": "noc",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 31.0
+  },
+  "czas_makiety_utc": "2026-12-01T20:05:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:05:07.000Z"
+ },
+ {
   "nazwa": "f8_lot_start",
   "makieta": "F8_Warszawa",
   "przelaczniki": {

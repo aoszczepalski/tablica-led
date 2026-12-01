@@ -314,6 +314,16 @@ void drawWeather(Canvas& frame, const Weather& weather, bool night, bool denied)
            denied ? color::kYellow : rounded < 0 ? rgb(0x5ab4ff) : rgb(0xffb000));
 }
 
+// Samoloty przestały przychodzić (albo jeszcze nie przyszły): bez tej kropki pusta mapa wyglądałaby
+// jak brak ruchu. Pusty, ale udany odczyt jej nie zapala.
+void drawNoData(Canvas& frame, const F8Scene& scene) {
+  if (scene.traffic == nullptr) return;
+  const int64_t last = scene.traffic->lastDataMs;
+  if ((last >= 0 ? scene.clockMs - last : scene.animMs) <= kF8NoDataMs) return;
+  frame.rect(0, 60, 4, 4, color::kBlack);
+  frame.rect(1, 61, 2, 2, color::kGray);
+}
+
 void drawClock(Canvas& frame, int64_t ms) {
   const LocalTime now = toWarsaw(ms);
   const auto two = [](int v) {
@@ -381,6 +391,7 @@ void drawF8(Canvas& frame, const F8Scene& scene, F8Layers& l) {
   drawHome(frame, scene.home, t);
   if (scene.weather != nullptr) drawWeather(frame, *scene.weather, night, scene.denied);
   drawClock(frame, scene.clockMs);
+  drawNoData(frame, scene);
 }
 
 }  // namespace tablica

@@ -86,7 +86,7 @@ Co sprawdzają:
 
 1. Czcionki, flagi, ikony, mapy i Księżyc w C++ są aktualne względem źródeł.
 2. Rdzeń C++ rysuje i formatuje identycznie jak kod makiet (te same operacje, porównanie dioda po diodzie).
-3. Siedem ekranów (w tym świąteczny, Mandelbrot i Warszawa) jest identycznych ze 156 wzorcami z makiet.
+3. Siedem ekranów (w tym świąteczny, Mandelbrot i Warszawa) jest identycznych ze 158 wzorcami z makiet.
 4. Testy jednostkowe (uszkodzone pliki danych, fazy sesji, czas w miastach, orbita ISS, ocena nieba, plan doby, prąd, ruch samolotów na nagraniu, zasady sieciowe firmware).
 5. Automat danych składa poprawny plik z nagranych odpowiedzi, znosi awarie źródeł, a rdzeń ten plik czyta.
 6. Symulator się buduje, czyta dane i działa w Node.
@@ -94,7 +94,7 @@ Co sprawdzają:
 
 ## Wzorce golden
 
-156 obrazków ekranów z makiet. Rdzeń C++ z tymi samymi liczbami daje identyczne obrazy; po testach obie wersje obok siebie są w `build/ekrany.png`. Świadoma aktualizacja po zmianie makiety:
+158 obrazków ekranów z makiet. Rdzeń C++ z tymi samymi liczbami daje identyczne obrazy; po testach obie wersje obok siebie są w `build/ekrany.png`. Świadoma aktualizacja po zmianie makiety:
 
 ```powershell
 .\.venv\Scripts\python.exe tools\golden\generuj.py

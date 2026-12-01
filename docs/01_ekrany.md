@@ -237,7 +237,7 @@ Wzorzec: `design/finalna/F7_Mandelbrot.dc.html`, logika w `zrodla_js/mandelbrot.
 
 **Stan: zaprogramowane 1.12.2026** (etapy F8.1-F8.5, specyfikacja `docs/F8_warszawa.md`). Działa w testach i w symulatorze z nagrań; firmware tylko się kompiluje. **Na sprzęcie nieuruchomione.**
 
-Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 30 wzorców golden `f8_*` (14 samego miasta w różnych porach dnia, 16 klatek z nagrania) liczy `tools/podglad/makieta_f8.js` i rdzeń daje obrazy identyczne co do diody. Na nagraniu z 1.12 rodzaje samolotów i napisy zgadzają się z `tests/f8/oczekiwane.json` (przeliczanym z makiety: `node tools/f8/oczekiwane.js`).
+Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 32 wzorce golden `f8_*` (14 samego miasta w różnych porach dnia, 2 z kropką braku danych, 16 klatek z nagrania) liczy `tools/podglad/makieta_f8.js` i rdzeń daje obrazy identyczne co do diody. Na nagraniu z 1.12 rodzaje samolotów i napisy zgadzają się z `tests/f8/oczekiwane.json` (przeliczanym z makiety: `node tools/f8/oczekiwane.js`).
 
 **Gdzie to jest:** mapa i rysowanie `core/screens/f8_screen`, model ruchu `core/f8_traffic`, czytanie odpowiedzi i nagrań `core/f8_data`, zasady sieci `firmware/logika/f8_siec`, pobieranie `firmware/src/tablica/samoloty.cpp`.
 
@@ -245,10 +245,11 @@ Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 30 wzorców golden `f8_*` (14 sam
 
 **Gdzie różni się od makiety albo specyfikacji:**
 
+- Szara kropka 2x2 w lewym dolnym rogu, gdy od 30 s nie było udanego odczytu samolotów (także gdy po wejściu na ekran żaden nie przyszedł). Samoloty są wtedy już zgaszone. Udany odczyt bez samolotów jej nie zapala, a pierwszy udany ją gasi. Decyzja właściciela, 1.12.2026.
 - Dodatkowy filtr rzetelności: samolot w powietrzu bez wysokości jest pomijany (w nagraniu taki przypadek niczego nie zmienia w wyniku).
 - Odpowiedź większa niż 64 KB nie jest przerywana w trakcie: nadmiar nie jest zapisywany, a całość liczy się jak błąd (punkt 6.1 mówi "przerwać").
 - Utrzymywane połączenie z adsb.fi jest zamykane, gdy trzeba pobrać `dane.json` albo trasę, bo nie wolno mieć dwóch sesji TLS naraz. Następne zapytanie o samoloty łączy się od nowa.
-- Wzorce golden samego miasta rysuje makieta z wyłączonymi samolotami (jedyne odstępstwo, `tools/podglad/odstepstwa_f8.js`).
+- Wzorce golden samego miasta rysuje makieta z wyłączonymi samolotami (`tools/podglad/odstepstwa_f8.js`, tam też kropka).
 - W kopii makiety w repo trasy i nazwy miast są zmyślone (warunek adsbdb).
 
 **Prąd (model symulatora, nagranie dzienne):** do 3,71 A przy 100% bez ogranicznika, więc limit 3,5 A lekko przyciemnia dzień; przy jasności 25% do 1,53 A.

@@ -7,6 +7,7 @@
 
 #include "civil_time.h"
 #include "f8_data.h"
+#include "f8_traffic.h"
 #include "screens/f8_screen.h"
 #include "testing.h"
 
@@ -64,10 +65,10 @@ TEST(f8_miasto_zgodne_z_makieta) {
   while (std::getline(list, line)) {
     std::istringstream s(line);
     std::string name, icon;
-    int planes = 0, part = 0, homeX = 0, homeY = 0;
+    int planes = 0, part = 0, homeX = 0, homeY = 0, noData = 0;
     long long now = 0, onScreen = 0;
     double temp = 0;
-    s >> name >> planes >> now >> onScreen >> part >> icon >> temp >> homeX >> homeY;
+    s >> name >> planes >> now >> onScreen >> part >> icon >> temp >> homeX >> homeY >> noData;
     if (planes != 0) continue;
     Weather weather;
     weather.temp = temp;
@@ -82,6 +83,8 @@ TEST(f8_miasto_zgodne_z_makieta) {
       scene.home.x = homeX;
       scene.home.y = homeY;
     }
+    static const F8View empty;  // żadnego odczytu od wejścia na ekran
+    if (noData != 0) scene.traffic = &empty;
     drawF8(frame, scene, layers());
     ++compared;
     const bool ok = sameAsReference(frame, name);
@@ -89,7 +92,7 @@ TEST(f8_miasto_zgodne_z_makieta) {
     CHECK(ok);
   }
   std::printf("      f8 miasto: %d wzorcow porownanych, identycznych co do diody: %d\n", compared, identical);
-  CHECK(compared == 14);
+  CHECK(compared == 16);
 }
 
 TEST(f8_klatki_z_nagrania_zgodne_z_makieta) {

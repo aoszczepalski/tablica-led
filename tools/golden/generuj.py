@@ -232,6 +232,11 @@ def przypadki():
         lista.append(przypadek(f"f8_{nazwa}", "F8_Warszawa",
                                {"samoloty": "brak", "pora": pora, "pogoda": pogoda, "temp": temp, "dom": dom, "t": t},
                                utc(2026, 12, 1, h - 1, m, 7)))
+    # F8 bez danych o samolotach: szara kropka (po 30 s od wejścia na ekran, tu t = 31 s).
+    for nazwa, pora, h in (("brak_danych_dzien", "dzien", 12), ("brak_danych_noc", "noc", 21)):
+        lista.append(przypadek(f"f8_{nazwa}", "F8_Warszawa",
+                               {"samoloty": "brak", "kropka": True, "pora": pora, "pogoda": "mgla", "temp": -2,
+                                "dom": "", "t": 31.0}, utc(2026, 12, 1, h - 1, 5, 7)))
     # F8 z samolotami: klatki nagrania z 1.12 (t: sekundy od pierwszego odczytu, czas nagrania daje zegar).
     for nazwa, pora, t, pogoda, temp, dom in (
             ("lot_start", "dzien", 5.0, "mgla", -2, ""),

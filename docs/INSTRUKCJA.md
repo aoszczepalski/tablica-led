@@ -107,7 +107,7 @@ BOOT 3 sekundy, na telefonie zaznacz "Pokazuj tylko Mandelbrota zamiast planu do
 1. BOOT 3 sekundy, na telefonie zaznacz "Włącz próby ekranu F8". Jeśli chcesz znacznik domu, wpisz szerokość i długość geograficzną (zostają tylko w pamięci tablicy). Zapisz.
 2. BOOT 3 sekundy jeszcze raz i pod przyciskiem zapisu naciśnij **Pokaż F8 przez 5 minut**. Tablica uruchomi się ponownie, pokaże mapę z samolotami i po 5 minutach wróci do planu.
 3. Sprawdź: czy samoloty pojawiają się w ciągu pół minuty, czy panele nie migają przy włączonym WiFi, czy to, co widać, zgadza się z mapą na adsb.fi, i jaki prąd pokazuje miernik.
-4. Przy kłopotach skopiuj dziennik płytki: linie `samoloty: ...` mówią, co odpowiada serwer i ile zostało pamięci.
+4. Szara kropka w lewym dolnym rogu znaczy, że od pół minuty nie przyszły dane o samolotach. Przy kłopotach skopiuj dziennik płytki: linie `samoloty: ...` mówią, co odpowiada serwer i ile zostało pamięci.
 
 ## 8. Aktualizacja programu
 

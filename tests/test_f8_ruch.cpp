@@ -11,6 +11,7 @@
 
 #include "f8_data.h"
 #include "json_reader.h"
+#include "screens/f8_screen.h"
 #include "testing.h"
 
 using namespace tablica;
@@ -304,3 +305,44 @@ TEST(f8_odpowiedz_adsbdb) {
   CHECK(!parseF8RouteReply(R"({"response":"unknown callsign"})", route));
   CHECK(!parseF8RouteReply("", route));
 }
+
+TEST(f8_szara_kropka_braku_danych) {
+  static FrameBuffer frame;
+  static F8Layers* const layers = createF8Layers(nullptr);
+  const auto dot = [](const F8View* traffic, int64_t clockMs, int64_t animMs) {
+    F8Scene scene;
+    scene.clockMs = clockMs;
+    scene.animMs = animMs;
+    scene.traffic = traffic;
+    drawF8(frame, scene, *layers);
+    const Rgb c = frame.data()[61 * kWidth + 1];
+    return c.r == color::kGray.r && c.g == color::kGray.g && c.b == color::kGray.b;
+  };
+  F8Traffic& t = traffic();
+  // Przed pierwszym odczytem liczy się czas od wejścia na ekran.
+  f8Evaluate(t, 1000000, nullptr, nullptr, view());
+  CHECK(view().lastDataMs == -1);
+  CHECK(!dot(&view(), 1000000, kF8NoDataMs) && dot(&view(), 1000000, kF8NoDataMs + 1));
+  CHECK(!dot(nullptr, 1000000, 600000));  // samo miasto: bez kropki
+  // Udany odczyt bez samolotów to też dane: kropka dopiero 30 s po nim.
+  f8Add(t, snapshot(1000000));
+  f8Evaluate(t, 1000000 + kF8NoDataMs, nullptr, nullptr, view());
+  CHECK(view().lastDataMs == 1000000 && !dot(&view(), 1000000 + kF8NoDataMs, 600000));
+  CHECK(dot(&view(), 1000001 + kF8NoDataMs, 600000));
+}
+
+TEST(f8_nieudane_odczyty_w_nagraniu) {
+  static F8Recording recording;
+  static F8RouteList routes;
+  static F8Playback playback;
+  CHECK(parseF8Recording(R"({"t0":1000000,"krok_s":10,"ac":{},"s":[[],null,null,null,null,[]]})", recording));
+  CHECK(recording.readings.size() == 6 && recording.missed.size() == 6);
+  CHECK(!recording.missed[0] && recording.missed[1] && recording.missed[4] && !recording.missed[5]);
+  playback.start(&recording);
+  int64_t clock = 0;
+  playback.view(45000, routes, view(), clock);
+  CHECK(view().lastDataMs == 1000000 && clock - view().lastDataMs > kF8NoDataMs);
+  playback.view(50000, routes, view(), clock);
+  CHECK(view().lastDataMs == 1050000);
+}
+

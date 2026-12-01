@@ -23,6 +23,7 @@ struct F8Recording {
   int64_t startMs = 0;
   int64_t stepMs = 10000;
   std::vector<std::vector<F8Aircraft>> readings;
+  std::vector<bool> missed;  // true: odczyt się nie udał (null w pliku), to nie to samo co pusty
   int64_t lengthMs() const { return static_cast<int64_t>(readings.size()) * stepMs; }
 };
 bool parseF8Recording(std::string_view text, F8Recording& out);
