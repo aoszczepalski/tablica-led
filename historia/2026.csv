@@ -137,3 +137,5 @@ data,klucz,wartosc,zrodlo
 2026-11-30,pasek_NASDAQ,27065.43,fred_NASDAQ100
 2026-11-30,10y_NO,4.117,norges
 2026-11-30,10y_BE,4.29,nbb
+2026-12-01,pasek_DAX,25517.52,yahoo_^GDAXI
+2026-12-01,pasek_STOXX600,646.67,yahoo_^STOXX
