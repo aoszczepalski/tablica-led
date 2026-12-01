@@ -33,6 +33,10 @@ void loadConfig(DeviceConfig& config) {
   config.fetchMinutes = p.getInt("co", config.fetchMinutes);
   s.schedule.onlyMandelbrot = p.getInt("mand", 0) != 0;
   s.mandelbrotPalette = p.getInt("paleta", 0);
+  s.f8Enabled = p.getInt("f8on", 0) != 0;
+  s.homeShown = p.getInt("dom", 0) != 0;
+  s.homeLatitude = p.getDouble("domsz", 0);
+  s.homeLongitude = p.getDouble("domdl", 0);
   config.wattsBlack = p.getDouble("wc", 0);
   config.wattsGray = p.getDouble("wg", 0);
   if (p.isKey("uklad")) {
@@ -73,6 +77,10 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("co", config.fetchMinutes);
   p.putInt("mand", s.schedule.onlyMandelbrot ? 1 : 0);
   p.putInt("paleta", s.mandelbrotPalette);
+  p.putInt("f8on", s.f8Enabled ? 1 : 0);
+  p.putInt("dom", s.homeShown ? 1 : 0);
+  p.putDouble("domsz", s.homeLatitude);
+  p.putDouble("domdl", s.homeLongitude);
   p.putDouble("wc", config.wattsBlack);
   p.putDouble("wg", config.wattsGray);
   uint8_t raw[5] = {};

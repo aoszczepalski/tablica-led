@@ -197,6 +197,26 @@ std::string applyForm(DeviceConfig& config, std::string_view body) {
     s.schedule.onlyMandelbrot = has;
   }
 
+  // Ekran F8: pole szerokości domu wysyła zawsze cała strona (tak jak paletę wyżej).
+  const std::string homeLat = field("dom_szer");
+  if (has) {
+    const std::string homeLon = field("dom_dlug");
+    double lat = 0, lon = 0;
+    if (homeLat.empty() && homeLon.empty()) {
+      s.homeShown = false;
+      s.homeLatitude = s.homeLongitude = 0;
+    } else if (parseNumber(homeLat, lat) && parseNumber(homeLon, lon) && lat >= -89 && lat <= 89 && lon >= -180 &&
+               lon <= 180) {
+      s.homeShown = true;
+      s.homeLatitude = lat;
+      s.homeLongitude = lon;
+    } else {
+      return "Znacznik domu: podaj obie współrzędne albo zostaw oba pola puste.";
+    }
+    field("f8");
+    s.f8Enabled = has;
+  }
+
   s.power = calibratedPower(next.wattsBlack, next.wattsGray, s.colorBits);
   s = sanitized(s);
   config = next;
@@ -268,6 +288,15 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   for (int n = 0; n < kMandelbrotPalettes; ++n) option(n, palettes[n], n == s.mandelbrotPalette);
   h += "</select>";
 
+  h += "<h2>Warszawa z samolotami (próba)</h2>";
+  check("Włącz próby ekranu F8 (WiFi działa wtedy cały czas pokazu)", "f8", s.f8Enabled);
+  input("Dom: szerokość geograficzna", "dom_szer", s.homeShown ? number(s.homeLatitude, 4) : "", "text",
+        "inputmode=\"decimal\" placeholder=\"puste: bez znacznika\"");
+  input("Dom: długość geograficzna", "dom_dlug", s.homeShown ? number(s.homeLongitude, 4) : "", "text",
+        "inputmode=\"decimal\"");
+  h += "<p class=\"opis\">Położenie domu zostaje tylko w pamięci tablicy. Samoloty: "
+       "<a href=\"https://adsb.fi\">adsb.fi</a>. Trasy: adsbdb.com. Mapa: © OpenStreetMap.</p>";
+
   h += "<h2>Panele</h2><p class=\"opis\">Wartości ustala program testowy paneli.</p><label for=\"uklad\">Układ</label>"
        "<select id=\"uklad\" name=\"uklad\">";
   const int preset = presetOf(config.layout);
@@ -286,6 +315,10 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   h += "</select><label for=\"sterownik\">Sterownik paneli</label><select id=\"sterownik\" name=\"sterownik\">";
   for (int n = 0; n < kDriverVariants; ++n) option(n, driverName(n), n == config.driver);
   h += "</select><button type=\"submit\">Zapisz i uruchom ponownie</button></form>";
+  if (s.f8Enabled) {
+    h += "<form method=\"post\" action=\"/f8\"><button type=\"submit\">Pokaż F8 przez 5 minut</button></form>"
+         "<p class=\"opis\">Tablica uruchomi się ponownie, pokaże F8 przez 5 minut i wróci do planu.</p>";
+  }
 
   h += "<h2>Aktualizacja programu</h2><p class=\"opis\">Obecna wersja: " + htmlEscape(version) + "</p>"
        "<form method=\"post\" action=\"/aktualizuj\"><button type=\"submit\">Pobierz i zainstaluj najnowszą</button></form>"

@@ -78,6 +78,8 @@ void disconnectWifi() {
   WiFi.mode(WIFI_OFF);
 }
 
+bool wifiConnected() { return WiFi.status() == WL_CONNECTED; }
+
 bool syncClock() {
   configTime(0, 0, "pool.ntp.org", "time.google.com");
   const uint32_t start = millis();

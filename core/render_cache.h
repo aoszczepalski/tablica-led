@@ -11,6 +11,7 @@ namespace tablica {
 struct XmasLayers;  // screens/xmas_screen.h
 struct MandelbrotLayers;  // screens/mandelbrot_screen.h
 struct F8Layers;  // screens/f8_screen.h
+struct F8View;    // f8_traffic.h
 void invalidate(XmasLayers& layers);
 
 struct RenderCache {
@@ -32,6 +33,8 @@ struct RenderCache {
   MandelbrotLayers* mandelbrot = nullptr;
   // Warstwa mapy ekranu F8.
   F8Layers* f8 = nullptr;
+  // Samoloty i napisy do narysowania na F8 (na tablicy z zadania "samoloty"), nullptr: samo miasto.
+  const F8View* f8View = nullptr;
 };
 
 }  // namespace tablica

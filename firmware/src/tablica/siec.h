@@ -9,8 +9,10 @@
 // Chwila UTC w milisekundach albo -1, dopóki zegar nie jest ustawiony.
 int64_t utcNowMs();
 
+// Włączanie i wyłączanie WiFi; w programie tablicy woła je tylko lacze.cpp i portal.
 bool connectWifi(const tablica::fw::DeviceConfig& config);
 void disconnectWifi();
+bool wifiConnected();
 bool syncClock();
 
 struct Download {

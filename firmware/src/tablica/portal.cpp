@@ -140,6 +140,16 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
     sendMessage(server, "Zapisano. Tablica uruchamia się ponownie.");
     restart = true;
   });
+  server.on("/f8", HTTP_POST, [&]() {
+    lastRequest = millis();
+    if (!config.settings.f8Enabled) {
+      sendMessage(server, "Najpierw włącz próby F8 i zapisz.");
+      return;
+    }
+    setBootNote("f8", 1);
+    sendMessage(server, "Tablica uruchamia się ponownie i pokaże F8 przez 5 minut.");
+    restart = true;
+  });
   server.on("/aktualizuj", HTTP_POST, [&]() {
     std::string message;
     restart = updateFromInternet(config, message);

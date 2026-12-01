@@ -10,11 +10,16 @@
 
 #include "data_model.h"
 #include "ekrany_pomocnicze.h"
+#include "f8_siec.h"
+#include "f8_traffic.h"
+#include "lacze.h"
 #include "portal.h"
 #include "power_estimate.h"
 #include "rdzenie.h"
 #include "render.h"
+#include "samoloty.h"
 #include "scheduler.h"
+#include "screens/f8_screen.h"
 #include "screens/mandelbrot_screen.h"
 #include "screens/xmas_screen.h"
 #include "siec.h"
@@ -38,6 +43,10 @@ RenderCache* cache = nullptr;
 BoardData board;
 SemaphoreHandle_t boardLock = nullptr;
 volatile const char* netStatus = "CZEKAM NA WIFI";
+// Próba ekranu F8 z portalu: przez 5 minut zamiast planu.
+bool f8Trial = false;
+int64_t f8StartMs = -1;
+F8View* f8View = nullptr;
 
 // ---------- ostatni dobry plik w pamięci nieulotnej ----------
 std::string readStored() {
@@ -72,7 +81,8 @@ void fetchTask(void*) {
   for (;;) {
     fw::FetchOutcome outcome = fw::FetchOutcome::kRetry;
     netStatus = "LACZE Z WIFI";
-    if (!connectWifi(config)) {
+    const bool online = wifiAcquire(config);
+    if (!online) {
       netStatus = "BRAK WIFI: SPRAWDZ HASLO";
     } else {
       netStatus = "USTAWIAM CZAS";
@@ -80,7 +90,9 @@ void fetchTask(void*) {
         if (config.token.empty()) {
           outcome = fw::FetchOutcome::kAccessDenied;
         } else {
+          tlsLock();  // nigdy dwie sesje TLS naraz
           Download got = downloadData(config.token, etag);
+          tlsUnlock();
           outcome = got.outcome;
           Serial.printf("pobieranie: HTTP %d\n", got.status);
           if (outcome == fw::FetchOutcome::kNewData) {
@@ -101,7 +113,7 @@ void fetchTask(void*) {
         netStatus = "BRAK CZASU Z SIECI";
       }
     }
-    disconnectWifi();
+    if (online) wifiRelease();
     // Odrzucony albo brakujący token: dane zostają, tablica pokazuje je na żółto.
     if (outcome == fw::FetchOutcome::kAccessDenied) setDenied(true);
     else if (outcome != fw::FetchOutcome::kRetry) setDenied(false);
@@ -146,6 +158,18 @@ void setup() {
     if (cache->mandelbrot != nullptr && beginSecondCore()) setMandelbrotRunner(*cache->mandelbrot, &runOnBothCores);
   }
   boardLock = xSemaphoreCreateMutex();
+  if (!beginLink()) Serial.println("BLAD: brak pamieci na blokady sieci");
+  if (takeBootNote("f8") != 0 && config.settings.f8Enabled && cache != nullptr) {
+    void* map = ps_malloc(f8LayersSize());
+    void* view = ps_malloc(sizeof(F8View));
+    if (map != nullptr && view != nullptr) {
+      cache->f8 = createF8Layers(map);
+      f8View = new (view) F8View();
+      f8Trial = true;
+      if (beginPlanes(config)) planesWanted(true);
+      else Serial.println("BLAD: zadanie samolotow, F8 bez samolotow");
+    }
+  }
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", 16384, nullptr, 1, nullptr, 0);
 }
 
@@ -166,7 +190,20 @@ void loop() {
   }
 
   const Settings& settings = config.settings;
-  const Segment segment = segmentAt(now, settings.schedule);
+  Segment segment = segmentAt(now, settings.schedule);
+  if (f8Trial) {
+    if (f8StartMs < 0) f8StartMs = now;
+    if (now - f8StartMs < fw::kF8TrialMs) {
+      segment.screen = Screen::kWarsaw;  // jasność jak w planie o tej porze
+      segment.startMs = f8StartMs;
+      planesView(now, *f8View);
+      cache->f8View = f8View;
+    } else {
+      f8Trial = false;
+      cache->f8View = nullptr;
+      planesWanted(false);
+    }
+  }
   // Zegar animacji rusza od zera przy każdym nowym pokazie ekranu.
   static int64_t shownSince = 0;
   static uint32_t screenStarted = 0;

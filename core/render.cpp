@@ -41,6 +41,7 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
       scene.weather = &data.weather;
       scene.denied = data.accessDenied;
       if (settings.homeShown) scene.home = f8HomeAt(settings.homeLatitude, settings.homeLongitude);
+      scene.traffic = cache != nullptr ? cache->f8View : nullptr;
       drawF8(frame, scene, *layers);
       break;
     }
