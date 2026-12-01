@@ -152,3 +152,7 @@ data,klucz,wartosc,zrodlo
 2026-12-01,10y_DE,3.36,bundesbank
 2026-12-01,pasek_EURPLN,4.4522,nbp_eur
 2026-12-01,pasek_USDPLN,4.0779,nbp_usd
+2026-11-30,stopa_US,4.0,nyfed
+2026-11-30,10y_CA,3.7,boc
+2026-12-01,pasek_SPX,7368.11,yahoo_^GSPC
+2026-12-01,pasek_NIKKEI,60355.85,fred_NIKKEI225
