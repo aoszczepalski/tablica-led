@@ -1,6 +1,7 @@
 #pragma once
 // Wspólne WiFi i jedna sesja TLS naraz. WiFi włącza pierwszy użytkownik, wyłącza ostatni.
 // Zapytania HTTPS (dane.json, samoloty, trasy) idą po kolei pod jedną blokadą.
+#include <Arduino.h>  // przed nagłówkami sieci: inaczej lwIP i Arduino definiują te same nazwy
 #include <esp_http_client.h>
 
 #include "konfiguracja.h"
