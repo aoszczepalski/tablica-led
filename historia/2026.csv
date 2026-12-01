@@ -149,3 +149,6 @@ data,klucz,wartosc,zrodlo
 2026-11-30,10y_DK,3.061,riksbank_DK
 2026-11-30,10y_FI,3.644,riksbank_FI
 2026-11-30,10y_IS,6.726,sedlabanki
+2026-12-01,10y_DE,3.36,bundesbank
+2026-12-01,pasek_EURPLN,4.4522,nbp_eur
+2026-12-01,pasek_USDPLN,4.0779,nbp_usd
