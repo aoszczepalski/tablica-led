@@ -72,6 +72,24 @@ TEST(sezon_swiateczny_od_1_12_do_6_01) {
   for (int i = 0; i < n; ++i) CHECK(!(night[i].night && night[i].screen == Screen::kXmas));
 }
 
+TEST(przelacznik_tylko_mandelbrot) {
+  Settings s;
+  s.schedule.onlyMandelbrot = true;
+  const Schedule p = sanitized(s).schedule;
+  // Jeden odcinek na cały dzień i jeden na noc, żeby zoom nie zaczynał się od nowa co chwilę.
+  const Segment day = segmentAt(fromWarsaw(2026, 12, 24, 12, 0), p);
+  CHECK(day.screen == Screen::kMandelbrot && !day.night);
+  CHECK(day.startMs == fromWarsaw(2026, 12, 24, 7, 0) && day.endMs == fromWarsaw(2026, 12, 24, 22, 0));
+  const Segment night = segmentAt(fromWarsaw(2026, 12, 25, 3, 0), p);
+  CHECK(night.screen == Screen::kMandelbrot && night.night);
+  CHECK(night.startMs == fromWarsaw(2026, 12, 24, 22, 0) && night.endMs == fromWarsaw(2026, 12, 25, 7, 0));
+  checkRange(fromWarsaw(2026, 12, 1, 0, 0), fromWarsaw(2026, 12, 3, 0, 0), 31000, p);
+  // Bez przełącznika Mandelbrot jest poza planem.
+  Segment all[256];
+  const int n = daySegments(2026, 12, 24, kDefault, all, 256);
+  for (int i = 0; i < n; ++i) CHECK(all[i].screen != Screen::kMandelbrot);
+}
+
 TEST(noc_wstep_i_cykl) {
   CHECK(is(at(1, 22, 0), Screen::kSky, at(1, 22, 0), at(1, 22, 30)));
   CHECK(is(at(1, 22, 30), Screen::kSolar, at(1, 22, 30), at(1, 22, 35)));

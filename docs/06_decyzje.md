@@ -30,6 +30,7 @@
 | Próg świeżości (29.11.2026) | rentowność biała, gdy ma najwyżej 2 dni robocze (pon-pt, bez kalendarza świąt) | weekend nie może sam robić danych żółtymi |
 | Prywatne repo z danymi (29.11.2026) | etapy 0-3 zatwierdzone; odczyt tokenem fine-grained (tylko to repo, Contents: Read-only, 1 rok); zapis kluczem wdrożeniowym z Secrets; przy braku dostępu stare dane na żółto; etap 3 po sprawdzeniu i osobnej zgodzie; historia git później | warunki licencji źródeł (`08_dzienne_10y.md`) |
 | Ekran świąteczny F5 (hobby, 30.11 i 1.12.2026) | "niebo jak geochron": prawdziwe niebo i światło nad Warszawą, domek z lewej i choinka z prawej, bałwan, sanie w obie strony, `JEST GWIAZDKA!`, prawdziwa pogoda; okres 1.12-6.01 w dziennych okienkach zamiast mapy (noc bez zmian), 2-5.01 sama data na dole, 6.01 TRZECH KROLI, limit prądu jak wszędzie, ISS na razie nie (`F5_niebo_geochron.md`, zaprogramowany 1.12.2026) | dodatek właściciela |
+| Ekran F7 Mandelbrot (hobby, 1.12.2026) | zoom do x100 000 w trzech miejscach, palety pod daltonizm (paleta "ogień" odpada, zlewała się), na razie poza planem doby; w ustawieniach tablicy przełącznik "tylko Mandelbrot zamiast planu" i wybór palety; liczone w float na dwóch rdzeniach | dodatek właściciela |
 | Voyager 1 | odległość od Ziemi w nagłówku Układu Słonecznego | prośba właściciela; 1 dzień świetlny przekroczony 18.11.2026 |
 
 ## Wcześniejsze warianty, które odpadły

@@ -98,6 +98,10 @@ Komunikaty z wykrzyknikiem jadą dolnym paskiem na ekranie dziennym.
 | `! BRAK DANYCH: SPRAWDZ TOKEN` | brak tokenu albo odrzucony, i brak zapisanych danych | wpisz token |
 | `! DANE Z ..., BRAK POLACZENIA` | od ponad 3 godzin w dzień roboczy nie ma nowego pliku | sprawdź internet i `09_odswiezanie.md` (budzik) |
 
+### Mandelbrot (ekran dla przyjemności)
+
+BOOT 3 sekundy, na telefonie zaznacz "Pokazuj tylko Mandelbrota zamiast planu doby", wybierz paletę i zapisz. Odznacz, żeby wrócić do zwykłego planu. To dobry test sprzętu: sprawdź, czy zoom jest płynny, czy jasność nie pulsuje i po godzinie temperaturę zasilacza. Dziennik płytki co minutę podaje czas klatki w milisekundach (poniżej 125 to co najmniej 8 klatek na sekundę).
+
 ## 8. Aktualizacja programu
 
 - **Przez WiFi:** BOOT 3 s, na telefonie na dole strony **Pobierz i zainstaluj najnowszą** (tablica łączy się wtedy z domowym WiFi). Telefon może na chwilę stracić sieć tablicy i nie dostać odpowiedzi: odczekaj 2 minuty, numer wersji pokazuje strona ustawień. Albo pobierz `tablica.ota.bin` ze strony instalatora i wyślij go przyciskiem **Wgraj plik**.

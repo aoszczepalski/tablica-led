@@ -58,12 +58,16 @@ Segment segmentAt(int64_t utcMs, const Schedule& p) {
   if (minuteOfDay >= p.dayStartMin && minuteOfDay < p.nightStartMin) {
     // Północ czasu lokalnego wyrażona przy bieżącym przesunięciu strefy.
     const int64_t midnight = utcMsFromCivil(t.year, t.month, t.day) - t.offsetMinutes * kMinuteMs;
+    if (p.onlyMandelbrot) {  // jeden odcinek na cały dzień: zoom nie zaczyna się od nowa co chwilę
+      return {Screen::kMandelbrot, false, midnight + p.dayStartMin * kMinuteMs, midnight + p.nightStartMin * kMinuteMs};
+    }
     return daytime(utcMs, midnight, minuteOfDay, isHolidaySeason(t.month, t.day), p);
   }
   // Przed świtem noc zaczęła się poprzedniego dnia.
   const int evening = t.day - (minuteOfDay < p.dayStartMin ? 1 : 0);
   const int64_t start = fromWarsaw(t.year, t.month, evening, p.nightStartMin / 60, p.nightStartMin % 60);
   const int64_t end = fromWarsaw(t.year, t.month, evening + 1, p.dayStartMin / 60, p.dayStartMin % 60);
+  if (p.onlyMandelbrot) return {Screen::kMandelbrot, true, start, end};
   return nighttime(utcMs, start, end, p);
 }
 

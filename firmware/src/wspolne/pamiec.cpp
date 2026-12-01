@@ -31,6 +31,8 @@ void loadConfig(DeviceConfig& config) {
   s.schedule.dayStartMin = p.getInt("dzien", s.schedule.dayStartMin);
   s.schedule.nightStartMin = p.getInt("noc", s.schedule.nightStartMin);
   config.fetchMinutes = p.getInt("co", config.fetchMinutes);
+  s.schedule.onlyMandelbrot = p.getInt("mand", 0) != 0;
+  s.mandelbrotPalette = p.getInt("paleta", 0);
   config.wattsBlack = p.getDouble("wc", 0);
   config.wattsGray = p.getDouble("wg", 0);
   if (p.isKey("uklad")) {
@@ -69,6 +71,8 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("dzien", s.schedule.dayStartMin);
   p.putInt("noc", s.schedule.nightStartMin);
   p.putInt("co", config.fetchMinutes);
+  p.putInt("mand", s.schedule.onlyMandelbrot ? 1 : 0);
+  p.putInt("paleta", s.mandelbrotPalette);
   p.putDouble("wc", config.wattsBlack);
   p.putDouble("wg", config.wattsGray);
   uint8_t raw[5] = {};

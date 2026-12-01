@@ -14,6 +14,8 @@ struct Schedule {
   int solarMin = 5;
   int mapNightMin = 15;
   int skyMin = 5;
+  // Zamiast planu przez całą dobę ekran Mandelbrota (jasność dzienna i nocna według godzin).
+  bool onlyMandelbrot = false;
 };
 
 // Model poboru prądu paneli (ampery przy 5 V). Domyślne wartości to szacunek z docs/02_sprzet.md;
@@ -32,6 +34,8 @@ struct Settings {
   // Klatki, które wzięłyby więcej, są automatycznie przyciemniane (ampery przy 5 V).
   double powerLimitAmps = 3.5;
   PowerModel power;
+  // Paleta ekranu Mandelbrota: 0 złoto i błękit, 1 lód, 2 szarości.
+  int mandelbrotPalette = 0;
   // Miejsce obserwacji nieba (domyślnie Warszawa), stopnie.
   double latitude = 52.23;
   double longitude = 21.01;

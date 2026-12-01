@@ -128,6 +128,20 @@ TEST(formularz_portalu) {
   CHECK(config.settings.power.idleAmps > 1.0 && config.settings.power.fullWhiteAmps != 16.0);
 }
 
+TEST(formularz_przelacznik_mandelbrota) {
+  DeviceConfig config;
+  CHECK(!config.settings.schedule.onlyMandelbrot && config.settings.mandelbrotPalette == 0);
+  CHECK(applyForm(config, "paleta=2&mandelbrot=1").empty());
+  CHECK(config.settings.schedule.onlyMandelbrot && config.settings.mandelbrotPalette == 2);
+  // Zapis innych pól bez palety niczego tu nie zmienia, a odznaczony haczyk wyłącza ekran.
+  CHECK(applyForm(config, "limit=3").empty() && config.settings.schedule.onlyMandelbrot);
+  CHECK(applyForm(config, "paleta=1").empty());
+  CHECK(!config.settings.schedule.onlyMandelbrot && config.settings.mandelbrotPalette == 1);
+  CHECK(applyForm(config, "paleta=7&mandelbrot=1").empty() && !config.settings.schedule.onlyMandelbrot);
+  const std::string page = settingsPage(config, "x", "");
+  CHECK(contains(page, "name=\"mandelbrot\"") && contains(page, "name=\"paleta\""));
+}
+
 TEST(strona_ustawien_nie_pokazuje_sekretow) {
   DeviceConfig config;
   config.wifiName = "<sie\"c>";

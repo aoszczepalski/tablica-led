@@ -26,6 +26,7 @@ Settings sanitized(const Settings& in) {
   s.brightnessNight = clampInt(s.brightnessNight, 0, 100);
   s.colorBits = clampInt(s.colorBits, 1, 8);
   s.fadeMs = clampInt(s.fadeMs, 0, 5000);
+  s.mandelbrotPalette = clampInt(s.mandelbrotPalette, 0, 2);
   const Settings base;
   // Od 1 A (spoczynek to 0,8 A) do 5 A (bezpiecznik).
   if (!(s.powerLimitAmps >= 1 && s.powerLimitAmps <= 5)) s.powerLimitAmps = base.powerLimitAmps;

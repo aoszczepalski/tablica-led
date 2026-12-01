@@ -12,8 +12,10 @@
 #include "ekrany_pomocnicze.h"
 #include "portal.h"
 #include "power_estimate.h"
+#include "rdzenie.h"
 #include "render.h"
 #include "scheduler.h"
+#include "screens/mandelbrot_screen.h"
 #include "screens/xmas_screen.h"
 #include "siec.h"
 #include "wspolne/pamiec.h"
@@ -138,6 +140,10 @@ void setup() {
   if (cache != nullptr) {
     void* layers = ps_malloc(xmasLayersSize());
     if (layers != nullptr) cache->xmas = createXmasLayers(layers);
+    void* fractal = ps_malloc(mandelbrotLayersSize());
+    if (fractal != nullptr) cache->mandelbrot = createMandelbrotLayers(fractal);
+    // Mandelbrot liczy się na obu rdzeniach; bez drugiego zadania po prostu wolniej.
+    if (cache->mandelbrot != nullptr && beginSecondCore()) setMandelbrotRunner(*cache->mandelbrot, &runOnBothCores);
   }
   boardLock = xSemaphoreCreateMutex();
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", 16384, nullptr, 1, nullptr, 0);
@@ -176,8 +182,10 @@ void loop() {
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   panels.show(frame, config.layout, config.colorOrder, brightness);
 
-  // Ekran dzienny ok. 30 klatek/s (pasek notowań i minuty), świąteczny 20 (jak w makiecie), pozostałe 10.
-  const uint32_t interval = segment.screen == Screen::kDay ? 33 : segment.screen == Screen::kXmas ? 50 : 100;
+  // Ekran dzienny ok. 30 klatek/s (pasek notowań i minuty), świąteczny i Mandelbrot do 20, pozostałe 10.
+  const uint32_t interval = segment.screen == Screen::kDay ? 33
+                            : segment.screen == Screen::kXmas || segment.screen == Screen::kMandelbrot ? 50
+                                                                                                       : 100;
   const uint32_t spent = millis() - started;
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {

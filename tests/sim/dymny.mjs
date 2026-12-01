@@ -119,6 +119,25 @@ console.log(`ekran świąteczny: ${swietaNajmniej.toFixed(2)}-${swietaMax.toFixe
 const noca = r.rysuj({ teraz: czas(12, 0), ekran: 5, trybJasnosci: 2 });
 assert.ok(noca.jasnosc === 25 && noca.ampery < r.progOstrzezenia);
 
+// Mandelbrot: poza planem, wybierany ręcznie; trzy palety, prąd w całym zoomie.
+let fraktalNajwiecej = 0, fraktalJasnosc = 100;
+const klatkiPalet = [];
+for (const paleta of [0, 1, 2]) {
+  r.ustawienia({ poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
+    paleta });
+  klatkiPalet.push(klatkaDla({ teraz: czas(12, 0), ekran: 6, naEkranie: 55000 }));
+  for (let ms = 0; ms < 360000; ms += 1900) {
+    const s = r.rysuj({ teraz: czas(12, 0), ekran: 6, naEkranie: ms, trybJasnosci: 1 });
+    fraktalNajwiecej = Math.max(fraktalNajwiecej, s.amperyBezLimitu);
+    fraktalJasnosc = Math.min(fraktalJasnosc, s.jasnosc);
+    assert.ok(s.ampery <= r.progOstrzezenia, 'ogranicznik przepuścił ' + s.ampery);
+  }
+}
+assert.ok(!klatkiPalet[0].equals(klatkiPalet[1]) && !klatkiPalet[1].equals(klatkiPalet[2]), 'palety wyglądają tak samo');
+console.log(`Mandelbrot: do ${fraktalNajwiecej.toFixed(2)} A bez ogranicznika, z nim jasność co najmniej ` +
+  `${fraktalJasnosc.toFixed(1)}%`);
+r.ustawienia({ poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0 });
+
 console.log('przy jasności 100%, bez ogranicznika (A) i najniższa jasność z nim: ' +
   najwiecej.map((a, i) => `${EKRANY[i]} ${a.toFixed(2)} A, ${najnizszaJasnosc[i].toFixed(1)}%`).join('; '));
 assert.ok(najnizszaJasnosc[1] < 100, 'mapa powinna być czasem przyciemniana');

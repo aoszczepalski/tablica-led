@@ -9,6 +9,7 @@
 namespace tablica {
 
 struct XmasLayers;  // screens/xmas_screen.h
+struct MandelbrotLayers;  // screens/mandelbrot_screen.h
 void invalidate(XmasLayers& layers);
 
 struct RenderCache {
@@ -26,6 +27,8 @@ struct RenderCache {
   FrameBuffer map, sky, solar;
   // Bufory ekranu świątecznego; przydziela je właściciel pamięci (na tablicy w PSRAM).
   XmasLayers* xmas = nullptr;
+  // Liczby iteracji i licznik pokazów ekranu F7 (nie zależą od danych).
+  MandelbrotLayers* mandelbrot = nullptr;
 };
 
 }  // namespace tablica

@@ -1,7 +1,7 @@
 // Ładuje rdzeń C++ (WebAssembly) i daje stronie wygodne funkcje. Używa go też test w Node.
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
-export const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny'];
+export const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot'];
 const PIKSELE = 128 * 64;
 
 export async function wczytajRdzen(bajty) {
@@ -46,7 +46,7 @@ export async function wczytajRdzen(bajty) {
 
     ustawienia(u) {
       x.tl_settings(u.poczatekDnia, u.poczatekNocy, u.jasnoscDzien, u.jasnoscNoc, u.bity, u.wygaszenieMs,
-        u.ogranicznik === false ? 0 : 1, u.watyCzarny ?? 0, u.watySzary ?? 0);
+        u.ogranicznik === false ? 0 : 1, u.watyCzarny ?? 0, u.watySzary ?? 0, u.paleta ?? 0);
     },
 
     czasWarszawski(rok, miesiac, dzien, godzina, minuta) {

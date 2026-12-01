@@ -1186,5 +1186,185 @@
   },
   "czas_makiety_utc": "2027-01-06T15:00:12.000Z",
   "czas_ekranu_utc": "2027-01-06T15:00:12.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_start",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "po kolei",
+   "paleta": "zloto i blekit",
+   "t": 0.0,
+   "miejsce": 0
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_konie_x8",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "koniki morskie",
+   "paleta": "zloto i blekit",
+   "t": 31.0,
+   "miejsce": 0
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_konie_x300",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "koniki morskie",
+   "paleta": "zloto i blekit",
+   "t": 52.4,
+   "miejsce": 0
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_konie_koniec",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "koniki morskie",
+   "paleta": "zloto i blekit",
+   "t": 110.0,
+   "miejsce": 0
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_konie_postoj",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "koniki morskie",
+   "paleta": "zloto i blekit",
+   "t": 117.5,
+   "miejsce": 0
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_konie_lod",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "koniki morskie",
+   "paleta": "lod",
+   "t": 75.0,
+   "miejsce": 0
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_spirala_x40",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "spirala",
+   "paleta": "zloto i blekit",
+   "t": 42.0,
+   "miejsce": 1
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_spirala_x3000",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "spirala",
+   "paleta": "lod",
+   "t": 70.0,
+   "miejsce": 1
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_spirala_koniec",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "spirala",
+   "paleta": "szarosci",
+   "t": 112.0,
+   "miejsce": 1
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_slonie_x8",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "slonie",
+   "paleta": "szarosci",
+   "t": 31.0,
+   "miejsce": 2
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_slonie_x700",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "slonie",
+   "paleta": "zloto i blekit",
+   "t": 59.3,
+   "miejsce": 2
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_slonie_x20000",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "slonie",
+   "paleta": "lod",
+   "t": 91.0,
+   "miejsce": 2
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_slonie_koniec",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "slonie",
+   "paleta": "zloto i blekit",
+   "t": 119.9,
+   "miejsce": 2
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_drugi_cykl",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "po kolei",
+   "paleta": "zloto i blekit",
+   "t": 175.0,
+   "miejsce": 0
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "mandelbrot_czwarty_cykl",
+  "makieta": "F7_Mandelbrot",
+  "przelaczniki": {
+   "cel": "po kolei",
+   "paleta": "szarosci",
+   "t": 383.2,
+   "miejsce": 0
+  },
+  "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
  }
 ]

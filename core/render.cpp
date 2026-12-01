@@ -2,6 +2,7 @@
 
 #include "civil_time.h"
 #include "screens/day_screen.h"
+#include "screens/mandelbrot_screen.h"
 #include "screens/map_screen.h"
 #include "screens/sky_screen.h"
 #include "screens/solar_screen.h"
@@ -25,6 +26,15 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
     case Screen::kSky: drawSkyScreen(frame, nowMs, data, settings, cache); break;
     case Screen::kSolar: drawSolarScreen(frame, nowMs, data, settings, cache); break;
     case Screen::kTest: drawTestCard(frame); break;
+    case Screen::kMandelbrot: {
+      MandelbrotLayers* layers = cache != nullptr ? cache->mandelbrot : nullptr;
+      if (layers == nullptr) {
+        static MandelbrotLayers* const own = createMandelbrotLayers(nullptr);
+        layers = own;
+      }
+      if (layers != nullptr) drawMandelbrotScreen(frame, nowMs, screenMs, settings, *layers);
+      break;
+    }
     case Screen::kXmas: {
       // Z pamięcią tablicy niebo powstaje po kawałku; bez niej (symulator, testy) od razu w całości.
       XmasLayers* layers = cache != nullptr ? cache->xmas : nullptr;

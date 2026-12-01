@@ -42,7 +42,7 @@ TL_EXPORT(tl_fuse_amps) double tl_fuse_amps() { return kFuseAmps; }
 
 TL_EXPORT(tl_settings)
 void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brightnessNight, int colorBits,
-                 int fadeMs, int powerLimitOn, double wattsBlack, double wattsGray) {
+                 int fadeMs, int powerLimitOn, double wattsBlack, double wattsGray, int mandelbrotPalette) {
   limitPower = powerLimitOn != 0;
   Settings s;
   s.schedule.dayStartMin = dayStartMin;
@@ -51,6 +51,7 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.brightnessNight = brightnessNight;
   s.colorBits = colorBits;
   s.fadeMs = fadeMs;
+  s.mandelbrotPalette = mandelbrotPalette;
   // Kalibracja watomierzem (0 = model domyślny).
   s.power = calibratedPower(wattsBlack, wattsGray, s.colorBits);
   settings = sanitized(s);

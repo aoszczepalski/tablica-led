@@ -1,17 +1,32 @@
 #include "power_estimate.h"
 
 #include <cmath>
+#include <cstdint>
 
 #include "panel_model.h"
 
 namespace tablica {
 
 double estimateAmps(const Canvas& frame, int bits, double brightnessPercent, const PowerModel& model) {
-  double duty[256];
-  for (int v = 0; v < 256; ++v) duty[v] = panelDuty(static_cast<uint8_t>(v), bits);
-  double sum = 0.0;
+  // Tablica wypełnień i histogram wartości zamiast tysięcy działań w podwójnej precyzji:
+  // na tablicy liczymy to dla każdej klatki.
+  static double duty[256];
+  static int dutyBits = 0;
+  if (bits != dutyBits) {
+    for (int v = 0; v < 256; ++v) duty[v] = panelDuty(static_cast<uint8_t>(v), bits);
+    dutyBits = bits;
+  }
+  uint32_t count[256] = {};
   const Rgb* p = frame.data();
-  for (int i = 0; i < frame.width() * frame.height(); ++i) sum += duty[p[i].r] + duty[p[i].g] + duty[p[i].b];
+  for (int i = 0; i < frame.width() * frame.height(); ++i) {
+    ++count[p[i].r];
+    ++count[p[i].g];
+    ++count[p[i].b];
+  }
+  double sum = 0.0;
+  for (int v = 0; v < 256; ++v) {
+    if (count[v] != 0) sum += count[v] * duty[v];
+  }
   const double share = brightnessPercent < 0 ? 0 : (brightnessPercent > 100 ? 1 : brightnessPercent / 100.0);
   return model.idleAmps + sum / (kWidth * kHeight * 3) * model.fullWhiteAmps * share;
 }

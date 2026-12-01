@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "power_estimate.h"
+#include "screens/mandelbrot_screen.h"
 
 namespace tablica {
 namespace fw {
@@ -189,6 +190,13 @@ std::string applyForm(DeviceConfig& config, std::string_view body) {
   if (parseNumber(field("kolory"), v) && v >= 0 && v < kColorOrders) next.colorOrder = static_cast<int>(v);
   if (parseNumber(field("sterownik"), v) && v >= 0 && v < kDriverVariants) next.driver = static_cast<int>(v);
 
+  // Pole palety wysyła zawsze cała strona; niezaznaczonego haczyka przeglądarka nie wysyła wcale.
+  if (parseNumber(field("paleta"), v) && v >= 0 && v < kMandelbrotPalettes) {
+    s.mandelbrotPalette = static_cast<int>(v);
+    formField(body, "mandelbrot", has);
+    s.schedule.onlyMandelbrot = has;
+  }
+
   s.power = calibratedPower(next.wattsBlack, next.wattsGray, s.colorBits);
   s = sanitized(s);
   config = next;
@@ -252,6 +260,13 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   input("Dzień od", "dzien_od", clockValue(s.schedule.dayStartMin), "time");
   input("Noc od", "noc_od", clockValue(s.schedule.nightStartMin), "time");
   input("Pobieranie danych co (minuty)", "odswiezanie", std::to_string(config.fetchMinutes), "number", "min=\"10\" max=\"120\"");
+
+  h += "<h2>Mandelbrot (ekran hobby)</h2>";
+  check("Pokazuj tylko Mandelbrota zamiast planu doby", "mandelbrot", s.schedule.onlyMandelbrot);
+  h += "<label for=\"paleta\">Paleta</label><select id=\"paleta\" name=\"paleta\">";
+  static const char* const palettes[kMandelbrotPalettes] = {"złoto i błękit", "lód", "szarości"};
+  for (int n = 0; n < kMandelbrotPalettes; ++n) option(n, palettes[n], n == s.mandelbrotPalette);
+  h += "</select>";
 
   h += "<h2>Panele</h2><p class=\"opis\">Wartości ustala program testowy paneli.</p><label for=\"uklad\">Układ</label>"
        "<select id=\"uklad\" name=\"uklad\">";

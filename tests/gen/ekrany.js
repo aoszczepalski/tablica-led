@@ -13,9 +13,9 @@ fs.mkdirSync(wyjscie, { recursive: true });
 
 const DOBA = 86400000;
 const EKRAN = { F1_Dzien: 0, F2_Mapa: 1, F3_Niebo: 2, F4_Uklad: 3 };
-// Ekran świąteczny F5 sprawdza osobny test (tests/gen/swieta.js, tests/test_swieta.cpp).
+// Ekran świąteczny F5 i Mandelbrota sprawdzają osobne testy (test_swieta.cpp, test_mandelbrot.cpp).
 const przypadki = JSON.parse(fs.readFileSync(path.join(KORZEN, 'tests', 'golden', 'przypadki.json'), 'utf8'))
-  .filter((p) => p.makieta !== 'F5_niebo_geochron');
+  .filter((p) => p.makieta !== 'F5_niebo_geochron' && p.makieta !== 'F7_Mandelbrot');
 
 const linie = przypadki.map((p) => {
   const ekran = EKRAN[p.makieta];

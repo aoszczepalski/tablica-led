@@ -209,9 +209,33 @@ W skrócie: niebo i światło krajobrazu zależą od wysokości Słońca nad War
 - Astronomia z rdzenia (te same wzory co F2-F4): Słońce, planety i gwiazdy zgadzają się z makietą do 0,05 diody. Księżyc ma w F3 o kilka wyrazów mniej: średnio 0,2 diody różnicy, nisko nad horyzontem do 1 diody (0,8 stopnia); chwile z tabeli w punkcie 14 mieszczą się w 0,5 diody. Dołożenie wyrazów tylko dla F5 zmniejszyłoby błąd do 0,14 diody (sprawdzone obliczeniem, nie wdrożone).
 - Prąd w modelu symulatora przy 100% (24.12): pogodnie 2,6-5,0 A, przejaśnienia w południe 6,4 A (jasne chmury; ponad bezpiecznik 5 A, gdyby nie limit), zakryte niebo 5,2 A. Limit 3,5 A ściemnia wtedy do 48-64%; przy jasności dziennej z planu poniżej ok. 50% nie działa w ogóle. Między klatkami jasność zmienia się najwyżej o 1 stopień z 255.
 
+## F7. Mandelbrot (hobby, poza planem doby)
+
+**Stan: zaprogramowane 1.12.2026** (`core/screens/mandelbrot_screen`). Na panelach jeszcze nie widziane: czas klatki i prąd do sprawdzenia na sprzęcie.
+
+Wzorzec: `design/finalna/F7_Mandelbrot.dc.html`, logika w `zrodla_js/mandelbrot.js`. 15 wzorców golden `mandelbrot_*` liczy `tools/podglad/makieta_f7.js` (ta sama makieta z obliczeniami w float) i rdzeń daje obrazy identyczne co do diody.
+
+**Co widać:**
+
+- Cykl 120 s: 110 s zoomu od całego zbioru do x100 000 z łagodnym startem i hamowaniem, potem 10 s stoi, a kolory powoli płyną.
+- Trzy miejsca po kolei: `KONIKI MORSKIE`, `SPIRALA`, `DOLINA SLONI`. Każde kolejne wejście na ekran to następne miejsce (licznik w pamięci, po restarcie od początku); przy pokazie dłuższym niż 2 minuty miejsca zmieniają się też co cykl. Czas liczony od wejścia na ekran.
+- Palety pod daltonizm: `złoto i błękit` (domyślna), `lód`, `szarości`. W każdym obiegu 24 kolorów jasność idzie od prawie czerni do bieli, więc sąsiednie pasy różnią się jasnością.
+- Napisy F3 na podkładce `#050505`: `MANDELBROT` w (1,1) `#7a7a7a`, powiększenie `X100 000` przy prawej krawędzi y1 `#e6e6e6`, nazwa miejsca w (1,58) `#ffb000`, zegar `HH:MM` czasu Warszawy przy prawej krawędzi y58 `#5ab4ff`.
+
+**Plan doby i ustawienia (decyzja właściciela, 1.12.2026):** poza planem. Na stronie ustawień tablicy jest przełącznik "Pokazuj tylko Mandelbrota zamiast planu doby" (jasność dzienna i nocna według godzin, dane pobierają się dalej) i wybór palety. W symulatorze ekran wybiera się z listy, paletę obok.
+
+**Obliczenia:**
+
+- Widok i współrzędne diod w podwójnej precyzji, iteracja i kolor w float (podwójna precyzja na ESP32-S3 jest programowa). Przy x100 000 inny kolor niż w podwójnej precyzji ma 14-27% diod (wzorce, porównanie z makietą bez zmian), przy x300-x700 ok. 4%; to szum na brzegu zbioru, kształty są te same.
+- Logarytm do kolorów jest własny (`log2Float`, błąd poniżej 1e-6), identyczny w C++ i w makiecie wzorcowej, więc nie ma różnic między bibliotekami matematycznymi.
+- Główna kardioida i duże koło są rozpoznawane bez iterowania, punkty wewnątrz także po okresowości (obrazu to nie zmienia). Najcięższa klatka: 1,71 mln kroków pętli (dolina słoni, 65 s).
+- Na tablicy wiersze liczą oba rdzenie na przemian. W czasie postoju zostają zapamiętane liczby kroków i tylko zmieniają się kolory. Cel: co najmniej 8 klatek na sekundę (niezmierzone, szacunek).
+
+**Prąd (model symulatora):** to najbardziej prądożerny ekran. Przy 100% jasności klatka bierze 1,3-12,2 A (średnio ok. 4-4,6 A), więc limit 3,5 A przyciemnia 56-66% klatek, najmocniej do ok. 25%; jasność zmienia się wtedy między klatkami do 11 stopni z 255, co może być widać jako pulsowanie. Przy jasności dziennej 20% limit nie działa, przy 25% sięga go tylko paleta `lód`.
+
 ## Odświeżanie
 
-Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Ekran świąteczny: co 50 ms. Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
+Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Ekran świąteczny: co 50 ms. Mandelbrot: tak często, jak płytka zdąży liczyć (do 20 na sekundę). Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
 
 ## Ekrany archiwalne
 

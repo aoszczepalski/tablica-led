@@ -188,6 +188,29 @@ def przypadki():
             ("trzech_kroli", (2027, 1, 6), 16, 0, "pogodnie", "co jakis czas", 4400),
     ):
         lista.append(przypadek_f5(nazwa, dzien, h, m, pogoda, sanie, t))
+    # Mandelbrot F7: etapy zoomu w trzech miejscach (cele nazwane jak w makiecie), trzy palety,
+    # najcięższe klatki, postój z płynącymi kolorami i kolejny cykl. t: sekundy od wejścia na ekran.
+    for nazwa, cel, paleta, t in (
+            ("start", "po kolei", "zloto i blekit", 0.0),
+            ("konie_x8", "koniki morskie", "zloto i blekit", 31.0),
+            ("konie_x300", "koniki morskie", "zloto i blekit", 52.4),
+            ("konie_koniec", "koniki morskie", "zloto i blekit", 110.0),
+            ("konie_postoj", "koniki morskie", "zloto i blekit", 117.5),
+            ("konie_lod", "koniki morskie", "lod", 75.0),
+            ("spirala_x40", "spirala", "zloto i blekit", 42.0),
+            ("spirala_x3000", "spirala", "lod", 70.0),
+            ("spirala_koniec", "spirala", "szarosci", 112.0),
+            ("slonie_x8", "slonie", "szarosci", 31.0),
+            ("slonie_x700", "slonie", "zloto i blekit", 59.3),
+            ("slonie_x20000", "slonie", "lod", 91.0),
+            ("slonie_koniec", "slonie", "zloto i blekit", 119.9),
+            ("drugi_cykl", "po kolei", "zloto i blekit", 175.0),
+            ("czwarty_cykl", "po kolei", "szarosci", 383.2),
+    ):
+        miejsce = {"po kolei": 0, "koniki morskie": 0, "spirala": 1, "slonie": 2}[cel]
+        p = przypadek(f"mandelbrot_{nazwa}", "F7_Mandelbrot", {"cel": cel, "paleta": paleta, "t": t, "miejsce": miejsce},
+                      utc(2026, 12, 1, 20, 37, 41))
+        lista.append(p)
     return lista
 
 
