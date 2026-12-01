@@ -157,3 +157,5 @@ data,klucz,wartosc,zrodlo
 2026-12-01,pasek_SPX,7368.11,yahoo_^GSPC
 2026-12-01,pasek_NIKKEI,60355.85,fred_NIKKEI225
 2026-12-01,pasek_EURUSD,1.0907,ebc_eurusd
+2026-12-01,10y_BE,4.36,nbb
+2026-12-01,pasek_WIG,158423.89,gpw
