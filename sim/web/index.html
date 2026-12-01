@@ -21,6 +21,8 @@
   <div class="rama" id="rama">
     <canvas id="diody" role="img" aria-label="Podgląd tablicy, 128 na 64 diody"></canvas>
   </div>
+  <p class="opis" id="f8-zrodla" hidden>Samoloty: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>.
+    Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</p>
 
   <dl class="stan">
     <div><dt>Ekran</dt><dd id="s-ekran">-</dd></div>
@@ -58,9 +60,18 @@
           <option value="3">Układ Słoneczny</option>
           <option value="5">Świąteczny (F5)</option>
           <option value="6">Mandelbrot (F7)</option>
+          <option value="7">Warszawa z samolotami (F8)</option>
           <option value="4">Wzornik diod</option>
         </select>
       </label>
+      <div id="f8-wybor" hidden>
+        <label class="szeroka">Nagranie samolotów
+          <select id="nagranie"></select>
+        </label>
+        <p class="opis">Samoloty z nagrania, odtwarzane w pętli; zegar na tablicy pokazuje godzinę nagrania.
+          Strona nie może pobierać ich na żywo. Trasy i nazwy miast w napisach są zmyślone na potrzeby testu.</p>
+        <p class="opis" id="f8-blad" hidden></p>
+      </div>
       <label class="szeroka">Paleta Mandelbrota
         <select id="paleta">
           <option value="0">złoto i błękit</option>

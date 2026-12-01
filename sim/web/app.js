@@ -139,6 +139,53 @@ function odswiez() {
   klatka();
 }
 
+// ---------- ekran F8: nagrania samolotów ----------
+const EKRAN_F8 = 7;
+let nagraniaWczytane = false;
+
+function bladNagran(tekst) {
+  const e = $('f8-blad');
+  e.textContent = tekst;
+  e.hidden = !tekst;
+}
+
+async function pobierzTekst(adres) {
+  const odpowiedz = await fetch(adres, { cache: 'no-cache' });
+  if (!odpowiedz.ok) throw new Error(`brak pliku ${adres}`);
+  return odpowiedz.text();
+}
+
+async function wybierzNagranie(plik) {
+  try {
+    rdzen.wczytajNagranie(await pobierzTekst('nagrania/' + plik));
+    bladNagran('');
+    kluczEkranu = '';  // odtwarzanie od początku
+    odswiez();
+  } catch (e) {
+    bladNagran('Nie udało się wczytać nagrania: ' + e.message);
+  }
+}
+
+// Pokazuje wybór nagrania i podpisy źródeł tylko dla F8; pliki pobiera przy pierwszym wejściu.
+async function pokazF8() {
+  const widac = u.ekran === EKRAN_F8;
+  $('f8-wybor').hidden = !widac;
+  $('f8-zrodla').hidden = !widac;
+  if (!widac || nagraniaWczytane || !rdzen) return;
+  nagraniaWczytane = true;
+  try {
+    rdzen.wczytajTrasy(await pobierzTekst('nagrania/trasy_mock.json'));
+    const lista = JSON.parse(await pobierzTekst('nagrania/lista.json'));
+    $('nagranie').replaceChildren(...lista.map((n) => Object.assign(document.createElement('option'),
+      { value: n.plik, textContent: n.opis })));
+    $('nagranie').addEventListener('change', () => wybierzNagranie($('nagranie').value));
+    if (lista.length) await wybierzNagranie(lista[0].plik);
+  } catch (e) {
+    nagraniaWczytane = false;
+    bladNagran('Nie udało się wczytać nagrań: ' + e.message);
+  }
+}
+
 function klatka() {
   if (!rdzen || !skala) return;
   const teraz = czasSymulacji();
@@ -239,6 +286,7 @@ function pokazPrzyciskiCzasu() {
 
 function zastosujUstawienia() {
   rdzen?.ustawienia(u);
+  pokazF8();
   $('o-dzien').textContent = u.jasnoscDzien + '%';
   $('o-noc').textContent = u.jasnoscNoc + '%';
   $('blad-planu').hidden = u.poczatekDnia < u.poczatekNocy;

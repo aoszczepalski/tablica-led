@@ -279,4 +279,18 @@ void F8Playback::view(int64_t atMs, const F8RouteList& routes, F8View& out, int6
   f8Evaluate(traffic_, clockMs, &F8RouteList::lookup, &routes, out);
 }
 
+void drawF8Recording(Canvas& frame, int64_t atMs, const BoardData& data, const F8Home& home, F8Playback& playback,
+                     const F8RouteList& routes, F8Layers& layers) {
+  static F8View view;  // za duży na stos tablicy
+  F8Scene scene;
+  playback.view(atMs, routes, view, scene.clockMs);
+  scene.animMs = atMs;
+  scene.part = f8DayPart(scene.clockMs);
+  scene.weather = &data.weather;
+  scene.denied = data.accessDenied;
+  scene.home = home;
+  scene.traffic = &view;
+  drawF8(frame, scene, layers);
+}
+
 }  // namespace tablica

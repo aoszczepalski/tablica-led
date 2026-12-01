@@ -6,7 +6,9 @@
 #include <string_view>
 #include <vector>
 
+#include "data_model.h"
 #include "f8_traffic.h"
+#include "screens/f8_screen.h"
 
 namespace tablica {
 
@@ -49,5 +51,10 @@ class F8Playback {
   F8Snapshot snapshot_;
   int fed_ = -1;
 };
+
+// Klatka F8 z nagrania: samoloty, pora dnia i zegar według chwili nagrania, pogoda z danych.
+// atMs: czas od początku odtwarzania (pętla).
+void drawF8Recording(Canvas& frame, int64_t atMs, const BoardData& data, const F8Home& home, F8Playback& playback,
+                     const F8RouteList& routes, F8Layers& layers);
 
 }  // namespace tablica

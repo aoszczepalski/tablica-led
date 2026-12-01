@@ -5,6 +5,7 @@
 
 #include "civil_time.h"
 #include "data_model.h"
+#include "f8_data.h"
 #include "framebuffer.h"
 #include "panel_model.h"
 #include "power_estimate.h"
@@ -31,6 +32,11 @@ BoardData board;  // ostatnio wczytany dane.json
 bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
 constexpr int kDataCapacity = 1000000;
 char dataText[kDataCapacity];  // tu strona wpisuje treść pliku
+// Ekran F8: wybrane nagranie, trasy testowe i odtwarzanie.
+F8Recording recording;
+F8RouteList routes;
+F8Playback playback;
+bool recordingLoaded = false;
 
 }  // namespace
 
@@ -59,6 +65,28 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
 
 TL_EXPORT(tl_data_ptr) char* tl_data_ptr() { return dataText; }
 TL_EXPORT(tl_data_capacity) int tl_data_capacity() { return kDataCapacity; }
+
+// Nagranie samolotów wpisane pod tl_data_ptr. 1 = wczytane (zwraca też długość w sekundach).
+TL_EXPORT(tl_f8_recording)
+int tl_f8_recording(int length) {
+  recordingLoaded = false;
+  if (length < 0 || length > kDataCapacity ||
+      !parseF8Recording(std::string_view(dataText, static_cast<std::size_t>(length)), recording)) {
+    return 0;
+  }
+  playback.start(&recording);
+  recordingLoaded = true;
+  result[0] = static_cast<double>(recording.lengthMs()) / 1000;
+  result[1] = static_cast<double>(recording.startMs);
+  return 1;
+}
+
+// Trasy testowe (zmyślone) do nagrań, wpisane pod tl_data_ptr.
+TL_EXPORT(tl_f8_routes)
+int tl_f8_routes(int length) {
+  if (length < 0 || length > kDataCapacity) return 0;
+  return parseF8Routes(std::string_view(dataText, static_cast<std::size_t>(length)), routes) ? 1 : 0;
+}
 
 TL_EXPORT(tl_data_clear)
 void tl_data_clear() { board = BoardData{}; }
@@ -95,7 +123,16 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   const Segment segment = segmentAt(now, settings.schedule);
   const bool forced = screen >= 0 && screen < kScreenCount;
   const Screen shown = forced ? static_cast<Screen>(screen) : segment.screen;
-  renderScreen(frame, shown, now, static_cast<int64_t>(screenMs), board, settings);
+  if (shown == Screen::kWarsaw && recordingLoaded) {
+    static F8Layers* const layers = createF8Layers(nullptr);
+    const F8Home home = settings.homeShown ? f8HomeAt(settings.homeLatitude, settings.homeLongitude) : F8Home();
+    frame.clear();
+    if (layers != nullptr) {
+      drawF8Recording(frame, static_cast<int64_t>(screenMs), board, home, playback, routes, *layers);
+    }
+  } else {
+    renderScreen(frame, shown, now, static_cast<int64_t>(screenMs), board, settings);
+  }
 
   double brightness = 0;
   if (brightnessMode == 1) brightness = settings.brightnessDay;

@@ -16,6 +16,7 @@ import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 KORZEN = Path(__file__).resolve().parent.parent
 WYNIK = KORZEN / "build" / "pages"
@@ -70,6 +71,22 @@ def rozciagnij_mock(dane):
     return dane
 
 
+def kopiuj_nagrania():
+    """Nagrania samolotów dla ekranu F8 (symulator nie może pobierać ich na żywo: CORS i CSP)
+    i zmyślone trasy testowe. Lista do wyboru na stronie."""
+    cel = WYNIK / "nagrania"
+    cel.mkdir()
+    lista = []
+    for plik in sorted((KORZEN / "tests" / "f8").glob("nagranie_*.json")):
+        dane = json.loads(plik.read_text(encoding="utf-8"))
+        start = datetime.fromtimestamp(dane["t0"] / 1000, ZoneInfo("Europe/Warsaw"))
+        koniec = start + timedelta(seconds=len(dane["s"]) * dane["krok_s"])
+        lista.append({"plik": plik.name, "opis": f"{start:%d.%m.%Y %H:%M}-{koniec:%H:%M}"})
+        shutil.copy2(plik, cel / plik.name)
+    shutil.copy2(KORZEN / "tests" / "f8" / "trasy_mock.json", cel / "trasy_mock.json")
+    (cel / "lista.json").write_text(json.dumps(lista, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def buduj(kompilator=None):
     if kompilator is None:
         if shutil.which("emcc"):
@@ -99,6 +116,7 @@ def buduj(kompilator=None):
         shutil.copy2(plik, WYNIK / plik.name)
     mock = rozciagnij_mock(json.loads((KORZEN / "mock" / "dane.json").read_text(encoding="utf-8")))
     (WYNIK / "dane" / "mock.json").write_text(json.dumps(mock, separators=(",", ":")), encoding="utf-8")
+    kopiuj_nagrania()
     informacja = {"commit": wersja(), "zbudowano_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   "kompilator": kompilator}
     (WYNIK / "wersja.json").write_text(json.dumps(informacja) + "\n", encoding="utf-8")

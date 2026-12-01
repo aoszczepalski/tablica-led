@@ -1,11 +1,17 @@
 // Test zbudowanego symulatora: ten sam plik .wasm i ten sam rdzen.js, których używa strona.
 //   node tests/sim/dymny.mjs   (po python tools/buduj_symulator.py)
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const katalog = path.resolve('build/pages');
+// Skrypty strony muszą się w ogóle parsować (przeglądarka inaczej pokazuje pustą stronę).
+for (const plik of ['app.js', 'prywatne.js', 'rdzen.js']) {
+  execFileSync(process.execPath, ['--input-type=module', '--check'],
+    { input: fs.readFileSync(path.join(katalog, plik)), stdio: ['pipe', 'ignore', 'inherit'] });
+}
 const { wczytajRdzen, EKRANY } = await import(pathToFileURL(path.join(katalog, 'rdzen.js')));
 const r = await wczytajRdzen(fs.readFileSync(path.join(katalog, 'symulator.wasm')));
 
@@ -137,6 +143,26 @@ assert.ok(!klatkiPalet[0].equals(klatkiPalet[1]) && !klatkiPalet[1].equals(klatk
 console.log(`Mandelbrot: do ${fraktalNajwiecej.toFixed(2)} A bez ogranicznika, z nim jasność co najmniej ` +
   `${fraktalJasnosc.toFixed(1)}%`);
 r.ustawienia({ poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0 });
+
+// F8: odtwarzanie nagrania samolotów (pliki z paczki symulatora, trasy zmyślone).
+const lista = JSON.parse(fs.readFileSync(path.join(katalog, 'nagrania', 'lista.json'), 'utf8'));
+assert.ok(lista.length >= 1);
+r.wczytajTrasy(fs.readFileSync(path.join(katalog, 'nagrania', 'trasy_mock.json'), 'utf8'));
+assert.throws(() => r.wczytajNagranie('{"zle": 1}'));
+const nagranie = r.wczytajNagranie(fs.readFileSync(path.join(katalog, 'nagrania', lista[0].plik), 'utf8'));
+assert.equal(nagranie.sekundy, 800);
+const f8 = (ms, tryb = 1) => r.rysuj({ teraz: czas(12, 0), ekran: 7, naEkranie: ms, trybJasnosci: tryb });
+const klatkaF8 = (ms) => { f8(ms); return Buffer.from(r.klatka()); };
+const napisem = (b) => { let n = 0; for (let x = 0; x < 40; x++) { const i = (3 * 128 + x) * 3; n += b[i] === 0x38 && b[i + 1] === 0xd8 ? 1 : 0; } return n; };
+assert.ok(napisem(klatkaF8(55000)) > 3, 'brak napisu odlotu w 55 s nagrania');
+let f8Najwiecej = 0, f8Noc = 0;
+for (let ms = 0; ms < 800000; ms += 3700) {
+  const s = f8(ms);
+  f8Najwiecej = Math.max(f8Najwiecej, s.amperyBezLimitu);
+  assert.ok(s.ampery <= r.progOstrzezenia);
+  f8Noc = Math.max(f8Noc, f8(ms, 2).ampery);
+}
+console.log(`F8 z nagrania: do ${f8Najwiecej.toFixed(2)} A bez ogranicznika, w nocnej jasności do ${f8Noc.toFixed(2)} A`);
 
 console.log('przy jasności 100%, bez ogranicznika (A) i najniższa jasność z nim: ' +
   najwiecej.map((a, i) => `${EKRANY[i]} ${a.toFixed(2)} A, ${najnizszaJasnosc[i].toFixed(1)}%`).join('; '));

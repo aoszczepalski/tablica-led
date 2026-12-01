@@ -1,7 +1,7 @@
 // Ładuje rdzeń C++ (WebAssembly) i daje stronie wygodne funkcje. Używa go też test w Node.
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
-export const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot'];
+export const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami'];
 const PIKSELE = 128 * 64;
 
 export async function wczytajRdzen(bajty) {
@@ -18,6 +18,12 @@ export async function wczytajRdzen(bajty) {
   // Widoki tworzone przy każdym odczycie: pamięć modułu może zmienić położenie, gdy urośnie.
   const bajtyOd = (wsk, ile) => new Uint8ClampedArray(x.memory.buffer, wsk, ile);
   const liczby = (ile) => new Float64Array(x.memory.buffer, x.tl_result_ptr(), ile);
+  const dlugosc = (tekst) => new TextEncoder().encode(tekst).length;
+  const wpisz = (tekst) => {
+    const bajty = new TextEncoder().encode(tekst);
+    if (bajty.length > x.tl_data_capacity()) throw new Error('plik większy niż 1 MB');
+    new Uint8Array(x.memory.buffer, x.tl_data_ptr(), bajty.length).set(bajty);
+  };
 
   return {
     progOstrzezenia: x.tl_warn_amps(),
@@ -33,6 +39,19 @@ export async function wczytajRdzen(bajty) {
       if (status !== 0) throw new Error('to nie wygląda na dane.json w wersji 2 (brak listy "stopy"?)');
       const [mock, krajow, notowan, wygenerowano] = liczby(4);
       return { mock: mock === 1, krajow, notowan, wygenerowano };
+    },
+
+    // Ekran F8: nagranie samolotów i trasy testowe. Czyta je rdzeń.
+    wczytajNagranie(tekst) {
+      wpisz(tekst);
+      if (x.tl_f8_recording(dlugosc(tekst)) !== 1) throw new Error('to nie jest nagranie samolotów');
+      const [sekundy, poczatek] = liczby(2);
+      return { sekundy, poczatek };
+    },
+
+    wczytajTrasy(tekst) {
+      wpisz(tekst);
+      if (x.tl_f8_routes(dlugosc(tekst)) !== 1) throw new Error('to nie jest plik z trasami');
     },
 
     bezDanych() {
