@@ -1562,5 +1562,229 @@
   },
   "czas_makiety_utc": "2026-12-01T17:00:07.000Z",
   "czas_ekranu_utc": "2026-12-01T17:00:07.000Z"
+ },
+ {
+  "nazwa": "f8_lot_start",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 5.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:15:30.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:15:30.737Z"
+ },
+ {
+  "nazwa": "f8_lot_koluje",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 30.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:15:55.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:15:55.737Z"
+ },
+ {
+  "nazwa": "f8_lot_rozbieg",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 45.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:16:10.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:16:10.737Z"
+ },
+ {
+  "nazwa": "f8_lot_napis_miga",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 50.6
+  },
+  "czas_makiety_utc": "2026-12-01T13:16:16.337Z",
+  "czas_ekranu_utc": "2026-12-01T13:16:16.337Z"
+ },
+ {
+  "nazwa": "f8_lot_odlot_dzien",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "40,20",
+   "t": 55.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:16:20.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:16:20.737Z"
+ },
+ {
+  "nazwa": "f8_lot_odlot_noc",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "noc",
+   "pogoda": "slonce",
+   "temp": -4,
+   "dom": "",
+   "t": 55.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:16:20.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:16:20.737Z"
+ },
+ {
+  "nazwa": "f8_lot_napis_gasnie",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 61.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:16:26.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:16:26.737Z"
+ },
+ {
+  "nazwa": "f8_lot_swit",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "swit",
+   "pogoda": "pochmurno",
+   "temp": 0,
+   "dom": "",
+   "t": 180.4
+  },
+  "czas_makiety_utc": "2026-12-01T13:18:26.137Z",
+  "czas_ekranu_utc": "2026-12-01T13:18:26.137Z"
+ },
+ {
+  "nazwa": "f8_lot_awionetki",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "przejasnienia",
+   "temp": 1,
+   "dom": "",
+   "t": 262.5
+  },
+  "czas_makiety_utc": "2026-12-01T13:19:48.237Z",
+  "czas_ekranu_utc": "2026-12-01T13:19:48.237Z"
+ },
+ {
+  "nazwa": "f8_lot_podejscie",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 690.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:26:55.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:26:55.737Z"
+ },
+ {
+  "nazwa": "f8_lot_przed_progiem_dzien",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 749.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:27:54.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:27:54.737Z"
+ },
+ {
+  "nazwa": "f8_lot_przylot_dzien",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "40,20",
+   "t": 753.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:27:58.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:27:58.737Z"
+ },
+ {
+  "nazwa": "f8_lot_przylot_noc",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "noc",
+   "pogoda": "slonce",
+   "temp": -4,
+   "dom": "",
+   "t": 753.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:27:58.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:27:58.737Z"
+ },
+ {
+  "nazwa": "f8_lot_dobieg_zmierzch",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "zmierzch",
+   "pogoda": "deszcz",
+   "temp": 2,
+   "dom": "",
+   "t": 757.0
+  },
+  "czas_makiety_utc": "2026-12-01T13:28:02.737Z",
+  "czas_ekranu_utc": "2026-12-01T13:28:02.737Z"
+ },
+ {
+  "nazwa": "f8_lot_po_ladowaniu",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "noc",
+   "pogoda": "snieg",
+   "temp": -3,
+   "dom": "96,44",
+   "t": 790.3
+  },
+  "czas_makiety_utc": "2026-12-01T13:28:36.037Z",
+  "czas_ekranu_utc": "2026-12-01T13:28:36.037Z"
+ },
+ {
+  "nazwa": "f8_lot_gasnie",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "nagranie 01.12",
+   "pora": "dzien",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 799.7
+  },
+  "czas_makiety_utc": "2026-12-01T13:28:45.437Z",
+  "czas_ekranu_utc": "2026-12-01T13:28:45.437Z"
  }
 ]

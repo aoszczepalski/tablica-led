@@ -6,6 +6,7 @@
 #include <string>
 
 #include "civil_time.h"
+#include "f8_data.h"
 #include "screens/f8_screen.h"
 #include "testing.h"
 
@@ -89,6 +90,53 @@ TEST(f8_miasto_zgodne_z_makieta) {
   }
   std::printf("      f8 miasto: %d wzorcow porownanych, identycznych co do diody: %d\n", compared, identical);
   CHECK(compared == 14);
+}
+
+TEST(f8_klatki_z_nagrania_zgodne_z_makieta) {
+  static F8Recording recording;
+  static F8RouteList routes;
+  CHECK(parseF8Recording(readFile("tests/f8/nagranie_2026-12-01_1415.json"), recording));
+  CHECK(parseF8Routes(readFile("tests/f8/trasy_mock.json"), routes));
+  std::ifstream list(testing::vectorsDir() + "/ekrany/f8.tsv", std::ios::binary);
+  static FrameBuffer frame;
+  static F8View view;
+  static F8Playback playback;
+  int compared = 0, identical = 0;
+  std::string line;
+  while (std::getline(list, line)) {
+    std::istringstream s(line);
+    std::string name, icon;
+    int planes = 0, part = 0, homeX = 0, homeY = 0;
+    long long now = 0, onScreen = 0;
+    double temp = 0;
+    s >> name >> planes >> now >> onScreen >> part >> icon >> temp >> homeX >> homeY;
+    if (planes == 0) continue;
+    Weather weather;
+    weather.temp = temp;
+    weather.icon = icon;
+    int64_t clock = 0;
+    playback.start(&recording);
+    playback.view(onScreen, routes, view, clock);
+    CHECK(clock == now);
+    F8Scene scene;
+    scene.clockMs = clock;
+    scene.animMs = onScreen;
+    scene.part = static_cast<F8DayPart>(part);
+    scene.weather = &weather;
+    if (homeX >= 0) {
+      scene.home.shown = true;
+      scene.home.x = homeX;
+      scene.home.y = homeY;
+    }
+    scene.traffic = &view;
+    drawF8(frame, scene, layers());
+    ++compared;
+    const bool ok = sameAsReference(frame, name);
+    identical += ok;
+    CHECK(ok);
+  }
+  std::printf("      f8 z nagrania: %d wzorcow porownanych, identycznych co do diody: %d\n", compared, identical);
+  CHECK(compared == 16);
 }
 
 TEST(f8_pory_dnia_i_znacznik_domu) {

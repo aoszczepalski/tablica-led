@@ -232,6 +232,29 @@ def przypadki():
         lista.append(przypadek(f"f8_{nazwa}", "F8_Warszawa",
                                {"samoloty": "brak", "pora": pora, "pogoda": pogoda, "temp": temp, "dom": dom, "t": t},
                                utc(2026, 12, 1, h - 1, m, 7)))
+    # F8 z samolotami: klatki nagrania z 1.12 (t: sekundy od pierwszego odczytu, czas nagrania daje zegar).
+    for nazwa, pora, t, pogoda, temp, dom in (
+            ("lot_start", "dzien", 5.0, "mgla", -2, ""),
+            ("lot_koluje", "dzien", 30.0, "mgla", -2, ""),
+            ("lot_rozbieg", "dzien", 45.0, "mgla", -2, ""),
+            ("lot_napis_miga", "dzien", 50.6, "mgla", -2, ""),
+            ("lot_odlot_dzien", "dzien", 55.0, "mgla", -2, "40,20"),
+            ("lot_odlot_noc", "noc", 55.0, "slonce", -4, ""),
+            ("lot_napis_gasnie", "dzien", 61.0, "mgla", -2, ""),
+            ("lot_swit", "swit", 180.4, "pochmurno", 0, ""),
+            ("lot_awionetki", "dzien", 262.5, "przejasnienia", 1, ""),
+            ("lot_podejscie", "dzien", 690.0, "mgla", -2, ""),
+            ("lot_przed_progiem_dzien", "dzien", 749.0, "mgla", -2, ""),
+            ("lot_przylot_dzien", "dzien", 753.0, "mgla", -2, "40,20"),
+            ("lot_przylot_noc", "noc", 753.0, "slonce", -4, ""),
+            ("lot_dobieg_zmierzch", "zmierzch", 757.0, "deszcz", 2, ""),
+            ("lot_po_ladowaniu", "noc", 790.3, "snieg", -3, "96,44"),
+            ("lot_gasnie", "dzien", 799.7, "mgla", -2, ""),
+    ):
+        czas = datetime(1970, 1, 1) + timedelta(milliseconds=1796130925737 + round(t * 1000))
+        lista.append(przypadek(f"f8_{nazwa}", "F8_Warszawa",
+                               {"samoloty": "nagranie 01.12", "pora": pora, "pogoda": pogoda, "temp": temp, "dom": dom,
+                                "t": t}, czas))
     return lista
 
 

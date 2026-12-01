@@ -10,6 +10,7 @@
 #include "../assets/f8_gen.h"
 #include "../astro.h"
 #include "../civil_time.h"
+#include "../f8_traffic.h"
 #include "../fonts/fonts_gen.h"
 #include "../format.h"
 #include "../symbols.h"
@@ -42,7 +43,8 @@ Rgb mix(Rgb a, Rgb b, double t) {
 
 // Los dla diody: stały w czasie, żeby faktura miasta nie skakała.
 double noise(int64_t i, int64_t k = 0) {
-  auto h = static_cast<uint32_t>(static_cast<uint64_t>(i * 374761393 + k * 668265263));
+  // Liczby bez znaku: przy dowolnie długim pokazie nic się nie przepełnia w sposób niezdefiniowany.
+  auto h = static_cast<uint32_t>(static_cast<uint64_t>(i) * 374761393u + static_cast<uint64_t>(k) * 668265263u);
   h = (h ^ (h >> 13)) * 1274126177u;
   return static_cast<double>(h ^ (h >> 16)) / 4294967296.0;
 }
@@ -207,6 +209,78 @@ void drawTrains(Canvas& frame, bool night, double t) {
   }
 }
 
+Rgb kindColor(F8Kind kind, bool night) {
+  // Odloty turkusowe, przyloty bursztynowe (w nocy żółte): oś niebieski-żółty, widoczna przy daltonizmie.
+  if (kind == F8Kind::kDeparture) return rgb(0x38d8ff);
+  if (kind == F8Kind::kArrival) return night ? rgb(0xffd23f) : rgb(0xffb000);
+  return rgb(0xc8c8d2);
+}
+
+void drawPlane(Canvas& frame, const F8Plane& p, bool night, double t) {
+  const Rgb c = kindColor(p.kind, night);
+  const bool passing = p.kind == F8Kind::kOverflight, taxiing = p.kind == F8Kind::kTaxi;
+  const int x = jsRound(p.x), y = jsRound(p.y);
+  if (x < -2 || y < -2 || x > kWidth + 1 || y > kHeight + 1) return;
+  double lastX = p.x, lastY = p.y;
+  for (int n = 0; n < p.trailCount; ++n) {  // linia śladu z poprzednich odczytów, coraz słabsza
+    const double qx = p.trailX[n], qy = p.trailY[n];
+    const int rounded = jsRound(std::hypot(qx - lastX, qy - lastY));
+    const int steps = rounded > 1 ? rounded : 1;
+    for (int i = 1; i <= steps; ++i) {
+      const int tx = jsRound(lastX + (qx - lastX) * i / steps), ty = jsRound(lastY + (qy - lastY) * i / steps);
+      if (tx < 0 || ty < 0 || tx >= kWidth || ty >= kHeight || !(std::hypot(tx - x, ty - y) > 1.5)) continue;
+      const double amount =
+          (passing ? 0.4 : 0.8) * (1 - (n + static_cast<double>(i) / steps) / 3.2) * p.strength;
+      frame.set(tx, ty, mix(frame.get(tx, ty), passing ? rgb(0xffffff) : c, amount));
+    }
+    lastX = qx;
+    lastY = qy;
+  }
+  if (taxiing) {
+    frame.set(x, y, mix(color::kBlack, rgb(0xd8d8e0), p.strength));
+    return;
+  }
+  for (int dy = -2; dy <= 2; ++dy) {  // czarna obwódka
+    for (int dx = -2; dx <= 2; ++dx) {
+      const int m = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+      if (m == 2 || (m == 3 && !passing)) frame.set(x + dx, y + dy, color::kBlack);
+    }
+  }
+  if (!passing) {
+    const int arms[4][2] = {{0, -1}, {-1, 0}, {1, 0}, {0, 1}};
+    for (const auto& a : arms) frame.set(x + a[0], y + a[1], mix(color::kBlack, c, p.strength));
+  }
+  const bool flash = static_cast<int64_t>(std::floor(t * 4 + x)) % 4 == 0;
+  frame.set(x, y, mix(color::kBlack, night && flash ? rgb(0xff3020) : rgb(0xffffff), p.strength));
+  if (p.labelled && static_cast<int64_t>(std::floor(t * 3)) % 2 == 0) {  // pulsująca obwódka
+    const int ring[8][2] = {{-2, 0}, {2, 0}, {0, -2}, {0, 2}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+    for (const auto& r : ring) frame.set(x + r[0], y + r[1], c);
+  }
+}
+
+// Napisy "ZNAK -> MIASTO" i "ZNAK <- MIASTO" w lewym górnym rogu.
+void drawLabels(Canvas& frame, const F8View& view, bool night) {
+  for (int n = 0; n < view.labelCount; ++n) {
+    const F8Label& label = view.labels[n];
+    const double brightness = f8LabelBrightness(label.age);
+    if (brightness < 0.08) continue;
+    const int y = 1 + n * 7;
+    const Rgb c = kindColor(label.departure ? F8Kind::kDeparture : F8Kind::kArrival, night);
+    const int callWidth = textWidth(label.callsign, kF3), cityWidth = textWidth(label.city, kF3);
+    const bool city = label.city[0] != 0;
+    const int width = city ? callWidth + 8 + cityWidth : callWidth + 6;  // bez miasta podkładka węższa
+    frame.rect(0, y - 1, width + 2, 7, color::kBlack);
+    drawText(frame, 1, y, label.callsign, kF3, mix(color::kBlack, c, brightness));
+    const int ax = 1 + callWidth + 2;
+    const Rgb arrow = mix(color::kBlack, c, brightness);
+    frame.rect(ax, y + 2, 4, 1, arrow);
+    const int head = label.departure ? ax + 2 : ax + 1;
+    frame.set(head, y + 1, arrow);
+    frame.set(head, y + 3, arrow);
+    if (city) drawText(frame, ax + 6, y, label.city, kF3, mix(color::kBlack, rgb(0xffffff), brightness));
+  }
+}
+
 void drawHome(Canvas& frame, const F8Home& home, double t) {
   if (!home.shown) return;
   // Ramka 3x3 (inny kształt niż krzyżyk samolotu), pulsuje jasnością, środek czarny.
@@ -300,6 +374,10 @@ void drawF8(Canvas& frame, const F8Scene& scene, F8Layers& l) {
   drawCars(frame, scene.part, t);
   if (night) drawWindows(frame, t);
   drawTrains(frame, night, t);
+  if (scene.traffic != nullptr) {
+    for (int i = 0; i < scene.traffic->count; ++i) drawPlane(frame, scene.traffic->planes[i], night, t);
+    drawLabels(frame, *scene.traffic, night);
+  }
   drawHome(frame, scene.home, t);
   if (scene.weather != nullptr) drawWeather(frame, *scene.weather, night, scene.denied);
   drawClock(frame, scene.clockMs);
