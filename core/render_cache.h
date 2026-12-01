@@ -10,6 +10,7 @@ namespace tablica {
 
 struct XmasLayers;  // screens/xmas_screen.h
 struct MandelbrotLayers;  // screens/mandelbrot_screen.h
+struct F8Layers;  // screens/f8_screen.h
 void invalidate(XmasLayers& layers);
 
 struct RenderCache {
@@ -29,6 +30,8 @@ struct RenderCache {
   XmasLayers* xmas = nullptr;
   // Liczby iteracji i licznik pokazów ekranu F7 (nie zależą od danych).
   MandelbrotLayers* mandelbrot = nullptr;
+  // Warstwa mapy ekranu F8.
+  F8Layers* f8 = nullptr;
 };
 
 }  // namespace tablica

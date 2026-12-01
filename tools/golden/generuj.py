@@ -211,6 +211,27 @@ def przypadki():
         p = przypadek(f"mandelbrot_{nazwa}", "F7_Mandelbrot", {"cel": cel, "paleta": paleta, "t": t, "miejsce": miejsce},
                       utc(2026, 12, 1, 20, 37, 41))
         lista.append(p)
+    # F8 Warszawa, samo miasto (bez samolotów): pory dnia, kilka chwil animacji, pogoda i znacznik domu
+    # w neutralnym miejscu testowym. Dzień 1.12.2026 (czas warszawski = UTC+1).
+    for nazwa, pora, h, m, t, pogoda, temp, dom in (
+            ("swit", "swit", 7, 5, 21.0, "mgla", -2, ""),
+            ("swit_ruch", "swit", 7, 20, 137.4, "slonce", -5, "40,20"),
+            ("dzien", "dzien", 12, 0, 0.0, "slonce", 3, ""),
+            ("dzien_ruch", "dzien", 12, 30, 3.7, "przejasnienia", 0, "40,20"),
+            ("dzien_deszcz", "dzien", 13, 45, 64.2, "deszcz", 12, "96,44"),
+            ("zmierzch", "zmierzch", 15, 40, 21.0, "pochmurno", 1, ""),
+            ("zmierzch_ruch", "zmierzch", 15, 55, 1000.3, "snieg", -1, "40,20"),
+            ("noc", "noc", 21, 0, 21.0, "slonce", -7, ""),
+            ("noc_ruch", "noc", 22, 15, 3.2, "przejasnienia", -3, "40,20"),
+            ("noc_pozniej", "noc", 23, 59, 601.7, "burza", 18, "96,44"),
+            ("auto_rano", "auto", 7, 30, 12.0, "mgla", -2, ""),
+            ("auto_poludnie", "auto", 11, 0, 12.0, "pochmurno", 2, ""),
+            ("auto_po_poludniu", "auto", 15, 30, 12.0, "slonce", 2, ""),
+            ("auto_wieczor", "auto", 18, 0, 12.0, "slonce", -4, ""),
+    ):
+        lista.append(przypadek(f"f8_{nazwa}", "F8_Warszawa",
+                               {"samoloty": "brak", "pora": pora, "pogoda": pogoda, "temp": temp, "dom": dom, "t": t},
+                               utc(2026, 12, 1, h - 1, m, 7)))
     return lista
 
 

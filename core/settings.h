@@ -36,6 +36,10 @@ struct Settings {
   PowerModel power;
   // Paleta ekranu Mandelbrota: 0 złoto i błękit, 1 lód, 2 szarości.
   int mandelbrotPalette = 0;
+  // Ekran F8: próby z samolotami na żywo i znacznik domu na mapie (tylko w ustawieniach tablicy).
+  bool f8Enabled = false;
+  bool homeShown = false;
+  double homeLatitude = 0, homeLongitude = 0;
   // Miejsce obserwacji nieba (domyślnie Warszawa), stopnie.
   double latitude = 52.23;
   double longitude = 21.01;

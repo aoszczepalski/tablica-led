@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Warszawa z samolotami</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1a1a1a}
+a{color:#ffb000}a:hover{color:#ffd060}
+.led{position:relative}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,rgba(0,0,0,0) 2.6px,#050505 3.4px) 0 0/8px 8px}
+.p{position:absolute;height:8px}
+</style>
+</helmet>
+<div style="width: 1072px; height: 560px; box-sizing: border-box; padding: 24px; background: #151515; border-radius: 12px">
+<div class="led" style="width: 1024px; height: 512px; background: #0b0b0b; overflow: hidden">
+<sc-for list="{{px}}" as="r" hint-placeholder-count="0"><div class="p" style="left: {{r.x}}; top: {{r.y}}; width: {{r.w}}; background: {{r.c}}"></div></sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;pora&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;auto&quot;,&quot;swit&quot;,&quot;dzien&quot;,&quot;zmierzch&quot;,&quot;noc&quot;],&quot;default&quot;:&quot;dzien&quot;},&quot;ruch&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;tak&quot;,&quot;stop&quot;],&quot;default&quot;:&quot;tak&quot;},&quot;pogoda&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;slonce&quot;,&quot;przejasnienia&quot;,&quot;pochmurno&quot;,&quot;deszcz&quot;,&quot;snieg&quot;,&quot;mgla&quot;,&quot;burza&quot;],&quot;default&quot;:&quot;mgla&quot;},&quot;temp&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;min&quot;:-30,&quot;max&quot;:40,&quot;default&quot;:-2},&quot;samoloty&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;nagranie 01.12&quot;,&quot;symulacja&quot;],&quot;default&quot;:&quot;nagranie 01.12&quot;},&quot;dom&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;&quot;},&quot;$preview&quot;:{&quot;width&quot;:1072,&quot;height&quot;:560}}">
+class Component extends DCLogic {
+  componentDidMount() { this.t0 = Date.now(); this.timer = setInterval(() => this.forceUpdate(), 150); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  core() {
+    if (this._core) return this._core;
+    const F3 = {
+      '0':['###','#.#','#.#','#.#','###'], '1':['.#.','##.','.#.','.#.','###'], '2':['###','..#','###','#..','###'],
+      '3':['###','..#','###','..#','###'], '4':['#.#','#.#','###','..#','..#'], '5':['###','#..','###','..#','###'],
+      '6':['###','#..','###','#.#','###'], '7':['###','..#','..#','.#.','.#.'], '8':['###','#.#','###','#.#','###'],
+      '9':['###','#.#','###','..#','###'],
+      'A':['.#.','#.#','###','#.#','#.#'], 'B':['##.','#.#','##.','#.#','##.'], 'C':['.##','#..','#..','#..','.##'],
+      'D':['##.','#.#','#.#','#.#','##.'], 'E':['###','#..','###','#..','###'], 'F':['###','#..','###','#..','#..'],
+      'G':['.##','#..','#.#','#.#','.##'], 'H':['#.#','#.#','###','#.#','#.#'], 'I':['###','.#.','.#.','.#.','###'],
+      'J':['..#','..#','..#','#.#','.#.'], 'K':['#.#','#.#','##.','#.#','#.#'], 'L':['#..','#..','#..','#..','###'],
+      'M':['#...#','##.##','#.#.#','#...#','#...#'], 'N':['#..#','##.#','#.##','#..#','#..#'],
+      'O':['.#.','#.#','#.#','#.#','.#.'], 'P':['##.','#.#','##.','#..','#..'], 'Q':['.#.','#.#','#.#','###','.##'],
+      'R':['##.','#.#','##.','#.#','#.#'], 'S':['.##','#..','.#.','..#','##.'], 'T':['###','.#.','.#.','.#.','.#.'],
+      'U':['#.#','#.#','#.#','#.#','###'], 'V':['#.#','#.#','#.#','#.#','.#.'], 'W':['#...#','#...#','#.#.#','##.##','#...#'],
+      'X':['#.#','#.#','.#.','#.#','#.#'], 'Y':['#.#','#.#','.#.','.#.','.#.'], 'Z':['###','..#','.#.','#..','###'],
+      '.':['.','.','.','.','#'], ',':['.','.','.','#','#'], ':':['.','#','.','#','.'], '-':['...','...','###','...','...'],
+      '+':['...','.#.','###','.#.','...'], '%':['#.#','..#','.#.','#..','#.#'], "'":['#','#','.','.','.'],
+      '!':['#','#','#','.','#'], '/':['..#','..#','.#.','#..','#..'], '(':['.#','#.','#.','#.','.#'], ')':['#.','.#','.#','.#','#.'],
+      ' ':['.','.','.','.','.']
+    };
+    const DEG3 = ['##','##','..','..','..'];
+    const ICONS = {
+      sun:['...Y...','.Y.Y.Y.','..YYY..','YYYYYYY','..YYY..','.Y.Y.Y.','...Y...'],
+      cloud:['.......','..WW...','.WWWWW.','WWWWWWW','WWWWWWW','.......','.......'],
+      part:['.Y.....','YYYWW..','.YWWWWW','.WWWWWW','WWWWWWW','.......','.......'],
+      rain:['..WW...','.WWWWW.','WWWWWWW','.......','L.L.L..','.L.L.L.','.......'],
+      snow:['..WW...','.WWWWW.','WWWWWWW','.......','W.W.W..','.W.W.W.','.......'],
+      moon:['..YY...','.YY....','YY.....','YY.....','YY.....','.YY....','..YY...'],
+      drop:['...L...','..LLL..','.LLLLL.','LLLLLLL','LLLLLLL','.LLLLL.','..LLL..'],
+      therm:['..W....','.W.W...','.WRW...','.WRW...','WRRRW..','WRRRW..','.WWW...'],
+      star:['...Y...','...Y...','YYYYYYY','.YYYYY.','..YYY..','.YY.YY.','YY...YY'],
+      eye:['.......','..WWW..','.W.L.W.','W.LLL.W','.W.L.W.','..WWW..','.......'],
+      npart:['.YY....','YY.WW..','YYWWWWW','.WWWWWW','WWWWWWW','.......','.......'],
+      fog:['.WWWW..','WWWWWWW','.......','WWWWWW.','.......','.WWWWWW','.......'],
+      storm:['..WW...','.WWWWW.','WWWWWWW','..YY...','.YY....','.YYYY..','...YY..'],
+      thermc:['..W....','.W.W...','.WLW...','.WLW...','WLLLW..','WLLLW..','.WWW...']
+    };
+    const IC = { Y:'#ffd23f', W:'#c8c8d2', L:'#5ab4ff', R:'#ff3b2f' };
+    const pix = (fb, x, y, rows, pal) => { for (let r = 0; r < rows.length; r++) for (let k = 0; k < rows[r].length; k++) { const ch = rows[r][k]; if (ch !== '.' && pal[ch]) fb.px[(y + r) * fb.w + x + k] = pal[ch]; } };
+    const make = (w, h) => ({ w, h, px: new Array(w * h).fill(null) });
+    const set = (fb, x, y, c) => { if (x >= 0 && y >= 0 && x < fb.w && y < fb.h) fb.px[y * fb.w + x] = c; };
+    const get = (fb, x, y) => (x >= 0 && y >= 0 && x < fb.w && y < fb.h) ? fb.px[y * fb.w + x] : null;
+    const rect = (fb, x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(fb, x + i, y + j, c); };
+    const glyph = (ch) => ch === '°' ? DEG3 : (F3[ch] || F3[' ']);
+    const textW = (s) => { let w = 0; for (const ch of s) w += glyph(ch)[0].length + 1; return Math.max(0, w - 1); };
+    const text = (fb, x, y, s, c) => {
+      let cx = x;
+      for (const ch of s) { const g = glyph(ch); for (let r = 0; r < g.length; r++) for (let k = 0; k < g[r].length; k++) if (g[r][k] === '#') set(fb, cx + k, y + r, c); cx += g[0].length + 1; }
+      return cx - x - 1;
+    };
+    const runs = (fb) => {
+      const out = [];
+      for (let y = 0; y < fb.h; y++) {
+        let x = 0;
+        while (x < fb.w) {
+          const c = fb.px[y * fb.w + x];
+          if (!c) { x++; continue; }
+          let e = x + 1;
+          while (e < fb.w && fb.px[y * fb.w + e] === c) e++;
+          out.push({ x: (x * 8) + 'px', y: (y * 8) + 'px', w: ((e - x) * 8) + 'px', c });
+          x = e;
+        }
+      }
+      return out;
+    };
+    const hex = (s) => [1, 3, 5].map((k) => parseInt(s.slice(k, k + 2), 16));
+    const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, k) => Math.round(v + (B[k] - v) * Math.max(0, Math.min(1, t))).toString(16).padStart(2, '0')).join(''); };
+    const sunAlt = (lat, lon, utcMs) => {
+      const d = (utcMs - Date.UTC(2000, 0, 1, 12)) / 86400000;
+      const g = (357.529 + 0.98560028 * d) * Math.PI / 180;
+      const q = 280.459 + 0.98564736 * d;
+      const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180;
+      const e = (23.439 - 0.00000036 * d) * Math.PI / 180;
+      const dec = Math.asin(Math.sin(e) * Math.sin(L));
+      const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+      const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+      const ha = ((gmst * 15 + lon) * Math.PI / 180) - ra;
+      const la = lat * Math.PI / 180;
+      return Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) * 180 / Math.PI;
+    };
+    // Mapa 128x64, 1 dioda = 240 m. Zrodla: granice dzielnic i ulice z OpenStreetMap, Wisla jako granica brzegow.
+    // Znak = 35 + gestosc (0-7) + 8 * rodzaj: 1 zabudowa, 2 Wisla, 3 glowna droga, 4 most, 5 pas startowy, 6 zielen, 7 teren lotniska,
+    // 8 przedmiescia (zasieg aglomeracji z Natural Earth), 9 pola i wsie, 10 tory kolejowe
+    const MAPA = "kkcccccddddeeeeffffggg++---.01@ABBBB212222222..220/2BBA,34-.,sw22222222222222BB2zust.-gggfffgggggggww-.../gggfkkfeeeedeekkkkkkkkkkcccccddddeeeeffffggg++,,,,--,,-.000//1222220/220.@B0>+S3,--,u2222222222222BB2zx,S,-,ggggggggggggggss++,,gggffffeeeeeeeeekkkkkkkcccccccddddeeeeffffggg++S+,,,SS++,..-./012222111A@.--<<S33-/-t/222222202222B1xw.,+,,,ggggggggggg++++tt++,gggffffeeeeeeeeeekkkkkccccccccddddeeeeffffggg+SSS+,,++,,----./00112211AA10.,,<+34-/-tt22222200122BAwu..-,,++ggggggSSSSS,,,-.wu-,gggffffeeeeeeeeeekkkkkccccccccddddeeeeffffggg+SSSS+++,-./.-./..//./01AA1220.-=,DD---+s-2222100111Ax-,-/.-+SSSSSSSSSSSS+,---/0ww-gggffffeeeeefffffkkkkkccccccccddddeeeeffffgggSSSSSSSS+-/10../.-..--.@A1212211@>D3+,-,sS-01110012A?.-,-..,+SSSSSS+SSSSS+----/00x-+gggfffffffffffffkkkkkccccccccddddeeeeffffgggSSSSSSSSS+.11///.-----?A001122220>,3++-,sS+-012111y@------,++SS++SS++SSSS+-....010u,+gggfffffffffffffkkkkcccccccddddeeeeffffggg+SSSSS++SSS,./0/.-----?A0../12221/=<4++,-ut-.12222zA=,-/-,,+SSS+,,+SS+SSSS+-.///000.u,+gggffffffffffffkkkkcccccccddddeeeeffffgggS+SSS,..,+,--.//,+-../A@.-./12221.,=44,.0xwvvxyyzzzA../-,,+SSSSS+,,+++SSSSS,-/00000.utSSgggfffffgkggggkkkkcccccccddddeeeeffffgggSSS+,.10-,./00/.,+,-/AA/---.0A222/,-55.xyy10/0001ABA11/---,+,,+SS+,,,,+SSS+,-./0010/-tsgggfgggggkkkgggkkkkccccccddddeeeeffffgggSSSS+,/10-,-010.,,,+,/A0..---.@110/--?F>>./000100??@001/-/0-,,,+SS+,,,,,+SS,---./121/..twggggggkkkkkkggSSSSccccccddddeeeeffffgggSSSS,-./-++-/1/-,,++,..-.//.,-A1/.?vwAH5<;,/0010@@@ww/.,,-vvtsssttssttuuu++-.,,-/11100/-wwggggkkkSS+,+SSSSScccccddddeeeeffffgggSSSSS-..-,,,./0/.,+S+-.-,-/0/-.A1/w??/1A53;,-01A@/0A/v.,sstt--,++,,,,,-..uttuuts-/1211/.-gwgg+,,+++,--,+SSS+ccccddddeeeeffffgggS++SSS-/.,+-////0/-+S,,=<++-..-vA@ww0@/1B74;<-1BA/.?//utss,-,--,SSSS+,,-//-,st,+stwyzzxusssssstuvuuuwxwu,,,,,ccccddddeeeeffffggg+-/.-,,-,+S-/0//00.,,,,+;;+,tttv1A001A112A64<?BB1/....utuu-.-.-,+,+++,,-//.,s,+++,-0220,SSS++,-./.-/1210wwvvvcccddddeeeeffffggg+-/121.,,,SS-///00/.-.-,+t=ttsS+-0AA12A012285=?1100@/./v./wvv/0/---..-,,,-//-t,+SSSS-/10-++,--.../--/000/////wccccddddeeeeffffgggggg01/-,,++.0//111011wuvw@u-,SS,./@22A0122BHF=>..0A0?w000/.wyzxu-/110.,+,-/w.-,SSSSS,..-,,.//..-.-.///.--,,-.cccccddddeeeeffffggggggggg-.--.1101112zz0002A?/.,+-./@A1@ABBBBB75<<--..>>?????@BB@wxyz220.-+,vx/.,SSSSSS+,--.///..././0110.-,S+,kkkkkkkkkkkkkkkkkkkkgggggg-00.-/111//yz20000@?00-,.///@0@BB2222A65=>-,tt,,,,.0AABAAABBzz110-,t.0.+SSSSSSS+,./00000120/0111/--kkkkkkkkkkkkkkkkkkkk;;;>>?gggg00.-.111/uv/010.-=./0../00/@@@A@01011@8H?=ssSS+,=?@A1A1101BBBA220vu.0.+SS+++S+,,-/01111121/.///-,-kkkkkkkkkkkkkkkk;;;;;kkff>???=?>>=>AAA?>>?@A@>-=/000/01A@@@01A010011BH5<t,->>>@221AA100022BABB1y110/-----,++,,,-.////./0/...--,,kkkkkkkkkkkkk;;;kkkkkkkffgggg-...>.00/vu-/000>=>?@AA0AAA11AA2BB211012A65>0BB101222A100010/./0AAz2200000/-,++,,,,,,,,,,,.///.----kkkkkkkkkk;;;kkkkkkkkkkfggggg-..--./0/v,,.//.-->./0??@A1011A22B22100zBIF?A2210/12BA@@??@?-,-//@B2100//0/-+++,,,,,+SSSSS,-//.-,-----kkkk;;;;kkkkkkkkkkkkgggggg...--/001x.....-,-????>-/11112B22B221@@BB175?110/..@@@0/-.0?==>??@Az10/..//.,++,,,++SSS+SSS,,-,,S++,./k;;;;kkkkkkkkkkkkkkkgg+,,,-.../011yx..---,-?A@./../01122BB2BBBBA122105=?00/.>>./0/.//.--..---uv/00//0/-+S+,,,++S+,+SS+SS+SSSS+.2;;kkkkkkkkkkkkkkkkkkg+,,,,-//01111wu,,,,--?AB0.//////012BBBBB2221222164>11A@>...//00/../.-,SSStu@2210/.,S+,,,,++++++++SS+SSSS,/1kkkkkkkkkkkkkkkkkkkkgS+,,,.//01000.t+,,=?@01A/-....-.0AABB21A01B22211/5FAB20.-.//./10./0.,+SSSSt?222110.---,,,,,+,,---,,,,,,,-..kkkkkkkkkkkkkkkkkkkkgSS++,-../0///.u->>>.../@?.---ut>AB1000/@A1A12210/EE>@10///00.010000-+SSSS+,?122110//..-,,,,,,--..../...///-kkkkkkkkkkkkkkkkkkkgg+++S+-.//0/00>>??/.-,,.??utuu=>@A/.-.?01B2B22BA?.,335>?????//0/0221-+SSSSS=?y22110//.-,++++S+,,,-.011001110ckkkkkkkkkkkkkkkkkkgg,,++,-//00/??=uvvuttttuv?-,>?@1B1/-./@12BBBBBA//.,S333444455>>>021/-,+SSS+=/yz2210..--+SSSS++,,,,.0221/0101cckkkkkkkkkkkkkkkkggg,,,,-./0@@>=tssuut,+sss-@?=>12BB21001AABBBBB/../.,SS3333333334>@1.---,SSS<=-/xy110/..-,++,,,-.-,,-02220/000cccckkkkkkkkkkkkffggg=<<=>>?>=utts++t-,+ss+,>A@..02B2A@///?>?AA1>---..,SSS+,43S3333E??----,+S+<,,./ww00/..-,,,,+,-.-,+,/22221100ccccdkkkkkkkkkkffggg,,++,,tuut,--,,+suuss,->>/../0A@/>-,,,=,,/BB?,+++--,+,-..-,,,,DD4==---,,+,<,,/0/x110/--,,--+S,-,,+,-/110120-cccddddeeeeffffgggggSSsssst..////.-,+uv,+,?@/.-/11@/-=,++,=--.A20-,++-/-,-/00/.-,=,+33==-,,+++<+,01/xx00/..-,--,,,,,,++,,---.0-+ccddddeeeeffffgggwwwsssss,.00110110vvw/-,=@0/..01A?-.@/-,->=-.@B10.../0.-/010/.--=,+33,=-,++SS;,-00..vw/...-,-/.--,,,SSSSS++,,+Scddddeeeeffffwwww-.-,+,,s-/1011122yy0wv-->...--/0@/-.B20/..?..0A1210/0000010/...=<SSS33<=-+S++<------,uw/..--//.-,,+SSSSSS+SSSSSttttuuuuvvvvwgg+-/0/--.-u-011000yz110.uw?-,-,+,.@@/->A210/0A000A1210/00011110.>=<SSSS33S<<+S+,<=-++,--.x000.--,+SSSSSSSSSSSSSSSSddddeeeeffffggg+-00/--./vv0210wv/110///@xu,,,,-?@0/.>--.000A111A1110////12ABA?>,SSSS+S3S+<,+,,-=-++,-./wx10.,+SSSSSSSSSSSSSSSSSSddddeeeeffffggg,.00/--./.v021wv./00/./A@.utt,-0A/../?-,,./0@A12A0011/../AA?/.-,+SSSSSS3SS<=----=,,+,--./ww.,,SSSSSSSSSSSS+SSSSSkddddeeeeffffggg,-/0/-.///x1yx.....///@@/,+,-uuAB/../@.--.011A11A../1/-.@?-,,+S+,,+SSSS3SS+=--,,<-,,,,-.//v-+SSSSSSSSSSSSS+SSSSkkddddeeeeffffggg,-./.-.011yyw--..--.@AA0/,S+---@yw..?@1//0122B11@.-.11/0A/,++SS,..-+S++3SSS<=,,,<-.-,,-.//ut,,,,,,+++SSS+,-+SSSkkddddeeeeffffggg,---...01zy1/--./--.AA@@?=,,-.?@/vv.?A21/0211AA1@.--011BA/--,,+-00.,,,,33SS+=,++<>..-,,---,uv/.///.--,,,-..,SS+kkcddddeeeeffffggg..--./xy110/.--...??---->>=>0A0.-uu>010./1//0A1@-,-./1B0/.//.,-/.,++,,33SSS==,,-=--,,++S+,.x00/00///.--..-,+,,+Scddddeeeeffffggg,---vw0000/.---./@?-++,-..-?BB0-,+t>///-.//./@1@..00/?A0..010.-.-SS+,,+3SSS=>---=,,,,+SSS,/0y0//..//.-----,,,+SSccddddeeeeffffggggwvw000/...--.>??-,+++,--,.A10.-+,@x/.--//..@AA0121/?@0--/11...,SS+-,+33S++=>-,,<,,,+SSS,02zy0/////.------,+SSScccddddeeeeffffwwww.0000/--.=>>-..-,,,+,,,-?@//01.>@x/.-.//../AB22210@0/--/11.--,SS,,,+333SS+==,,==---,++-022zy1000/.-,----,+SSSccccddddeeeefvvvggg,.///-,<=gggg-.-,--,,--.>---/11A@wv--./////@A1/012A////010.,,,++,,,,,43SSS+=-,-=--.-,,.0122z1100/.-,,-/.-,SSScccccddddeeuuvfffggggggggggggggg--,,--,.00>,[S+,-0A0/w--/0....@A0./12A//12100.,SS+,,,--,,33SSS,=--==-//-,-/1211x000/.,,-./.--,++ccccccdddtueeeffffgggggggggggggg,,,,---.1@=[K[SSS-?/0w./00.==>@BA//01A//12211/,+S+,+,--,,+333SS<=..<,/1/,,/110/wx10/.,,--.------cccccccttddeeeeffffgggggggggffgggg,,././@?\\[K[[SS+=.0w.//@>=-.@BAA@@AA0//12210.-,,,+S+,,,,+333SS<=>=<-/.,+-/00//xy0/.-----,,,--.cccccsssddddeeeefffffffffffffffggg,-//..?^[[KK[[S,=>.u--.0.=>>@011/.?@@//0110000/.,SSS+,--,+333SS,===,--,+,-/00//x0/...--.-,++,-ccccsscccddddeeeeffffffffffffffggg-./.->]\\[[[K[[[>>>vu,-./...>?000....=>@@/000011/,SSSS,,--,SS33S+,->-,,,,,-.00//xx///--.0/-,++,ccssccccccddddeeeefffffffffffffggg.00.=>]KKK[[K[[>?/x-,-..///.?///../.,,/??@A1100/,SSSS+,,-,+SS33S+,=>-,,+,,-.///0x00/.--..-,-,+sscccccccccddddeeeefffffffffffffggg/21@.,[[KKKKK[]>0y-,,---/0??/?.-...,,.//.?@@00.,SSSS,,,,,,SSS3SSS,>--,+++,-./001y0///-,,,,--,scccccccccccddddeeeeeeeeeeeeffffggg-0BB/,S[[[KKK[[[-w-,,+++,/A?.?..-,-,,-.-->./@@.+SSSS-----,+SS33SS,=>/.,,,,--./01zy011.+S,,-.-cccccccccccccddddeeeeeeeeeeeeffffggggA0/.,S[[[[KKK[[u.-,+SSS-@/.?//.,,,,,,,->./0@-SSSS+-----,,+S33+,,-?@/---,,,,,-01y111/,++,-.-ccccccccccccccddddeeeeeeeeeeeeffffgggg/.--,S[[[[K[K[u/.-+SSS,?/.?///,+,,,,,,=>/0/.-,++,,,,-,,,,++D,,,,=>>---,+,,,,.1z2210/,++,,,cccccccccccccccddddeeeeeeeeeeeeffffgggg.-,,,S[[[KK[[u//-,SSS+=--??..-,,--,,,->///x0.,S++++,,,,--,C+SSSS,==----,,,-.02z2210.,+SSSccccccccccccccccddddddddddddeeeefffffgggg,,--+[[[K[[u00/.-,++=-..??......--,-??//x10,SS+,+,---,,+33SSSS+,<<<..-,,,-01y110/.k+SSScccccccccccccccccddddddddddddeeeefffffgggggg.,+[[KK[t0100/.--?////@?/00/00.-./?@?w0.+SSS,,,---,,+333SSSS+++<>>----./0xx/.kkkkk++ccccccccccccccccccddddddddddddeeeefffffgggg?--,S[[K[t./..--./@00000@@00/010..../?w/-+S++,,,+,,,,+S333SSSS++,-==---..//vkkkkkkkk,cccccccccccccccccccddddddddddddeeeeffffffg??-.,SS[KKs--,++,-.@011100@@0/022/-,+,=?w.,,,,,,++,,-,+SS3333SSS+,,,<,,,,,,kskkkkkkkk,ccccccccccccccccccccccccccccddddeeeeefffff?gg--+S[[Ks-,++,,,-@0/01111@@0122.SSSS+-v-,S++++,,,,,,,+SSS33SSSSSSkk?kkkkkkkskkkkkkkkcccccccccccccccccccccccccccccddddeeeeefff>>gggg,SS[[s-,+,,,,-A0--//110?@110-SSSSS+u-+SSSSS++,,,--,SSSS33SSSkkkk;;kkkkkksskkkkkkk";
+    const LM = {"PKIN": [58.8, 24.2], "VARSO": [57.0, 25.7], "SPIRE": [52.3, 23.7], "ZLOTA44": [57.7, 25.1], "STADION": [69.9, 20.6], "ZAMEK": [61.2, 16.7], "LAZIENKI": [67.0, 32.0], "WILANOW": [82.6, 55.2]};
+    // glowne ulice i mosty jako ciagi diod (x, y zakodowane od znaku 40), po nich jezdza auta
+    const DROGI = ["KaLaL`M_N^M^M^M_M^M_M_N^N^N]O\\N\\N]N]O\\O[O\\N\\N]N]N^M^N^N^M^N]O\\O\\O[O\\N]N^M_L`M_M_M_M^M_", "[2[2[2[2[2[1[2[2[3[4[3[4[3[2[3[4[5\\6\\5[5\\6[5[5\\6\\7\\6\\7\\7\\7\\6\\6]7\\7\\6\\7]7]8\\7]7]8]9^:^9]8]9^9^:_;`;`:a;b;b<b<b;b<b=c=c>c>b=c>c?d@e@e@d@dAcAbAbAaB`B_B_B`B`AaBaA`@a@aA`@aAaAaAbAaBaA`BaBbAcAd@d@d@dAe@d@dAc@c?c@c?c?c>c>c?c?c@c@d@c?c@c?c>c>b=b<b;a;a:a:a:a:`:_;`:a:b;b<b=b<b;a:a:a:a:a9b9b:a:`9`8`9a:b9a9`8`8`9`8`8`7`6`6`6`5`6`6`5`5`4_3_3_4`5`4_4_4_3_4_3_4_3_4`4", "gQgRgQgRgSgSgRgQgQgQgPgQgPgOgNgNgMgLgMgLgKfJgKgLgMgMgNgOgPgOgOgPgPgQ", "e^e^e^f]e^e_e`e`e_e^e_e`e`e_e_e`eaeaebecedecededecededecebeae`e`e_e^e^e_e`e_e`e_e`e_e^e_e^f^f]f\\f\\f\\f[f[f[f[f[f[fZf[f\\f]f\\f]e^f]f]f\\f[f\\f]f]e]e^f]", "dZdZdZdZcZbYbYaYbYbYcYcXbYbYbYbYcYcYcZdZeZe[f[fZfYfXfXgXfXgXfWfVfUfVfVfWfXgXgXgXhXgXfXfYgYfYfZfYgXgYfYfXgXfXeXfXgXfXeXdXcXdXdXeXdXdXeXeXfXeXeXdX", "[R[R[R[R\\Q\\P\\O\\N\\N\\O\\O\\N\\M\\L]L\\M\\N\\O\\P[P[Q[Q[Q\\Q\\P\\P\\O\\P\\O\\P\\O\\N\\N\\M\\L\\L\\L", "[G[HZHZIZIZJYJYJZJ", "VQVPVPVPVPVPWOVPVPVQVPVQUQURUSTSTSUSTSSSTSSSTSSSTSUSTSTSTTTUSVRWRXQXQYPZPZP[PZQYQXRXRWSVSUSUSUTUTTTSUSTSURUSURURUQURVQUQVPVOVOVPVPWOWOWNWOWOWNWNWMWNXMXLYKYJZIZJZIZIZJZIZIZH[H[G\\F\\E\\F]G]H]I]H]H]G]H]I]J]J]J]J]J]I]J]J]I]J]J]K]L\\L]K]J]J]J", "]C]C]C]C\\C[D\\D\\C]C]C^C]C^B_B_B_B_B^B^C]C]D]C]C", "r<s<s;s;t;u;u;v:v;u;v;w<w=w>w=w<x<w<x<x;x;x;x<x<x;x<x<x;w:x9x:x9y:z:{:z:y:y9x9x9w9x9x:x;w:x:x:w:v;v:v:w:v9u9t9s9r9q9p9p9q9p9p9o8p9q9p9q9r9q9r9q9r9q9r9s9r9r9r9s9t9t9s9t9s9s9t9u9u9v9v9v9u9t9t9u9u9u9u9u9v9w9x:y:x:x;x<x<x;x;y:y:x:y9y:z:{:|:}:};};~;\u007f;\u007f<\u0080<\u0081<\u0082=\u0082<\u0081<\u0081<\u0080<\u0080;\u007f;~;};};}:|:{:{:|:};};};};~;\u007f;\u0080<\u0081<\u0082<\u0082=\u0083=\u0083=\u0082=\u0081<\u0081<", "h?g?f@f@g@f@g@g?h?g@h?g?g@f@g@", "PLPLPLPLPLPLQKQKRJRJRJQKQJQJRJRJQJQKPLQKQKRJSIRIQJQKQJRJRIRIRJSIRIQJQKRJRIRJQKPLOMNNNONNNNMONNOMNNOMOMOMOMNNOMOM", "F<E<F<E<F<F=G<F=E<E<E<D<C<D<D<C<C<D<C<C<C<B<C<D<E<F<F<E<D<C<C<C<D<E<E<D<D<D<E<F<G<F<G<H<H<I<I<J<K<J<I<J<K<L<K<K<J<K<L<M<N<N<N<M<N<N<N<O<P<O<N<O<P<P<O<O<N<M<L<M<M<N<N<O<P<Q<P<P<Q<R=S=T=T=T<T=T>T?T>T>T?T@T?T?T@T?T?T@U@U?U@TATATATBTCTBTBTBTCTCTBTCTCTBTCTBTBTBTBTBTBTCTCTDTCTBTAT@T@TATBTBTAT@T?T>T=T=U=V=V=U=T=T<T<T;T:U:T:T9T8T9T9T8T8T9T9U:U9T9T9T8T9U:T9T9T:T9T8T7T6T6S6S5T6S5R5R5S5S5T6T7T8T9T:T:T;T;T<S=T=T>T?T@TAT@T@U@T@U?U@T@T@U?U?V?W?W?W?X?W?", "]<^<]<]<\\<]<\\<\\=[=[=[=[=Z=Z>Y>X?W?V?W?W?W?W?V?W?V?U?V?U?T@S@SARARAQBQBRASARARAQBPBQBPBOBPBPBPBPBOBOCNCNCOCNCNCMDMCLDMDLDMDNCMCLDLDKDLDKDLDKDLDKDLDLDMCMDLDKDKDKDKDJEJDKDJDIEIEHEIEIEIEIEHEHFGFHEGFHEHFIEHEHFGFHEHEGFGFFFGFFFEFEGDGCGDGDGCGDGDGDGCGDGCGBGBGAG@GAGBGCGCGBGCGBGAGAG@G?G?G@G@GAG@GAG@G?G?G@G?G?G>G>G>G>G>G=G>G>G?G@GAGAG@G@G?G>G=G<G<G<G=G>G=G=G<G<G=G>G=G", "RAQBPBQBRAQBPBOBOCPBPBQBQBPBOBPBQBRAQBRASAS@T@T?T>T=T<T=S=S=R=R=R=R=S=R=R<Q<Q<R=Q<P<P<Q<", "H<H<G<H<I<H<H<H<H<I<", "o=o=p=p=o=p=p<o=p=p<p=p<p<q<r<r<q<p<p=", "SISITHSISISHTHSIRISISI", "U/V.V-V-V-V.U.U/", "D<E<D<E<D<C<C<C<C<B<C<", "Y[Z[Y[Y[Y[Y[Y\\Y[Y\\Y\\Y\\Y]Y\\Y[Y[Y\\Y]Y\\Y\\Y\\Z\\Z]Z]Y\\Y[Z[Y\\Y]Y]Y]Y\\Y\\Y[Y\\Y]Y]Y\\Y\\Y[Y\\Y\\Y\\Y\\Y\\Y[Y[Z[Y[Z[[[[ZZ[Z\\Z[Z\\Z[[[Z\\[[[ZZYZXZWZXZWZV[U[T[U[T[S[S[R[Q[R[Q[Q[R[S[R[R[S[R[S[S[S[S[TZUZVZWZVZV[V[V[U[UZU", "v?w>w?v?u@t@sAsAt@tAt@u@t@tAsAsArAqBrArAqBqBrArArAsAsAtAsAsArAqBpBoBoBpBpCpBoApBpBpCqCqDrDqD", "{>|>{>z>y>y>z>{>{>|>}?|>}>}?~?~?}?~?\u007f?~?}?}>}?|>}>|>{>{>|>|>}?~?\u007f?\u0080?\u0081?\u0082?\u0083?\u0082?\u0083?\u0084?\u0084?\u0084?\u0083?\u0084?\u0083?\u0082?\u0082?\u0083?\u0082?\u0082?\u0082?\u0081?\u0080?\u0081?\u0081?\u0082?\u0081?\u0081?\u0080?\u0081?\u0081?\u0081?\u0080?\u007f?", "[=[>[>Z>Z>[>[>[=[=Z>Z>[=Z>Y>Z>[>[>Z>Y>X=X=W=X=Y>Y>X>W=W=X=Y>X>X?W?W?X?X>Y>X=X=W=V=W=V=W=W=W=", "]9^9^:^9^:_;_;_<_=`=`>`>`?a@aA`B`A`@`@aAaA", "bDbDbEbFbFbEbFbFbFbFbFcFcFcGdGcFcFbFbGbFcFdGdFeFdGeGfFeEfEeFeGeGfFeFfFfFfFfGfFfEeDeCeDeDeDeEfFfFgFfFeFfFeGdGcFcFbFbGbGbHbIbHbGcFcGbFcFdGeGeFdFcFbFbEbDbEcFbFbGbHbGbFbGcFbFbGbFbFcFdFdGeGeGeFeFdFdGdFcFdFeFfFeFeGeGeFeGfFeFfFfFgFhEhEgFgFfFfFgEgDgEhEgEgFhEiEhFhEhEiEjEjDkDkDlDlCmCmCmCnCoCpBqBqBpBpBpBpBpBoApBpCpBoBoApBpCqCqDqDrDsDtDuDtDsDsDsDrDqDqDqCpBoBoBoCnCmCnCoCoBpBpBqBpBpBqBrAsAtAtAu@u?u@v?v>w>w=x>w>v?v>w>x>y>y>y>y>y>z>{>z>y>x>w=w>v?v?w>v?w>w>w?v?w>v?u?v?v?u@v?v?v>w>w>v?u@t@sArAqBpBoAo@o@n@n?n>m>m=l<m=m>", "ZXZXZXZXZWZXZXZXZXZXZXZY[ZZYZZ[Z[Z[[", "g)f*e*e+e*f*g*g)", "egegegegefegegefeeeeefefeeeeeeedecebecedededeeeeeeeeed", "mCmCnCmCmCmCmCmCmClDkDkDkDlDmClClDkDjDjEiEhEhFhGgFhEhEiEiEiEhEhEgDhEgEgDgCgCgCgBgBgCgB", "a9b9a9a:b9a:`9a:b:a:a:a:a:a:a:a:a:a;a:a:a:`:_;^;^;^:_;_<_;_<_;_;^<^;]<\\<[=\\=\\<]<^<^;_;^:^;_;_<_=_<^;_;`:`;_;_<_;_;^;^;_;_;_<_<_<_<_=`>`>`?`@aA`AaAaAaBaAaBaAaAaBaBbAbAcAbAa@`@`?`>`>`>`?`@`?`?`@aA`A_B^C]C]C]D\\D\\E\\D]D\\E\\E\\F\\E[F[G[G[F\\F\\F[F\\F\\E\\E\\D\\E[F[G[G[G[G[G[GZHZIZJYJYKYLXLXMWMWNXMXMXLXMXLYKXLXLXMWNVOWO", "aYbYaYbYaYaYbYbY", "BWBVBVCVCVCVCVDUDVEUDUDUEUEUEUEUDVCVDVDUCVCVCVCVBWCVCVDVEUFUGTHTGTHTISITJSJRKRKQKRJSJRKRKQKQKQLQKQLQLPKQKRKQLQKPLPKPKQJRJSISHTHTGTGTGTGTGTFUEUFUGTFUGTGTFUEUFUGTGTHTHTGTHTISITJSISHTITJSJRKRKRJRJSKRJRJSJSISJRKRKQLPMPLPKPLPLPLPKQLQLPKQKRLQLPMOLPLPMPMONNMONONNMOMPLPMPMPMQMQLQLPMQNQOQNQOQPRQRQRQRQRRRSSTSTSSSRRRRRRSRSSTSTSTSSSSSSRSSSRRRSRRRRRRRQRRRQRPRQRPRPROQOQNQMQLPLQMPLPLPLQKQKRKQLPMPMPLPMQMPLPMONOMOMPNQOQOQNQMQMPLPMQLQLPMONNOMNNONNNNNNOMONNONOMPLOMONOMONOMPLQKQKRJRISITHTGUFUGUFUGUFUGVFWFWFVFUGVGVFVGVFUFUFUEUEUEUFUEUFUFVFWFWFWFXEWFXEYEYEZD[D[D[DZD[DZDZDYEYEZDYEZDYEXEYEZEZEYEYEZDZEYEXEYEXEXEXFXEWFXFXFXEXFWFVGVFUGTGTHSISHTHUGVGUGUFUEUFUGVGVFUEUFUGUGTGTHUGUFUEUFUEUEUDUCTCTDUDUEUFUEUFTGUGUGUGTHTGUGUGVGVGUGUGVF", "gXgWfXgWgXhXhXhXhXhXhYiYjYjYkYjYiYhXhXiYjYiYiYiYiYjYjYkYjYjYjYjYkYlZmYmXmWmVmWmXmWmVmUmTnTnSnRnSnSmSnTmTmSnRnQoPnQnRnQnRnRnSnRnRnQnQoQoQoPoOoPnQnRnSnSnSnSnRnQnRnQoPpOpNqNrNrMsMsMsMtMtMsMrMrNqNpNqNrNrMsMsMrMrNqNpOoOoPpOpNpNpOpOoOpOoOpOpNpOoOoPoPoOpOpNpNqNpNpOpOoPoPoQnQoQoPoQnQnRnSnSnRnRnRnRnRnSmTnTnTmUmVmUmVmUmVmVmWmVmWmWmXmYmXmYmZmZlZkYlYlZmZlZlZmZmZmZmYmZmZmYmZmZmYmZnZmZnZnZn[nZo[p[p[o[nZnZo[o[n[n[o[p[p[p[o[p[o[p[q[q[q\\p[q[q[", "d6d6e6d6d5d5c4d5d6e6e7f8f8f9g:h:h;h:g9g:f9f8f9f8f8g9g:f9f8e7e6d5d6e7e8f8g9h8i8h8i9i8j9i9h8h7i6i6i6h6h7h7g7g8f8f8f8e8e9d9c9d9c9c9b9c9d9e9f8f8g9g:h:i9i8i9j9j9j:k:l;l<m=m>m=l<m=l<l;k:k:k:l;k;k;l;k;k:k:k;k:k:k;j;i<i<h;i;i<i<j<j;k;k:k:j;i<i<j=j>k>k>k>k>j=i<i<i<i<i<j=j<j<i<i;h;h:h:h;i;i<j<j=j=k>k>j>j?i?h?h?i?j?j>k>k=j=k>j>k>k>k>l>m>m=m=m>l>k>k>k=", "b2b3c3d2d2c2c3b3c4c3b2b2b3c3c4c4c5d5c4c5c4c3d2e2e2f1e1e2d2e2e2d2e2d2e1f1e1f1e2e2e1e2e2e1e2d2d2e2f1e2e3f3f4g5f5f4g5g6g6h7g7g6g6", "\u0087M\u0087N\u0087O\u0087P\u0087P\u0087Q\u0088Q\u0088R\u0088S\u0088R\u0088S\u0089T\u0089U\u0089U\u008aU\u008aV\u008aW\u008bW\u008bX\u008bY\u008cY\u008cZ\u008c[\u008c[\u008c[\u008bZ\u008aZ\u008aZ\u008aZ\u008bZ\u008bZ\u008c[\u008bZ\u008bZ\u008bZ\u008c[\u008c[\u008c[\u008d\\\u008d]\u008d]\u008d^\u008d^\u008e^\u008f_\u0090`\u0090`\u008f`\u008f_\u0090`\u008f`\u0090`\u008f_\u008f_\u008e_\u008f_\u008e_\u008e^\u008d]\u008d\\\u008c[\u008c[", "^(^(^)](^(](](](](\\([)\\(\\([)[)\\)\\([)\\)](^(](\\)\\(\\(](\\(](^(](\\(\\)](](\\(\\(](^)^*_*^)_*_+_+_+_,_+^*^)^)^(^(](](^)^(](\\(](\\(](\\(\\(](\\(](\\(](^(](](^(^(^(](](\\([)\\(\\)[)Z*Z*[)Z*Y*X+Y+Y+X,X+Y*Y+X+X,W,W-V-W-V-V.U.V.V-U.U/V.U.U/U/U0T0T0U/U/U/U/V.U.U/U/U/U/T/U/T0T/U/U.U/T0T1T0S1T1S2S1S1S2S1T1T0S1T1T0U/U/U/T0T1S1S2S2T1S1S2S1S2S2S1", "oAo@o@o@n@n?n>n>m>n>n>m>n>m>m>n>m=l<l;k:k;k:k:k:l;k:k;j;i<i<i<i<j=i<", "`.`-a-a,b,c,c+c+b,a,`-_,_+_*^*_*_+_,_,_-`._-`-_-_-`-`.`-_,_-_-`-`.`/`.a/a0b1b2b3b2b1b0a0a/a0a/`.a/a/`/a0a0", "|G|F|F|G|F|G|F|G|F{G|G|G}G|G|F{G{F|G{FzEzE{F|F|G|F|G}G}H~H~I\u007fI~H}H}G|G|G{G{HzHzIyIyIyJyKxKxLxKxKyKyJyIyIzIzH{H{G|G{G|G|G|F{FzE{E{F|G}G|F{G|G{FzEyExExEyEzEzEzEzEzE", "~I~I~I~H}H}G~H~I~H~H~I\u007fJ~I\u007fJ\u007fJ\u007fK\u007fJ\u007fI\u007fJ\u0080K\u0080L\u0081M\u0081N\u0082N\u0082O\u0082P\u0083P\u0082P\u0082O\u0083P\u0082P\u0083P\u0083Q\u0083Q\u0083P\u0083Q\u0083Q\u0083R\u0083S\u0084S\u0084T\u0084S\u0084S\u0084S\u0084R\u0083R\u0083Q\u0083Q\u0083R\u0084S\u0084S\u0084S\u0084S\u0084S\u0084S\u0084S\u0085T\u0085U\u0086U\u0085T\u0084T\u0085U\u0085T\u0086U\u0086V\u0086U\u0086V\u0086U\u0085U\u0085U\u0086V\u0087W\u0086V\u0086V\u0087W\u0088X\u0089Y\u008aY\u008aY\u008aZ\u008bZ\u008aZ\u008aZ\u008aZ\u008aY\u008aZ", "t)t)t)t*s+t+t*t*t)u)u(u(v(v(v(u(u)t)t*t)t*t+s+t+s+s+t+t*t+s+s,s+s+t*s+s+s+s,s,s-s,s-r.r/r/q/q0q0p1q1q0q/q0p1p1p1p1o1p1p1p1p1p1o2o1p1q0q/q0p1p1p1p1o2p1p2p2p2o3o4o3p2o2n2n2n2n3o2n2n3n3n2n3o4n5o4n3m3l4l4l4l4m3n3n3o2n3m3m3l4l4k4k5j5j6j6i6i6i6j6j5i6j6j5k5k4l4k5j5k5j5j5i6i6i6j6j5k5j5k5j5i6i6", "hHhHhHhHhHhGgHfHfIfJfIfIfJfIfIfJfIfIfIfHfIfJfIfHgHfGfHfIfJgJgKgLgKgLgLgLgKgJgKfJgKgJfJfIfIfI", "tMsMtMsMsMtMtMsMsMtMtMtMtMuMvMuMtMuMvMuMuMuMtMtMtMuMvMwLvMvLwLxLwLwLxLwLwLxLwLwLxKxL", "r.r-r.r/r.r-r-s-s,s-r-s,s+s,r-s-r-r.r/r.r/q/q0q0p1p2p1p1q0", "uDuDtDuDuDuEvEwExExExEwEwDvDuD", "bFbGbFbGbFbGbFbFbFbEbFbGbHbIbJbJcKcJbJcKcLcMcLcKcLcMcLcLcMcMdNcMcNdNcMdNdNdOdNdOdPeQdQdPdPdQeReReReReReQeReQeReSeSeReSfTeTfUfVfUfTeTeTeSfTfUgVfUfVfVfVfVfVfVgWfWfXfXfXgXfXfXfXgXgXgXgXfXfWfWgXhXhXgXgXgXgWhXiYiYhYgXgWgVgWfVfVgVgWfXgXgWgVgUgTgSgSgTgSgTgSgTgSgTgUgVgUgUfVgUgVgUgUgUgU", "iahah`h`hahaiajbibibjbiaibjckdjckckdjcjcjbibjbjcjckckd", "HEIEIEJEJEIEJEKDJDIEJEIEJEJEJEJDIEIE", "bJcJbJbIbJbJcKcJcKcKcKcLcKbJcKcKcKcK", "f8e9f8f9f9g9f9f9f9g9g9h:g:g:g:", "O\\O[PZPZPZP[P[QZPZPZPYPZPZO[P[P[QZP[O[PZPYQYPZQYQZQYQYQYQYQY", "BGBGBGBGCGDGDGEGFFGFGFFFEFEGDGCGDGDGEFEFEG", "X+X+X+X,Y+X+Y+Z*Y*X+Y+Y+Y*X+X,X,X,W,W-V-V-", "\u0086K\u0086K\u0086L\u0087M\u0087L\u0086L\u0086K\u0086J\u0086I\u0086H\u0086H\u0086G\u0086F\u0087F\u0087E\u0087D\u0088D\u0088C\u0088C\u0088C\u0088C\u0088C\u0088C\u0088B\u0088A\u0088B\u0088A\u0088A", "ogogognfmfmemfmfmfnfngogogngnfmfmfmeleldkdldmeleldkdjckckdkckdjcibiah`h`hah`h`h_h^h^h^h_h_h^h^h_h^h_h_h_h`h_h^h]h]h^h_h^", "\u0092b\u0092b\u0092b\u0092b\u0092b\u0092b\u0092b\u0092b\u0091a\u0092b\u0092b\u0091a\u0090`\u0090a\u0091a\u0092b\u0093b\u0093c\u0094c\u0095d\u0095d\u0096d\u0096e\u0096f\u0096f", "\u008b`\u008a`\u008a`\u008b`\u008c`\u008c_\u008d^\u008d]\u008d\\\u008c\\\u008c[\u008c[\u008d\\\u008c\\\u008c[\u008c[\u008c[\u008d\\\u008c[\u008c\\\u008d\\\u008c[\u008c[\u008c[\u008c[\u008c[\u008c[\u008c[\u008c[\u008d\\\u008d\\\u008d]\u008d^\u008d]\u008d^\u008e^\u008d^\u008c_\u008d_\u008e_\u008f_\u008e^\u008e_\u008f`\u008f_\u0090`\u0090`\u0090a\u0091a\u0092b\u0091a\u0091b\u0091a\u0090a\u0090`\u008f`\u008e`\u008d_\u008c_\u008c`\u008b`\u008a`\u0089`\u0088a\u0087a\u0088a\u0089a\u0089`\u008a`\u0089a\u0088a\u0087a", "mYmYmZmZmZnZmZmY", "\u0094c\u0094c\u0094c\u0094c\u0094c\u0095c\u0095d\u0094c\u0095c\u0094c\u0094c\u0094c", "cAdAcAdBdBdAe@e@f@e@e@f@e@e@dAd@d@dAcAcAdAdBdAdBdAdBdCeCeCdCdCdBdAd@c@dAdAdBdBeCeCeDeCeDeD", "vcvcvbvbvcwcxdyexexexdxcxdxcwcvcwcxcxdyexexdwcvbvbvcvbvcvbubuavbvbuavbuauauauavbuavbvcvbvcvbuau`t_u`uau`u`u`t`t_t^t]s\\s\\t\\t]t]t]t^t]t^t^t_t_t^t_t_u`uat`t_t_t^t]t]t]u]v]v]u]t]t]t]t\\t]t\\t]t\\t]t\\t\\t]t\\s\\r\\q\\q[q\\r\\s\\s\\t\\t\\s\\t]t]t\\s\\s\\r\\r\\r\\s\\t]u]v]v]v]w^x^w^x^x^x^x^x^x^x_x^x^x^x^w^x^w^v]w^x^x^x_x^", "\u0081M\u0081L\u0080L\u007fK\u0080K\u0080L\u0081L\u0081M\u0081N\u0082N\u0082O\u0082O\u0081N\u0082N\u0082O\u0082O\u0082O\u0082N\u0082N\u0082O\u0082N\u0082N\u0081N\u0081M\u0081L", "\u0088X\u0088Y\u0088X\u0088X\u0088Y\u0088X\u0088Y\u0089Y\u008aZ\u008aY\u0089Y\u0088Y\u0088X\u0087X\u0087W\u0086V\u0086U\u0086V", "J(K(K(J(I(H(G(F(F(G(H(I(J(I(J(I("].map((s) => { const a = []; for (let i = 0; i < s.length; i += 2) a.push([s.charCodeAt(i) - 40, s.charCodeAt(i + 1) - 40]); return a; });
+    const TORY = ["h0h/g/g.g-g,g+f+f*f)f(e(", "{(z(y(x(x)w)w*v*v+u+t+t,s,s-r-r.q.q/p/p0o0o1", "\u008b(\u008c(\u008c)\u008d)\u008d*\u008e*\u008e+\u008f+\u008f,\u0090,\u0090-\u0091.\u0092/\u00920\u00930\u00931\u00941\u00942\u00952\u00953\u00963\u00964\u00965", "\u00965\u00955\u00945\u00935\u00925\u00915\u00905\u008f5\u008e5\u008d5\u008c5\u008b5\u008b4\u008a4\u00894\u00884", "\u00884\u00874\u00864\u00854\u00853\u00843\u00833\u00823\u00813\u00803\u007f3~3}3|3{3z3y3x3w3w4v4u4t4t5s5r5q5", "U7V7W7W6X6Y6Z6Z5[5\\5]5^5^4_4`4`3a3b3c3c2d2e1f1g1g0h0", "\u00884\u00885\u00875\u00876\u00877\u00868\u00869\u00859\u0085:\u0085;\u0084;\u0084<\u0084=\u0083=\u0083>", "\u0083>\u0083=\u0082=\u0082<\u0081<\u0080;\u007f;\u007f:~:}:}9|9{9z9z8y8x8w8v8v7u7t7t6s6r6q5", "TEUEVDWDXDYDZC[C\\C]C^B_B`BaBaAbAcAdAd@e@f@g@g?h?i?i>j>j=k=l=l<m<m;n;n:o:o9p9p8q7q6q5", "U7U8U9U:T;T<T=T>T?T@TATBTCTDTE", "LELDKDKCKBKAJAJ@K@K?K>K=L=L<L;M;M:N:N9O9P8Q8R8S8S7T7U7", "TESEREQEPEOENENFMFMELE", "LEKEKFJFIFIGHGGGFGEHDHCHBHBIAI@I?I", "MININHOHPHPGQGQFRFSFSETE", "?I>I>J=J<J;J:J9J8K7K6K5K4L3L2L1L0L/L.L-L,L+L*L)L(L", "BPCPCODOENFNFMGMHLILJKKKKJLJMI", "BPAPAOANAM@M@L@K@J?J?I", "\u00a77\u00a76\u00a66\u00a56\u00a46\u00a36\u00a25\u00a15\u00a05\u009f5\u009e5\u009d5\u009c5\u009b5\u009a5\u00995\u00985\u00975\u00965", "(^(])]*\\+\\,[-[-Z.Z/Z/Y0Y1X2X3W4W5W5V6V7V7U8U9U:U:T;T<T<S=S>R?R@QAQBP", "\\g\\f\\e\\d\\c\\b\\a\\`\\_\\^\\]\\\\\\[][]Z]Y]X]W]V\\V\\U\\T[T[SZSZRYRYQXQXPWPVOUOTOSNRNQNQMPMOMOLNLNKMKMJMI", "\u00a0g\u009fg\u009ff\u009ee\u009ed\u009ec\u009dc\u009db\u009da\u009c`\u009c_\u009c^\u009b^\u009b]\u009a\\\u009a[\u0099[\u0099Z\u0099Y\u0098Y\u0098X\u0097X\u0097W\u0096V\u0096U\u0095U\u0095T\u0094T\u0094S\u0093R\u0093Q\u0092Q\u0092P\u0091P\u0091O\u0091N\u0090N\u0090M\u008fM\u008fL\u008fK\u008eK\u008eJ\u008dJ\u008dI\u008cI\u008cH\u008cG\u008bG\u008bF\u008aF\u008aE\u0089E\u0089D\u0088C\u0088B\u0087B\u0087A\u0086A\u0086@\u0085@\u0085?\u0084?\u0084>\u0083>"].map((s) => { const a = []; for (let i = 0; i < s.length; i += 2) a.push([s.charCodeAt(i) - 40, s.charCodeAt(i + 1) - 40]); return a; });
+    const RWY = {"11": [41.75, 52.17], "29": [50.46, 56.15], "15": [44.36, 48.88], "33": [51.62, 62.41]};
+    // palety pod daltonizm (wersja 2, 01.12.2026): kazdy rodzaj terenu ma INNA JASNOSC, odcienie tylko z osi niebieski-zolty,
+    // bez losowego mieszania kolorow (faktura z blokow 2x2, nie z pojedynczych diod). Kolejnosc jasnosci w dzien:
+    // ulice (biale) > centrum > bloki > domki > pola > lasy (prawie czarne); Wisla jako jedyny nasycony niebieski.
+    const PORY = {
+      dzien: { las: '#0f2028', las2: '#152a32', pole: ['#36332a', '#3e3a30'], dom: ['#4c4844', '#55504a'], dach: '#7a6050', blok: ['#707278', '#7a7c84'], centrum: ['#a6a8b0', '#b2b4bc'], szklo: '#b0d4ff', stare: '#b0663e', rzeka: '#1e5cff', fala: '#9cbcff', ulica: '#ffffff', most: '#ffffff', lot: '#18242c', pas: '#ffffff', tory: '#48445a', piasek: '#d8c890', swiatla: 0, noc: 0 },
+      swit: { las: '#0a1018', las2: '#0e1620', pole: ['#1a1a22', '#202028'], dom: ['#2a2834', '#302e3a'], dach: '#4c4254', blok: ['#3e3e54', '#46465c'], centrum: ['#6c6c88', '#787894'], szklo: '#d0d8ff', stare: '#80505a', rzeka: '#3a6cff', fala: '#b0c4ff', ulica: '#e8e8ff', most: '#ffffff', lot: '#10141e', pas: '#c8d4ff', tory: '#34324a', piasek: '#a8a0b4', swiatla: 0.3, noc: 0.3 },
+      zmierzch: { las: '#080a0e', las2: '#0c0e14', pole: ['#181612', '#1e1b16'], dom: ['#28221e', '#2e2722'], dach: '#4a3428', blok: ['#363440', '#3e3c48'], centrum: ['#5c5a66', '#66646e'], szklo: '#ffe0a0', stare: '#6c3c2a', rzeka: '#2a58ec', fala: '#94acff', ulica: '#f0e8d8', most: '#ffffff', lot: '#0c0e14', pas: '#ffe8c0', tory: '#28263a', piasek: '#8a7a60', swiatla: 0.55, noc: 0.6 },
+      noc: { las: '#000000', las2: '#020204', pole: ['#000000', '#020202'], dom: ['#050404', '#070605'], dach: '#0a0806', blok: ['#080706', '#0a0908'], centrum: ['#0c0b0a', '#0e0d0c'], szklo: '#dce8ff', stare: '#100a08', rzeka: '#143c90', fala: '#5080e0', ulica: '#8ea4d8', most: '#ffffff', lot: '#04060c', pas: '#5a7aff', tory: '#16141e', piasek: '#060504', swiatla: 1, noc: 1 }
+    };
+    // TRASY I MIASTA w REC oraz w listach ODLOTY i PRZYLOTY sa ZMYSLONE na potrzeby testu (kody XT..):
+    // nie istnieja i nie pochodza z adsbdb ani innej bazy.
+    const REC = /*REC*/{"t0":1796130925737,"step":10,"ac":{"488051":["SPACS","mlat","","DV20"],"489830":["SPGBR","mlat","A1","CRUZ"],"4888a0":["SPCFA","mlat","A1","CRUZ"],"48c280":["SPRWA","mlat","","AAT3"],"4a95f4":["SEEOT","mlat","","P28A"],"3c6441":["DLH7KJ","a","A3","A319"],"48e959":["LOT2NU","a","A3","B38M"],"48ad0c":["LOT4KK","a","A3","E75S"],"4a2021":["LOT2YE","a","A0","A320"],"48a5c6":["SPKOG","a","A1","C152"],"44082a":["","a","A3","E195"],"4aca6c":["","a","A3","E195"],"468e45":["SEH4WA","a","A3","A20N"],"471f38":["WZZ4109","a","A3","A21N"],"48ae21":["LOT66","a","A5","B789"],"4bcdeb":["","a","","B38M"]},"s":[[["488051",522511,207984,600,null,265,0,6],["4888a0",522869,208644,800,79,203,-169,3],["48c280",522716,208897,-50,65,81,-672,40],["4a95f4",523571,209345,1500,112,22,0,3],["3c6441",521719,209622,-1,12,null,null,4],["48e959",520703,209625,2600,239,214,1152,0],["48ad0c",521738,209651,-1,2,null,null,4],["4a2021",521679,209701,-1,0,276,null,49],["48a5c6",522775,209745,1300,89,43,0,0]],[["488051",522511,207984,600,null,265,0,16],["4888a0",522834,208628,750,74,196,-232,1],["48c280",522716,208897,-50,65,81,-672,50],["4a95f4",523616,209361,1500,112,24,0,3],["48e959",520602,209542,2875,258,201,2496,0],["3c6441",521719,209622,-1,12,null,null,14],["48ad0c",521738,209651,-1,2,null,null,14],["4a2021",521679,209701,-1,0,276,null,59],["44082a",521709,209704,-1,4,null,null,0],["48a5c6",522804,209790,1300,90,48,128,0]],[["488051",522511,207984,500,null,265,0,26],["4888a0",522820,208617,700,67,186,-196,3],["48c280",522716,208897,-50,65,81,-672,60],["4a95f4",523631,209361,1500,115,19,0,11],["3c6441",521719,209622,-1,12,null,null,24],["48ad0c",521738,209651,-1,2,null,null,24],["44082a",521709,209706,-1,2,null,null,2],["48a5c6",522831,209843,1300,94,50,256,0]],[["488051",522511,207984,500,null,265,null,36],["4888a0",522786,208620,625,62,168,-326,1],["4a95f4",523721,209362,1500,112,17,0,9],["3c6441",521719,209622,-1,12,null,null,34],["48ad0c",521738,209651,-1,2,null,null,34],["44082a",521709,209706,-1,2,null,null,12],["48a5c6",522859,209897,1325,95,51,64,0]],[["488051",522479,207976,500,null,265,null,10],["4888a0",522764,208606,600,56,175,-348,3],["4a95f4",523721,209362,1500,112,17,0,19],["48ad0c",521738,209651,-1,2,null,null,44],["3c6441",521646,209682,-200,87,152,0,3],["4a2021",521679,209701,-1,0,null,null,8],["44082a",521709,209706,-1,2,null,null,22],["48a5c6",522888,209956,1375,93,52,256,0]],[["488051",522479,207976,500,null,265,null,20],["4888a0",522744,208651,550,62,141,-260,2],["48ad0c",521738,209651,-1,2,null,null,54],["4a2021",521679,209701,-1,0,null,null,18],["44082a",521709,209706,-1,2,null,null,32],["3c6441",521581,209740,-25,140,151,2048,1],["48a5c6",522918,210006,1375,96,37,-576,0]],[["488051",522479,207976,600,null,265,null,30],["4888a0",522745,208701,475,83,106,-369,1],["4a2021",521679,209701,-1,0,null,null,28],["44082a",521709,209706,-1,2,null,null,42],["3c6441",521521,209791,400,139,153,2496,0],["48a5c6",522958,210036,1375,96,19,320,0]],[["488051",522479,207976,700,null,265,null,40],["4888a0",522735,208747,375,92,90,-482,3],["4a2021",521679,209701,-1,0,null,null,38],["44082a",521709,209706,-1,2,null,null,52],["4aca6c",521667,209727,-1,2,332,null,7],["3c6441",521465,209837,850,136,153,2688,0],["48a5c6",523001,210059,1400,97,16,-128,0]],[["4888a0",522732,208801,250,86,83,-596,2],["4a2021",521679,209701,-1,0,null,null,48],["4aca6c",521667,209727,-1,2,332,null,17],["3c6441",521408,209883,1325,135,154,2560,0],["48a5c6",523043,210074,1425,96,11,64,0]],[["4888a0",522718,208834,150,72,89,-663,5],["4a2021",521679,209701,-1,0,null,null,58],["4aca6c",521667,209727,-1,2,332,null,27],["3c6441",521354,209927,1725,134,153,2304,0],["48a5c6",523088,210084,1400,95,4,0,0]],[["4888a0",522719,208866,25,67,90,-677,7],["4aca6c",521667,209727,-1,2,332,null,37],["3c6441",521297,209975,2075,138,151,2240,0],["48a5c6",523132,210088,1400,97,2,-256,0]],[["4888a0",522712,208902,-100,58,97,-723,9],["4aca6c",521667,209727,-1,2,332,null,47],["3c6441",521240,210020,2450,137,157,2240,0],["48a5c6",523177,210089,1350,101,0,64,0]],[["4888a0",522712,208902,-100,58,97,-723,19],["4aca6c",521667,209727,-1,2,332,null,57],["3c6441",521180,210020,2825,123,192,2432,0],["48a5c6",523223,210088,1375,97,358,-64,0]],[["4888a0",522712,208902,-100,58,97,-723,29],["3c6441",521131,209977,3175,121,211,1600,0],["48a5c6",523268,210085,1350,98,357,0,0]],[["4888a0",522712,208902,-100,58,97,-723,39],["3c6441",521082,209927,3425,132,212,1472,0],["48a5c6",523314,210081,1350,98,357,-128,0]],[["4888a0",522712,208902,-100,58,97,-723,49],["3c6441",521027,209873,3650,144,210,1408,0],["48a5c6",523356,210077,1350,96,356,128,1]],[["4888a0",522712,208902,-100,58,97,-723,59],["3c6441",520966,209816,3900,156,210,1344,0],["48a5c6",523403,210074,1350,97,359,-64,0]],[["3c6441",520900,209757,4125,169,209,1344,0],["48a5c6",523447,210072,1350,99,358,-192,1]],[["3c6441",520828,209689,4350,182,210,1728,0],["48a5c6",523494,210068,1325,99,358,128,0]],[["3c6441",520752,209616,4725,194,211,2240,0],["48a5c6",523539,210066,1325,97,359,0,0]],[["3c6441",520671,209538,5125,207,211,2432,0],["48a5c6",523584,210065,1325,97,0,0,0]],[["3c6441",520585,209456,5525,221,211,2304,0],["48a5c6",523628,210063,1350,95,358,128,0]],[["48a5c6",523672,210062,1350,95,358,0,0]],[["48a5c6",523717,210059,1375,95,358,192,0]],[["48a5c6",523759,210056,1400,93,359,192,0]],[["4888a0",522630,209235,575,894,285,131,3],["48a5c6",523802,210056,1425,92,0,128,0]],[["4888a0",522641,209168,575,950,283,47,3]],[["4888a0",522655,209103,550,950,283,-75,4],["489830",522657,209374,750,null,93,826,4]],[["4888a0",522661,209070,550,950,283,-91,9],["489830",522647,209432,775,null,117,424,2]],[["4888a0",522661,209070,575,950,283,-91,19],["489830",522636,209489,800,88,116,190,3]],[["4888a0",522670,208894,600,950,283,64,1],["489830",522643,209555,975,79,88,412,3]],[["4888a0",522675,208852,550,53,273,-52,3],["489830",522672,209623,1075,118,51,742,2]],[["4888a0",522684,208811,400,46,315,-388,3],["489830",522697,209641,1200,107,32,771,3]],[["4888a0",522720,208811,225,69,0,-785,2],["489830",522737,209691,1275,101,22,671,2]],[["4888a0",522719,208860,0,77,30,-980,9],["489830",522777,209752,1250,106,27,264,1]],[["4888a0",522718,208904,-100,103,58,-1059,10],["489830",522786,209800,1250,96,41,-35,4]],[["4888a0",522718,208904,-100,103,58,-1059,20],["489830",522828,209848,1250,98,42,-36,4]],[["4888a0",522718,208904,-100,103,58,-1059,30],["489830",522880,209814,1200,91,18,-51,1]],[["4888a0",522718,208904,-100,103,58,-1059,40],["489830",522903,209778,1150,84,335,-228,4]],[["4888a0",522718,208904,-100,103,58,-1059,50],["489830",522930,209724,1175,105,304,-187,2]],[["4888a0",522718,208904,-100,103,58,-1059,60],["489830",522962,209678,1175,127,297,-29,2]],[["489830",522987,209649,1150,114,302,43,4]],[["489830",523021,209588,1125,101,309,-107,2]],[["489830",523045,209546,1100,92,311,-160,2]],[["489830",523064,209510,1075,78,315,-164,5]],[["489830",523102,209449,1100,80,316,-14,1],["4aca6c",521671,209724,-1,7,332,null,6]],[["489830",523135,209407,1125,84,322,95,1],["4aca6c",521671,209724,-1,7,332,null,16]],[["489830",523154,209376,1125,83,321,81,3],["4aca6c",521671,209724,-1,7,332,null,26]],[["489830",523163,209365,1125,82,321,78,10],["4aca6c",521671,209724,-1,7,332,null,36]],[["489830",523204,209293,1150,86,315,30,6],["4aca6c",521671,209724,-1,7,332,null,46]],[["489830",523219,209221,1150,89,296,65,3],["4aca6c",521671,209724,-1,7,332,null,56]],[["489830",523201,209175,1150,83,265,11,3]],[["489830",523174,209111,1175,91,232,77,2]],[["489830",523165,209099,1175,95,216,76,6]],[["489830",523110,209095,1150,98,203,25,5]],[["489830",523074,209059,1125,96,199,-124,2]],[["489830",523092,208925,1100,93,189,-219,3]],[["489830",523039,208951,1100,81,196,-117,2]],[["468e45",522230,207624,2425,194,114,-640,0],["489830",523030,208874,1050,74,208,-73,3]],[["468e45",522194,207752,2275,189,114,-1024,0],["489830",523030,208874,1025,74,208,-73,13]],[["468e45",522158,207883,2075,188,114,-1088,0],["489830",522988,208812,975,58,244,-266,2]],[["468e45",522123,208010,1900,186,115,-1024,0],["489830",522955,208823,900,35,217,-270,3]],[["468e45",522087,208136,1700,185,115,-1024,0],["489830",522954,208764,850,38,216,-330,3],["4a2021",521679,209701,-1,0,null,null,3]],[["468e45",522053,208258,1550,183,115,-960,0],["489830",522920,208758,800,48,225,-376,1],["471f38",521753,209628,-1,13,null,null,4],["4a2021",521679,209701,-1,0,null,null,13]],[["468e45",522019,208381,1375,177,114,-1152,0],["489830",522910,208741,750,53,207,-373,4],["471f38",521753,209628,-1,13,null,null,14],["4a2021",521679,209701,-1,0,null,null,8]],[["468e45",521985,208502,1200,169,114,-704,0],["489830",522891,208707,700,58,208,-263,2],["471f38",521765,209618,-1,17,null,null,5],["4a2021",521679,209701,-1,0,null,null,18]],[["468e45",521954,208613,1025,159,114,-1152,0],["489830",522874,208696,675,57,208,-264,4],["471f38",521773,209610,-1,17,null,null,2],["4a2021",521679,209701,-1,0,null,null,28]],[["489830",522848,208689,600,52,188,-255,4],["468e45",521927,208714,875,149,115,-896,0],["471f38",521773,209610,-1,17,null,null,12],["4a2021",521679,209701,-1,0,null,null,38]],[["489830",522817,208683,575,55,182,-273,2],["468e45",521899,208812,750,139,115,-832,0],["471f38",521782,209598,-1,13,null,null,3],["4a2021",521679,209701,-1,0,null,null,48]],[["489830",522794,208679,550,56,180,-201,2],["468e45",521873,208903,625,132,115,-768,0],["471f38",521786,209588,-1,13,null,null,0],["4a2021",521679,209701,-1,0,null,null,58]],[["489830",522794,208679,500,56,180,-201,12],["468e45",521848,208991,500,130,115,-704,0],["471f38",521786,209588,-1,13,null,null,10]],[["489830",522750,208680,475,51,174,-228,3],["468e45",521824,209078,400,129,114,-576,0],["471f38",521786,209588,-1,13,null,null,20]],[["489830",522739,208727,425,55,141,-238,2],["468e45",521800,209167,300,130,114,-640,0],["471f38",521786,209588,-1,13,null,null,30]],[["48ae21",522246,207576,2475,183,112,96,0],["489830",522733,208775,350,75,103,-330,2],["468e45",521774,209258,175,130,116,-896,0],["471f38",521786,209588,-1,13,null,null,40]],[["48ae21",522210,207704,2350,184,115,-1024,0],["489830",522734,208793,275,72,88,-374,4],["468e45",521750,209342,25,128,114,-768,0],["471f38",521784,209561,-1,7,null,null,4]],[["48ae21",522175,207828,2150,185,115,-1088,0],["489830",522730,208829,150,70,83,-469,6],["468e45",521736,209393,-50,127,115,-576,5],["471f38",521784,209561,-1,7,null,null,14]],[["48ae21",522140,207952,1975,184,115,-1152,0],["489830",522728,208860,50,72,82,-574,11],["468e45",521711,209479,-150,127,115,-576,5],["471f38",521784,209561,-1,7,null,null,24],["4bcdeb",521726,209652,-1,12,null,null,5]],[["48ae21",522104,208077,1775,179,115,-1088,0],["489830",522728,208860,-50,72,82,-574,21],["468e45",521692,209550,-225,127,115,-576,7],["471f38",521784,209561,-1,7,null,null,34],["4bcdeb",521726,209652,-1,12,null,null,15]],[["48ae21",522069,208200,1600,177,114,-992,0],["489830",522728,208860,-75,72,82,-574,31],["471f38",521784,209561,-1,7,null,null,44],["4bcdeb",521726,209652,-1,12,null,null,25],["468e45",521663,209654,-1,83,115,-192,2]],[["48ae21",522036,208319,1450,173,115,-832,0],["489830",522728,208860,-75,72,82,-574,41],["471f38",521784,209561,-1,7,null,null,54],["4bcdeb",521744,209636,-1,15,null,null,3],["468e45",521663,209654,-1,83,115,-192,12]]],"trasy":{"DLH7KJ":["XTAC","XTAD"],"LOT2NU":["EPWA","XTAB"],"SEH4WA":["XTAA","EPWA"],"WZZ4109":["XTAE","XTAF"]},"miasta":{"XTAC":"FIKCYJNO","XTAD":"ZMYSLINY","XTAB":"PROBKOWO","XTAA":"TESTOWO","XTAE":"MAKIETOWO","XTAF":"NIBYLANDIA"},"zrodlo":"Pozycje: adsb.fi (https://adsb.fi), 01.12.2026 14:15-14:28, co 10 s, uzytek osobisty. Trasy i miasta ZMYSLONE na potrzeby testu reguly EPWA (2 celowo bledne)."}/*/REC*/;
+    this._core = { REC, make, set, get, rect, text, textW, runs, mix, sunAlt, MAPA, LM, RWY, PORY, DROGI, TORY, ICONS, IC, pix };
+    return this._core;
+  }
+
+  renderVals() {
+    const L = this.core();
+    const W = 128, H = 64;
+    const now = new Date();
+    const ruch = (this.props.ruch ?? 'tak') === 'tak';
+    const t = ruch ? (Date.now() - (this.t0 || Date.now())) / 1000 : 21;
+    // pora dnia: auto z wysokosci Slonca nad Warszawa
+    let pora = this.props.pora ?? 'auto';
+    if (!L.PORY[pora]) {
+      const alt = L.sunAlt(52.23, 21.01, now.getTime());
+      pora = alt > 6 ? 'dzien' : alt < -8 ? 'noc' : (now.getHours() < 12 ? 'swit' : 'zmierzch');
+    }
+    const P = L.PORY[pora], nocna = pora === 'noc';
+    const fb = L.make(W, H);
+    // los dla diody: staly w czasie, zeby faktura miasta nie skakala
+    const los = (i, k = 0) => { let h = (i * 374761393 + k * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const typOf = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : (L.MAPA.charCodeAt(y * W + x) - 35) >> 3;
+    const [pkx, pky] = L.LM.PKIN, [zkx, zky] = L.LM.ZAMEK;
+    // swiatla nocne: cieple biale (sod i LED razem), jasnosc rosnie z gestoscia zabudowy; ulice chlodniejsze i ciagle
+    const SW = ['#f0e4c8', '#e8dcc0', '#fff2d8', '#e0e4f0'];
+    const blok2 = (x, y, k) => los((y >> 1) * W + (x >> 1), k);   // los wspolny dla bloku 2x2 diod: faktura bez szumu
+    for (let i = 0; i < W * H; i++) {
+      const v = L.MAPA.charCodeAt(i) - 35, lv = v & 7, typ = v >> 3, x = i % W, y = (i / W) | 0;
+      const r = blok2(x, y, 11), r2 = blok2(x, y, 2);
+      let c;
+      if (typ === 2) c = P.rzeka;
+      else if (typ === 3) c = P.ulica;
+      else if (typ === 4) c = P.most;
+      else if (typ === 5) c = P.pas;
+      else if (typ === 7) c = P.lot;
+      else if (typ === 10) c = P.tory;
+      else if (typ === 9) c = P.pole[Math.floor(los(Math.floor(y / 2) * W + Math.floor(x / 3), 12) * 2)];  // pola: lata 3x2
+      else if (typ === 6) c = r < 0.3 ? P.las2 : P.las;
+      else {
+        const dc = Math.hypot(x - pkx, y - pky), dz = Math.hypot(x - zkx, y - zky);
+        if (dz < 2.6) c = P.stare;                                                       // Stare Miasto
+        else if (dc < 5.5 && lv >= 5) c = r < 0.25 ? P.szklo : P.centrum[r2 < 0.5 ? 0 : 1]; // wiezowce centrum
+        else if (typ === 8 || lv <= 2) c = r < 0.12 + lv * 0.04 ? P.dach : P.dom[r2 < 0.5 ? 0 : 1]; // domki i przedmiescia
+        else if (lv <= 5) c = P.blok[r2 < 0.5 ? 0 : 1];                                   // osiedla blokow
+        else c = P.centrum[r2 < 0.5 ? 0 : 1];
+        // piaszczyste plaze po praskiej stronie Wisly (tylko w dzien)
+        if (!nocna && typOf(x - 1, y) === 2 && typOf(x + 1, y) !== 2 && los(i, 3) < 0.6 && y > 14) c = P.piasek;
+      }
+      // swiatla miasta: w nocy pelne, o zmierzchu i swicie czesc
+      if (P.swiatla > 0 && (typ === 1 || typ === 8 || typ === 9 || typ === 6)) {
+        const pr = (typ === 6 ? 0.02 : typ === 9 ? 0.015 : typ === 8 ? 0.08 + lv * 0.04 : Math.pow(lv / 7, 1.5) * 0.7 + 0.04) * P.swiatla;
+        if (los(i, 21) < pr) { const k = SW[Math.floor(los(i, 1) * SW.length)]; c = L.mix('#14100a', k, 0.3 + 0.6 * Math.pow(lv / 7, 0.8)); }
+        else if (nocna && typ === 1) c = L.mix('#000000', '#1a1610', lv / 7 * 0.6);       // poswiata gestej zabudowy
+      }
+      fb.px[i] = c;
+    }
+    // Wisla: odblaski plyna z pradem (z poludnia na polnoc)
+    for (let i = 0; i < W * H; i++) {
+      if ((L.MAPA.charCodeAt(i) - 35) >> 3 !== 2) continue;
+      const y = (i / W) | 0, fala = Math.sin(y * 0.9 + t * 1.6 + los(i, 4) * 6);
+      if (fala > 0.82) fb.px[i] = P.fala;
+    }
+    // w nocy Wisla odbija swiatla mostow
+    if (P.noc > 0) for (let i = 0; i < W * H; i++) {
+      if ((L.MAPA.charCodeAt(i) - 35) >> 3 !== 2) continue;
+      const x = i % W, y = (i / W) | 0;
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const j = (y + dy) * W + x + dx;
+        if (j >= 0 && j < W * H && (L.MAPA.charCodeAt(j) - 35) >> 3 === 4) { fb.px[i] = L.mix(P.rzeka, P.most, 0.22 * P.noc); break; }
+      }
+    }
+    // charakterystyczne miejsca
+    const p = (k) => [Math.round(L.LM[k][0]), Math.round(L.LM[k][1])];
+    const [kx, ky] = p('PKIN');
+    if (nocna) { L.set(fb, kx, ky - 3, '#ffffff'); L.set(fb, kx, ky - 2, '#9cbcff'); L.set(fb, kx, ky - 1, '#ffe6c8'); L.rect(fb, kx - 1, ky, 3, 1, '#ffd08a'); }
+    else { L.set(fb, kx, ky - 3, '#ffffff'); L.set(fb, kx, ky - 2, '#f0ece0'); L.set(fb, kx, ky - 1, '#e8e2d4'); L.rect(fb, kx - 1, ky, 3, 1, '#d8d0c0'); }
+    ['VARSO', 'ZLOTA44', 'SPIRE'].forEach((k) => { const [x, y] = p(k); L.set(fb, x, y, nocna ? '#dce8ff' : '#e4e4e4'); });
+    const [sx, sy] = p('STADION');
+    const ring = nocna ? '#e8e8f0' : '#d0d0d8';
+    L.rect(fb, sx - 1, sy - 1, 3, 3, ring); L.set(fb, sx, sy, nocna ? '#1e5cff' : '#3a3c44');
+    const [zx, zy] = p('ZAMEK'); L.set(fb, zx, zy, nocna ? '#ffc070' : '#d0603c');
+    const [wx, wy] = p('WILANOW'); L.set(fb, wx, wy, nocna ? '#fff0b0' : '#e8c870');
+    // swiatla pasow w nocy: co druga dioda migocze jak swiatla podejscia
+    if (P.noc > 0.5) for (let i = 0; i < W * H; i++) if ((L.MAPA.charCodeAt(i) - 35) >> 3 === 5 && ((i + Math.floor(t * 2)) % 3 === 0)) fb.px[i] = '#c8dcff';
+    // ruch uliczny: w nocy przednie swiatla (biale) w jedna strone, tylne (czerwone) w druga; w dzien kolorowe auta
+    const AUTA = ['#000000', '#3a3a44', '#ff9a00', '#1a5cff'];   // na bialych ulicach auta ciemne albo nasycone
+    const korek = pora === 'zmierzch' ? 1.3 : pora === 'swit' ? 0.8 : nocna ? 1 : 0.9;
+    L.DROGI.forEach((d, n) => {
+      const len = d.length, ile = Math.max(1, Math.round(len / 12 * korek));
+      for (let k = 0; k < ile; k++) {
+        for (const kier of [1, -1]) {
+          const off = los(n * 31 + k, kier > 0 ? 5 : 6) * len, v = 1.6 + los(n * 7 + k, 7) * 1.4;
+          let pos = ((off + kier * t * v) % len + len) % len;
+          const [x, y] = d[Math.floor(pos)];
+          const tlo = L.get(fb, x, y); if (!tlo) continue;
+          let kol;
+          if (nocna || pora === 'zmierzch') kol = kier > 0 ? '#ffffff' : '#7a0c0c';
+          else kol = AUTA[Math.floor(los(n * 13 + k + (kier > 0 ? 0 : 99), 8) * AUTA.length)];
+          L.set(fb, x, y, L.mix(tlo, kol, nocna ? 0.9 : 0.8));
+        }
+      }
+    });
+    if (nocna) for (let k = 0; k < 14; k++) { const i = Math.floor(los(k + Math.floor(t / 2) * 17, 9) * W * H), v = L.MAPA.charCodeAt(i) - 35; if ((v >> 3) === 1 && (v & 7) >= 4) fb.px[i] = los(k, 10) < 0.5 ? '#fff8e8' : '#0a0806'; }
+    // pociagi (Koleje Mazowieckie / SKM) po prawdziwych torach: 3 diody, w nocy swiecace okna
+    L.TORY.forEach((d, n) => {
+      const len = d.length, ile = len > 40 ? 2 : 1;
+      for (let k = 0; k < ile; k++) {
+        const kier = (n + k) % 2 ? 1 : -1, v = 1.4 + los(n, 14) * 0.8;
+        const head = ((los(n * 5 + k, 15) * len + kier * t * v) % len + len) % len;
+        for (let s2 = 0; s2 < 3; s2++) {
+          const q = Math.floor(((head - kier * s2) % len + len) % len), [x, y] = d[q];
+          const kol = s2 === 0 ? (nocna ? '#ffffff' : '#ffe24a') : nocna ? '#ffd060' : '#ffffff';
+          L.set(fb, x, y, kol);
+        }
+      }
+    });
+    // samoloty (symulacja ukladu 33 i 11 ladowania / 29 i 15 starty; na tablicy pozycje z ADS-B)
+    const R = L.RWY, u = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); return [dx / d, dy / d]; };
+    const d33 = u(R['33'], R['15']), d29 = u(R['29'], R['11']), d11 = u(R['11'], R['29']);
+    const d15 = u(R['15'], R['33']);
+    // makieta: znaki i miasta przykladowe. Na tablicy: znak wywolawczy dokladnie tak, jak nadaje go samolot (ADS-B, np. LOT4KK),
+    // bo "numer IATA" wyliczony z takiego znaku (LO4KK) nie jest prawdziwym numerem lotu. Miasto z bazy tras adsbdb tylko wtedy,
+    // gdy trasa ma EPWA po wlasciwej stronie i zgadza sie z ruchem samolotu; inaczej sam znak (opis na kartce obok).
+    const ODLOTY = [['LOT1JN', 'PROBKOWO'], ['WZZ1RT', 'FIKCYJNO'], ['RYR8TK', 'ZMYSLINY'], ['LOT6', 'MAKIETOWO'], ['LOT79', 'NIBYLANDIA'], ['ENT512', ''], ['WZZ7GB', 'ATRAPOWO'], ['LOT481', 'TESTOWO'], ['KLM68C', 'PROBKOWO'], ['DLH7KJ', '']];
+    const PRZYLOTY = [['LOT4KK', 'FIKCYJNO'], ['AUA66R', 'ZMYSLINY'], ['RYR2PW', 'MAKIETOWO'], ['LOT380', 'NIBYLANDIA'], ['ENT513', ''], ['LOT4', 'ATRAPOWO'], ['SAS1752', 'TESTOWO'], ['AEE3DL', 'PROBKOWO']];
+    const LOTY = [
+      { okres: 46, faza: 0, pkt: [[R['33'][0] - d33[0] * 14, R['33'][1] - d33[1] * 14], R['33'], [R['33'][0] + d33[0] * 9, R['33'][1] + d33[1] * 9]], typ: 'przylot', nr: 0, prog: 1 },
+      { okres: 54, faza: 17, pkt: [R['29'], R['11'], [R['11'][0] + d29[0] * 50, R['11'][1] + d29[1] * 50 - 6]], typ: 'odlot', nr: 0 },
+      { okres: 66, faza: 40, pkt: [R['15'], R['33'], [R['33'][0] + d15[0] * 30, R['33'][1] + d15[1] * 30]], typ: 'odlot', nr: 3 },
+      { okres: 78, faza: 5, pkt: [R['29'], R['11'], [R['11'][0] + d29[0] * 20, R['11'][1] + d29[1] * 20], [-10, 20]], typ: 'odlot', nr: 6 },
+      { okres: 70, faza: 33, pkt: [[138, -6], [106, 14], [92, 40], [86, 70]], typ: 'dolot' },
+      { okres: 90, faza: 58, pkt: [[-10, 40], R['11'], [R['11'][0] + d11[0] * 6, R['11'][1] + d11[1] * 6]], typ: 'przylot', nr: 4, prog: 1 },
+      { okres: 120, faza: 5, pkt: [[-12, 6], [140, 30]], typ: 'przelot' }
+    ];
+    const dlug = (pk) => { const dl = []; for (let i = 1; i < pk.length; i++) dl.push(Math.hypot(pk[i][0] - pk[i - 1][0], pk[i][1] - pk[i - 1][1])); return dl; };
+    const na = (pk, f) => { // punkt na lamanej, f 0-1 wedlug dlugosci
+      const dl = dlug(pk), s = dl.reduce((a, b) => a + b, 0);
+      let r = Math.max(0, Math.min(1, f)) * s;
+      for (let i = 0; i < dl.length; i++) { if (r <= dl[i] || i === dl.length - 1) { const k = dl[i] ? Math.min(1, r / dl[i]) : 0; return [pk[i][0] + (pk[i + 1][0] - pk[i][0]) * k, pk[i][1] + (pk[i + 1][1] - pk[i][1]) * k]; } r -= dl[i]; }
+      return pk[pk.length - 1];
+    };
+    // odloty turkusowe, przyloty bursztynowe (w nocy zolte): os niebieski-zolty, widoczna przy daltonizmie czerwono-zielonym.
+    // Swiatla miasta i ulice nie sa juz pomaranczowe, wiec przylotow nie trzeba bylo zmieniac na fiolet.
+    // ---------- samoloty z nagrania prawdziwych odczytow (adsb.fi, co 10 s) ----------
+    // Liczone tak samo jak na plytce: ostatni odczyt, odrzucenie smieci, ruch miedzy odczytami z predkosci i kursu (najwyzej 20 s),
+    // start i ladowanie z wysokosci, wznoszenia i odleglosci od Okecia, miasto tylko po regule EPWA.
+    const zNagrania = () => {
+      const R = L.REC, N = R.s.length, STEP = R.step;
+      const T = ((t % (N * STEP)) + N * STEP) % (N * STEP);              // nagranie w petli
+      const k = Math.min(N - 1, Math.floor(T / STEP)), dtS = T - k * STEP;
+      // rzut mapy: srodek 52,215 N 21,025 E, 1 dioda = 240 m
+      const px = (lat, lon) => [63.5 + (lon - 21.025) * 284.2, 31.5 + (52.215 - lat) * 460.7];
+      const ARP = [52.1657, 20.9671];                                     // lotnisko Chopina
+      const km = (a, b) => Math.hypot((a[0] - b[0]) * 111.25, (a[1] - b[1]) * 68.2);
+      const dr = (lat, lon, gs, trk, s) => {                              // przesuniecie z predkosci (wezly) i kursu przez s sekund
+        if (!gs || trk === null) return [lat, lon];
+        const m = gs * 0.5144 * s, a = trk * Math.PI / 180;
+        return [lat + Math.cos(a) * m / 111250, lon + Math.sin(a) * m / 68200];
+      };
+      const row = (j, id) => { const r = j >= 0 && j < N ? R.s[j].find((q) => q[0] === id) : null; return r ? { id: r[0], lat: r[1] / 1e4, lon: r[2] / 1e4, alt: r[3], gs: r[4], trk: r[5], vr: r[6], seen: r[7] } : null; };
+      // filtry rzetelnosci
+      const ok = (a, j) => {
+        const meta = R.ac[a.id];                                          // [znak, zrodlo, kategoria]
+        if (meta[1] === 'adsb_icao_nt' || /^C/.test(meta[2])) return false;  // pojazdy lotniskowe, przeszkody
+        if (a.alt === -1 && !(a.gs > 3)) return false;                    // stoi na plycie
+        if (a.gs === null && a.alt !== -1) return false;                  // brak predkosci: nie wiadomo, dokad leci
+        if (a.gs > 600) return false;                                     // niemozliwa predkosc (blad namiaru)
+        if (a.seen !== null && a.seen > 30) return false;                 // pozycja starsza niz 30 s
+        const p = row(j - 1, a.id);                                       // skok o ponad 3 km wiecej, niz wynika z predkosci
+        if (p) { const q = dr(p.lat, p.lon, p.gs, p.trk, STEP); if (km(q, [a.lat, a.lon]) > 3) return false; }
+        return true;
+      };
+      const odl = (a) => km([a.lat, a.lon], ARP);
+      // podejscie: samolot lezy na przedluzeniu osi pasa (do 600 m w bok), leci w strone progu (+-20 st.), nie jest daleko pod sciezka;
+      // zwraca czas do progu w sekundach albo null. To odroznia ladujacych na Okeciu od np. awionetek nad Babicami.
+      const PAS = [['11', '29'], ['29', '11'], ['15', '33'], ['33', '15']].map(([n, m]) => {
+        const p = L.RWY[n], q = L.RWY[m], dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy);
+        return { n, p, u: [dx / d, dy / d], kurs: (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360 };
+      });
+      const doProgu = (a, x, y) => {
+        if (a.trk === null || !a.gs) return null;
+        for (const r of PAS) {
+          if (Math.abs(((a.trk - r.kurs + 540) % 360) - 180) > 20) continue;
+          const wx = r.p[0] - x, wy = r.p[1] - y, wzd = wx * r.u[0] + wy * r.u[1], bok = Math.abs(wx * r.u[1] - wy * r.u[0]);
+          if (bok > 2.5 || wzd < -12 || wzd > 70) continue;               // 70 diod = ok. 17 km przed progiem
+          if (a.alt !== -1 && a.alt < wzd * 20.6 - 300) continue;            // duzo ponizej sciezki 3 st.: to nie podejscie na Okecie (np. Babice)
+          return wzd * 240 / (a.gs * 0.5144);
+        }
+        return null;
+      };
+      const odLotniska = (a, tol) => { const b = Math.atan2((a.lon - ARP[1]) * 68.2, (a.lat - ARP[0]) * 111.25) * 180 / Math.PI; return a.trk !== null && Math.abs(((a.trk - b + 540) % 360) - 180) < tol; };
+      // znacznik "wystartowal z Okecia": widziany na ziemi przy Okeciu albo nisko i wznoszacy sie tuz obok,
+      // albo pierwszy raz widziany juz we wznoszeniu niedaleko. Plytka trzyma to jako jeden bit na samolot.
+      const zOkecia = (id) => {
+        for (let j = 0; j <= k; j++) {
+          const a = row(j, id); if (!a) continue;
+          if (a.alt === -1 && odl(a) < 4) return true;
+          if (a.alt < 1500 && a.vr !== null && a.vr > 300 && odl(a) < 5) return true;
+          if (!row(j - 1, id) && a.alt < 5000 && a.vr !== null && a.vr > 300 && odl(a) < 15 && odLotniska(a, 60)) return true;
+        }
+        return false;
+      };
+      const typOf = (a, x, y) => {
+        if (a.alt === -1) return 'kolowanie';
+        const wzn = a.vr !== null && a.vr > 300, opad = a.vr !== null && a.vr < -200;
+        if (!opad && a.alt < 500 && a.gs > 40 && odl(a) < 4) return 'odlot';            // rozbieg (transponder juz w trybie lotu)
+        if (wzn && a.alt < 6000 && odl(a) < 20 && odLotniska(a, 70) && zOkecia(a.id)) return 'odlot';
+        if (opad && a.alt < 6000 && doProgu(a, x, y) !== null) return 'przylot';
+        return 'przelot';
+      };
+      // napis odlotu od oderwania kol (wznosi sie, nisko, blisko Okecia, oddala sie od niego)
+      const napOdlot = (a) => a && a.alt !== -1 && a.alt < 2500 && a.vr !== null && a.vr > 300 && odl(a) < 8 && odLotniska(a, 70);
+      const odKiedy = (id, war) => { let j = k; while (j - 1 >= 0 && war(row(j - 1, id))) j--; return (k - j) * STEP + dtS; };
+      const miasto = (znak, kier) => {
+        const tr = R.trasy[znak]; if (!tr) return '';
+        if (kier === 'odlot' && tr[0] === 'EPWA') return R.miasta[tr[1]] || '';
+        if (kier === 'przylot' && tr[1] === 'EPWA') return R.miasta[tr[0]] || '';
+        return '';                                                        // trasa nie pasuje do ruchu: sam znak
+      };
+      const lista = [], zd = [];
+      R.s[k].map((r) => row(k, r[0])).filter((a) => ok(a, k)).forEach((a) => {
+        const wiek = (a.seen || 0) + dtS;
+        if (wiek > 20 + STEP) return;                                     // za stary odczyt: samolot gasnie, nie zgadujemy dalej
+        const g = dr(a.lat, a.lon, a.gs, a.trk, Math.min(wiek, 20));
+        const [x, y] = px(g[0], g[1]), znak = R.ac[a.id][0] || a.id.toUpperCase(), typ = typOf(a, x, y);
+        const sl = [1, 2, 3].map((b) => row(k - b, a.id)).filter(Boolean).map((h) => px(h.lat, h.lon));
+        lista.push({ x, y, typ, znak, sl, id: a.id, gasnie: wiek > 20 ? (20 + STEP - wiek) / STEP : 1 });
+        if (napOdlot(a)) { const w = odKiedy(a.id, napOdlot); if (w < 12) zd.push({ wiek: w, lot: [znak, miasto(znak, 'odlot')], typ: 'odlot', id: a.id }); }
+        else if (typ === 'przylot' || (typ === 'kolowanie' && a.gs > 40)) {
+          // napis przylotu od 8 s przed progiem do 4 s po nim; czas liczony z pozycji przesunietej do biezacej chwili
+          const eta = doProgu(a, x, y);
+          if (eta !== null && eta < 8 && eta > -4) zd.push({ wiek: 8 - eta, lot: [znak, miasto(znak, 'przylot')], typ: 'przylot', id: a.id });
+        }
+      });
+      zd.sort((p, q) => p.wiek - q.wiek);
+      return { lista, zd, k, N, T, STEP };
+    };
+    const KOL = { odlot: '#38d8ff', przylot: nocna ? '#ffd23f' : '#ffb000', dolot: nocna ? '#ffd23f' : '#ffb000', przelot: '#c8c8d2' };
+    const zdarz = [];
+    const stan = LOTY.map((l) => {
+      const tt = t + l.faza, f = ((tt % l.okres) + l.okres) % l.okres / l.okres, cykl = Math.floor(tt / l.okres), czas = f * l.okres;
+      if (l.typ === 'odlot') {
+        // odlot: napis od oderwania kol przez 12 s
+        if (czas < 12) zdarz.push({ wiek: czas, lot: ODLOTY[(l.nr + cykl) % ODLOTY.length], typ: 'odlot', l });
+      } else if (l.typ === 'przylot') {
+        // przylot: napis 8 s przed przyziemieniem do 4 s po nim
+        const dl = dlug(l.pkt), fz = dl.slice(0, l.prog).reduce((a, b) => a + b, 0) / dl.reduce((a, b) => a + b, 0), tz = fz * l.okres;
+        if (czas > tz - 8 && czas < tz + 4) zdarz.push({ wiek: czas - (tz - 8), lot: PRZYLOTY[(l.nr + cykl) % PRZYLOTY.length], typ: 'przylot', l });
+      }
+      return { l, f };
+    });
+    zdarz.sort((a, b) => a.wiek - b.wiek);
+    const nagr = (this.props.samoloty ?? 'nagranie 01.12') !== 'symulacja' && L.REC;
+    const NG = nagr ? zNagrania() : null;
+    const pokaz = nagr ? NG.zd.slice(0, 2) : zdarz.slice(0, 2), wyr = new Set(pokaz.map((z) => nagr ? z.id : z.l));
+    // samoloty: smuga 8 diod w kolorze rodzaju lotu, potem czarna obwodka i krzyzyk 3x3 z bialym srodkiem
+    if (nagr) {
+      // prawdziwe odczyty: slad z 3 poprzednich odczytow (co 10 s), potem krzyzyk; kolowanie jako przygaszona kropka
+      NG.lista.forEach((p) => {
+        const kol = KOL[p.typ] || KOL.przelot, prz = p.typ === 'przelot', kolo = p.typ === 'kolowanie';
+        const x = Math.round(p.x), y = Math.round(p.y);
+        if (x < -2 || y < -2 || x > W + 1 || y > H + 1) return;
+        let poprz = [p.x, p.y];
+        p.sl.forEach((q, n) => {                                     // linia sladu, coraz slabsza
+          const kr = Math.max(1, Math.round(Math.hypot(q[0] - poprz[0], q[1] - poprz[1])));
+          for (let i = 1; i <= kr; i++) {
+            const xx = Math.round(poprz[0] + (q[0] - poprz[0]) * i / kr), yy = Math.round(poprz[1] + (q[1] - poprz[1]) * i / kr), tlo = L.get(fb, xx, yy);
+            if (tlo && Math.hypot(xx - x, yy - y) > 1.5) L.set(fb, xx, yy, L.mix(tlo, prz ? '#ffffff' : kol, (prz ? 0.4 : 0.8) * (1 - (n + i / kr) / 3.2) * p.gasnie));
+          }
+          poprz = q;
+        });
+        if (kolo) { L.set(fb, x, y, L.mix('#000000', '#d8d8e0', p.gasnie)); return; }
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) === 2 || (Math.abs(dx) + Math.abs(dy) === 3 && !prz)) L.set(fb, x + dx, y + dy, '#000000');
+        if (!prz) [[0, -1], [-1, 0], [1, 0], [0, 1]].forEach(([dx, dy]) => L.set(fb, x + dx, y + dy, L.mix('#000000', kol, p.gasnie)));
+        const blysk = Math.floor(t * 4 + x) % 4 === 0;
+        L.set(fb, x, y, L.mix('#000000', nocna && blysk ? '#ff3020' : '#ffffff', p.gasnie));
+        if (wyr.has(p.id) && Math.floor(t * 3) % 2 === 0) [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => L.set(fb, x + dx, y + dy, kol));
+      });
+    } else stan.forEach(({ l, f }) => {
+      const kol = KOL[l.typ], prz = l.typ === 'przelot', smuga = prz ? (pora === 'dzien' ? 16 : 0) : 8;
+      for (let k = smuga; k >= 1; k--) {
+        if (f - k * 0.01 < 0) continue;
+        const q = na(l.pkt, f - k * 0.01), x = Math.round(q[0]), y = Math.round(q[1]), tlo = L.get(fb, x, y);
+        if (!tlo) continue;
+        L.set(fb, x, y, L.mix(tlo, prz ? '#ffffff' : kol, (prz ? 0.45 : 0.9) * (1 - k / (smuga + 1))));
+      }
+      const q = na(l.pkt, f), x = Math.round(q[0]), y = Math.round(q[1]);
+      if (x < -1 || y < -1 || x > W || y > H) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) === 2 || (Math.abs(dx) + Math.abs(dy) === 3 && !prz)) L.set(fb, x + dx, y + dy, '#000000');
+      if (!prz) [[0, -1], [-1, 0], [1, 0], [0, 1]].forEach(([dx, dy]) => L.set(fb, x + dx, y + dy, kol));
+      const blysk = Math.floor(t * 4 + l.faza) % 4 === 0;
+      L.set(fb, x, y, nocna && blysk ? '#ff3020' : '#ffffff');
+      // samolot z napisu dostaje pulsujaca obwodke w swoim kolorze
+      if (wyr.has(l) && Math.floor(t * 3) % 2 === 0) [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => L.set(fb, x + dx, y + dy, kol));
+    });
+    const box = (x, y, w) => L.rect(fb, x - 1, y - 1, w + 2, 7, '#000000');
+    // napisy: odlot "LO281 -> LONDYN" (turkus), przylot "LO282 <- PARYZ" (pomarancz); zapalaja sie z mignieciem i gasna
+    pokaz.forEach((z, n) => {
+      const { wiek, lot, typ } = z, y0 = 1 + n * 7;
+      const jas = wiek < 1.2 ? (Math.floor(wiek * 6) % 2 ? 1 : 0.25) : wiek > 10 ? Math.max(0, (12 - wiek) / 2) : 1;
+      if (jas < 0.08) return;
+      const kol = KOL[typ], wA = L.textW(lot[0]), wM = L.textW(lot[1]);
+      box(1, y0, lot[1] ? wA + 8 + wM : wA + 6);
+      L.text(fb, 1, y0, lot[0], L.mix('#000000', kol, jas));
+      const ax = 1 + wA + 2, ka = L.mix('#000000', kol, jas);
+      L.rect(fb, ax, y0 + 2, 4, 1, ka);
+      if (typ === 'odlot') { L.set(fb, ax + 2, y0 + 1, ka); L.set(fb, ax + 2, y0 + 3, ka); }
+      else { L.set(fb, ax + 1, y0 + 1, ka); L.set(fb, ax + 1, y0 + 3, ka); }
+      if (lot[1]) L.text(fb, ax + 6, y0, lot[1], L.mix('#000000', '#ffffff', jas));   // bez potwierdzonego miasta: sam znak i strzalka
+    });
+    // znacznik domu: pozycja z ustawien tablicy (prop "dom" w postaci "x,y"), w repo bez adresu; pusty = bez znacznika
+    const DOMP = String(this.props.dom ?? '').split(',').map(Number), puls = Math.floor(t) % 2 === 0;
+    const DOM = DOMP.length === 2 && DOMP.every(Number.isFinite) ? DOMP : null;
+    if (DOM) {
+    // dom: ramka 3x3 (inny ksztalt niz krzyzyk samolotu), pulsuje jasnoscia, srodek czarny
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) L.set(fb, DOM[0] + dx, DOM[1] + dy, puls ? '#ffffff' : '#6a6a74');
+    L.set(fb, DOM[0], DOM[1], '#000000');
+    }
+    // pogoda w prawym gornym rogu, jak na innych ekranach
+    const POG = { slonce: nocna ? 'moon' : 'sun', przejasnienia: nocna ? 'npart' : 'part', pochmurno: 'cloud', deszcz: 'rain', snieg: 'snow', mgla: 'fog', burza: 'storm' };
+    const tmp = Math.round(this.props.temp ?? -2), ts = (tmp > 0 ? '+' : '') + tmp + '°', tw = L.textW(ts);
+    const ix = 127 - tw - 9;
+    L.rect(fb, ix - 1, 0, tw + 11, 8, '#000000');
+    L.pix(fb, ix, 0, L.ICONS[POG[this.props.pogoda ?? 'przejasnienia']] || L.ICONS.part, L.IC);
+    L.text(fb, 127 - tw + 1, 1, ts, tmp < 0 ? '#5ab4ff' : '#ffb000');
+    // zegar z sekundami na dole
+    const p2 = (v) => String(v).padStart(2, '0');
+    // w trybie nagrania zegar pokazuje czas nagrania (CET), zeby bylo widac, ktory odczyt leci
+    const zeg = nagr ? new Date(L.REC.t0 + NG.T * 1000 + 3600000) : null;
+    const hm = nagr ? p2(zeg.getUTCHours()) + ':' + p2(zeg.getUTCMinutes()) : p2(now.getHours()) + ':' + p2(now.getMinutes());
+    const sec = ':' + p2(nagr ? zeg.getUTCSeconds() : now.getSeconds());
+    const cw = L.textW(hm + sec), cx0 = 127 - cw + 1;
+    box(cx0, 58, cw);
+    L.text(fb, cx0, 58, hm, '#5ab4ff'); L.text(fb, cx0 + L.textW(hm) + 1, 58, sec, '#3a7fc0');
+    return { px: L.runs(fb) };
+  }
+}
+</script>
+</body>
+</html>

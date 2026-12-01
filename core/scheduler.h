@@ -14,8 +14,9 @@ enum class Screen : uint8_t {
   kTest = 4,   // wzornik diod (poza planem)
   kXmas = 5,   // świąteczny F5, w sezonie zamiast mapy w dzień
   kMandelbrot = 6,  // hobby F7, na razie poza planem
+  kWarsaw = 7,      // hobby F8, Warszawa z samolotami, poza planem
 };
-constexpr int kScreenCount = 7;
+constexpr int kScreenCount = 8;
 
 // Nieprzerwany pokaz jednego ekranu: startMs <= t < endMs (UTC).
 struct Segment {

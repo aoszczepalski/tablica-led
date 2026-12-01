@@ -27,6 +27,10 @@ Settings sanitized(const Settings& in) {
   s.colorBits = clampInt(s.colorBits, 1, 8);
   s.fadeMs = clampInt(s.fadeMs, 0, 5000);
   s.mandelbrotPalette = clampInt(s.mandelbrotPalette, 0, 2);
+  if (!(s.homeLatitude >= -89 && s.homeLatitude <= 89 && s.homeLongitude >= -180 && s.homeLongitude <= 180)) {
+    s.homeShown = false;
+    s.homeLatitude = s.homeLongitude = 0;
+  }
   const Settings base;
   // Od 1 A (spoczynek to 0,8 A) do 5 A (bezpiecznik).
   if (!(s.powerLimitAmps >= 1 && s.powerLimitAmps <= 5)) s.powerLimitAmps = base.powerLimitAmps;

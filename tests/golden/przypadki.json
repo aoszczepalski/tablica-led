@@ -1366,5 +1366,201 @@
   },
   "czas_makiety_utc": "2026-12-01T20:37:41.000Z",
   "czas_ekranu_utc": "2026-12-01T20:37:41.000Z"
+ },
+ {
+  "nazwa": "f8_swit",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "swit",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 21.0
+  },
+  "czas_makiety_utc": "2026-12-01T06:05:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T06:05:07.000Z"
+ },
+ {
+  "nazwa": "f8_swit_ruch",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "swit",
+   "pogoda": "slonce",
+   "temp": -5,
+   "dom": "40,20",
+   "t": 137.4
+  },
+  "czas_makiety_utc": "2026-12-01T06:20:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T06:20:07.000Z"
+ },
+ {
+  "nazwa": "f8_dzien",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "dzien",
+   "pogoda": "slonce",
+   "temp": 3,
+   "dom": "",
+   "t": 0.0
+  },
+  "czas_makiety_utc": "2026-12-01T11:00:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T11:00:07.000Z"
+ },
+ {
+  "nazwa": "f8_dzien_ruch",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "dzien",
+   "pogoda": "przejasnienia",
+   "temp": 0,
+   "dom": "40,20",
+   "t": 3.7
+  },
+  "czas_makiety_utc": "2026-12-01T11:30:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T11:30:07.000Z"
+ },
+ {
+  "nazwa": "f8_dzien_deszcz",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "dzien",
+   "pogoda": "deszcz",
+   "temp": 12,
+   "dom": "96,44",
+   "t": 64.2
+  },
+  "czas_makiety_utc": "2026-12-01T12:45:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T12:45:07.000Z"
+ },
+ {
+  "nazwa": "f8_zmierzch",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "zmierzch",
+   "pogoda": "pochmurno",
+   "temp": 1,
+   "dom": "",
+   "t": 21.0
+  },
+  "czas_makiety_utc": "2026-12-01T14:40:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:40:07.000Z"
+ },
+ {
+  "nazwa": "f8_zmierzch_ruch",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "zmierzch",
+   "pogoda": "snieg",
+   "temp": -1,
+   "dom": "40,20",
+   "t": 1000.3
+  },
+  "czas_makiety_utc": "2026-12-01T14:55:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:55:07.000Z"
+ },
+ {
+  "nazwa": "f8_noc",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "noc",
+   "pogoda": "slonce",
+   "temp": -7,
+   "dom": "",
+   "t": 21.0
+  },
+  "czas_makiety_utc": "2026-12-01T20:00:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T20:00:07.000Z"
+ },
+ {
+  "nazwa": "f8_noc_ruch",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "noc",
+   "pogoda": "przejasnienia",
+   "temp": -3,
+   "dom": "40,20",
+   "t": 3.2
+  },
+  "czas_makiety_utc": "2026-12-01T21:15:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T21:15:07.000Z"
+ },
+ {
+  "nazwa": "f8_noc_pozniej",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "noc",
+   "pogoda": "burza",
+   "temp": 18,
+   "dom": "96,44",
+   "t": 601.7
+  },
+  "czas_makiety_utc": "2026-12-01T22:59:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T22:59:07.000Z"
+ },
+ {
+  "nazwa": "f8_auto_rano",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "auto",
+   "pogoda": "mgla",
+   "temp": -2,
+   "dom": "",
+   "t": 12.0
+  },
+  "czas_makiety_utc": "2026-12-01T06:30:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T06:30:07.000Z"
+ },
+ {
+  "nazwa": "f8_auto_poludnie",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "auto",
+   "pogoda": "pochmurno",
+   "temp": 2,
+   "dom": "",
+   "t": 12.0
+  },
+  "czas_makiety_utc": "2026-12-01T10:00:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T10:00:07.000Z"
+ },
+ {
+  "nazwa": "f8_auto_po_poludniu",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "auto",
+   "pogoda": "slonce",
+   "temp": 2,
+   "dom": "",
+   "t": 12.0
+  },
+  "czas_makiety_utc": "2026-12-01T14:30:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:30:07.000Z"
+ },
+ {
+  "nazwa": "f8_auto_wieczor",
+  "makieta": "F8_Warszawa",
+  "przelaczniki": {
+   "samoloty": "brak",
+   "pora": "auto",
+   "pogoda": "slonce",
+   "temp": -4,
+   "dom": "",
+   "t": 12.0
+  },
+  "czas_makiety_utc": "2026-12-01T17:00:07.000Z",
+  "czas_ekranu_utc": "2026-12-01T17:00:07.000Z"
  }
 ]

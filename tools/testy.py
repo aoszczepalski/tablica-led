@@ -115,6 +115,7 @@ def main():
     krok("zasoby C++ zgodne z core.js", ["node", "tools/zasoby/generuj.js", "--sprawdz"])
     krok("wektory testowe z kodu makiet", ["node", "tests/gen/wektory.js", wektory])
     krok("wektory czasu warszawskiego", ["node", "tests/gen/czas.js", wektory])
+    krok("dane F8 w C++ zgodne z makietą i słownikiem", ["node", "tools/zasoby/f8.js", "--sprawdz"])
     krok("mapy i Księżyc w C++ zgodne z assets", [sys.executable, "tools/zasoby/mapy.py", "--sprawdz"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
@@ -125,6 +126,7 @@ def main():
     krok("dane do porównania ekranów", ["node", "tests/gen/ekrany.js", wektory / "ekrany"])
     krok("dane do testów ekranu świątecznego", ["node", "tests/gen/swieta.js", wektory / "ekrany"])
     krok("dane do testów Mandelbrota", ["node", "tests/gen/mandelbrot.js", wektory / "ekrany"])
+    krok("dane do testów F8", ["node", "tests/gen/f8.js", wektory / "ekrany"])
     wzorce_ekranow(wektory / "ekrany")
 
     zrodla = (sorted((KORZEN / "core").rglob("*.cpp")) + sorted((KORZEN / "firmware" / "logika").glob("*.cpp"))

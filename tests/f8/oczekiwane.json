@@ -1,0 +1,76 @@
+{
+ "opis": "Oczekiwane wyniki makiety F8 (tryb nagranie) dla testow rdzenia. t = sekundy od pierwszego odczytu (odczyt k zaczyna sie w t = 10k), probkowanie co 1 s od 0,5 s. typy: [od, do] w ktorych samolot jest rysowany z danym rodzajem. napisy: [od, do] widocznosci napisu.",
+ "typy": {
+  "LOT2NU|odlot": [
+   0.5,
+   19.5
+  ],
+  "DLH7KJ|kolowanie": [
+   0.5,
+   25.5
+  ],
+  "SEEOT|przelot": [
+   0.5,
+   49.5
+  ],
+  "SPKOG|przelot": [
+   0.5,
+   259.5
+  ],
+  "SPCFA|przelot": [
+   0.5,
+   369.5
+  ],
+  "44082A|kolowanie": [
+   10.5,
+   19.5
+  ],
+  "DLH7KJ|odlot": [
+   40.5,
+   219.5
+  ],
+  "SPGBR|przelot": [
+   290.5,
+   778.5
+  ],
+  "4ACA6C|kolowanie": [
+   450.5,
+   473.5
+  ],
+  "SEH4WA|przylot": [
+   580.5,
+   779.5
+  ],
+  "WZZ4109|kolowanie": [
+   630.5,
+   765.5
+  ],
+  "LOT66|przelot": [
+   730.5,
+   739.5
+  ],
+  "LOT66|przylot": [
+   740.5,
+   799.5
+  ],
+  "4BCDEB|kolowanie": [
+   760.5,
+   799.5
+  ],
+  "SEH4WA|kolowanie": [
+   780.5,
+   799.5
+  ]
+ },
+ "napisy": {
+  "DLH7KJ||odlot": [
+   50.5,
+   61.5
+  ],
+  "SEH4WA|TESTOWO|przylot": [
+   749.5,
+   759.5
+  ]
+ },
+ "odrzucone": "SPCFA: odczyty 25-29 (gs 894-950 kt) i 30 (skok pozycji), pojazdy TXLU usuniete z pliku, pozycje starsze niz 30 s"
+}
