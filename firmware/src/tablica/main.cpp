@@ -134,7 +134,7 @@ void showMessage(const char* line) {
 
 void setup() {
   Serial.begin(115200);
-  Serial.setTxTimeoutMs(0);  // bez podłączonego komputera dziennik nie może wstrzymywać tablicy
+  // UART0 nie wstrzymuje programu, gdy nikt nie słucha (inaczej niż natywne USB CDC)
   button.begin();
   loadConfig(config);
   const bool wantsSettings = takeBootNote("portal") != 0;
