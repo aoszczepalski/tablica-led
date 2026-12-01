@@ -2,7 +2,7 @@
 
 ## Lista części (zamówienie listopad/grudzień 2026)
 
-ESP32 i panele mają przyjść 1-2.12.2026 (stan z 30.11). Nakładkę Seengreat właściciel potwierdzi.
+Części doszły 2.12.2026. Właściciel sprawdził je ze zdjęciami: płytka N8R8 v1.1 (dioda RGB na IO38, IO48 wolny), nakładka Seengreat (E) Rev 2.2 (mapa pinów z wiki zgodna z `panele.cpp`), panele P5(2121)-3264-16S-M5 z HUB75-D, Wago 221-615 x4 i 221-613, gniazdo bezpiecznika MINI, bezpieczniki 5 A. Zestaw paneli ma przewody zasilające z zaciśniętymi końcówkami i zieloną przejściówkę gniazdo DC na zaciski śrubowe.
 
 ### SOS electronic
 
@@ -20,7 +20,7 @@ Zamówienie podwojone dla kolegi: "na tablicę" to liczba potrzebna do jednej.
 | Wago 221-615 (5 przewodów) | 2 | 4 | szyna +5 V i GND do 4 paneli |
 | Wago 221-613 (3 przewody) | 1 | 2 | połączenie gniazda DC z oprawką bezpiecznika |
 | Gniazdo bezpiecznika MINI z przewodem 1,0 mm² | 1 | 2 | w linii +5 V |
-| Bezpieczniki samochodowe MINI 5 A | 10 szt. | 20 szt. | |
+| Bezpieczniki samochodowe MINI 5 A | 10 szt. | 20 szt. | niskoprofilowe (LP-MINI); potwierdzone po dostawie 2.12.2026 razem z resztą części |
 
 ### Allegro (dwie paczki)
 
@@ -48,7 +48,8 @@ Kabel micro-USB z transmisją danych (wgrywanie programu), ładowarka USB 5 V mi
 
 - **Gniazdo DC na nakładce Seengreat zostaje niepodłączone.** Panele są zasilane bezpośrednio z zasilacza przez Wago (zalecenie audytu: wyjścia VH-4P nakładki mają po 4 A, a niezależny projekt `spandox2/matrix-sign` miał migotanie przy zasilaniu płytki przez listwę nakładki, gdy włączało się WiFi).
 - Płytka ESP32 zasilana osobno przez własne micro-USB z ładowarki. Masa wspólna idzie taśmą HUB75. Espressif: źródła zasilania płytki (USB, pin 5V, pin 3V3) są wzajemnie wykluczające się, więc **nie podawać nic na pin 5V** przy zasilaniu z USB.
-- Nakładka dostaje 5 V z pinu 5V płytki (który przy zasilaniu z USB jest wyjściem). Sprawdzić po rozpakowaniu, czy nakładka świeci diodą zasilania i czy sygnały mają poprawne poziomy.
+- Nakładka ma trzy wejścia zasilania (USB-C 5 V/4 A tylko zasilanie, gniazdo DC 5 V/8 A, wyjścia VH-4P). Wiki Seengreat nie mówi, czy 5 V nakładki jest połączone z pinem 5V płytki (niesprawdzone; rozstrzygnąłby schemat ZIP z wiki, jeszcze nie pobrany). Wszystkie wejścia zostają puste, więc dwóch źródeł nie ma. Sprawdzić po rozpakowaniu, czy nakładka świeci diodą zasilania i czy sygnały mają poprawne poziomy.
+- Nakładka ma dwie pary gniazd: ESP32-S3-DevKitC-1 (nasza) i stara ESP32-DevKitC. Pola LAT SET na spodzie (wybór pinu LAT starej płytki) nie ruszać.
 - Układ 2x2 łączyć **wężykiem (serpentine)**: dolny rząd obrócony o 180°, żeby taśmy 30 cm sięgały. W bibliotece odpowiednik `VirtualMatrixPanel` z łańcuchem typu `CHAIN_TOP_RIGHT_DOWN` (albo inny, dopasowany do faktycznego ułożenia). Kolejność i orientację ustalić przy pierwszym uruchomieniu wzorem testowym (numery paneli, strzałki).
 
 ## Piny: Seengreat Adapter (E) wersja V2.x → ESP32-S3
