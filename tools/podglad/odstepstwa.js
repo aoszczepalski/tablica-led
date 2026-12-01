@@ -77,23 +77,12 @@ const UKLAD = [
     "sec = ':' + p2(chwila.getSeconds());"],
 ];
 
-// 5. Ekran świąteczny F5 (decyzja właściciela, 30.11.2026): od 2 do 5.01 na dole sama data bez napisu
-//    (data znika wtedy z góry, żeby nie była dwa razy), 6.01 napis TRZECH KROLI w trybie event.
-//    Przejaśnienia od 7 do 16 to słońce z chmurką (1.12.2026), poza tym księżyc z chmurką jak w makiecie.
-const SWIETA = [
-  ["'przejasnienia': [5, 'npart']", "'przejasnienia': [5, (hh >= 7 && hh < 16) ? 'part' : 'npart']"],
-  ["else if (M === 0 && D === 1) { event = true; msgs = ['SZCZESLIWEGO ' + Y]; }",
-    "else if (M === 0 && D === 1) { event = true; msgs = ['SZCZESLIWEGO ' + Y]; }\n    " +
-    "else if (M === 0 && D === 6) { event = true; msgs = ['TRZECH KROLI']; }\n    " +
-    "else if (M === 0 && D >= 2 && D <= 5) { msgs = [dateTxt]; }"],
-  ["L.text(fb, 2, 10, dateTxt, L.F3, '#bcd8ff');", "if (msg !== dateTxt) L.text(fb, 2, 10, dateTxt, L.F3, '#bcd8ff');"],
-];
+// Ekran świąteczny F5 "niebo jak geochron" ma własny plik: makieta_f5.js.
 
 // Napis, po którym poznajemy ekran w kodzie makiety (core.js nie ma żadnego z nich) -> zamiany.
 const EKRANY = [
   ["'ZM. 1M'", DZIEN],
   ["'WIDAC:'", UKLAD],
-  ["'WIGILIA JUTRO!'", SWIETA],
 ];
 
 const F5_DODATKI = {

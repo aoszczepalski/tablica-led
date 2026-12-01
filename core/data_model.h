@@ -74,6 +74,8 @@ struct NightPoint {
 struct Weather {
   double temp = kNoValue;  // teraz na dworze
   std::string icon;        // nazwa ikony z core.js
+  // Teraz: zachmurzenie w trzech warstwach (%), opad (mm) i kod pogody; dla ekranu świątecznego.
+  double low = kNoValue, mid = kNoValue, high = kNoValue, precipitation = kNoValue;
   std::vector<NightPoint> night;  // rosnąco według czasu
 };
 

@@ -25,7 +25,17 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
     case Screen::kSky: drawSkyScreen(frame, nowMs, data, settings, cache); break;
     case Screen::kSolar: drawSolarScreen(frame, nowMs, data, settings, cache); break;
     case Screen::kTest: drawTestCard(frame); break;
-    case Screen::kXmas: drawXmasScreen(frame, nowMs, data); break;
+    case Screen::kXmas: {
+      // Z pamięcią tablicy niebo powstaje po kawałku; bez niej (symulator, testy) od razu w całości.
+      XmasLayers* layers = cache != nullptr ? cache->xmas : nullptr;
+      const bool incremental = layers != nullptr;
+      if (layers == nullptr) {
+        static XmasLayers* const own = createXmasLayers(nullptr);
+        layers = own;
+      }
+      if (layers != nullptr) drawXmasScreen(frame, nowMs, screenMs, data, settings, *layers, incremental);
+      break;
+    }
   }
 }
 

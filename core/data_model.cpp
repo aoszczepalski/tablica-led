@@ -180,6 +180,10 @@ void readWeather(JsonReader& r, Weather& weather) {
       r.object([&](std::string_view field) {
         if (field == "temp") readNumber(r, weather.temp, -90, 60);
         else if (field == "ikona") readText(r, weather.icon);
+        else if (field == "chm_n") readNumber(r, weather.low, 0, 100);
+        else if (field == "chm_s") readNumber(r, weather.mid, 0, 100);
+        else if (field == "chm_w") readNumber(r, weather.high, 0, 100);
+        else if (field == "opad") readNumber(r, weather.precipitation, 0, 500);
       });
     } else if (key == "noc") {
       r.array([&]() {

@@ -77,6 +77,8 @@ class Automat(unittest.TestCase):
         self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 13)
         self.assertEqual(len(d["gieldy"]), 37)
         self.assertEqual(len(d["pogoda"]["noc"]), 14)
+        # Chmury i opad bieżącej godziny dla ekranu świątecznego.
+        self.assertEqual(set(d["pogoda"]["teraz"]), {"temp", "ikona", "chm_n", "chm_s", "chm_w", "opad"})
         self.assertEqual(d["ostrzezenia"], [])
         self.assertIn("iss_tle", d)
         self.assertIn("voyager1", d)

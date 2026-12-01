@@ -1,0 +1,1237 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F5 Swieta: niebo jak geochron (makieta)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #121212; color: #e6e6e6; font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 18px 16px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #a8a8a8; margin: 0 0 14px; }
+  .panel { background: #1b1b1b; border-radius: 12px; padding: 14px; }
+  canvas.led { width: 100%; max-width: 1024px; aspect-ratio: 2 / 1; display: block; margin: 0 auto; background: #080808; border-radius: 6px; image-rendering: auto; }
+  .ctrl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; margin-top: 14px; align-items: end; }
+  label { display: block; font-size: 12px; color: #a8a8a8; margin-bottom: 3px; }
+  select, button, input[type=range] { width: 100%; }
+  select, button { background: #262626; color: #eee; border: 1px solid #3a3a3a; border-radius: 8px; padding: 7px 8px; font: inherit; }
+  button { cursor: pointer; }
+  button.on { background: #ffb000; color: #111; border-color: #ffb000; font-weight: 600; }
+  .time { grid-column: 1 / -1; }
+  .time .row { display: flex; gap: 10px; align-items: center; }
+  .time output { font: 600 20px ui-monospace, Menlo, Consolas, monospace; min-width: 66px; }
+  .btns { display: flex; gap: 8px; }
+  .btns button { width: auto; flex: 1; }
+  .read { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 14px; }
+  .read div { background: #222; border-radius: 8px; padding: 8px 10px; }
+  .read b { display: block; font-size: 12px; color: #a8a8a8; font-weight: 500; }
+  .read span { font: 600 15px ui-monospace, Menlo, Consolas, monospace; }
+  h2 { font-size: 16px; margin: 22px 0 8px; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .strip figure { margin: 0; background: #1b1b1b; border-radius: 8px; padding: 6px; cursor: pointer; border: 2px solid transparent; }
+  .strip figure.cur { border-color: #ffb000; }
+  .strip canvas { width: 100%; aspect-ratio: 2 / 1; display: block; border-radius: 4px; }
+  .strip figcaption { font: 12px ui-monospace, Menlo, Consolas, monospace; color: #cfcfcf; margin-top: 4px; display: flex; justify-content: space-between; }
+  .note { color: #a8a8a8; font-size: 13px; margin-top: 10px; }
+  .warn { color: #ffcc66; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>F5 Swieta: niebo jak geochron</h1>
+  <p class="sub">Makieta 128x64. Pada snieg, Mikolaj lata na zmiane w prawo i w lewo, balwan stoi przy domku. Slonce, Ksiezyc, planety i gwiazdy w prawdziwych miejscach nad Warszawa, swiatlo liczone z wysokosci Slonca. Panorama od NE (lewa krawedz) przez poludnie (srodek) do NW (prawa krawedz).</p>
+  <div class="panel">
+    <canvas id="led" class="led" width="1024" height="512"></canvas>
+    <div class="ctrl">
+      <div class="time">
+        <label for="tm">Godzina (czas polski)</label>
+        <div class="row"><output id="tmo">15:30</output><input id="tm" type="range" min="0" max="1439" step="1" value="930"></div>
+      </div>
+      <div><label for="dt">Data</label><select id="dt"></select></div>
+      <div><label for="wx">Pogoda</label><select id="wx">
+        <option value="pogodnie">pogodnie</option><option value="przejasnienia">przejasnienia</option><option value="zachmurzenie">zachmurzenie</option>
+        <option value="snieg">snieg</option><option value="mgla">mgla</option><option value="deszcz">deszcz</option></select></div>
+      <div><label for="uk">Uklad krajobrazu</label><select id="uk"><option value="zamieniony">domek z lewej (proponowany)</option><option value="klasyczny">choinka z lewej (jak dotad)</option></select></div>
+      <div><label for="sn">Sanie</label><select id="sn"><option value="co jakis czas">co jakis czas</option><option value="bez przerwy">bez przerwy</option><option value="brak">ukryte</option></select></div>
+      <div class="btns" style="grid-column: span 2">
+        <button id="now">Teraz</button><button id="p0" class="on">Stop</button><button id="p1">x60</button><button id="p2">x600</button><button id="p3">x3600</button>
+      </div>
+    </div>
+    <div class="read">
+      <div><b>Faza dnia</b><span id="r1">-</span></div>
+      <div><b>Slonce: wysokosc / azymut</b><span id="r2">-</span></div>
+      <div><b>Ksiezyc: wys. / az. / oswietlenie</b><span id="r3">-</span></div>
+      <div><b>Pierwszy widoczny obiekt</b><span id="r4">-</span></div>
+      <div><b>Prad paneli (szacunek, 100% jasnosci)</b><span id="r5">-</span></div>
+    </div>
+    <p class="note">Prad liczony tak jak w symulatorze (pelna biel = 17,5 A, gamma 2,2). Przy jasnosci z planu doby (np. 20%) prad jest odpowiednio mniejszy, wiec limit 3,5 A sceny nie przyciemnia.</p>
+  </div>
+  <h2>Co pol godziny: tak F5 wyglada przy kazdym pokazie (:00 i :30)</h2>
+  <div id="strip" class="strip"></div>
+</div>
+<script>
+const DCLogic = class { constructor() { this.props = {}; } forceUpdate() {} };
+class Component extends DCLogic {
+  componentDidMount() { this.t0 = Date.now(); this.timer = setInterval(() => this.forceUpdate(), 50); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  core() {
+    if (this._core) return this._core;
+    const F5 = {
+      '0':['.###.','#...#','#..##','#.#.#','##..#','#...#','.###.'],
+      '1':['..#..','.##..','..#..','..#..','..#..','..#..','.###.'],
+      '2':['.###.','#...#','....#','...#.','..#..','.#...','#####'],
+      '3':['#####','...#.','..#..','...#.','....#','#...#','.###.'],
+      '4':['...#.','..##.','.#.#.','#..#.','#####','...#.','...#.'],
+      '5':['#####','#....','####.','....#','....#','#...#','.###.'],
+      '6':['..##.','.#...','#....','####.','#...#','#...#','.###.'],
+      '7':['#####','....#','...#.','..#..','.#...','.#...','.#...'],
+      '8':['.###.','#...#','#...#','.###.','#...#','#...#','.###.'],
+      '9':['.###.','#...#','#...#','.####','....#','...#.','.##..'],
+      'A':['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+      'B':['####.','#...#','#...#','####.','#...#','#...#','####.'],
+      'C':['.###.','#...#','#....','#....','#....','#...#','.###.'],
+      'D':['###..','#..#.','#...#','#...#','#...#','#..#.','###..'],
+      'E':['#####','#....','#....','####.','#....','#....','#####'],
+      'F':['#####','#....','#....','####.','#....','#....','#....'],
+      'G':['.###.','#...#','#....','#.###','#...#','#...#','.####'],
+      'H':['#...#','#...#','#...#','#####','#...#','#...#','#...#'],
+      'I':['###','.#.','.#.','.#.','.#.','.#.','###'],
+      'J':['..###','...#.','...#.','...#.','...#.','#..#.','.##..'],
+      'K':['#...#','#..#.','#.#..','##...','#.#..','#..#.','#...#'],
+      'L':['#....','#....','#....','#....','#....','#....','#####'],
+      'M':['#...#','##.##','#.#.#','#.#.#','#...#','#...#','#...#'],
+      'N':['#...#','#...#','##..#','#.#.#','#..##','#...#','#...#'],
+      'O':['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'P':['####.','#...#','#...#','####.','#....','#....','#....'],
+      'Q':['.###.','#...#','#...#','#...#','#.#.#','#..#.','.##.#'],
+      'R':['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+      'S':['.####','#....','#....','.###.','....#','....#','####.'],
+      'T':['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+      'U':['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'V':['#...#','#...#','#...#','#...#','#...#','.#.#.','..#..'],
+      'W':['#...#','#...#','#...#','#.#.#','#.#.#','#.#.#','.#.#.'],
+      'X':['#...#','#...#','.#.#.','..#..','.#.#.','#...#','#...#'],
+      'Y':['#...#','#...#','.#.#.','..#..','..#..','..#..','..#..'],
+      'Z':['#####','....#','...#.','..#..','.#...','#....','#####'],
+      '.':['.','.','.','.','.','.','#'],
+      ',':['..','..','..','..','..','.#','#.'],
+      ':':['.','.','#','.','#','.','.'],
+      '-':['...','...','...','###','...','...','...'],
+      '+':['...','...','.#.','###','.#.','...','...'],
+      '%':['##..#','##.#.','...#.','..#..','.#...','.#.##','#..##'],
+      "'":['#','#','.','.','.','.','.'],
+      '!':['#','#','#','#','#','.','#'],
+      '/':['....#','...#.','...#.','..#..','.#...','.#...','#....'],
+      '$':['..#..','.####','#.#..','.###.','..#.#','####.','..#..'],
+      ' ':['..','..','..','..','..','..','..']
+    };
+    const F3 = {
+      '0':['###','#.#','#.#','#.#','###'], '1':['.#.','##.','.#.','.#.','###'], '2':['###','..#','###','#..','###'],
+      '3':['###','..#','###','..#','###'], '4':['#.#','#.#','###','..#','..#'], '5':['###','#..','###','..#','###'],
+      '6':['###','#..','###','#.#','###'], '7':['###','..#','..#','.#.','.#.'], '8':['###','#.#','###','#.#','###'],
+      '9':['###','#.#','###','..#','###'],
+      'A':['.#.','#.#','###','#.#','#.#'], 'B':['##.','#.#','##.','#.#','##.'], 'C':['.##','#..','#..','#..','.##'],
+      'D':['##.','#.#','#.#','#.#','##.'], 'E':['###','#..','###','#..','###'], 'F':['###','#..','###','#..','#..'],
+      'G':['.##','#..','#.#','#.#','.##'], 'H':['#.#','#.#','###','#.#','#.#'], 'I':['###','.#.','.#.','.#.','###'],
+      'J':['..#','..#','..#','#.#','.#.'], 'K':['#.#','#.#','##.','#.#','#.#'], 'L':['#..','#..','#..','#..','###'],
+      'M':['#...#','##.##','#.#.#','#...#','#...#'], 'N':['#..#','##.#','#.##','#..#','#..#'],
+      'O':['.#.','#.#','#.#','#.#','.#.'], 'P':['##.','#.#','##.','#..','#..'], 'Q':['.#.','#.#','#.#','###','.##'],
+      'R':['##.','#.#','##.','#.#','#.#'], 'S':['.##','#..','.#.','..#','##.'], 'T':['###','.#.','.#.','.#.','.#.'],
+      'U':['#.#','#.#','#.#','#.#','###'], 'V':['#.#','#.#','#.#','#.#','.#.'], 'W':['#...#','#...#','#.#.#','##.##','#...#'],
+      'X':['#.#','#.#','.#.','#.#','#.#'], 'Y':['#.#','#.#','.#.','.#.','.#.'], 'Z':['###','..#','.#.','#..','###'],
+      '.':['.','.','.','.','#'], ',':['.','.','.','#','#'], ':':['.','#','.','#','.'], '-':['...','...','###','...','...'],
+      '+':['...','.#.','###','.#.','...'], '%':['#.#','..#','.#.','#..','#.#'], "'":['#','#','.','.','.'],
+      '!':['#','#','#','.','#'], '/':['..#','..#','.#.','#..','#..'], '(':['.#','#.','#.','#.','.#'], ')':['#.','.#','.#','.#','#.'],
+      ' ':['.','.','.','.','.']
+    };
+    const DEG5 = ['.#.','#.#','.#.','...','...','...','...'];
+    const DEG3 = ['##','##','..','..','..'];
+    const FLAGS = {
+      PL:['WWWWWWW','WWWWWWW','WWWWWWW','RRRRRRR','RRRRRRR'],
+      US:['BBBRRRR','BBBWWWW','BBBRRRR','WWWWWWW','RRRRRRR'],
+      GB:['WNNRNNW','NWNRNWN','RRRRRRR','NWNRNWN','WNNRNNW'],
+      JP:['WWWWWWW','WWWRWWW','WWRRRWW','WWWRWWW','WWWWWWW'],
+      AU:['WRWNNNN','RRRNWNN','WRWNNNW','NNNNWNN','NWNNNWN'],
+      AT:['RRRRRRR','RRRRRRR','WWWWWWW','RRRRRRR','RRRRRRR'],
+      BE:['KKYYYRR','KKYYYRR','KKYYYRR','KKYYYRR','KKYYYRR'],
+      CA:['RRWWWRR','RRWRWRR','RRRRRRR','RRWRWRR','RRWWWRR'],
+      CL:['BBBWWWW','BWBWWWW','BBBWWWW','RRRRRRR','RRRRRRR'],
+      CO:['YYYYYYY','YYYYYYY','YYYYYYY','BBBBBBB','RRRRRRR'],
+      CR:['BBBBBBB','WWWWWWW','RRRRRRR','WWWWWWW','BBBBBBB'],
+      CZ:['BWWWWWW','BBWWWWW','BBBRRRR','BBRRRRR','BRRRRRR'],
+      DK:['RRWRRRR','RRWRRRR','WWWWWWW','RRWRRRR','RRWRRRR'],
+      EE:['LLLLLLL','LLLLLLL','KKKKKKK','WWWWWWW','WWWWWWW'],
+      FI:['WWBWWWW','WWBWWWW','BBBBBBB','WWBWWWW','WWBWWWW'],
+      FR:['BBWWWRR','BBWWWRR','BBWWWRR','BBWWWRR','BBWWWRR'],
+      DE:['KKKKKKK','KKKKKKK','RRRRRRR','YYYYYYY','YYYYYYY'],
+      GR:['BWBBBBB','WWWWWWW','BWBBBBB','WWWWWWW','BBBBBBB'],
+      HU:['RRRRRRR','RRRRRRR','WWWWWWW','GGGGGGG','GGGGGGG'],
+      IS:['BWRWBBB','WWRWWWW','RRRRRRR','WWRWWWW','BWRWBBB'],
+      IE:['GGWWWOO','GGWWWOO','GGWWWOO','GGWWWOO','GGWWWOO'],
+      IL:['BBBBBBB','WWWBWWW','WWBWBWW','WWWBWWW','BBBBBBB'],
+      IT:['GGWWWRR','GGWWWRR','GGWWWRR','GGWWWRR','GGWWWRR'],
+      KR:['KWWWWWK','WWRRRWW','WWWWWWW','WWBBBWW','KWWWWWK'],
+      LV:['MMMMMMM','MMMMMMM','WWWWWWW','MMMMMMM','MMMMMMM'],
+      LT:['YYYYYYY','YYYYYYY','GGGGGGG','RRRRRRR','RRRRRRR'],
+      LU:['RRRRRRR','RRRRRRR','WWWWWWW','LLLLLLL','LLLLLLL'],
+      MX:['GGWWWRR','GGWWWRR','GGWOWRR','GGWWWRR','GGWWWRR'],
+      NL:['RRRRRRR','RRRRRRR','WWWWWWW','BBBBBBB','BBBBBBB'],
+      NZ:['WRWNNNN','RRRNNRN','WRWNRNR','NNNNNRN','NNNNNNN'],
+      NO:['RWBWRRR','WWBWWWW','BBBBBBB','WWBWWWW','RWBWRRR'],
+      PT:['GGGRRRR','GGYRRRR','GYYYRRR','GGYRRRR','GGGRRRR'],
+      SK:['WWWWWWW','WRWWWWW','BRBBBBB','RBRRRRR','RRRRRRR'],
+      SI:['WWWWWWW','WBWWWWW','BBBBBBB','RRRRRRR','RRRRRRR'],
+      ES:['RRRRRRR','YYYYYYY','YRYYYYY','YYYYYYY','RRRRRRR'],
+      SE:['BBYBBBB','BBYBBBB','YYYYYYY','BBYBBBB','BBYBBBB'],
+      CH:['RRRRRRR','RRRWRRR','RRWWWRR','RRRWRRR','RRRRRRR'],
+      TR:['RRRRRRR','RWWRRRR','WRRRWRR','RWWRRRR','RRRRRRR'],
+      EZ:['BBBBBBB','BBBYBBB','BBYBYBB','BBBYBBB','BBBBBBB']
+    };
+    const FC = { R:'#e01428', W:'#d8d8d8', B:'#1e3cc8', N:'#14288c', L:'#5aaae6', G:'#009640', Y:'#ffc800', K:'#3c3c3c', O:'#ff7800', M:'#962030' };
+    const ICONS = {
+      sun:['...Y...','.Y.Y.Y.','..YYY..','YYYYYYY','..YYY..','.Y.Y.Y.','...Y...'],
+      cloud:['.......','..WW...','.WWWWW.','WWWWWWW','WWWWWWW','.......','.......'],
+      part:['.Y.....','YYYWW..','.YWWWWW','.WWWWWW','WWWWWWW','.......','.......'],
+      rain:['..WW...','.WWWWW.','WWWWWWW','.......','L.L.L..','.L.L.L.','.......'],
+      snow:['..WW...','.WWWWW.','WWWWWWW','.......','W.W.W..','.W.W.W.','.......'],
+      moon:['..YY...','.YY....','YY.....','YY.....','YY.....','.YY....','..YY...'],
+      drop:['...L...','..LLL..','.LLLLL.','LLLLLLL','LLLLLLL','.LLLLL.','..LLL..'],
+      therm:['..W....','.W.W...','.WRW...','.WRW...','WRRRW..','WRRRW..','.WWW...'],
+      star:['...Y...','...Y...','YYYYYYY','.YYYYY.','..YYY..','.YY.YY.','YY...YY'],
+      eye:['.......','..WWW..','.W.L.W.','W.LLL.W','.W.L.W.','..WWW..','.......'],
+      npart:['.YY....','YY.WW..','YYWWWWW','.WWWWWW','WWWWWWW','.......','.......'],
+      fog:['.WWWW..','WWWWWWW','.......','WWWWWW.','.......','.WWWWWW','.......'],
+      storm:['..WW...','.WWWWW.','WWWWWWW','..YY...','.YY....','.YYYY..','...YY..'],
+      thermc:['..W....','.W.W...','.WLW...','.WLW...','WLLLW..','WLLLW..','.WWW...']
+    };
+    const IC = { Y:'#ffd23f', W:'#c8c8d2', L:'#5ab4ff', R:'#ff3b2f' };
+    const make = (w, h) => ({ w, h, px: new Array(w * h).fill(null) });
+    const set = (fb, x, y, c) => { if (x >= 0 && y >= 0 && x < fb.w && y < fb.h) fb.px[y * fb.w + x] = c; };
+    const rect = (fb, x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(fb, x + i, y + j, c); };
+    const glyph = (font, ch) => font[ch] || font[' '];
+    const textW = (s, font, sc = 1) => { let w = 0; for (const ch of s) { const g = ch === '°' ? (font === F5 ? DEG5 : DEG3) : glyph(font, ch); w += (g[0].length + 1) * sc; } return Math.max(0, w - sc); };
+    const text = (fb, x, y, s, font, c, sc = 1) => {
+      let cx = x;
+      for (const ch of s) {
+        const g = ch === '°' ? (font === F5 ? DEG5 : DEG3) : glyph(font, ch);
+        for (let r = 0; r < g.length; r++) for (let k = 0; k < g[r].length; k++) if (g[r][k] === '#') rect(fb, cx + k * sc, y + r * sc, sc, sc, c);
+        cx += (g[0].length + 1) * sc;
+      }
+      return cx - x - sc;
+    };
+    const textR = (fb, xr, y, s, font, c, sc = 1) => text(fb, xr - textW(s, font, sc) + 1, y, s, font, c, sc);
+    const textC = (fb, xc, y, s, font, c, sc = 1) => text(fb, Math.round(xc - textW(s, font, sc) / 2), y, s, font, c, sc);
+    const pix = (fb, x, y, rows, pal) => { for (let r = 0; r < rows.length; r++) for (let k = 0; k < rows[r].length; k++) { const ch = rows[r][k]; if (ch !== '.' && pal[ch]) set(fb, x + k, y + r, pal[ch]); } };
+    const flag = (fb, x, y, code) => pix(fb, x, y, FLAGS[code] || FLAGS.EZ, FC);
+    const icon = (fb, x, y, name) => pix(fb, x, y, ICONS[name], IC);
+    const arrow = (fb, x, y, d, cUp, cDn, cFlat) => {
+      if (d > 0.004) { set(fb, x + 2, y, cUp); rect(fb, x + 1, y + 1, 3, 1, cUp); rect(fb, x, y + 2, 5, 1, cUp); }
+      else if (d < -0.004) { rect(fb, x, y, 5, 1, cDn); rect(fb, x + 1, y + 1, 3, 1, cDn); set(fb, x + 2, y + 2, cDn); }
+      else rect(fb, x + 1, y + 1, 3, 1, cFlat);
+    };
+    const runs = (fb, ox = 0, oy = 0) => {
+      const out = [];
+      for (let y = 0; y < fb.h; y++) {
+        let x = 0;
+        while (x < fb.w) {
+          const c = fb.px[y * fb.w + x];
+          if (!c) { x++; continue; }
+          let e = x + 1;
+          while (e < fb.w && fb.px[y * fb.w + e] === c) e++;
+          out.push({ x: ((x + ox) * 8) + 'px', y: ((y + oy) * 8) + 'px', w: ((e - x) * 8) + 'px', c });
+          x = e;
+        }
+      }
+      return out;
+    };
+    const fmt2 = (v) => (Math.round(v * 100) / 100).toFixed(2);
+    const sgn = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(d);
+    const hm = (x) => { const v = ((Math.round(x) % 1440) + 1440) % 1440; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+    const sunAlt = (lat, lon, utcMs) => {
+      const d = (utcMs - Date.UTC(2000, 0, 1, 12)) / 86400000;
+      const g = (357.529 + 0.98560028 * d) * Math.PI / 180;
+      const q = 280.459 + 0.98564736 * d;
+      const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180;
+      const e = (23.439 - 0.00000036 * d) * Math.PI / 180;
+      const dec = Math.asin(Math.sin(e) * Math.sin(L));
+      const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+      const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+      const ha = ((gmst * 15 + lon) * Math.PI / 180) - ra;
+      const la = lat * Math.PI / 180;
+      return { alt: Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) * 180 / Math.PI, dec: dec * 180 / Math.PI, ra, gmst };
+    };
+    const moonPhase = (utcMs) => { const syn = 29.530588853; const ref = Date.UTC(2000, 0, 6, 18, 14); let p = ((utcMs - ref) / 86400000 / syn) % 1; if (p < 0) p += 1; return p; };
+    const RAD = Math.PI / 180;
+    const jd = (ms) => (ms - Date.UTC(2000, 0, 1, 12)) / 86400000;
+    const lst = (ms, lon) => ((280.46061837 + 360.98564736629 * jd(ms) + lon) % 360 + 360) % 360 * RAD;
+    const moonPos = (ms) => {
+      const d = jd(ms), e = 23.4397 * RAD;
+      const L = (218.316 + 13.176396 * d) * RAD, M = (134.963 + 13.064993 * d) * RAD, F = (93.272 + 13.229350 * d) * RAD;
+      const D = (297.850 + 12.190749 * d) * RAD, Ms = (357.529 + 0.98560028 * d) * RAD;
+      const l = L + RAD * (6.289 * Math.sin(M) + 1.274 * Math.sin(2 * D - M) + 0.658 * Math.sin(2 * D) + 0.214 * Math.sin(2 * M) - 0.186 * Math.sin(Ms) - 0.114 * Math.sin(2 * F));
+      const b = RAD * 5.128 * Math.sin(F);
+      const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+      const dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+      return { ra, dec, lon: l };
+    };
+    const altOf = (ra, dec, lat, lon, ms) => {
+      const H = lst(ms, lon) - ra, la = lat * RAD;
+      return { alt: Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)) / RAD, H };
+    };
+    this._core = { F5, F3, make, set, rect, text, textW, textR, textC, pix, flag, icon, arrow, runs, fmt2, sgn, hm, sunAlt, moonPhase, moonPos, altOf, lst, jd, RAD, FC, IC };
+    return this._core;
+  }
+
+  get SPR() {
+    const pad = (rows) => { const w = Math.max(...rows.map((r) => r.length)); return rows.map((r) => r.padEnd(w, '.')); };
+    return {
+      // renifer (zwrocony w prawo), dwie klatki galopu; N = nos Rudolfa (u pierwszego), k = zwykly nos
+      RD0: pad([
+        '........K.K.',
+        '........KKK.',
+        '.........BB.',
+        'WBBBBBBBBBBN',
+        '.bbbbbbbBB..',
+        '.bbbbbbb....',
+        '.BB.....BB..',
+        'B........BB.',
+      ]),
+      RD1: pad([
+        '........K.K.',
+        '........KKK.',
+        '.........BB.',
+        'WBBBBBBBBBBN',
+        '.bbbbbbbBB..',
+        '.bbbbbbb....',
+        '..B..B..B.B.',
+        '..B..B..B.B.',
+      ]),
+      // Mikolaj na saniach (w prawo)
+      SLED: pad([
+        '......WW..................',
+        '.....WWRRR................',
+        '......RRRRR...............',
+        '......WWWWWW..............',
+        '......WSSSSW..............',
+        '......WSSKSW..............',
+        '......WWWWWW..............',
+        '..RY..RWWWWRR.............',
+        '..BbBBRRRRRRRR............',
+        '.BBbBBRRRRRRRRR...........',
+        '.BBBBRRRRRRRRRRRRRRRR..RR.',
+        '..RRRRRRRRRRRRRRRRRRRRRRR.',
+        '.RYYYYYYYYYYYYYYYYYYYYYRR.',
+        '..RRRRRRRRRRRRRRRRRRRRR...',
+        'yyyyyyyyyyyyyyyyyyyyyyyyy.',
+        '.y...................y.y.',
+      ]),
+      GA: ['..YY..', 'RRYYRR', 'RRYYRR', 'YYYYYY', 'RRYYRR'],
+      GB: ['..WW..', 'GGWWGG', 'GGWWGG', 'WWWWWW', 'GGWWGG'],
+      GC: ['..RR..', 'BBRRBB', 'BBRRBB', 'RRRRRR', 'BBRRBB'],
+      HOLLY: ['.GG.G.', 'GGGGGG', '.GRRG.', '..RR..'],
+      STAR: ['..Y..', '.YYY.', 'YYYYY', '.YYY.', '.Y.Y.'],
+    };
+  }
+  renderVals() {
+    const L = this.core();
+    const fb = L.make(128, 64);
+    const P = this.props;
+    const SPR = this.SPR;
+    const t = Date.now();
+    const nowR = new Date();
+    const p2 = (v) => String(v).padStart(2, '0');
+    const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+    const set = (x, y, c) => L.set(fb, Math.round(x), Math.round(y), c);
+    const rect = (x, y, w, h, c) => L.rect(fb, x, y, w, h, c);
+    const PAL = { R: '#ff2d2d', r: '#b3121c', W: '#ffffff', w: '#dfe9f7', S: '#ffc49b', K: '#4a2a14', B: '#b0642c', b: '#d98f4e', Y: '#ffd23f', y: '#c79a1c', G: '#12a043', N: '#ff3030', k: '#4a2a14' };
+    const pix = (x, y, rows, pal) => L.pix(fb, Math.round(x), Math.round(y), rows, pal || PAL);
+
+    // ---------- data i tryb (event) ----------
+    const dsel = P.data ?? 'teraz';
+    const DS = { '1.12': [11, 1], '6.12 Mikolajki': [11, 6], '23.12': [11, 23], '24.12 Wigilia': [11, 24], '25.12': [11, 25], '31.12': [11, 31], '1.01': [0, 1] };
+    let Y = nowR.getFullYear(), M = nowR.getMonth(), D = nowR.getDate();
+    if (DS[dsel]) { M = DS[dsel][0]; D = DS[dsel][1]; if (M === 0) Y = nowR.getFullYear() + 1; }
+    const dayMs = 86400000;
+    const dObj = new Date(Y, M, D);
+    const WD = ['ND', 'PN', 'WT', 'SR', 'CZ', 'PT', 'SB'][dObj.getDay()];
+    const dateTxt = WD + ' ' + p2(D) + '.' + p2(M + 1);
+    const daysTo = (m, d) => Math.round((new Date(Y, m, d) - dObj) / dayMs);
+    const dni = (n) => n + (n === 1 ? ' DZIEN' : ' DNI');
+    let event = false, msgs;
+    if (M === 11 && D === 6) { event = true; msgs = ['MIKOLAJKI DZIS!']; }
+    else if (M === 11 && D === 24) { event = true; msgs = ['WESOLEJ WIGILII!']; }
+    else if (M === 11 && (D === 25 || D === 26)) { event = true; msgs = ['WESOLYCH SWIAT!']; }
+    else if (M === 11 && D === 31) { event = true; msgs = ['SYLWESTER DZIS!']; }
+    else if (M === 0 && D === 1) { event = true; msgs = ['SZCZESLIWEGO ' + Y]; }
+    else if (M === 11 && D >= 27) { const n = daysTo(11, 31); msgs = ['DO SYLWESTRA ' + dni(n), 'SYLWESTER ZA ' + n + 'D']; }
+    else if (M === 11 && D === 23) { msgs = ['WIGILIA JUTRO!']; }
+    else { const n = daysTo(11, 24); msgs = ['DO WIGILII ' + dni(n), 'WIGILIA ZA ' + n + 'D']; }
+    let msg = msgs[msgs.length - 1];
+    for (const m of msgs) if (L.textW(m, L.F3) <= 66) { msg = m; break; }
+
+    // ---------- czas ----------
+    let hh = nowR.getHours(), mm = nowR.getMinutes();
+    if ((P.godzina ?? 'teraz') !== 'teraz') { hh = parseInt(P.godzina.slice(0, 2), 10); mm = parseInt(P.godzina.slice(3), 10); }
+    const clockTxt = p2(hh) + ':' + p2(mm), secTxt = ':' + p2(nowR.getSeconds());
+
+    // ---------- niebo ----------
+    const SKY = ['#091a52', '#0b2262', '#0e2c74', '#143a88', '#1c4a9a', '#285eae', '#3b74c0', '#5a8ccf'];
+    const SB = [0, 9, 17, 24, 31, 37, 42, 47];
+    for (let y = 0; y < 64; y++) {
+      let b = 0; for (let i = 0; i < 8; i++) if (y >= SB[i]) b = i;
+      for (let x = 0; x < 128; x++) {
+        let bb = b;
+        if (b < 7 && y === SB[b + 1] - 1 && ((x + y) & 1) === 0) bb = b + 1;
+        set(x, y, SKY[bb]);
+      }
+    }
+    // gwiazdy
+    const STARS = [[5, 19], [24, 22], [40, 17], [52, 31], [60, 20], [70, 15], [100, 16], [119, 24], [96, 33], [112, 38], [34, 34], [64, 36], [124, 14], [8, 33]];
+    STARS.forEach((s, i) => {
+      const v = (Math.sin(t / 520 + i * 2.1) + 1) / 2;
+      const c = v > 0.66 ? '#ffffff' : v > 0.33 ? '#a9c4f0' : '#6f90d0';
+      set(s[0], s[1], c);
+      if (v > 0.8 && i % 3 === 0) { set(s[0] - 1, s[1], '#7fa2e0'); set(s[0] + 1, s[1], '#7fa2e0'); set(s[0], s[1] - 1, '#7fa2e0'); set(s[0], s[1] + 1, '#7fa2e0'); }
+    });
+    // ksiezyc
+    const mx = 82, my = 27;
+    for (let dy = -11; dy <= 11; dy++) for (let dx = -11; dx <= 11; dx++) {
+      const d = Math.hypot(dx, dy);
+      if (d <= 8.2) set(mx + dx, my + dy, (dx + dy > 9) ? '#f1e29a' : '#fff6c8');
+      else if (d <= 10.8 && ((dx + dy) & 1) === 0) set(mx + dx, my + dy, '#4a7fd0');
+    }
+    [[-3, -2], [-4, -1], [2, 3], [3, 2], [1, -4], [-2, 4], [3, -1], [4, -1]].forEach((c) => set(mx + c[0], my + c[1], '#ecd985'));
+
+    // zorza fajerwerkow (Sylwester, Nowy Rok)
+    if ((M === 11 && D === 31) || (M === 0 && D === 1)) {
+      const FW = [[46, 27, '#ff4a4a'], [100, 21, '#ffd23f'], [66, 19, '#5ad0ff'], [28, 24, '#7dff7d']];
+      FW.forEach((f, b) => {
+        const per = 3600 + b * 650, ph = ((t + b * 1300) % per) / per;
+        if (ph < 0.18) { const yy = 46 - (46 - f[1]) * (ph / 0.18); set(f[0], yy, '#fff3b0'); set(f[0], yy + 2, '#ffd23f'); set(f[0], yy + 4, '#a86a1c'); return; }
+        const u = (ph - 0.18) / 0.62; if (u > 1) return;
+        const r = 1 + u * 12;
+        for (let k = 0; k < 18; k++) {
+          const a = k / 18 * Math.PI * 2 + b, px = f[0] + Math.cos(a) * r, py = f[1] + Math.sin(a) * r * 0.9 + u * u * 5;
+          if (u > 0.75 && (k & 1)) continue;
+          set(px, py, u < 0.55 ? f[2] : '#c8d8f0');
+          if (u < 0.6) set(f[0] + Math.cos(a) * r * 0.55, f[1] + Math.sin(a) * r * 0.5 + u * u * 3, '#fff3b0');
+        }
+        if (u < 0.2) { set(f[0], f[1], '#ffffff'); }
+      });
+    }
+    // spadajaca gwiazda co ok. 9 s
+    { const u = (t % 9000) / 9000; if (u < 0.08) { const p = u / 0.08, gx = 120 - p * 46, gy = 9 + p * 13; set(gx, gy, '#ffffff'); set(gx + 1, gy - 0.4, '#bcd8ff'); set(gx + 2, gy - 0.8, '#7fa2e0'); set(gx + 3.5, gy - 1.3, '#4a6fb8'); } }
+
+    // ---------- tlo: wzgorza, sosny, domek ----------
+    const hillY = (x) => 48 + Math.round(1.8 * Math.sin(x / 9 + 0.4) + 1.2 * Math.sin(x / 3.1));
+    for (let x = 0; x < 128; x++) { const hy = hillY(x); set(x, hy, '#9cc2f0'); for (let y = hy + 1; y < 58; y++) set(x, y, '#2e5fa6'); }
+    [34, 39, 45, 51, 58, 66, 72, 78, 85, 91, 96].forEach((c) => {
+      const base = hillY(c); const hw = [0, 1, 1, 2, 2, 3];
+      for (let r = 0; r < 6; r++) for (let i = -hw[r]; i <= hw[r]; i++) set(c + i, base - 6 + r, r === 0 ? '#cfe4ff' : '#17506a');
+    });
+    // domek
+    const hx = 110;
+    for (let r = 0; r <= 8; r++) {
+      const hw = Math.round(r * 1.35);
+      for (let i = -hw; i <= hw; i++) set(hx + i, 36 + r, r <= 1 ? '#ffffff' : (r === 8 && (i & 1) === 0 ? '#ffffff' : '#b3121c'));
+    }
+    rect(115, 33, 3, 8, '#8a3b2a'); rect(114, 32, 5, 1, '#ffffff');
+    for (let y = 45; y < 58; y++) for (let x = 102; x < 119; x++) set(x, y, (y & 1) ? '#b8774a' : '#c9895a');
+    [[104, 46], [113, 46]].forEach((w, k) => {
+      const warm = hash(Math.floor(t / 700) + k * 9) > 0.86 ? '#ffb02e' : '#ffd45a';
+      rect(w[0], w[1], 4, 4, warm); rect(w[0] + 2, w[1], 1, 4, '#7a4a2a'); rect(w[0], w[1] + 2, 4, 1, '#7a4a2a');
+    });
+    rect(108, 49, 3, 9, '#6b3a1e'); set(110, 53, '#ffd23f');
+    // dym z komina
+    for (let k = 0; k < 4; k++) {
+      const age = ((t / 1000) * 0.18 + k * 0.25) % 1;
+      const sx = 116 + Math.sin(age * 5 + k) * 2 + age * 5, sy = 31 - age * 15;
+      set(sx, sy, age < 0.6 ? '#f0f5ff' : '#a9c4f0'); if (age < 0.35) { set(sx + 1, sy, '#f0f5ff'); set(sx, sy + 1, '#f0f5ff'); }
+    }
+
+    // ---------- snieg na ziemi ----------
+    const gY = (x) => 53 + Math.round(1.5 * Math.sin(x / 7) + 1.0 * Math.sin(x / 2.7 + 1));
+    for (let x = 0; x < 128; x++) {
+      const g = gY(x);
+      for (let y = g; y < 64; y++) set(x, y, y === g ? '#ffffff' : y === g + 1 ? '#f4f9ff' : y < 60 ? '#e8f1fc' : '#d9e8fa');
+    }
+    // ciepla poswiata okien na sniegu
+    [[104, 107], [113, 117]].forEach((a) => { for (let x = a[0]; x <= a[1]; x++) { const g = gY(x); if ((x & 1) === 0) set(x, g + 1, '#fff0c0'); } });
+
+    // ---------- choinka ----------
+    const cx = 16;
+    const tiers = [[22, 6, 9], [27, 8, 13], [33, 9, 17], [40, 10, 21]];
+    rect(cx - 1, 49, 3, 7, '#6b3a1e');
+    tiers.forEach((tr, ti) => {
+      const y0 = tr[0], h = tr[1], wm = tr[2];
+      for (let r = 0; r < h; r++) {
+        const w = 1 + Math.round((wm - 1) * r / (h - 1));
+        const x0 = cx - Math.floor(w / 2);
+        for (let i = 0; i < w; i++) {
+          let c = '#12a043';
+          if (i >= w - 3 && w > 3) c = '#2fd05a'; else if (i < 2 && w > 3) c = '#0a6a2c';
+          if (r === h - 1) c = '#0a5a26';
+          set(x0 + i, y0 + r, c);
+        }
+        if (r === h - 1 && ti < 3) for (let i = 1; i < w - 1; i += 3) set(x0 + i, y0 + r, '#ffffff');
+      }
+    });
+    // girlanda zlota
+    [[12, 29], [14, 30], [17, 30], [19, 29], [9, 36], [11, 37], [14, 38], [18, 38], [21, 37], [23, 36], [6, 44], [9, 45], [13, 46], [18, 46], [22, 45], [25, 44]].forEach((g) => set(g[0], g[1], '#ffd23f'));
+    // lampki
+    const cols = ['#ff2a2a', '#ffe14a', '#3aa0ff', '#ffffff', '#38e860'];
+    const speed = event ? 180 : 350;
+    [[16, 24], [13, 28], [19, 29], [11, 33], [16, 34], [21, 33], [8, 41], [13, 42], [18, 41], [23, 41], [16, 46], [10, 47], [22, 47]].forEach((l, i) => {
+      const k = Math.floor(t / speed);
+      if ((k + i * 3) % 7 === 0) return;
+      set(l[0], l[1], cols[(i + k) % 5]);
+    });
+    [[13, 37, '#ff3b3b'], [19, 36, '#ffd23f'], [11, 45, '#3aa0ff'], [20, 45, '#ff3b3b'], [16, 40, '#ffffff']].forEach((b) => { rect(b[0], b[1], 2, 2, b[2]); set(b[0], b[1], '#ffffff'); });
+    pix(cx - 2, 16, SPR.STAR, { Y: Math.floor(t / 400) % 2 ? '#ffd23f' : '#fff3a0' });
+    // prezenty
+    pix(1, 52, SPR.GA); pix(8, 55, SPR.GB); pix(21, 54, SPR.GC);
+
+    // ---------- Mikolaj na saniach ----------
+    const period = event ? 14000 : 24000, flight = event ? 9500 : 15500;
+    const q = t % period;
+    if ((P.sanie ?? 'co jakis czas') === 'bez przerwy' || q < flight) {
+      const qq = (P.sanie ?? 'co jakis czas') === 'bez przerwy' ? (t % flight) : q;
+      const sx = -62 + (qq / flight) * (128 + 62 + 6);
+      const sy = 17 + 4 * Math.sin(qq / 1500);
+      const fr = Math.floor(t / 170) % 2;
+      // lina
+      for (let x = sx + 22; x < sx + 56; x += 2) set(x, sy + 9 + Math.sin(x / 5), '#ffd23f');
+      pix(sx, sy, SPR.SLED);
+      [0, 1].forEach((k) => {
+        const rx = sx + 27 + k * 15, ry = sy + 3 + Math.round(Math.sin(t / 260 + k * 1.6));
+        const spr = fr ? SPR.RD1 : SPR.RD0;
+        pix(rx, ry, spr, k === 1 ? PAL : Object.assign({}, PAL, { N: '#4a2a14' }));
+        // nos Rudolfa swieci (pierwszy renifer, k=1 jest z przodu)
+      });
+      const rudX = sx + 27 + 15 + 11, rudY = sy + 6 + Math.round(Math.sin(t / 260 + 1.6));
+      if (Math.floor(t / 250) % 2) { set(rudX + 1, rudY, '#ff9a9a'); set(rudX, rudY - 1, '#ff7070'); set(rudX, rudY + 1, '#ff7070'); }
+      // iskry za saniami
+      for (let k = 0; k < 12; k++) {
+        if ((k + Math.floor(t / 130)) % 3 === 0) continue;
+        set(sx - 2 - k * 3.2, sy + 12 + Math.round(2 * Math.sin(k * 1.3 + t / 200)), k < 4 ? '#fff3b0' : k < 8 ? '#ffd23f' : '#b8d4ff');
+      }
+    }
+
+    // ---------- sniegowe platki ----------
+    const wx = (P.pogoda ?? 'snieg') === 'snieg' ? 62 : 30;
+    for (let i = 0; i < wx; i++) {
+      const v = 5 + hash(i) * 9;
+      const y = (hash(i + 99) * 64 + t * v / 1000) % 64;
+      const x = ((hash(i + 7) * 128 + Math.sin(t / 1100 + i) * 2.4) % 128 + 128) % 128;
+      if (y >= gY(Math.round(x)) - 1) continue;
+      const near = hash(i + 31) > 0.78;
+      set(x, y, near ? '#ffffff' : '#c6dcf6');
+      if (near) { set(x - 1, y, '#9ec0ee'); set(x + 1, y, '#9ec0ee'); set(x, y - 1, '#9ec0ee'); set(x, y + 1, '#9ec0ee'); }
+    }
+
+    // ---------- tekst: gora ----------
+    L.text(fb, 2, 1, clockTxt, L.F5, '#ffffff');
+    L.text(fb, 2 + L.textW(clockTxt, L.F5) + 2, 3, secTxt, L.F3, '#8fc2ff');
+    L.text(fb, 2, 10, dateTxt, L.F3, '#bcd8ff');
+    // pogoda + temperatura
+    const W = { 'snieg': [-2, 'snow'], 'zachmurzenie': [3, 'cloud'], 'przejasnienia': [5, 'npart'], 'pogodnie': [1, (hh >= 7 && hh < 16) ? 'sun' : 'moon'], 'deszcz': [6, 'rain'], 'mgla': [0, 'fog'] }[P.pogoda ?? 'snieg'];
+    const T = W[0], tS = Math.round(T) + '°';
+    L.textR(fb, 127, 0, tS, L.F5, '#ffffff');
+    const thX = 127 - L.textW(tS, L.F5) - 8;
+    L.icon(fb, thX, 0, Math.round(T) < 0 ? 'thermc' : 'therm');
+    L.icon(fb, thX - 9, 0, W[1]);
+
+    // ---------- dol: odliczanie / event ----------
+    const tw = L.textW(msg, L.F3), tx = Math.round(64 - tw / 2) + 1;
+    if (event) {
+      const bw = Math.min(72, tw + 8), bx = Math.round(64 - bw / 2) + 1;
+      rect(bx, 55, bw, 9, '#c4121c');
+      for (let x = bx; x < bx + bw; x++) { set(x, 55, ((x + Math.floor(t / 150)) % 4 === 0) ? '#ffd23f' : '#7a0a12'); }
+      L.text(fb, tx, 58, msg, L.F3, '#ffffff');
+    } else {
+      L.text(fb, tx, 57, msg, L.F3, '#d4141f');
+    }
+    return { px: L.runs(fb) };
+  }
+
+}
+
+</script>
+<script>
+// geo_astro.js - astronomia dla F5 (Slonce, Ksiezyc, planety, gwiazdy) we wspolrzednych horyzontalnych Warszawy.
+// Algorytmy: P. Schlyter "How to compute planetary positions" (dokladnosc ok. 1-2 minut katowych),
+// paralaksa Ksiezyca w wysokosci. W rdzeniu C++ uzyc istniejacych funkcji (te same, co F2/F3/F4),
+// ta wersja sluzy tylko makiecie i sprawdzeniu liczb.
+(function (root) {
+  const RAD = Math.PI / 180, DEG = 180 / Math.PI;
+  const rev = (x) => ((x % 360) + 360) % 360;
+  const sind = (x) => Math.sin(x * RAD), cosd = (x) => Math.cos(x * RAD);
+  const atan2d = (y, x) => Math.atan2(y, x) * DEG;
+  // dzien Schlytera: 0.0 = 1999-12-31 00:00 UT
+  const dS = (ms) => (ms - Date.UTC(1999, 11, 31, 0, 0)) / 86400000;
+  const obl = (d) => 23.4393 - 3.563e-7 * d;
+
+  function sunEcl(d) {
+    const w = 282.9404 + 4.70935e-5 * d, e = 0.016709 - 1.151e-9 * d, M = rev(356.0470 + 0.9856002585 * d);
+    let E = M + DEG * e * sind(M) * (1 + e * cosd(M));
+    const xv = cosd(E) - e, yv = Math.sqrt(1 - e * e) * sind(E);
+    const v = atan2d(yv, xv), r = Math.hypot(xv, yv);
+    return { lon: rev(v + w), r, M, w };
+  }
+  function kepler(M, e) {
+    let E = M + DEG * e * sind(M) * (1 + e * cosd(M));
+    for (let k = 0; k < 8; k++) { const dE = (E - DEG * e * sind(E) - M) / (1 - e * cosd(E)); E -= dE; if (Math.abs(dE) < 1e-6) break; }
+    return E;
+  }
+  function orbit(N, i, w, a, e, M) {
+    const E = kepler(rev(M), e);
+    const xv = a * (cosd(E) - e), yv = a * Math.sqrt(1 - e * e) * sind(E);
+    const v = atan2d(yv, xv), r = Math.hypot(xv, yv);
+    const x = r * (cosd(N) * cosd(v + w) - sind(N) * sind(v + w) * cosd(i));
+    const y = r * (sind(N) * cosd(v + w) + cosd(N) * sind(v + w) * cosd(i));
+    const z = r * sind(v + w) * sind(i);
+    return { x, y, z, r, lon: rev(atan2d(y, x)), lat: atan2d(z, Math.hypot(x, y)) };
+  }
+  function moonEcl(d) {
+    const N = 125.1228 - 0.0529538083 * d, i = 5.1454, w = 318.0634 + 0.1643573223 * d, M = rev(115.3654 + 13.0649929509 * d);
+    const o = orbit(N, i, w, 60.2666, 0.054900, M);
+    const s = sunEcl(d), Ms = s.M, Ls = rev(s.M + s.w), Lm = rev(M + w + N), D = Lm - Ls, F = Lm - N;
+    let lon = o.lon
+      - 1.274 * sind(M - 2 * D) + 0.658 * sind(2 * D) - 0.186 * sind(Ms) - 0.059 * sind(2 * M - 2 * D)
+      - 0.057 * sind(M - 2 * D + Ms) + 0.053 * sind(M + 2 * D) + 0.046 * sind(2 * D - Ms) + 0.041 * sind(M - Ms)
+      - 0.035 * sind(D) - 0.031 * sind(M + Ms) - 0.015 * sind(2 * F - 2 * D) + 0.011 * sind(M - 4 * D);
+    let lat = o.lat - 0.173 * sind(F - 2 * D) - 0.055 * sind(M - F - 2 * D) - 0.046 * sind(M + F - 2 * D) + 0.033 * sind(F + 2 * D) + 0.017 * sind(2 * M + F);
+    const r = o.r - 0.58 * cosd(M - 2 * D) - 0.46 * cosd(2 * D);
+    return { lon: rev(lon), lat, r };
+  }
+  const PL = {
+    Wenus: (d) => [76.6799 + 2.46590e-5 * d, 3.3946 + 2.75e-8 * d, 54.8910 + 1.38374e-5 * d, 0.723330, 0.006773 - 1.302e-9 * d, 48.0052 + 1.6021302244 * d],
+    Mars: (d) => [49.5574 + 2.11081e-5 * d, 1.8497 - 1.78e-8 * d, 286.5016 + 2.92961e-5 * d, 1.523688, 0.093405 + 2.516e-9 * d, 18.6021 + 0.5240207766 * d],
+    Jowisz: (d) => [100.4542 + 2.76854e-5 * d, 1.3030 - 1.557e-7 * d, 273.8777 + 1.64505e-5 * d, 5.20256, 0.048498 + 4.469e-9 * d, 19.8950 + 0.0830853001 * d],
+    Saturn: (d) => [113.6634 + 2.38980e-5 * d, 2.4886 - 1.081e-7 * d, 339.3939 + 2.97661e-5 * d, 9.55475, 0.055546 - 9.499e-9 * d, 316.9670 + 0.0334442282 * d],
+  };
+  function planetEcl(name, d) {
+    const el = PL[name](d);
+    const o = orbit(el[0], el[1], el[2], el[3], el[4], el[5]);
+    let lon = o.lon, lat = o.lat;
+    if (name === 'Jowisz' || name === 'Saturn') {
+      const Mj = rev(19.8950 + 0.0830853001 * d), Msa = rev(316.9670 + 0.0334442282 * d);
+      if (name === 'Jowisz') lon += -0.332 * sind(2 * Mj - 5 * Msa - 67.6) - 0.056 * sind(2 * Mj - 2 * Msa + 21) + 0.042 * sind(3 * Mj - 5 * Msa + 21) - 0.036 * sind(Mj - 2 * Msa) + 0.022 * cosd(Mj - Msa) + 0.023 * sind(2 * Mj - 3 * Msa + 52) - 0.016 * sind(Mj - 5 * Msa - 69);
+      else { lon += 0.812 * sind(2 * Mj - 5 * Msa - 67.6) - 0.229 * cosd(2 * Mj - 4 * Msa - 2) + 0.119 * sind(Mj - 2 * Msa - 3) + 0.046 * sind(2 * Mj - 6 * Msa - 69) + 0.014 * sind(Mj - 3 * Msa + 32); lat += -0.020 * cosd(2 * Mj - 4 * Msa - 2) + 0.018 * sind(2 * Mj - 6 * Msa - 49); }
+    }
+    const rr = o.r;
+    const xh = rr * cosd(lon) * cosd(lat), yh = rr * sind(lon) * cosd(lat), zh = rr * sind(lat);
+    const s = sunEcl(d); const xs = s.r * cosd(s.lon), ys = s.r * sind(s.lon);
+    const xg = xh + xs, yg = yh + ys, zg = zh;
+    return { lon: rev(atan2d(yg, xg)), lat: atan2d(zg, Math.hypot(xg, yg)), r: Math.hypot(xg, yg, zg), rh: rr };
+  }
+  function ecl2eq(lon, lat, d) {
+    const e = obl(d);
+    const x = cosd(lon) * cosd(lat), y = sind(lon) * cosd(lat), z = sind(lat);
+    const ye = y * cosd(e) - z * sind(e), ze = y * sind(e) + z * cosd(e);
+    return { ra: rev(atan2d(ye, x)), dec: atan2d(ze, Math.hypot(x, ye)) };
+  }
+  function lstDeg(ms, lonE) { const jd = (ms - Date.UTC(2000, 0, 1, 12)) / 86400000; return rev(280.46061837 + 360.98564736629 * jd + lonE); }
+  // az od polnocy przez wschod (0=N, 90=E, 180=S, 270=W)
+  function eq2hor(ra, dec, ms, lat, lonE) {
+    const H = lstDeg(ms, lonE) - ra;
+    const x = cosd(H) * cosd(dec), y = sind(H) * cosd(dec), z = sind(dec);
+    const xh = x * sind(lat) - z * cosd(lat), zh = x * cosd(lat) + z * sind(lat);
+    return { az: rev(atan2d(y, xh) + 180), alt: atan2d(zh, Math.hypot(xh, y)) };
+  }
+  // precesja J2000 -> data (uproszczona, dla gwiazd; blad < 0,01 st.)
+  function precess(raDeg, dec, ms) {
+    const T = (ms - Date.UTC(2000, 0, 1, 12)) / 86400000 / 36525;
+    const m = 1.2812323 * T, n = 0.5567530 * T;
+    return { ra: raDeg + m + n * sind(raDeg) * Math.tan(dec * RAD), dec: dec + n * cosd(raDeg) };
+  }
+
+  const STARS = [
+    // nazwa, RA [h], Dec [st.], mag, kolor
+    ['Syriusz', 6.7525, -16.716, -1.46, '#cfe0ff'], ['Kapella', 5.2782, 45.998, 0.08, '#fff2c4'], ['Wega', 18.6156, 38.784, 0.03, '#e8f0ff'],
+    ['Rigel', 5.2423, -8.202, 0.13, '#cfdcff'], ['Procjon', 7.6550, 5.225, 0.34, '#fff8e8'], ['Betelgeza', 5.9195, 7.407, 0.50, '#ffb070'],
+    ['Altair', 19.8464, 8.868, 0.76, '#f4f6ff'], ['Aldebaran', 4.5987, 16.509, 0.86, '#ffbe84'], ['Polluks', 7.7553, 28.026, 1.14, '#ffd8a0'],
+    ['Deneb', 20.6905, 45.280, 1.25, '#f0f4ff'], ['Regulus', 10.1395, 11.967, 1.35, '#dfe8ff'], ['Kastor', 7.5767, 31.888, 1.58, '#f0f4ff'],
+    ['Bellatriks', 5.4189, 6.350, 1.64, '#d8e4ff'], ['Alnilam', 5.6036, -1.202, 1.69, '#d8e4ff'], ['Alnitak', 5.6793, -1.943, 1.77, '#d8e4ff'],
+    ['Mintaka', 5.5334, -0.299, 2.23, '#d8e4ff'], ['Saiph', 5.7959, -9.670, 2.09, '#d8e4ff'], ['Elnath', 5.4382, 28.608, 1.65, '#e8eeff'],
+    ['Menkalinan', 5.9921, 44.947, 1.90, '#f0f4ff'], ['Alhena', 6.6285, 16.399, 1.93, '#f0f4ff'], ['Mirfak', 3.4054, 49.861, 1.79, '#fff4dc'],
+    ['Algol', 3.1361, 40.956, 2.10, '#e8eeff'], ['Hamal', 2.1196, 23.463, 2.00, '#ffd8a8'], ['Alferatz', 0.1398, 29.090, 2.06, '#eef2ff'],
+    ['Mirach', 1.1622, 35.621, 2.06, '#ffc890'], ['Szedar', 0.6751, 56.537, 2.24, '#ffd8a0'], ['Kaf', 0.1530, 59.150, 2.28, '#fff8e8'],
+    ['GammaCas', 0.9451, 60.717, 2.47, '#e8eeff'], ['Ruchbah', 1.4303, 60.235, 2.68, '#eef2ff'], ['Dubhe', 11.0621, 61.751, 1.79, '#ffd8a0'],
+    ['Merak', 11.0307, 56.382, 2.37, '#eef2ff'], ['Alioth', 12.9004, 55.960, 1.77, '#eef2ff'], ['Mizar', 13.3988, 54.925, 2.23, '#eef2ff'],
+    ['Alkaid', 13.7923, 49.313, 1.86, '#e8eeff'], ['Phecda', 11.8972, 53.695, 2.44, '#eef2ff'], ['Arktur', 14.2610, 19.182, -0.05, '#ffcc90'],
+    ['Spika', 13.4199, -11.161, 0.97, '#d8e4ff'], ['Fomalhaut', 22.9608, -29.622, 1.16, '#eef2ff'], ['Denebola', 11.8177, 14.572, 2.14, '#eef2ff'],
+    ['Plejady', 3.7914, 24.105, 2.87, '#cfe0ff'],
+  ];
+  const PL_STYLE = { Wenus: [-4.2, '#fffbe6'], Jowisz: [-2.3, '#fff2d8'], Mars: [0.5, '#ffa070'], Saturn: [0.8, '#ffe6b0'] };
+
+  function sky(ms, lat, lonE) {
+    const d = dS(ms);
+    const s = sunEcl(d), se = ecl2eq(s.lon, 0, d), sh = eq2hor(se.ra, se.dec, ms, lat, lonE);
+    const m = moonEcl(d), me = ecl2eq(m.lon, m.lat, d), mh = eq2hor(me.ra, me.dec, ms, lat, lonE);
+    const par = Math.asin(1 / m.r) * DEG;          // paralaksa horyzontalna (~0,9-1,0 st.)
+    mh.alt -= par * cosd(mh.alt);                  // wysokosc topocentryczna
+    // elongacja i oswietlenie tarczy
+    const el = Math.acos(cosd(m.lat) * cosd(m.lon - s.lon)) * DEG;
+    const k = (1 - cosd(el)) / 2;
+    const waxing = rev(m.lon - s.lon) < 180;
+    const planets = Object.keys(PL).map((n) => {
+      const p = planetEcl(n, d), pe = ecl2eq(p.lon, p.lat, d), ph = eq2hor(pe.ra, pe.dec, ms, lat, lonE);
+      return { name: n, az: ph.az, alt: ph.alt, mag: PL_STYLE[n][0], col: PL_STYLE[n][1], planet: true };
+    });
+    const stars = STARS.map((st) => {
+      const p = precess(st[1] * 15, st[2], ms), h = eq2hor(p.ra, p.dec, ms, lat, lonE);
+      return { name: st[0], az: h.az, alt: h.alt, mag: st[3], col: st[4], planet: false };
+    });
+    return { sun: sh, moon: { az: mh.az, alt: mh.alt, k, el, waxing, dist: m.r }, planets, stars };
+  }
+
+  root.GEO_ASTRO = { sky, dS, eq2hor, lstDeg };
+  if (typeof module !== 'undefined') module.exports = root.GEO_ASTRO;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// geo_scene.js - F5 "Swieta" z niebem geochronu: plynne swiatlo dnia, prawdziwe Slonce, Ksiezyc, planety i gwiazdy nad Warszawa.
+// Wejscie: stan (czas UTC, data lokalna, pogoda, uklad), wyjscie: bufor 128x64 RGB.
+// Wszystko liczone z wysokosci Slonca (h), a nie z godziny zegara, wiec scena sama dopasowuje sie do kazdego dnia sezonu.
+(function (root) {
+  const W = 128, H = 64, RAD = Math.PI / 180, DEG = 180 / Math.PI;
+  const LAT = 52.2297, LON = 21.0122;
+
+  // ---------------- rzutowanie nieba na ekran ----------------
+  // Panorama od NE (az 40) przez S (180, srodek x=63,5) do NW (az 320): 280 st. na 128 kolumn = 2,19 st./diode.
+  // Wysokosc: y = HZ - HH * sin(h)^P. P<1 rozciaga niskie wysokosci (wschody, zachody, zmierzch dostaja najwiecej diod).
+  const PROJ = { AZ0: 40, AZ1: 320, HZ: 49, HH: 46, P: 0.75 };
+  const xOf = (az) => (az - PROJ.AZ0) / (PROJ.AZ1 - PROJ.AZ0) * (W - 1);
+  const yOf = (alt) => alt >= 0 ? PROJ.HZ - PROJ.HH * Math.pow(Math.sin(alt * RAD), PROJ.P) : PROJ.HZ - alt * 0.9;
+  const azOfX = (x) => PROJ.AZ0 + x / (W - 1) * (PROJ.AZ1 - PROJ.AZ0);
+  const altOfY = (y) => { if (y >= PROJ.HZ) return -(y - PROJ.HZ) / 0.9; const s = Math.pow((PROJ.HZ - y) / PROJ.HH, 1 / PROJ.P); return Math.asin(Math.min(1, s)) * DEG; };
+
+  // ---------------- male narzedzia ----------------
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mix = (c1, c2, t) => [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+  const toHex = (c) => '#' + c.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+  const angDiff = (a, b) => { let d = ((a - b) % 360 + 540) % 360 - 180; return Math.abs(d); };
+  const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+  // ---------------- klatki kluczowe swiatla wg wysokosci Slonca ----------------
+  // h: wysokosc srodka Slonca [st.]; Z: zenit, Hz: horyzont, G: kolor poswiaty od strony Slonca, g: jej sila, gw: szerokosc [st.],
+  // A: swiatlo otoczenia dla obiektow (mnoznik RGB), S: swiatlo dla sniegu (mnoznik RGB, snieg jasniejszy niz reszta w nocy).
+  const KEYS = [
+    { h: -18, Z: [9, 26, 82],    Hz: [56, 88, 156],  G: [80, 60, 100],   g: 0.00, gw: 70, A: [0.34, 0.37, 0.58], S: [0.36, 0.43, 0.72] },
+    { h: -12, Z: [9, 24, 78],    Hz: [46, 70, 136],   G: [80, 60, 100],   g: 0.08, gw: 70, A: [0.34, 0.37, 0.58], S: [0.36, 0.43, 0.72] },
+    { h: -9,  Z: [11, 24, 76],   Hz: [44, 54, 116],   G: [130, 70, 90],   g: 0.22, gw: 70, A: [0.35, 0.37, 0.58], S: [0.38, 0.44, 0.72] },
+    { h: -6,  Z: [16, 28, 82],   Hz: [66, 60, 112],   G: [190, 85, 70],   g: 0.45, gw: 66, A: [0.40, 0.40, 0.60], S: [0.44, 0.46, 0.70] },
+    { h: -3,  Z: [24, 34, 92],   Hz: [118, 70, 102],  G: [230, 95, 60],   g: 0.70, gw: 60, A: [0.52, 0.46, 0.62], S: [0.58, 0.50, 0.68] },
+    { h: -1,  Z: [30, 42, 104],  Hz: [160, 86, 88],   G: [250, 112, 55],  g: 0.82, gw: 55, A: [0.66, 0.52, 0.58], S: [0.70, 0.56, 0.62] },
+    { h: 1,   Z: [32, 52, 116],  Hz: [176, 112, 98],  G: [255, 140, 62],  g: 0.78, gw: 50, A: [0.82, 0.66, 0.62], S: [0.80, 0.66, 0.62] },
+    { h: 4,   Z: [28, 58, 122],  Hz: [128, 118, 138], G: [255, 190, 110], g: 0.48, gw: 45, A: [0.95, 0.86, 0.80], S: [0.84, 0.78, 0.76] },
+    { h: 8,   Z: [28, 70, 148],  Hz: [100, 136, 182],  G: [255, 225, 170], g: 0.26, gw: 40, A: [1.00, 0.98, 0.96], S: [0.80, 0.82, 0.85] },
+    { h: 15,  Z: [30, 78, 160],  Hz: [104, 146, 198],  G: [255, 240, 205], g: 0.16, gw: 40, A: [1.00, 1.00, 1.00], S: [0.80, 0.82, 0.86] },
+  ];
+  function keyAt(h) {
+    if (h <= KEYS[0].h) return KEYS[0];
+    if (h >= KEYS[KEYS.length - 1].h) return KEYS[KEYS.length - 1];
+    let i = 0; while (KEYS[i + 1].h < h) i++;
+    const a = KEYS[i], b = KEYS[i + 1], t = (h - a.h) / (b.h - a.h);
+    const o = {};
+    for (const k of ['Z', 'Hz', 'G', 'A', 'S']) o[k] = mix(a[k], b[k], t);
+    o.g = lerp(a.g, b.g, t); o.gw = lerp(a.gw, b.gw, t); o.h = h;
+    return o;
+  }
+  // nazwa fazy dnia (dla opisu i testow)
+  const phaseName = (h) => h >= 6 ? 'dzien' : h >= 0 ? 'zlota godzina' : h >= -6 ? 'zmierzch cywilny (niebieska godzina)' : h >= -12 ? 'zmierzch zeglarski' : h >= -18 ? 'zmierzch astronomiczny' : 'noc';
+
+  // kolor Slonca wg wysokosci
+  const SUNC = [[-1, [255, 96, 52]], [1, [255, 150, 74]], [3, [255, 198, 116]], [6, [255, 232, 172]], [12, [255, 246, 222]]];
+  const sunColor = (h) => { if (h <= SUNC[0][0]) return SUNC[0][1]; for (let i = 0; i < SUNC.length - 1; i++) if (h <= SUNC[i + 1][0]) return mix(SUNC[i][1], SUNC[i + 1][1], (h - SUNC[i][0]) / (SUNC[i + 1][0] - SUNC[i][0])); return SUNC[SUNC.length - 1][1]; };
+
+  // pogoda -> zachmurzenie, opad, mgla
+  const WX = {
+    snieg: { cover: 1.0, broken: false, flakes: 62, fog: 0.0 },
+    zachmurzenie: { cover: 0.95, broken: false, flakes: 30, fog: 0.0 },
+    przejasnienia: { cover: 0.55, broken: true, flakes: 30, fog: 0.0 },
+    pogodnie: { cover: 0.0, broken: false, flakes: 30, fog: 0.0 },
+    deszcz: { cover: 1.0, broken: false, flakes: 0, fog: 0.0, rain: true },
+    mgla: { cover: 0.85, broken: false, flakes: 30, fog: 0.55 },
+  };
+  // szum do chmur klebiastych (deterministyczny)
+  const vnoise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const r = (a, b) => hash(a * 57.31 + b * 113.7);
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    return lerp(lerp(r(xi, yi), r(xi + 1, yi), u), lerp(r(xi, yi + 1), r(xi + 1, yi + 1), u), v);
+  };
+
+  function make(Comp) {
+    const L = Comp.core(), SPR = Comp.SPR;
+
+    function render(st) {
+      const t = st.tMs;                       // zegar animacji [ms]
+      const wx = WX[st.pogoda] || WX.pogodnie;
+      const sky = GEO_ASTRO.sky(st.utcMs, LAT, LON);
+      const sun = sky.sun, moon = sky.moon;
+      const h = sun.alt, K = keyAt(h);
+      const day = smooth(-8, 6, h);           // 0 noc ... 1 dzien
+      const dark = 1 - smooth(-7, 2, h);      // jak bardzo "swiatla sa potrzebne"
+      // ile swiatla daje Ksiezyc (oswietlenie tarczy, wysokosc nad horyzontem, noc, chmury)
+      const moonUp = clamp(Math.sin(Math.max(moon.alt, 0) * RAD) / Math.sin(25 * RAD), 0, 1);
+      const moonLight = Math.pow(moon.k, 1.3) * moonUp * (1 - day) * (1 - 0.7 * wx.cover);
+      const info = { h, sunAz: sun.az, moonAz: moon.az, moonAlt: moon.alt, moonK: moon.k, faza: phaseName(h), moonLight, day };
+
+      // bufor RGB
+      const buf = new Float32Array(W * H * 3);
+      const get = (x, y) => { const i = (y * W + x) * 3; return [buf[i], buf[i + 1], buf[i + 2]]; };
+      const put = (x, y, c, a = 1) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 3; buf[i] += (c[0] - buf[i]) * a; buf[i + 1] += (c[1] - buf[i + 1]) * a; buf[i + 2] += (c[2] - buf[i + 2]) * a; };
+      const add = (x, y, c, a) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 3; buf[i] += c[0] * a; buf[i + 1] += c[1] * a; buf[i + 2] += c[2] * a; };
+
+      // ---------- 1. niebo ----------
+      const ovDay = [128, 136, 150], ovNight = [40, 46, 70];
+      const ovCol = mix(mix(ovNight, ovDay, day), mix(K.Hz, ovDay, 0.5), 0.25 * (1 - Math.abs(day - 0.5) * 2)); // chmury w zmierzchu lekko zabarwione
+      const anti = (sun.az + 180) % 360;
+      const belt = 0.45 * clamp(1 - Math.abs(h + 2) / 3.5, 0, 1); // pas Wenus i cien Ziemi (h od -5,5 do +1,5)
+      const skyAt = [];
+      for (let y = 0; y < H; y++) {
+        const alt = altOfY(y), s = clamp((PROJ.HZ - y) / PROJ.HH, 0, 1), tt = Math.pow(s, 0.8);
+        for (let x = 0; x < W; x++) {
+          const az = azOfX(x);
+          let c = mix(K.Hz, K.Z, tt);
+          // poswiata od strony Slonca (takze gdy jest pod horyzontem)
+          const dA = angDiff(az, sun.az);
+          const g = K.g * Math.exp(-Math.pow(dA / K.gw, 2)) * Math.exp(-Math.max(alt, 0) / (10 + 6 * (1 - day)));
+          c = mix(c, K.G, Math.min(0.92, g));
+          // pas Wenus (rozowy) i cien Ziemi (szaroniebieski) naprzeciw Slonca
+          if (belt > 0) {
+            const dB = angDiff(az, anti), f = Math.exp(-Math.pow(dB / 60, 2)) * belt;
+            if (alt < 3) c = mix(c, [52, 62, 100], f * 0.8);
+            else if (alt < 12) c = mix(c, [196, 118, 150], f * 0.6 * Math.sin((alt - 3) / 9 * Math.PI));
+          }
+          // zachmurzenie
+          let cov = wx.cover;
+          if (wx.broken) {
+            const n = 0.65 * vnoise(x / 14 + t / 90000, y / 4.5) + 0.35 * vnoise(x / 5 + t / 60000, y / 2.2 + 7);
+            cov = smooth(0.42, 0.62, n) * (y < PROJ.HZ ? 1 : 0);
+          }
+          if (cov > 0) {
+            let cc = ovCol;
+            if (wx.broken) {
+              // brzegi chmur od strony Slonca biora kolor poswiaty (zachody!)
+              const lit = mix(mix([46, 52, 82], [214, 218, 228], day), K.G, Math.min(0.85, g * 1.4));
+              cc = mix(mix([36, 40, 64], [150, 158, 176], day), lit, 0.55);
+              cc = mix(cc, [150, 160, 190], 0.35 * moonLight);
+            }
+            c = mix(c, cc, cov * (wx.broken ? 0.92 : 0.88));
+          }
+          skyAt.push(cov);
+          const i = (y * W + x) * 3; buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2];
+        }
+      }
+      const coverAt = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return 1; return skyAt[y * W + x]; };
+
+      // ---------- 2. gwiazdy i planety ----------
+      const mlim = 3.3 - 1.4 * Math.pow(moon.k, 1.5) * moonUp;   // Ksiezyc i miasto gasza slabe gwiazdy
+      const objs = sky.planets.concat(sky.stars);
+      let first = null;
+      objs.forEach((o, idx) => {
+        if (o.alt < 1.5) return;
+        const hv = -2.6 - 1.55 * (o.mag + 1);                    // wysokosc Slonca, przy ktorej obiekt sie pojawia
+        const vis = clamp((hv - h) / 1.5, 0, 1);
+        if (vis <= 0 || o.mag > mlim) return;
+        const x = xOf(o.az), y = yOf(o.alt);
+        if (x < -1 || x > W) return;
+        const cv = 1 - coverAt(x, y); if (cv < 0.15) return;
+        const ext = smooth(1.5, 8, o.alt);                        // ekstynkcja przy horyzoncie
+        let b = clamp((mlim - o.mag) / 3, 0.28, 1) * vis * cv * (0.55 + 0.45 * ext);
+        if (!o.planet) b *= 0.78 + 0.22 * Math.sin(t / (260 + idx * 23) + idx * 1.7) * (1.2 - ext * 0.6); // migotanie tylko gwiazd
+        const col = hex(o.col);
+        if (o.name === 'Plejady') { put(x, y, col, b * 0.7); put(x - 1, y - 1, col, b * 0.45); put(x + 1, y, col, b * 0.35); return; }
+        put(x, y, col, b);
+        const halo = o.mag < -1 ? (o.planet ? 0.55 : 0.45) : o.mag < 0.6 ? 0.16 : 0;
+        if (halo) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d) => put(x + d[0], y + d[1], col, b * halo));
+        if (!first || hv > first.hv) first = { o, hv, x, y, b };
+      });
+      info.pierwsza = first ? first.o.name : null;
+
+      // ---------- 3. Ksiezyc ----------
+      const vec = (az, alt) => [Math.cos(alt * RAD) * Math.sin(az * RAD), Math.cos(alt * RAD) * Math.cos(az * RAD), Math.sin(alt * RAD)];
+      if (moon.alt > -1.5) {
+        const mx = xOf(moon.az), my = yOf(moon.alt), R = 4.2;
+        if (mx > -R - 1 && mx < W + R) {
+          const M = vec(moon.az, moon.alt), S = vec(sun.az, sun.alt);
+          const dot = M[0] * S[0] + M[1] * S[1] + M[2] * S[2];
+          let tv = [S[0] - dot * M[0], S[1] - dot * M[1], S[2] - dot * M[2]];
+          const up0 = [-M[2] * M[0], -M[2] * M[1], 1 - M[2] * M[2]], un = Math.hypot(...up0) || 1, up = up0.map((v) => v / un);
+          const east = [Math.cos(moon.az * RAD), -Math.sin(moon.az * RAD), 0];
+          let ax = tv[0] * east[0] + tv[1] * east[1], ay = -(tv[0] * up[0] + tv[1] * up[1] + tv[2] * up[2]);
+          const an = Math.hypot(ax, ay) || 1; ax /= an; ay /= an;
+          const psi = moon.el * RAD, Lx = ax * Math.sin(psi), Ly = ay * Math.sin(psi), Lz = -Math.cos(psi);
+          info.moonTilt = Math.round(Math.atan2(ay, ax) * DEG);
+          const cvm = 1 - coverAt(mx, my) * 0.85;
+          const litCol = day > 0.5 ? null : [250, 244, 214];
+          for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+            const px = Math.round(mx) + dx, py = Math.round(my) + dy;
+            const u = (px - mx) / R, v = (py - my) / R, rr = u * u + v * v;
+            const cov = clamp(R + 0.5 - Math.sqrt((px - mx) ** 2 + (py - my) ** 2), 0, 1);
+            if (cov <= 0) continue;
+            const z = Math.sqrt(Math.max(0, 1 - Math.min(rr, 1)));
+            const lum = smooth(-0.12, 0.12, u * Lx + v * Ly + z * Lz);
+            // morza ksiezycowe (uproszczone plamy; w rdzeniu uzyc mapy z F3)
+            const mare = (Math.hypot(u + 0.25, v + 0.3) < 0.32 || Math.hypot(u - 0.2, v + 0.05) < 0.26 || Math.hypot(u + 0.05, v - 0.45) < 0.2) ? 0.82 : 1;
+            const under = get(px, py);
+            let c;
+            if (litCol) {
+              const lc = litCol.map((q) => q * mare * (0.86 + 0.14 * z));
+              const earth = mix(under, [44, 50, 76], 0.8 * (1 - smooth(0.15, 0.45, moon.k)));   // swiatlo popielate przy cienkim sierpie
+              c = mix(earth, lc, lum);
+              // w zmierzchu tarcza mniej kontrastowa
+              c = mix(c, mix(under, lc, lum * 0.7), day * 2);
+            } else {
+              const lc = mix(under, [226, 234, 246].map((q) => q * mare), 0.6);
+              c = mix(under, lc, lum);
+            }
+            put(px, py, c, cov * cvm);
+          }
+          // poswiata wokol jasnego Ksiezyca w nocy
+          if (moon.k > 0.3 && day < 0.6) for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) {
+            const d = Math.hypot(dx, dy); if (d <= R + 0.6 || d > 9) continue;
+            add(mx + dx, my + dy, [70, 82, 112], 0.22 * Math.pow(moon.k, 2) * (1 - day) * Math.pow(1 - (d - R) / (9 - R), 2) * cvm);
+          }
+        }
+      }
+
+      // ---------- 4. Slonce ----------
+      if (h > -1.5) {
+        const sx = xOf(sun.az), sy = yOf(h), sc = sunColor(h);
+        const cv = wx.cover;                        // chmury: tarcza znika, zostaje rozmyta jasna plama
+        const R = 2.3 + 0.6 * (1 - smooth(2, 8, h));
+        const haloR = 7 + 4 * cv, haloS = (0.35 + 0.3 * (1 - smooth(1, 8, h))) * (1 - 0.4 * cv);
+        for (let dy = -11; dy <= 11; dy++) for (let dx = -11; dx <= 11; dx++) {
+          const px = Math.round(sx) + dx, py = Math.round(sy) + dy;
+          const d = Math.hypot(px - sx, py - sy);
+          const loc = wx.broken ? coverAt(px, py) : cv;
+          if (d < haloR) put(px, py, sc, haloS * Math.pow(1 - d / haloR, 2));
+          const cov = clamp(R + 0.5 - d, 0, 1) * (1 - 0.9 * loc);
+          if (cov > 0) put(px, py, mix(sc, [255, 255, 245], 0.25 * smooth(4, 12, h)), cov);
+        }
+        info.sunX = +sx.toFixed(1); info.sunY = +sy.toFixed(1);
+      }
+      if (moon.alt > -1.5) { info.moonX = +xOf(moon.az).toFixed(1); info.moonY = +yOf(moon.alt).toFixed(1); }
+
+      // ---------- 5. fajerwerki (31.12 i 1.01, tylko po zmroku) ----------
+      const M0 = st.M, D0 = st.D;
+      if (((M0 === 11 && D0 === 31) || (M0 === 0 && D0 === 1)) && h < -4) {
+        const FW = [[46, 27, '#ff4a4a'], [100, 21, '#ffd23f'], [66, 19, '#5ad0ff'], [28, 24, '#7dff7d']];
+        FW.forEach((f, b) => {
+          const per = 3600 + b * 650, ph = ((t + b * 1300) % per) / per;
+          if (ph < 0.18) { const yy = 46 - (46 - f[1]) * (ph / 0.18); put(f[0], yy, hex('#fff3b0')); put(f[0], yy + 2, hex('#ffd23f')); put(f[0], yy + 4, hex('#a86a1c')); return; }
+          const u = (ph - 0.18) / 0.62; if (u > 1) return;
+          const r = 1 + u * 12;
+          for (let k = 0; k < 18; k++) {
+            const a = k / 18 * Math.PI * 2 + b, px = f[0] + Math.cos(a) * r, py = f[1] + Math.sin(a) * r * 0.9 + u * u * 5;
+            if (u > 0.75 && (k & 1)) continue;
+            put(px, py, hex(u < 0.55 ? f[2] : '#c8d8f0'));
+            if (u < 0.6) put(f[0] + Math.cos(a) * r * 0.55, f[1] + Math.sin(a) * r * 0.5 + u * u * 3, hex('#fff3b0'));
+          }
+        });
+      }
+
+      // ---------- 6. krajobraz (warstwa z materialami, potem oswietlenie) ----------
+      // material: 's' snieg, 'o' obiekt, 'f' daleki las/wzgorza, 'e' swiatlo wlasne (lampki, okna), 'g' szyba
+      const lay = new Array(W * H).fill(null);
+      const lset = (x, y, c, m) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; lay[y * W + x] = [typeof c === 'string' ? hex(c) : c, m]; };
+      const lrect = (x, y, w, hh, c, m) => { for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) lset(x + i, y + j, c, m); };
+      const lpix = (x, y, rows, pal, m) => { for (let r = 0; r < rows.length; r++) for (let k = 0; k < rows[r].length; k++) { const ch = rows[r][k]; if (ch !== '.' && pal[ch]) lset(x + k, y + r, pal[ch], m); } };
+      const PAL = { R: '#ff2d2d', r: '#b3121c', W: '#ffffff', w: '#dfe9f7', S: '#ffc49b', K: '#4a2a14', B: '#b0642c', b: '#d98f4e', Y: '#ffd23f', y: '#c79a1c', G: '#12a043', N: '#ff3030', k: '#4a2a14' };
+      const lightsOn = h < 3;     // okna zapalaja sie, gdy Slonce schodzi nizej niz 3 st.
+
+      // wzgorza z lasem (w dzien snieg na grzbiecie, bardziej szare od mgly powietrza)
+      const hillY = (x) => 48 + Math.round(1.8 * Math.sin(x / 9 + 0.4) + 1.2 * Math.sin(x / 3.1));
+      for (let x = 0; x < W; x++) { const hy = hillY(x); lset(x, hy, [214, 228, 246], 's'); for (let y = hy + 1; y < 58; y++) lset(x, y, [104, 132, 172], 'f'); }
+      [34, 39, 45, 51, 58, 66, 72, 78, 85, 91, 96].forEach((c) => {
+        const base = hillY(c); const hw = [0, 1, 1, 2, 2, 3];
+        for (let r = 0; r < 6; r++) for (let i = -hw[r]; i <= hw[r]; i++) lset(c + i, base - 6 + r, r === 0 ? [226, 238, 255] : [26, 84, 92], r === 0 ? 's' : 'f');
+      });
+      // domek
+      const hx = 110;
+      for (let r = 0; r <= 8; r++) { const hw = Math.round(r * 1.35); for (let i = -hw; i <= hw; i++) lset(hx + i, 36 + r, r <= 1 ? '#ffffff' : (r === 8 && (i & 1) === 0 ? '#ffffff' : '#b3121c'), r <= 1 || (r === 8 && (i & 1) === 0) ? 's' : 'o'); }
+      lrect(115, 33, 3, 8, '#8a3b2a', 'o'); lrect(114, 32, 5, 1, '#ffffff', 's');
+      for (let y = 45; y < 58; y++) for (let x = 102; x < 119; x++) lset(x, y, (y & 1) ? '#b8774a' : '#c9895a', 'o');
+      [[104, 46], [113, 46]].forEach((w, k) => {
+        if (lightsOn) { const warm = hash(Math.floor(t / 700) + k * 9) > 0.86 ? '#ffb02e' : '#ffd45a'; lrect(w[0], w[1], 4, 4, warm, 'e'); }
+        else lrect(w[0], w[1], 4, 4, mix([60, 86, 124], K.Z, 0.3), 'g');
+        lrect(w[0] + 2, w[1], 1, 4, '#7a4a2a', 'o'); lrect(w[0], w[1] + 2, 4, 1, '#7a4a2a', 'o');
+      });
+      lrect(108, 49, 3, 9, '#6b3a1e', 'o'); lset(110, 53, '#ffd23f', lightsOn ? 'e' : 'o');
+      // dym z komina
+      for (let k = 0; k < 4; k++) {
+        const age = ((t / 1000) * 0.18 + k * 0.25) % 1;
+        const sx = 116 + Math.sin(age * 5 + k) * 2 + age * 5, sy = 31 - age * 15;
+        const sc = age < 0.6 ? [236, 240, 248] : [178, 196, 224];
+        lset(sx, sy, sc, 'o'); if (age < 0.35) { lset(sx + 1, sy, sc, 'o'); lset(sx, sy + 1, sc, 'o'); }
+      }
+      // snieg na ziemi
+      const gY = (x) => 53 + Math.round(1.5 * Math.sin(x / 7) + 1.0 * Math.sin(x / 2.7 + 1));
+      for (let x = 0; x < W; x++) { const g = gY(x); for (let y = g; y < H; y++) lset(x, y, y === g ? '#ffffff' : y === g + 1 ? '#f4f9ff' : y < 60 ? '#e8f1fc' : '#d9e8fa', 's'); }
+      if (lightsOn) [[104, 107], [113, 117]].forEach((a) => { for (let x = a[0]; x <= a[1]; x++) { const g = gY(x); if ((x & 1) === 0) lset(x, g + 1, '#fff0c0', 'e'); } });
+      // choinka
+      const cx = 16, tiers = [[22, 6, 9], [27, 8, 13], [33, 9, 17], [40, 10, 21]];
+      lrect(cx - 1, 49, 3, 7, '#6b3a1e', 'o');
+      tiers.forEach((tr, ti) => {
+        const y0 = tr[0], hh = tr[1], wm = tr[2];
+        for (let r = 0; r < hh; r++) {
+          const w = 1 + Math.round((wm - 1) * r / (hh - 1)), x0 = cx - Math.floor(w / 2);
+          for (let i = 0; i < w; i++) { let c = '#12a043'; if (i >= w - 3 && w > 3) c = '#2fd05a'; else if (i < 2 && w > 3) c = '#0a6a2c'; if (r === hh - 1) c = '#0a5a26'; lset(x0 + i, y0 + r, c, 'o'); }
+          if (r === hh - 1 && ti < 3) for (let i = 1; i < w - 1; i += 3) lset(x0 + i, y0 + r, '#ffffff', 's');
+        }
+      });
+      [[12, 29], [14, 30], [17, 30], [19, 29], [9, 36], [11, 37], [14, 38], [18, 38], [21, 37], [23, 36], [6, 44], [9, 45], [13, 46], [18, 46], [22, 45], [25, 44]].forEach((g) => lset(g[0], g[1], '#ffd23f', 'o'));
+      const cols = ['#ff2a2a', '#ffe14a', '#3aa0ff', '#ffffff', '#38e860'];
+      const event = st.event, speed = event ? 180 : 350;
+      [[16, 24], [13, 28], [19, 29], [11, 33], [16, 34], [21, 33], [8, 41], [13, 42], [18, 41], [23, 41], [16, 46], [10, 47], [22, 47]].forEach((l, i) => {
+        const k = Math.floor(t / speed); if ((k + i * 3) % 7 === 0) return; lset(l[0], l[1], cols[(i + k) % 5], 'e');
+      });
+      [[13, 37, '#ff3b3b'], [19, 36, '#ffd23f'], [11, 45, '#3aa0ff'], [20, 45, '#ff3b3b'], [16, 40, '#ffffff']].forEach((b) => { lrect(b[0], b[1], 2, 2, b[2], 'o'); lset(b[0], b[1], '#ffffff', 'o'); });
+      lpix(cx - 2, 16, SPR.STAR, { Y: Math.floor(t / 400) % 2 ? '#ffd23f' : '#fff3a0' }, 'e');
+      lpix(1, 52, SPR.GA, PAL, 'o'); lpix(8, 55, SPR.GB, PAL, 'o'); lpix(21, 54, SPR.GC, PAL, 'o');
+      // balwan: bialy jak snieg (to samo swiatlo), prawa strona cieniowana, marchewka, szalik, kapelusz, rece z patykow
+      const SNOWMAN = [
+        '....KKK....',
+        '....KKK....',
+        '...KKKKK...',
+        '....WWw....',
+        '...WKWKw...',
+        '...WWWOOO..',
+        '....WWw....',
+        '...RRRRR...',
+        '.B.WWWWw.B.',
+        '..BWWKWwB..',
+        '..WWWWWww..',
+        '.WWWWKWWww.',
+        '.WWWWWWWww.',
+        '..WWWWWww..',
+      ];
+      const smX = 88, smY = gY(93) - 13;
+      for (let r = 0; r < SNOWMAN.length; r++) for (let k = 0; k < 11; k++) {
+        const ch = SNOWMAN[r][k]; if (ch === '.') continue;
+        const c = { K: [32, 32, 40], W: [246, 250, 255], w: [206, 220, 238], O: [255, 138, 30], R: [212, 20, 31], B: [107, 58, 30] }[ch];
+        lset(smX + k, smY + r, c, ch === 'W' || ch === 'w' ? 's' : 'o');
+      }
+      if (lightsOn) [0, 1, 2].forEach((k) => lset(smX + 3 + k * 2, gY(smX + 3 + k * 2) + 1, '#ffe7b0', 'e')); // cieply odblask okien u stop balwana
+
+      // oswietlenie i ewentualne lustrzane odbicie krajobrazu
+      const flip = st.uklad !== 'klasyczny';
+      const A = K.A.map((v, i) => v + moonLight * [0.10, 0.12, 0.16][i]);
+      const Sn = K.S.map((v, i) => v + moonLight * [0.20, 0.22, 0.24][i]);
+      const fogC = mix([40, 48, 72], [190, 196, 206], day);
+      const hazeHz = mix(K.Hz, ovCol, wx.cover * 0.7);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const e = lay[y * W + (flip ? W - 1 - x : x)]; if (!e) continue;
+        let [c, m] = e;
+        if (m === 'e') {
+          if (day > 0.3) c = mix(c.map((v) => v * 0.8), [200, 200, 190], 0.15 * day); // lampki w dzien slabsze
+        } else if (m === 's') c = [c[0] * Sn[0], c[1] * Sn[1], c[2] * Sn[2]];
+        else if (m === 'g') c = c;
+        else { c = [c[0] * A[0], c[1] * A[1], c[2] * A[2]]; if (m === 'f') c = mix(c, hazeHz, 0.22 + 0.15 * day); }
+        if (wx.fog > 0 && m !== 'e') c = mix(c, fogC, wx.fog * (m === 'f' ? 1 : y < 52 ? 0.45 : 0.25));
+        put(x, y, c);
+      }
+      // poswiata lampek w ciemnosci (1 dioda wokol)
+      if (dark > 0.4) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const e = lay[y * W + (flip ? W - 1 - x : x)]; if (!e || e[1] !== 'e') continue;
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d) => { const n = lay[(y + d[1]) * W + (flip ? W - 1 - (x + d[0]) : x + d[0])]; if (!n || n[1] !== 'e') add(x + d[0], y + d[1], e[0], 0.12 * dark); });
+      }
+      const gYs = (x) => gY(flip ? W - 1 - x : x);
+
+      // ---------- 7. sanie ----------
+      const P = st.sanie;
+      if (P !== 'brak') {
+        // co drugi przelot w przeciwna strone (lewo->prawo, potem prawo->lewo), drugi przelot nieco wyzej
+        const period = event ? 14000 : 24000, flight = event ? 9500 : 15500;
+        const cont = P === 'bez przerwy';
+        const n = Math.floor(t / (cont ? flight : period)), q = cont ? t % flight : t % period;
+        if (q < flight) {
+          const dir = n % 2 === 0 ? 1 : -1, u = q / flight, GW = 56;
+          const baseX = dir > 0 ? Math.round(-62 + u * 196) : Math.round(132 - u * 196);
+          const sy = Math.round((dir > 0 ? 17 : 13) + 4 * Math.sin(q / 1500));
+          info.sanie = dir > 0 ? 'w prawo' : 'w lewo';
+          // swiatlo na saniach: ten sam odcien co otoczenie (cieply o zachodzie, niebieski w nocy, srebrny przy pelni),
+          // ale najjasniejszy kanal nie spada ponizej 0,8, zeby Mikolaj byl zawsze czytelny
+          const mxA = Math.max(...A), f = Math.max(1, 0.8 / mxA); let sA = A.map((v) => Math.min(1.05, v * f));
+          sA = mix(sA, [0.86, 0.9, 0.98], 0.6 * moonLight * dark); // przy pelni srebrzyscie
+          info.saniaSwiatlo = sA.map((v) => +v.toFixed(2));
+          const lp = (x, y, c, emit) => put(baseX + (dir > 0 ? x : GW - 1 - x), sy + y, emit ? c : [c[0] * sA[0], c[1] * sA[1], c[2] * sA[2]]);
+          const sp = (x0, y0, rows, pal) => { for (let r = 0; r < rows.length; r++) for (let k = 0; k < rows[r].length; k++) { const ch = rows[r][k]; if (ch !== '.' && pal[ch]) lp(x0 + k, y0 + r, hex(pal[ch]), ch === 'N'); } };
+          const fr = Math.floor(t / 170) % 2;
+          for (let x = 22; x < 56; x += 2) lp(x, Math.round(9 + Math.sin((baseX + x) / 5)), hex('#ffd23f'), dark > 0.5);
+          sp(0, 0, SPR.SLED, PAL);
+          [0, 1].forEach((k) => sp(27 + k * 15, 3 + Math.round(Math.sin(t / 260 + k * 1.6)), fr ? SPR.RD1 : SPR.RD0, k === 1 ? PAL : Object.assign({}, PAL, { N: '#4a2a14' })));
+          const rx = 27 + 15 + 11, ry = 6 + Math.round(Math.sin(t / 260 + 1.6));
+          if (Math.floor(t / 250) % 2) { lp(rx + 1, ry, hex('#ff9a9a'), true); lp(rx, ry - 1, hex('#ff7070'), true); lp(rx, ry + 1, hex('#ff7070'), true); }
+          for (let k = 0; k < 12; k++) { if ((k + Math.floor(t / 130)) % 3 === 0) continue; lp(Math.round(-2 - k * 3.2), 12 + Math.round(2 * Math.sin(k * 1.3 + t / 200)), hex(k < 4 ? '#fff3b0' : k < 8 ? '#ffd23f' : '#b8d4ff'), true); }
+        }
+      }
+
+      // ---------- 8. platki sniegu / deszcz ----------
+      const flC = mix([168, 196, 232], [255, 255, 255], day), flC2 = mix([110, 140, 190], [214, 228, 246], day);
+      for (let i = 0; i < wx.flakes; i++) {
+        const v = 5 + hash(i) * 9, y = (hash(i + 99) * 64 + t * v / 1000) % 64;
+        const x = ((hash(i + 7) * 128 + Math.sin(t / 1100 + i) * 2.4) % 128 + 128) % 128;
+        if (y >= gYs(Math.round(x)) - 1) continue;
+        const near = hash(i + 31) > 0.78;
+        put(x, y, near ? flC : flC2);
+        if (near) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d) => put(x + d[0], y + d[1], flC2, 0.6));
+      }
+      if (wx.rain) for (let i = 0; i < 40; i++) { const y = (hash(i + 5) * 64 + t * 0.05) % 64, x = hash(i + 17) * 128; if (y < gYs(Math.round(x)) - 1) { put(x, y, mix([70, 90, 130], [150, 170, 200], day), 0.8); put(x, y - 1, mix([50, 66, 100], [120, 140, 170], day), 0.5); } }
+
+      // ---------- 9. "pierwsza gwiazdka" w Wigilie ----------
+      if (st.M === 11 && st.D === 24 && first && sun.az > 180 && h < Math.min(first.hv, -0.8) && h > first.hv - 3.5) {
+        const a = 0.55 + 0.45 * Math.sin(t / 300);
+        [[2, 0], [-2, 0], [0, 2], [0, -2]].forEach((d) => put(first.x + d[0], first.y + d[1], [255, 236, 150], a * 0.7));
+        [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach((d) => put(first.x + d[0], first.y + d[1], [255, 236, 150], a * 0.25));
+      }
+
+      // ---------- 10. do bufora rdzenia + teksty ----------
+      const fb = L.make(W, H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 3; fb.px[y * W + x] = toHex([buf[i], buf[i + 1], buf[i + 2]]); }
+      // cien pod tekstem, gdy pod nim jasne niebo (czytelnosc w dzien)
+      const shade = '#0a1a3c';
+      const txt = (x, y, s, font, c) => { if (day > 0.35) L.text(fb, x + 1, y + 1, s, font, shade); L.text(fb, x, y, s, font, c); };
+      txt(2, 1, st.clockTxt, L.F5, '#ffffff');
+      txt(2 + L.textW(st.clockTxt, L.F5) + 2, 3, st.secTxt, L.F3, day > 0.35 ? '#d8eaff' : '#8fc2ff');
+      txt(2, 10, st.dateTxt, L.F3, day > 0.35 ? '#ffffff' : '#bcd8ff');
+      const Wt = st.wx, tS = Math.round(Wt.T) + '°';
+      if (day > 0.35) L.textR(fb, 128, 1, tS, L.F5, shade);
+      L.textR(fb, 127, 0, tS, L.F5, '#ffffff');
+      const thX = 127 - L.textW(tS, L.F5) - 8;
+      L.icon(fb, thX, 0, Math.round(Wt.T) < 0 ? 'thermc' : 'therm');
+      L.icon(fb, thX - 9, 0, Wt.icon);
+      let msg = st.msg;
+      if (st.M === 11 && st.D === 24 && first && sun.az > 180 && h < Math.min(first.hv, -0.8) && h > first.hv - 6) msg = L.textW('PIERWSZA GWIAZDKA!', L.F3) <= 64 ? 'PIERWSZA GWIAZDKA!' : 'JEST GWIAZDKA!';
+      info.msg = msg;
+      const tw = L.textW(msg, L.F3), tx = Math.round(64 - tw / 2) + 1;
+      if (event) {
+        const bw = Math.min(72, tw + 8), bx = Math.round(64 - bw / 2) + 1;
+        L.rect(fb, bx, 55, bw, 9, '#c4121c');
+        for (let x = bx; x < bx + bw; x++) L.set(fb, x, 55, ((x + Math.floor(t / 150)) % 4 === 0) ? '#ffd23f' : '#7a0a12');
+        L.text(fb, tx, 58, msg, L.F3, '#ffffff');
+      } else L.text(fb, tx, 57, msg, L.F3, day > 0.5 ? '#c40f1a' : '#ff3a40');
+      return { fb, info };
+    }
+
+    // stan wejsciowy z daty/godziny lokalnej (CET = UTC+1 w grudniu i styczniu)
+    function stateFor(Y, M, D, hh, mm, ss, tMs, pogoda, uklad, sanie) {
+      const p2 = (v) => String(v).padStart(2, '0');
+      const utcMs = Date.UTC(Y, M, D, hh - 1, mm, ss);
+      const dObj = new Date(Y, M, D), dayMs = 86400000;
+      const WD = ['ND', 'PN', 'WT', 'SR', 'CZ', 'PT', 'SB'][dObj.getDay()];
+      const daysTo = (m, d) => Math.round((new Date(m === 0 && M === 11 ? Y + 1 : Y, m, d) - dObj) / dayMs);
+      const dni = (n) => n + (n === 1 ? ' DZIEN' : ' DNI');
+      let event = false, msgs;
+      if (M === 11 && D === 6) { event = true; msgs = ['MIKOLAJKI DZIS!']; }
+      else if (M === 11 && D === 24) { event = true; msgs = ['WESOLEJ WIGILII!']; }
+      else if (M === 11 && (D === 25 || D === 26)) { event = true; msgs = ['WESOLYCH SWIAT!']; }
+      else if (M === 11 && D === 31) { event = true; msgs = ['SYLWESTER DZIS!']; }
+      else if (M === 0 && D === 1) { event = true; msgs = ['SZCZESLIWEGO ' + Y]; }
+      else if (M === 0 && D === 6) { event = true; msgs = ['TRZECH KROLI']; }
+      else if (M === 0) { msgs = [WD + ' ' + p2(D) + '.' + p2(M + 1)]; }
+      else if (M === 11 && D >= 27) { const n = daysTo(11, 31); msgs = ['DO SYLWESTRA ' + dni(n), 'SYLWESTER ZA ' + n + 'D']; }
+      else if (M === 11 && D === 23) { msgs = ['WIGILIA JUTRO!']; }
+      else { const n = daysTo(11, 24); msgs = ['DO WIGILII ' + dni(n), 'WIGILIA ZA ' + n + 'D']; }
+      let msg = msgs[msgs.length - 1];
+      for (const m of msgs) if (L.textW(m, L.F3) <= 66) { msg = m; break; }
+      const h = GEO_ASTRO.sky(utcMs, LAT, LON).sun.alt;
+      const day = h > 0;
+      const WXI = { snieg: [-2, 'snow'], zachmurzenie: [1, 'cloud'], przejasnienia: [2, day ? 'part' : 'npart'], pogodnie: [-4, day ? 'sun' : 'moon'], deszcz: [5, 'rain'], mgla: [0, 'fog'] }[pogoda];
+      return {
+        utcMs, Y, M, D, tMs, pogoda, uklad, sanie, event, msg,
+        clockTxt: p2(hh) + ':' + p2(mm), secTxt: ':' + p2(ss),
+        dateTxt: M === 0 && D >= 2 && D <= 5 ? '' : WD + ' ' + p2(D) + '.' + p2(M + 1),
+        wx: { T: WXI[0], icon: WXI[1] },
+      };
+    }
+    return { render, stateFor, PROJ, KEYS, keyAt, xOf, yOf, phaseName };
+  }
+  root.GEO_SCENE = { make, PROJ, KEYS };
+  if (typeof module !== 'undefined') module.exports = root.GEO_SCENE;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  const C = new Component();
+  const S = GEO_SCENE.make(C);
+  const $ = (id) => document.getElementById(id);
+  const led = $('led'), ctx = led.getContext('2d');
+  const p2 = (v) => String(v).padStart(2, '0');
+  // lista dni sezonu
+  const days = [];
+  for (let d = new Date(2026, 11, 1); d <= new Date(2027, 0, 6); d.setDate(d.getDate() + 1)) days.push([d.getFullYear(), d.getMonth(), d.getDate()]);
+  const WD = ['nd', 'pn', 'wt', 'sr', 'cz', 'pt', 'sb'];
+  days.forEach((d, i) => { const o = document.createElement('option'); o.value = i; o.textContent = p2(d[2]) + '.' + p2(d[1] + 1) + '.' + d[0] + ' ' + WD[new Date(d[0], d[1], d[2]).getDay()] + (d[1] === 11 && d[2] === 24 ? '  Wigilia, pelnia' : d[1] === 11 && d[2] === 21 ? '  przesilenie' : ''); $('dt').appendChild(o); });
+  const today = new Date();
+  let di = days.findIndex((d) => d[0] === today.getFullYear() && d[1] === today.getMonth() && d[2] === today.getDate());
+  if (di < 0) di = days.findIndex((d) => d[1] === 11 && d[2] === 24);
+  $('dt').value = di;
+  let minute = 930, speed = 0, last = performance.now(), secF = 0;
+  if (days[di][2] === today.getDate() && days[di][1] === today.getMonth()) minute = today.getHours() * 60 + today.getMinutes();
+  $('tm').value = minute;
+
+  function drawLED(c2d, fb, w, h, flat) {
+    const sc = w / 128, r = sc * 0.42;
+    if (flat) { for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) { c2d.fillStyle = fb.px[y * 128 + x] || '#000'; c2d.fillRect(x * sc, y * sc, sc, sc); } return; }
+    c2d.fillStyle = '#080808'; c2d.fillRect(0, 0, w, h);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
+      const c = fb.px[y * 128 + x] || '#000000';
+      c2d.fillStyle = c === '#000000' ? '#121212' : c;
+      c2d.beginPath(); c2d.arc(x * sc + sc / 2, y * sc + sc / 2, r, 0, Math.PI * 2); c2d.fill();
+    }
+  }
+  function current(fb) { let g = 0; for (const c of fb.px) { if (!c) continue; const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255); g += (v[0] ** 2.2 + v[1] ** 2.2 + v[2] ** 2.2) / 3; } return 17.5 * g / fb.px.length; }
+  function stateAt(min, t, sec) { const d = days[+$('dt').value]; return S.stateFor(d[0], d[1], d[2], Math.floor(min / 60), min % 60, sec, t, $('wx').value, $('uk').value, $('sn').value); }
+
+  function buildStrip() {
+    const el = $('strip'); el.innerHTML = '';
+    for (let m = 7 * 60; m <= 22 * 60; m += 30) {
+      const fig = document.createElement('figure'), cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+      const { fb, info } = S.render(stateAt(m, 20000, 0));
+      drawLED(cv.getContext('2d'), fb, 256, 128, true);
+      const cap = document.createElement('figcaption'); cap.innerHTML = '<span>' + p2(Math.floor(m / 60)) + ':' + p2(m % 60) + '</span><span>' + (info.h >= 0 ? '+' : '') + info.h.toFixed(1) + '°</span>';
+      fig.appendChild(cv); fig.appendChild(cap); fig.dataset.m = m;
+      fig.onclick = () => { minute = m; $('tm').value = m; setSpeed(0); };
+      el.appendChild(fig);
+    }
+  }
+  function setSpeed(s) { speed = s; ['p0', 'p1', 'p2', 'p3'].forEach((id, i) => $(id).classList.toggle('on', [0, 60, 600, 3600][i] === s)); }
+  $('p0').onclick = () => setSpeed(0); $('p1').onclick = () => setSpeed(60); $('p2').onclick = () => setSpeed(600); $('p3').onclick = () => setSpeed(3600);
+  $('now').onclick = () => { const n = new Date(); const i = days.findIndex((d) => d[0] === n.getFullYear() && d[1] === n.getMonth() && d[2] === n.getDate()); if (i >= 0) { $('dt').value = i; buildStrip(); } minute = n.getHours() * 60 + n.getMinutes(); $('tm').value = minute; setSpeed(0); };
+  $('tm').oninput = () => { minute = +$('tm').value; };
+  ['dt', 'wx', 'uk', 'sn'].forEach((id) => $(id).onchange = () => { if (id !== 'sn') buildStrip(); });
+
+  let acc = 0;
+  function frame(now) {
+    const dtms = now - last; last = now;
+    if (speed) { acc += dtms / 1000 * speed / 60; const whole = Math.floor(acc); if (whole) { minute = (minute + whole) % 1440; acc -= whole; $('tm').value = minute; } }
+    secF = (secF + dtms / 1000) % 60;
+    const st = stateAt(Math.floor(minute), Date.now(), Math.floor(secF));
+    const { fb, info } = S.render(st);
+    drawLED(ctx, fb, 1024, 512);
+    $('tmo').textContent = p2(Math.floor(minute / 60)) + ':' + p2(Math.floor(minute) % 60);
+    $('r1').textContent = info.faza;
+    $('r2').textContent = (info.h >= 0 ? '+' : '') + info.h.toFixed(1) + '° / ' + info.sunAz.toFixed(0) + '°';
+    $('r3').textContent = (info.moonAlt >= 0 ? '+' : '') + info.moonAlt.toFixed(1) + '° / ' + info.moonAz.toFixed(0) + '° / ' + Math.round(info.moonK * 100) + '%';
+    $('r4').textContent = info.pierwsza || '-';
+    const A = current(fb); $('r5').textContent = A.toFixed(2) + ' A'; $('r5').className = A > 3.5 ? 'warn' : '';
+    document.querySelectorAll('.strip figure').forEach((f) => f.classList.toggle('cur', Math.abs(f.dataset.m - minute) < 15));
+    setTimeout(() => requestAnimationFrame(frame), 50);
+  }
+  buildStrip();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

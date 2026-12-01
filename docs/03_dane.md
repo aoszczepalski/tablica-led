@@ -99,6 +99,7 @@ Dane miesięczne mają datę końca miesiąca. Zmiana 1M: dzienne względem sesj
 - Automat zapisuje dla każdej godziny od 18:00 do 07:00 surowe wartości. Tablica interpoluje je do bieżącej minuty i sama liczy ocenę według tabeli w `01_ekrany.md` (`core/sky_rating`) oraz okno `CIEMNE NIEBO`, które zależy od Księżyca. Reguły są dzięki temu w jednym miejscu.
 - Temperatura na ekranie dziennym: bieżąca godzina z tej samej prognozy (albo `current` z Open-Meteo).
 - `pogoda.teraz.ikona`: `sun`, `moon`, `part`, `cloud`, `rain`, `snow` albo `fog` (kody 45 i 48; osobną ikonę mgły rysuje tylko ekran świąteczny, dzienny pokazuje chmurę).
+- `pogoda.teraz.chm_n`, `chm_s`, `chm_w` (zachmurzenie niskie, średnie, wysokie, %) i `opad` (mm): bieżąca godzina prognozy, dla ekranu świątecznego.
 
 ### ISS
 

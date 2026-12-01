@@ -123,6 +123,7 @@ def main():
          [sys.executable, "-m", "pipeline", "--odtworz", "pipeline/testy/nagrania", "--teraz", "2026-11-29T18:40:00Z",
           "--wyjscie", wektory / "automat.json"])
     krok("dane do porównania ekranów", ["node", "tests/gen/ekrany.js", wektory / "ekrany"])
+    krok("dane do testów ekranu świątecznego", ["node", "tests/gen/swieta.js", wektory / "ekrany"])
     wzorce_ekranow(wektory / "ekrany")
 
     zrodla = (sorted((KORZEN / "core").rglob("*.cpp")) + sorted((KORZEN / "firmware" / "logika").glob("*.cpp"))

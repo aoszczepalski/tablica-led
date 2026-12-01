@@ -56,8 +56,13 @@ def pogoda(siec, szerokosc, dlugosc):
         temp = liczba(teraz["temperature_2m"])
         if temp is None:
             raise BladZrodla("Open-Meteo: brak temperatury")
-        return {"teraz": {"temp": temp, "ikona": ikona(teraz["weather_code"], teraz.get("is_day", 1))},
-                "godziny": godziny}
+        wynik = {"temp": temp, "ikona": ikona(teraz["weather_code"], teraz.get("is_day", 1))}
+        # Chmury i opad bieżącej godziny: ekran świąteczny rysuje według nich niebo.
+        godzina = str(teraz.get("time", ""))[:13]
+        for punkt in godziny:
+            if godzina and punkt["czas_utc"].startswith(godzina):
+                wynik.update({k: punkt[k] for k in ("chm_n", "chm_s", "chm_w", "opad") if k in punkt})
+        return {"teraz": wynik, "godziny": godziny}
     except (ValueError, KeyError, TypeError, IndexError) as e:
         raise BladZrodla("Open-Meteo: zła odpowiedź") from e
 

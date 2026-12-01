@@ -9,7 +9,9 @@ from PIL import Image
 here = os.path.dirname(os.path.abspath(__file__))
 f, props, iso, outp = sys.argv[1:5]
 scale = int(sys.argv[5]) if len(sys.argv) > 5 else 1
-d = json.loads(subprocess.check_output(['node', os.path.join(here, 'render_ref.js'), f, props, iso]))
+# Strona F5 "niebo jak geochron" ma inną budowę niż pozostałe makiety i własny program.
+renderer = 'render_f5.js' if 'niebo_geochron' in os.path.basename(f) else 'render_ref.js'
+d = json.loads(subprocess.check_output(['node', os.path.join(here, renderer), f, props, iso]))
 img = Image.new('RGB', (128, 64), (0, 0, 0))
 if 'noc' in d:
     maps = os.path.join(here, '..', '..', 'assets', 'mapy', '128x64')

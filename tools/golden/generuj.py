@@ -9,6 +9,7 @@ karmią rdzeń C++ tymi samymi danymi.
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,45 @@ def przypadek(nazwa, makieta, przelaczniki, czas_makiety, czas_ekranu=None):
         # Chwila, którą pokazuje ekran: tę dostaje rdzeń jako now_utc.
         "czas_ekranu_utc": iso(czas_ekranu or czas_makiety),
     }
+
+
+# Wzorce od właściciela: nazwa pliku niebo_*.png, data, godzina warszawska, pogoda.
+PACZKA_F5 = (
+    ("2112_0700_wenus", (2026, 12, 21), 7, 0, "pogodnie"),
+    ("2412_0800_wschod", (2026, 12, 24), 8, 0, "pogodnie"),
+    ("2412_1130_poludnie", (2026, 12, 24), 11, 30, "pogodnie"),
+    ("2412_1500_zlota", (2026, 12, 24), 15, 0, "pogodnie"),
+    ("2412_1530_zachod", (2026, 12, 24), 15, 30, "pogodnie"),
+    ("2412_1600_gwiazdka", (2026, 12, 24), 16, 0, "pogodnie"),
+    ("2412_1800_pelnia_nad_domkiem", (2026, 12, 24), 18, 0, "pogodnie"),
+    ("2412_2100_noc", (2026, 12, 24), 21, 0, "pogodnie"),
+    ("1212_1600_sierp", (2026, 12, 12), 16, 0, "pogodnie"),
+    ("0301_0800_sierp_rano", (2027, 1, 3), 8, 0, "pogodnie"),
+    ("3112_2100_fajerwerki", (2026, 12, 31), 21, 0, "pogodnie"),
+    ("0612_1100_ksiezyc_w_dzien", (2026, 12, 6), 11, 0, "pogodnie"),
+    ("2412_1530_przejasnienia", (2026, 12, 24), 15, 30, "przejasnienia"),
+    ("2412_1130_snieg", (2026, 12, 24), 11, 30, "snieg"),
+    ("2412_2000_zachmurzenie", (2026, 12, 24), 20, 0, "zachmurzenie"),
+    ("2412_1130_mgla", (2026, 12, 24), 11, 30, "mgla"),
+)
+
+
+def przypadek_f5(nazwa, dzien, h, m, pogoda, sanie="brak", t=21000):
+    rok, miesiac, d = dzien
+    return przypadek(f"swieta_{nazwa}", "F5_niebo_geochron", {"pogoda": pogoda, "sanie": sanie, "t": t},
+                     utc(rok, miesiac, d, h - 1, m, 12))
+
+
+def sprawdz_paczke(tymczasowy):
+    """Makieta F5 bez odstępstw musi dawać dokładnie obrazki od właściciela."""
+    bledy = []
+    for nazwa, dzien, h, m, pogoda in PACZKA_F5:
+        p = przypadek_f5("paczka_" + nazwa, dzien, h, m, pogoda)
+        plik = tymczasowy / (p["nazwa"] + ".png")
+        renderuj(p, plik, bez_odstepstw=True)
+        if not te_same_diody(MAKIETY / "podglad_niebo" / f"niebo_{nazwa}.png", plik):
+            bledy.append(f"makieta F5 nie daje obrazka z paczki: niebo_{nazwa}.png")
+    return bledy
 
 
 def przypadki():
@@ -123,36 +163,39 @@ def przypadki():
     for nazwa, sekunda in (("sekundy_09", 9), ("sekundy_58", 58)):
         czas = teraz + timedelta(seconds=sekunda)
         lista.append(przypadek(f"uklad_{nazwa}", "F4_Uklad", {"data": "dzis"}, czas))
-    # Ekran świąteczny (czas warszawski = UTC+1). Cała animacja zależy od chwili, więc ułamki sekund
-    # wybierają położenie sań, klatkę reniferów, fajerwerki i spadającą gwiazdę.
-    swieta = (
-        ("odliczanie", (2026, 12, 1), 12, 0, 20.3, "snieg"),
-        ("gwiazda", (2026, 12, 1), 12, 0, 0.3, "snieg"),
-        ("sanie_rano", (2026, 12, 3), 7, 30, 5.3, "pogodnie"),
-        ("mikolajki", (2026, 12, 6), 15, 0, 3.1, "zachmurzenie"),
-        ("dwa_dni", (2026, 12, 22), 10, 30, 8.9, "pogodnie"),
-        ("przejasnienia_dzien", (2026, 12, 4), 15, 59, 12.0, "przejasnienia"),
-        ("jutro", (2026, 12, 23), 16, 0, 7.5, "przejasnienia"),
-        ("wigilia", (2026, 12, 24), 18, 0, 2.2, "pogodnie"),
-        ("swieta", (2026, 12, 25), 8, 0, 11.0, "mgla"),
-        ("do_sylwestra", (2026, 12, 27), 12, 30, 0.4, "deszcz"),
-        ("jeden_dzien", (2026, 12, 30), 14, 0, 14.7, "snieg"),
-        ("sylwester", (2026, 12, 31), 20, 0, 1.0, "pogodnie"),
-        ("fajerwerki", (2026, 12, 31), 14, 0, 2.9, "snieg"),
-        ("nowy_rok", (2027, 1, 1), 11, 0, 6.0, "zachmurzenie"),
-        ("data_02", (2027, 1, 2), 13, 0, 1.7, "snieg"),
-        ("data_05", (2027, 1, 5), 13, 30, 9.2, "pogodnie"),
-        ("trzech_kroli", (2027, 1, 6), 13, 30, 4.4, "snieg"),
-    )
-    for nazwa, (rok, miesiac, dzien), h, m, s, pogoda in swieta:
-        lista.append(przypadek(f"swieta_{nazwa}", "F5_Swieta", {"pogoda": pogoda}, utc(rok, miesiac, dzien, h - 1, m, s)))
+    # Ekran świąteczny F5 (czas warszawski = UTC+1). Najpierw chwile z paczki właściciela
+    # (design/finalna/podglad_niebo: bez sań, zegar animacji 21 s, sekunda 12).
+    for nazwa, dzien, h, m, pogoda in PACZKA_F5:
+        lista.append(przypadek_f5("niebo_" + nazwa, dzien, h, m, pogoda))
+    # Dodatkowe: sanie w obie strony w różnym świetle, deszcz, pozostałe napisy i krańce dnia.
+    for nazwa, dzien, h, m, pogoda, sanie, t in (
+            ("sanie_dzien_w_prawo", (2026, 12, 24), 11, 30, "pogodnie", "co jakis czas", 7000),
+            ("sanie_dzien_w_lewo", (2026, 12, 24), 11, 30, "pogodnie", "co jakis czas", 31200),
+            ("sanie_zachod_w_prawo", (2026, 12, 24), 15, 30, "pogodnie", "co jakis czas", 52100),
+            ("sanie_noc_w_lewo", (2026, 12, 21), 21, 0, "pogodnie", "bez przerwy", 22300),
+            ("sanie_swit", (2026, 12, 27), 7, 30, "przejasnienia", "co jakis czas", 29900),
+            ("deszcz", (2026, 12, 10), 12, 0, "deszcz", "brak", 4300),
+            ("deszcz_noc", (2026, 12, 18), 20, 30, "deszcz", "co jakis czas", 3100),
+            ("mgla_wieczor", (2026, 12, 15), 17, 0, "mgla", "brak", 9000),
+            ("snieg_noc", (2026, 12, 25), 21, 30, "snieg", "co jakis czas", 5600),
+            ("chmury_noc", (2026, 12, 21), 18, 0, "przejasnienia", "brak", 64000),
+            ("mikolajki_rano", (2026, 12, 6), 7, 0, "zachmurzenie", "co jakis czas", 12100),
+            ("gwiazdka_przed", (2026, 12, 24), 15, 56, "pogodnie", "brak", 1200),
+            ("wigilia_rano", (2026, 12, 24), 8, 0, "przejasnienia", "brak", 40000),
+            ("fajerwerki_nowy_rok", (2027, 1, 1), 21, 0, "zachmurzenie", "co jakis czas", 2900),
+            ("data_0201", (2027, 1, 2), 13, 0, "snieg", "brak", 1700),
+            ("trzech_kroli", (2027, 1, 6), 16, 0, "pogodnie", "co jakis czas", 4400),
+    ):
+        lista.append(przypadek_f5(nazwa, dzien, h, m, pogoda, sanie, t))
     return lista
 
 
-def renderuj(p, cel):
-    polecenie = [sys.executable, str(RENDER), str(MAKIETY / (p["makieta"] + ".dc.html")),
-                 json.dumps(p["przelaczniki"]), p["czas_makiety_utc"], str(cel)]
-    wynik = subprocess.run(polecenie, capture_output=True, text=True, errors="replace")
+def renderuj(p, cel, bez_odstepstw=False):
+    plik = p["makieta"] + (".html" if p["makieta"] == "F5_niebo_geochron" else ".dc.html")
+    polecenie = [sys.executable, str(RENDER), str(MAKIETY / plik), json.dumps(p["przelaczniki"]),
+                 p["czas_makiety_utc"], str(cel)]
+    srodowisko = {**os.environ, "BEZ_ODSTEPSTW": "1"} if bez_odstepstw else None
+    wynik = subprocess.run(polecenie, capture_output=True, text=True, errors="replace", env=srodowisko)
     if wynik.returncode != 0:
         raise RuntimeError(f"{p['nazwa']}: {wynik.stderr.strip()[-1500:]}")
 
@@ -189,7 +232,7 @@ def main():
             print(f"zapisane wzorce: {len(lista)} w {EKRANY.relative_to(KORZEN)}")
             return
 
-        bledy = []
+        bledy = sprawdz_paczke(Path(tymczasowy))
         jest = MANIFEST.read_text(encoding="utf-8").replace("\r\n", "\n") if MANIFEST.exists() else None
         if jest != tresc_manifestu(lista):
             bledy.append("przypadki.json nieaktualny")

@@ -14,6 +14,7 @@
 #include "power_estimate.h"
 #include "render.h"
 #include "scheduler.h"
+#include "screens/xmas_screen.h"
 #include "siec.h"
 #include "wspolne/pamiec.h"
 #include "wspolne/panele.h"
@@ -134,6 +135,10 @@ void setup() {
   parseBoardData(readStored(), board);  // po zaniku prądu ostatnie dane od razu
   void* memory = ps_malloc(sizeof(RenderCache));
   if (memory != nullptr) cache = new (memory) RenderCache();
+  if (cache != nullptr) {
+    void* layers = ps_malloc(xmasLayersSize());
+    if (layers != nullptr) cache->xmas = createXmasLayers(layers);
+  }
   boardLock = xSemaphoreCreateMutex();
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", 16384, nullptr, 1, nullptr, 0);
 }

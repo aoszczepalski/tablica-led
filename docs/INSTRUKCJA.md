@@ -86,7 +86,7 @@ Wejście w ustawienia później: **przytrzymaj BOOT 3 sekundy**, puść, gdy poj
 
 ## 7. Zwykła praca
 
-Po starcie: `LACZE Z WIFI`, `USTAWIAM CZAS`, potem ekrany. Po zaniku prądu tablica pokazuje ostatnie pobrane dane od razu, gdy ustawi zegar. Dane pobiera co 30 minut i włącza WiFi tylko na ten czas. Od 1.12 do 6.01 o każdej :00 i :30 w dzień zamiast mapy przez 2 minuty jest scena świąteczna. Sprawdź wtedy po godzinie temperaturę (to najjaśniejszy ekran) i czy jasność nie pulsuje.
+Po starcie: `LACZE Z WIFI`, `USTAWIAM CZAS`, potem ekrany. Po zaniku prądu tablica pokazuje ostatnie pobrane dane od razu, gdy ustawi zegar. Dane pobiera co 30 minut i włącza WiFi tylko na ten czas. Od 1.12 do 6.01 o każdej :00 i :30 w dzień zamiast mapy przez 2 minuty jest scena świąteczna z prawdziwym niebem. W południe to najjaśniejszy ekran: sprawdź po godzinie temperaturę, czy sanie i śnieg poruszają się płynnie i czy co 10 sekund obraz nie przycina.
 
 Komunikaty z wykrzyknikiem jadą dolnym paskiem na ekranie dziennym.
 

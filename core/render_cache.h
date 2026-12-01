@@ -8,16 +8,24 @@
 
 namespace tablica {
 
+struct XmasLayers;  // screens/xmas_screen.h
+void invalidate(XmasLayers& layers);
+
 struct RenderCache {
   static constexpr int64_t kEmpty = INT64_MIN;
 
-  void invalidate() { mapMinute = skyMinute = solarEvening = kEmpty; }
+  void invalidate() {
+    mapMinute = skyMinute = solarEvening = kEmpty;
+    if (xmas != nullptr) tablica::invalidate(*xmas);
+  }
 
   int64_t mapMinute = kEmpty;
   int64_t skyMinute = kEmpty;
   int64_t solarEvening = kEmpty;
   int solarListNext = 0;  // gdzie kończy się lista planet (dla zegara)
   FrameBuffer map, sky, solar;
+  // Bufory ekranu świątecznego; przydziela je właściciel pamięci (na tablicy w PSRAM).
+  XmasLayers* xmas = nullptr;
 };
 
 }  // namespace tablica

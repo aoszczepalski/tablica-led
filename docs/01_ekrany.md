@@ -181,41 +181,33 @@ Kiedy: po 5 min w nocnym cyklu.
 - y59: `WIDAC:` (skrócone z `DZIS WIDAC:`, żeby zrobić miejsce na zegar) + skróty planet (MER, WEN, MAR, JOW, SAT w ich kolorach), które tej nocy z Warszawy są > 10° nad horyzontem (Merkury > 5°) przy Słońcu < -8°. **Zegar w prawym dolnym rogu**: `HH:MM` F3 `#5ab4ff` + `:SS` F3 `#3a7fc0`, wyrównany do prawej krawędzi (x127), y59, odświeżany co 1 s. Jeśli lista planet jest tak długa, że `:SS` by na nią wchodziło (pozostaje < 2 px odstępu), pokazuj samo `HH:MM`. Przy 4 planetach mieści się pełne `HH:MM:SS`.
   - Dokładny warunek jak w makiecie: sekundy widać, gdy kolumna następnego napisu listy (za ostatnią planetą i odstępem 4) plus 2 i szerokość `HH:MM:SS` mieści się w 128.
 
-## F5. Wersja świąteczna (hobby, w sezonie 1.12-6.01)
+## F5. Świąteczny: niebo jak geochron (w sezonie 1.12-6.01)
 
-**Stan: zaprogramowane 30.11.2026** (`core/screens/xmas_screen`), identyczne z makietą co do diody. Na panelach jeszcze nie widziane. Poniżej opis od właściciela i jego decyzje.
+**Stan: zaprogramowane 1.12.2026** (`core/screens/xmas_screen`, `core/sky_view`). Na panelach jeszcze nie widziane. Zastąpiło pierwszą wersję F5 (stała noc, `F5_Swieta.dc.html`), której pliki zostają w `design/` tylko do wglądu.
 
-Plik: `design/finalna/F5_Swieta.dc.html`, źródło `zrodla_js/xmas.js`, podglądy `podglad/swieta_*.png`. Ekran w pełnych kolorach, 20 klatek na sekundę (tick 50 ms). Cała grafika jest rysowana z prymitywów (prostokąty, sprite'y znakowe), bez bitmap z zewnątrz. Czas ze wspólnego NTP, strefa Europe/Warsaw.
+Pełna specyfikacja: **`F5_niebo_geochron.md`**. Wzorzec: `design/finalna/F5_niebo_geochron.html` (suwak czasu), kod `zrodla_js/geo_scene.js` i `geo_astro.js`, obrazki `podglad_niebo/`. 32 wzorce golden `swieta_*` (16 chwil z paczki i 16 dodatkowych) są identyczne z makietą co do diody; sama makieta bez zmian daje dokładnie obrazki z paczki (sprawdza to `generuj.py --sprawdz`).
 
-**Warstwy od tyłu:**
-1. Niebo: 8 pasów granatu `#091a52` do `#5a8ccf` z ditheringiem (szachownica) na granicach pasów. 14 gwiazd mrugających sinusem (3 odcienie, jaśniejsze mają krzyżyk). Księżyc: dysk r=8 w (82,27) `#fff6c8`, kratery `#ecd985`, aura r<=10.8 w szachownicy `#4a7fd0`.
-2. Daleki wzgórek `#2e5fa6` z konturem `hillY(x)=48+round(1.8 sin(x/9+0.4)+1.2 sin(x/3.1))`, 11 sosenek `#17506a` z białym czubkiem.
-3. Domek (x 99-121, y 32-57): dach `#b3121c` z czapą śniegu, ściany w poziome belki `#c9895a/#b8774a`, dwa okna `#ffd45a` z krzyżakiem (losowe lekkie migotanie na `#ffb02e`), drzwi, komin z dymem (4 obłoczki wznoszące się i znoszone w prawo).
-4. Śnieg na ziemi: kontur `gY(x)=53+round(1.5 sin(x/7)+sin(x/2.7+1))`, biały brzeg, niżej `#f4f9ff/#e8f1fc/#d9e8fa`, ciepła poświata okien na śniegu.
-5. Choinka (środek x=16): 4 piętra (wysokość, szerokość: 6/9, 8/13, 9/17, 10/21 od y=22), światło z prawej (jasna zieleń `#2fd05a` po prawej krawędzi), śnieg na dolnych krawędziach pięter, złota girlanda, 13 lampek (5 kolorów, kolor przesuwa się co 350 ms, część na chwilę gaśnie), 5 bombek 2x2, gwiazda na czubku (pulsuje co 400 ms), pień, trzy prezenty (czerwono-złoty, biało-zielony, niebiesko-czerwony).
-6. Mikołaj na saniach, lecą w prawo: sprite sań 26x16 z Mikołajem, workiem, złotą płozą; dwa renifery 12x8 (dwie klatki galopu co 170 ms, bujanie sinusem), złota lina, pierwszy renifer ma świecący nos (miga co 250 ms), za saniami 12 migających iskier (jasny żółty do niebieskiego). Cykl 24 s: przelot 15,5 s od x=-62 do x=134, potem pauza (w trybie eventu cykl 14 s, przelot 9,5 s). Tor: y=17+4 sin(t/1500). Przelot mija księżyc.
-7. Spadająca gwiazda co 9 s (0,7 s) w prawej górnej części nieba.
-8. Śnieg: 62 płatki przy pogodzie `snieg`, inaczej 30, prędkość 5 do 14 px/s, kołysanie sinusem, 20% płatków "bliskich" z krzyżykiem, znikają przy ziemi.
-9. Fajerwerki tylko 31.12 i 1.01: 4 wyrzutnie w różnych kolorach, rakieta, rozbłysk w dwóch kręgach opadający grawitacyjnie.
+W skrócie: niebo i światło krajobrazu zależą od wysokości Słońca nad Warszawą (dzień, złota godzina, zachód, niebieska godzina, noc), widać prawdziwe Słońce, Księżyc z fazą, cztery planety i jasne gwiazdy; domek z bałwanem po lewej, choinka po prawej; sanie na zmianę w prawo i w lewo w kolorze światła; śnieg pada zawsze (30 płatków, przy śniegu 62, przy deszczu krople); 24.12 po zachodzie `JEST GWIAZDKA!`.
 
-**Napisy:**
-- Lewy górny róg: godzina F5 biała w (2,1), sekundnik `:SS` F3 `#8fc2ff` w y=3, data `DN DD.MM` F3 `#bcd8ff` w (2,10), dni `ND PN WT SR CZ PT SB`.
-- Prawy górny róg jak na Księżycu: temperatura F5 biała do x=127, termometr (`therm` od 0 stopni, niebieski `thermc` poniżej), 9 px dalej ikona pogody 7x7 (słońce 7-16, księżyc poza tym; tak samo przejaśnienia: słońce z chmurką 7-16, poza tym księżyc z chmurką).
-- Dół (tekst F3 y=57 na śniegu): odliczanie czerwone `#d4141f`, np. `DO WIGILII 25 DNI` (1 dzień: `DZIEN`), 23.12 `WIGILIA JUTRO!`, 27-30.12 `DO SYLWESTRA N DNI` (jeśli szerzej niż 66 px, wariant skrócony `SYLWESTER ZA ND`). Napisy bez polskich znaków.
+**Decyzje właściciela:**
 
-**Tryb event** (włącza się sam po dacie): 6.12 `MIKOLAJKI DZIS!`, 24.12 `WESOLEJ WIGILII!`, 25-26.12 `WESOLYCH SWIAT!`, 31.12 `SYLWESTER DZIS!`, 1.01 `SZCZESLIWEGO <rok>`. W evencie: czerwony baner (y=55-63, szerokość tekst+8, maks. 72) z białym napisem F3 w y=58 i złotymi lampkami na górnej krawędzi biegnącymi co 150 ms, lampki choinki migają szybciej (180 ms), sanie latają częściej.
+- (30.11.2026) Okres 1.12-6.01. F5 zastępuje wtedy mapę świata w dziennych okienkach (:00 i :30, 2 min). W nocy bez F5, nocny cykl bez zmian (więc także o północy w Sylwestra).
+- (30.11.2026) Od 2 do 5.01 na dole sama data, bez daty u góry; 6.01 `TRZECH KROLI` w trybie event. Limit prądu przyciemnia F5 tak samo jak resztę.
+- (1.12.2026, punkt 15) Domek z lewej, choinka z prawej; prawdziwa pogoda (chmury z 3 warstw jak na F3); napis `JEST GWIAZDKA!`; Księżyc o promieniu 4,2 diody; przelotu ISS na razie nie ma.
 
-**Tweaks makiety:** godzina (teraz/stałe), data (teraz lub każdy event), pogoda (snieg, zachmurzenie, przejasnienia, pogodnie, deszcz, mgla), sanie (co jakis czas / bez przerwy).
+**Jak działa na tablicy:**
 
-**Decyzje właściciela (30.11.2026):**
+- Niebo, ciała niebieskie i światło są liczone co 10 s, na tablicy po 8 wierszy na klatkę (obraz po przeliczeniu taki sam jak liczony od razu); co klatkę (20 na sekundę) tylko migotanie gwiazd, sanie, płatki, lampki, dym, gwiazdka i baner. Bufory ok. 300 KB w PSRAM.
+- Zegar animacji (sanie, płatki, lampki) rusza od zera przy każdym pokazie, więc pierwszy przelot jest zawsze w prawo.
+- Pogoda: opad (ikona `snow`/`rain` albo opad > 0,1 mm: śnieg do 0,5 stopnia, wyżej deszcz), potem mgła (ikona `fog`, czyli kody 45 i 48), potem zachmurzenie efektywne `1 - (1-niskie)(1-0,85·średnie)(1-0,45·wysokie)`: poniżej 20% pogodnie, 20-80% chmury kłębiaste (tym gęstsze, im większy procent; przy 55% jak w makiecie), od 80% zakryte niebo. Bez warstw w danych decyduje sama ikona. Chmury przesuwają się co 10 s o ok. 1,5 diody.
+- Prawy górny róg: temperatura (przy odrzuconym tokenie żółta), termometr i ikona zgodna z niebem (słońce albo księżyc według tego, czy Słońce jest nad horyzontem).
 
-- Okres 1.12-6.01. F5 zastępuje wtedy mapę świata w dziennych okienkach (:00 i :30, 2 min). W nocy bez F5, nocny cykl bez zmian (więc także o północy w Sylwestra).
-- Od 2 do 5.01 na dole sama data (`SB 02.01`, czerwona, w miejscu odliczania) i śnieg, bez napisu; data nie powtarza się wtedy u góry. 6.01 `TRZECH KROLI` w trybie event.
-- Mgła: ta sama ikona `fog` co na F3. Automat daje `pogoda.teraz.ikona = "fog"` przy kodach 45 i 48; ekran dzienny pokazuje wtedy chmurę, jak dotąd.
-- Limit prądu przyciemnia F5 tak samo jak resztę: bezpieczeństwo ważniejsze od kolorów.
-- Przejaśnienia od 7 do 16 pokazuje słońce z chmurką (`part`), poza tymi godzinami księżyc z chmurką (`npart`), choć makieta ma zawsze `npart` (1.12.2026).
+**Gdzie różni się od makiety albo specyfikacji:**
 
-**Jak to działa na tablicy:** 20 klatek na sekundę, animacja zależy od aktualnej chwili (jak w makiecie). Z danych bierze tylko obecną temperaturę i ikonę: `sun` i `moon` rysuje jako słońce od 7 do 16 i księżyc poza tym, `part` tak samo jako `part` albo `npart`. Bez danych o pogodzie prawy górny róg jest pusty. Prąd wg modelu: ok. 4,6-5,3 A bez ogranicznika, więc limit 3,5 A ściemnia scenę do ok. 60-75%; między klatkami jasność zmienia się najwyżej o 2 stopnie z 255 (do sprawdzenia na panelach, czy tego nie widać).
+- Tarcza Księżyca ma morza z mapy z ekranu F3 zamiast trzech plam (punkt 6 specyfikacji); to jedyne odstępstwo w rysowaniu (`tools/podglad/makieta_f5.js`).
+- Astronomia z rdzenia (te same wzory co F2-F4): Słońce, planety i gwiazdy zgadzają się z makietą do 0,05 diody. Księżyc ma w F3 o kilka wyrazów mniej: średnio 0,2 diody różnicy, nisko nad horyzontem do 1 diody (0,8 stopnia); chwile z tabeli w punkcie 14 mieszczą się w 0,5 diody. Dołożenie wyrazów tylko dla F5 zmniejszyłoby błąd do 0,14 diody (sprawdzone obliczeniem, nie wdrożone).
+- `JEST GWIAZDKA!` pojawia się tylko, gdy gwiazdę widać: przy zakrytym niebie napisu nie ma (jak w makiecie). W grudniu to częsty przypadek.
+- Prąd w modelu symulatora przy 100% (24.12): pogodnie 2,6-5,0 A, przejaśnienia w południe 6,4 A (jasne chmury; ponad bezpiecznik 5 A, gdyby nie limit), zakryte niebo 5,2 A. Limit 3,5 A ściemnia wtedy do 48-64%; przy jasności dziennej z planu poniżej ok. 50% nie działa w ogóle. Między klatkami jasność zmienia się najwyżej o 1 stopień z 255.
 
 ## Odświeżanie
 

@@ -825,156 +825,355 @@
   "czas_ekranu_utc": "2026-11-29T21:00:58.000Z"
  },
  {
-  "nazwa": "swieta_odliczanie",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2112_0700_wenus",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "snieg"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-01T11:00:20.300Z",
-  "czas_ekranu_utc": "2026-12-01T11:00:20.300Z"
+  "czas_makiety_utc": "2026-12-21T06:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-21T06:00:12.000Z"
  },
  {
-  "nazwa": "swieta_gwiazda",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_0800_wschod",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "snieg"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-01T11:00:00.300Z",
-  "czas_ekranu_utc": "2026-12-01T11:00:00.300Z"
+  "czas_makiety_utc": "2026-12-24T07:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T07:00:12.000Z"
  },
  {
-  "nazwa": "swieta_sanie_rano",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_1130_poludnie",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "pogodnie"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-03T06:30:05.300Z",
-  "czas_ekranu_utc": "2026-12-03T06:30:05.300Z"
+  "czas_makiety_utc": "2026-12-24T10:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T10:30:12.000Z"
  },
  {
-  "nazwa": "swieta_mikolajki",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_1500_zlota",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "zachmurzenie"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-06T14:00:03.100Z",
-  "czas_ekranu_utc": "2026-12-06T14:00:03.100Z"
+  "czas_makiety_utc": "2026-12-24T14:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T14:00:12.000Z"
  },
  {
-  "nazwa": "swieta_dwa_dni",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_1530_zachod",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "pogodnie"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-22T09:30:08.900Z",
-  "czas_ekranu_utc": "2026-12-22T09:30:08.900Z"
+  "czas_makiety_utc": "2026-12-24T14:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T14:30:12.000Z"
  },
  {
-  "nazwa": "swieta_przejasnienia_dzien",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_1600_gwiazdka",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "przejasnienia"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-04T14:59:12.000Z",
-  "czas_ekranu_utc": "2026-12-04T14:59:12.000Z"
+  "czas_makiety_utc": "2026-12-24T15:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T15:00:12.000Z"
  },
  {
-  "nazwa": "swieta_jutro",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_1800_pelnia_nad_domkiem",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "przejasnienia"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-23T15:00:07.500Z",
-  "czas_ekranu_utc": "2026-12-23T15:00:07.500Z"
+  "czas_makiety_utc": "2026-12-24T17:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T17:00:12.000Z"
  },
  {
-  "nazwa": "swieta_wigilia",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_2100_noc",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "pogodnie"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-24T17:00:02.200Z",
-  "czas_ekranu_utc": "2026-12-24T17:00:02.200Z"
+  "czas_makiety_utc": "2026-12-24T20:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T20:00:12.000Z"
  },
  {
-  "nazwa": "swieta_swieta",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_1212_1600_sierp",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "mgla"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-25T07:00:11.000Z",
-  "czas_ekranu_utc": "2026-12-25T07:00:11.000Z"
+  "czas_makiety_utc": "2026-12-12T15:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-12T15:00:12.000Z"
  },
  {
-  "nazwa": "swieta_do_sylwestra",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_0301_0800_sierp_rano",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "deszcz"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-27T11:30:00.400Z",
-  "czas_ekranu_utc": "2026-12-27T11:30:00.400Z"
+  "czas_makiety_utc": "2027-01-03T07:00:12.000Z",
+  "czas_ekranu_utc": "2027-01-03T07:00:12.000Z"
  },
  {
-  "nazwa": "swieta_jeden_dzien",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_3112_2100_fajerwerki",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "snieg"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-30T13:00:14.700Z",
-  "czas_ekranu_utc": "2026-12-30T13:00:14.700Z"
+  "czas_makiety_utc": "2026-12-31T20:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-31T20:00:12.000Z"
  },
  {
-  "nazwa": "swieta_sylwester",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_0612_1100_ksiezyc_w_dzien",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "pogodnie"
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-31T19:00:01.000Z",
-  "czas_ekranu_utc": "2026-12-31T19:00:01.000Z"
+  "czas_makiety_utc": "2026-12-06T10:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-06T10:00:12.000Z"
  },
  {
-  "nazwa": "swieta_fajerwerki",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_1530_przejasnienia",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "snieg"
+   "pogoda": "przejasnienia",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2026-12-31T13:00:02.900Z",
-  "czas_ekranu_utc": "2026-12-31T13:00:02.900Z"
+  "czas_makiety_utc": "2026-12-24T14:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T14:30:12.000Z"
  },
  {
-  "nazwa": "swieta_nowy_rok",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_1130_snieg",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "zachmurzenie"
+   "pogoda": "snieg",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2027-01-01T10:00:06.000Z",
-  "czas_ekranu_utc": "2027-01-01T10:00:06.000Z"
+  "czas_makiety_utc": "2026-12-24T10:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T10:30:12.000Z"
  },
  {
-  "nazwa": "swieta_data_02",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_2000_zachmurzenie",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "snieg"
+   "pogoda": "zachmurzenie",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2027-01-02T12:00:01.700Z",
-  "czas_ekranu_utc": "2027-01-02T12:00:01.700Z"
+  "czas_makiety_utc": "2026-12-24T19:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T19:00:12.000Z"
  },
  {
-  "nazwa": "swieta_data_05",
-  "makieta": "F5_Swieta",
+  "nazwa": "swieta_niebo_2412_1130_mgla",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "pogodnie"
+   "pogoda": "mgla",
+   "sanie": "brak",
+   "t": 21000
   },
-  "czas_makiety_utc": "2027-01-05T12:30:09.200Z",
-  "czas_ekranu_utc": "2027-01-05T12:30:09.200Z"
+  "czas_makiety_utc": "2026-12-24T10:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T10:30:12.000Z"
+ },
+ {
+  "nazwa": "swieta_sanie_dzien_w_prawo",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "pogodnie",
+   "sanie": "co jakis czas",
+   "t": 7000
+  },
+  "czas_makiety_utc": "2026-12-24T10:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T10:30:12.000Z"
+ },
+ {
+  "nazwa": "swieta_sanie_dzien_w_lewo",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "pogodnie",
+   "sanie": "co jakis czas",
+   "t": 31200
+  },
+  "czas_makiety_utc": "2026-12-24T10:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T10:30:12.000Z"
+ },
+ {
+  "nazwa": "swieta_sanie_zachod_w_prawo",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "pogodnie",
+   "sanie": "co jakis czas",
+   "t": 52100
+  },
+  "czas_makiety_utc": "2026-12-24T14:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T14:30:12.000Z"
+ },
+ {
+  "nazwa": "swieta_sanie_noc_w_lewo",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "pogodnie",
+   "sanie": "bez przerwy",
+   "t": 22300
+  },
+  "czas_makiety_utc": "2026-12-21T20:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-21T20:00:12.000Z"
+ },
+ {
+  "nazwa": "swieta_sanie_swit",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "przejasnienia",
+   "sanie": "co jakis czas",
+   "t": 29900
+  },
+  "czas_makiety_utc": "2026-12-27T06:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-27T06:30:12.000Z"
+ },
+ {
+  "nazwa": "swieta_deszcz",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "deszcz",
+   "sanie": "brak",
+   "t": 4300
+  },
+  "czas_makiety_utc": "2026-12-10T11:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-10T11:00:12.000Z"
+ },
+ {
+  "nazwa": "swieta_deszcz_noc",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "deszcz",
+   "sanie": "co jakis czas",
+   "t": 3100
+  },
+  "czas_makiety_utc": "2026-12-18T19:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-18T19:30:12.000Z"
+ },
+ {
+  "nazwa": "swieta_mgla_wieczor",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "mgla",
+   "sanie": "brak",
+   "t": 9000
+  },
+  "czas_makiety_utc": "2026-12-15T16:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-15T16:00:12.000Z"
+ },
+ {
+  "nazwa": "swieta_snieg_noc",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "snieg",
+   "sanie": "co jakis czas",
+   "t": 5600
+  },
+  "czas_makiety_utc": "2026-12-25T20:30:12.000Z",
+  "czas_ekranu_utc": "2026-12-25T20:30:12.000Z"
+ },
+ {
+  "nazwa": "swieta_chmury_noc",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "przejasnienia",
+   "sanie": "brak",
+   "t": 64000
+  },
+  "czas_makiety_utc": "2026-12-21T17:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-21T17:00:12.000Z"
+ },
+ {
+  "nazwa": "swieta_mikolajki_rano",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "zachmurzenie",
+   "sanie": "co jakis czas",
+   "t": 12100
+  },
+  "czas_makiety_utc": "2026-12-06T06:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-06T06:00:12.000Z"
+ },
+ {
+  "nazwa": "swieta_gwiazdka_przed",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "pogodnie",
+   "sanie": "brak",
+   "t": 1200
+  },
+  "czas_makiety_utc": "2026-12-24T14:56:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T14:56:12.000Z"
+ },
+ {
+  "nazwa": "swieta_wigilia_rano",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "przejasnienia",
+   "sanie": "brak",
+   "t": 40000
+  },
+  "czas_makiety_utc": "2026-12-24T07:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T07:00:12.000Z"
+ },
+ {
+  "nazwa": "swieta_fajerwerki_nowy_rok",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "zachmurzenie",
+   "sanie": "co jakis czas",
+   "t": 2900
+  },
+  "czas_makiety_utc": "2027-01-01T20:00:12.000Z",
+  "czas_ekranu_utc": "2027-01-01T20:00:12.000Z"
+ },
+ {
+  "nazwa": "swieta_data_0201",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "snieg",
+   "sanie": "brak",
+   "t": 1700
+  },
+  "czas_makiety_utc": "2027-01-02T12:00:12.000Z",
+  "czas_ekranu_utc": "2027-01-02T12:00:12.000Z"
  },
  {
   "nazwa": "swieta_trzech_kroli",
-  "makieta": "F5_Swieta",
+  "makieta": "F5_niebo_geochron",
   "przelaczniki": {
-   "pogoda": "snieg"
+   "pogoda": "pogodnie",
+   "sanie": "co jakis czas",
+   "t": 4400
   },
-  "czas_makiety_utc": "2027-01-06T12:30:04.400Z",
-  "czas_ekranu_utc": "2027-01-06T12:30:04.400Z"
+  "czas_makiety_utc": "2027-01-06T15:00:12.000Z",
+  "czas_ekranu_utc": "2027-01-06T15:00:12.000Z"
  }
 ]

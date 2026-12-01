@@ -23,7 +23,9 @@
    "type": "object", "required": ["teraz", "noc"], "additionalProperties": false,
    "properties": {
     "teraz": {"type": "object", "additionalProperties": false, "properties": {
-     "temp": {"$ref": "#/$defs/temperatura"}, "ikona": {"enum": ["sun", "cloud", "part", "rain", "snow", "moon", "fog"]}}},
+     "temp": {"$ref": "#/$defs/temperatura"}, "ikona": {"enum": ["sun", "cloud", "part", "rain", "snow", "moon", "fog"]},
+     "chm_n": {"$ref": "#/$defs/procent"}, "chm_s": {"$ref": "#/$defs/procent"}, "chm_w": {"$ref": "#/$defs/procent"},
+     "opad": {"type": "number", "minimum": 0, "maximum": 500}}},
     "noc": {"type": "array", "maxItems": 14, "items": {
      "type": "object", "required": ["czas_utc", "T", "Td", "chm_n", "chm_s", "chm_w"], "additionalProperties": false,
      "properties": {
