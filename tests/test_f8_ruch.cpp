@@ -251,11 +251,7 @@ TEST(f8_nazwy_miast) {
 TEST(f8_limity_napisow_i_samolotow) {
   F8Traffic& t = traffic();
   F8Snapshot& s = snapshot(1000000);
-  for (int i = 0; i < kF8MaxAircraft; ++i) {
-    char id[kF8IdSize];
-    std::snprintf(id, sizeof id, "b%05d", i);
-    put(s, plane(id));
-  }
+  for (int i = 0; i < kF8MaxAircraft; ++i) put(s, plane(("b" + std::to_string(10000 + i)).c_str()));
   f8Add(t, s);
   f8Evaluate(t, 1001000, nullptr, nullptr, view());
   CHECK(view().count == kF8MaxAircraft && view().labelCount == kF8MaxLabels);

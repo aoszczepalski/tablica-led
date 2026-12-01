@@ -37,9 +37,27 @@ def kompilator(wybrany):
     sys.exit("Brak kompilatora C++. Uruchom: pip install -r requirements-dev.txt")
 
 
+def uruchom(opis, polecenie):
+    """Uruchamia polecenie; w GitHub Actions przyczynę niepowodzenia pokazuje też jako adnotację
+    (widać ją na stronie przebiegu bez otwierania logów). Zwraca kod wyjścia."""
+    polecenie = [str(p) for p in polecenie]
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return subprocess.run(polecenie, cwd=KORZEN).returncode
+    wynik = subprocess.run(polecenie, cwd=KORZEN, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                           errors="replace")
+    print(wynik.stdout, flush=True)
+    if wynik.returncode != 0:
+        linie = wynik.stdout.splitlines()
+        wazne = [l for l in linie if any(z in l for z in ("error", "BLAD", "Error", "FAIL"))]
+        skrot = "\n".join(wazne[:20] + linie[-15:])[-3500:]
+        skrot = skrot.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+        print(f"::error title={opis}::{skrot}", flush=True)
+    return wynik.returncode
+
+
 def krok(opis, polecenie):
     print(f"\n=== {opis}", flush=True)
-    if subprocess.run([str(p) for p in polecenie], cwd=KORZEN).returncode != 0:
+    if uruchom(opis, polecenie) != 0:
         sys.exit(f"NIEUDANE: {opis}")
 
 
@@ -139,10 +157,10 @@ def main():
     krok(f"kompilacja ({len(zrodla)} plików)",
          cxx + flagi + ["-I", "core", "-I", "firmware/logika", "-I", "tests", "-o", program] + zrodla)
     print("\n=== testy natywne rdzenia", flush=True)
-    testy = subprocess.run([str(program), str(wektory), str(wyjscie)], cwd=KORZEN)
+    nieudane = uruchom("testy natywne rdzenia", [program, wektory, wyjscie]) != 0
     obrazki_wzorcowe(wyjscie)
     arkusz_ekranow(wyjscie)
-    if testy.returncode != 0:
+    if nieudane:
         sys.exit("NIEUDANE: testy natywne rdzenia")
 
     if shutil.which("emcc") or importlib.util.find_spec("ziglang"):
