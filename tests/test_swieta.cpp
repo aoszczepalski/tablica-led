@@ -134,7 +134,7 @@ TEST(swieta_zgodne_z_makieta) {
     testing::check(false, name.c_str(), __FILE__, __LINE__);
   }
   std::printf("      swieta: %d wzorcow porownanych, identycznych co do diody: %d\n", compared, identical);
-  CHECK(compared == 32);
+  CHECK(compared == 33);
 }
 
 // Astronomia rdzenia kontra makieta we wszystkich pokazach sezonu, w diodach na ekranie.
@@ -217,8 +217,14 @@ TEST(swieta_pierwsza_gwiazdka_i_pojawianie_sie_obiektow) {
   // Napis trwa, aż Słońce zejdzie o kolejne 6 stopni (ok. 16:40).
   CHECK(show(wigilia(16, 30), 0).caption == "JEST GWIAZDKA!");
   CHECK(show(wigilia(17, 0), 0).caption == "WESOLEJ WIGILII!");
-  // Przy zakrytym niebie gwiazd nie ma, więc napisu też nie (jak w makiecie).
-  CHECK(show(wigilia(16, 0), 0, "cloud").caption == "WESOLEJ WIGILII!");
+  // Napis jest także przy chmurach (decyzja właściciela), choć samej gwiazdy nie widać.
+  for (const char* icon : {"cloud", "part", "snow", "rain", "fog"}) {
+    CHECK(show(wigilia(16, 0), 0, icon).caption == "JEST GWIAZDKA!");
+    CHECK(show(wigilia(8, 0), 0, icon).caption == "WESOLEJ WIGILII!");
+    CHECK(show(wigilia(17, 0), 0, icon).caption == "WESOLEJ WIGILII!");
+  }
+  CHECK(show(wigilia(16, 0), 0, "cloud").firstObject == -1);
+  CHECK(show(warsaw(2026, 12, 23, 16, 0), 0, "cloud").caption == "WIGILIA JUTRO!");
   // Wega około 15:55, Syriusz dopiero po wschodzie wieczorem.
   CHECK(!sees(wigilia(15, 45), kVega) && sees(wigilia(16, 0), kVega));
   CHECK(!sees(wigilia(17, 0), kSirius) && sees(wigilia(21, 0), kSirius));

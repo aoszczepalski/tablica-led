@@ -53,7 +53,7 @@ Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to
 ### Porównanie z wzorcami (Etap 3)
 
 - `tests/test_ekrany.cpp` rysuje wszystkie 78 przypadków czterech ekranów i porównuje dioda po diodzie. Dane z liczb makiet tworzy `tests/gen/ekrany.js`. Obie wersje obok siebie: `build/ekrany.png`.
-- `tests/test_swieta.cpp` robi to samo dla 32 przypadków ekranu świątecznego (niebo z kodu makiety, `tests/gen/swieta.js`) i sprawdza astronomię rdzenia oraz zachowania z punktu 14 `F5_niebo_geochron.md`.
+- `tests/test_swieta.cpp` robi to samo dla 33 przypadków ekranu świątecznego (niebo z kodu makiety, `tests/gen/swieta.js`) i sprawdza astronomię rdzenia oraz zachowania z punktu 14 `F5_niebo_geochron.md`.
 - Próg: 0 różnych diod. Gdyby inny kompilator dawał różnice na granicy zmierzchu albo krawędzi tarczy Księżyca, próg ustawiamy świadomie w teście.
 - Wzorce mapy zawierają uproszczoną orbitę ISS z makiety, więc test podaje ją mapie zamiast SGP4. SGP4 sprawdzają osobne testy na opublikowanych przykładach.
 

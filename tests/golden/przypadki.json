@@ -1133,6 +1133,17 @@
   "czas_ekranu_utc": "2026-12-24T14:56:12.000Z"
  },
  {
+  "nazwa": "swieta_gwiazdka_za_chmurami",
+  "makieta": "F5_niebo_geochron",
+  "przelaczniki": {
+   "pogoda": "zachmurzenie",
+   "sanie": "brak",
+   "t": 21000
+  },
+  "czas_makiety_utc": "2026-12-24T15:00:12.000Z",
+  "czas_ekranu_utc": "2026-12-24T15:00:12.000Z"
+ },
+ {
   "nazwa": "swieta_wigilia_rano",
   "makieta": "F5_niebo_geochron",
   "przelaczniki": {

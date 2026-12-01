@@ -183,6 +183,9 @@ struct Pass {
   bool hasFirst = false;
   double firstHeight = 0, firstX = 0, firstY = 0;
   int firstIndex = -1;
+  // To samo przy niebie bez chmur: napis o pierwszej gwiazdce nie zależy od pogody.
+  bool hasSkyFirst = false;
+  double skyFirstHeight = 0;
   MoonPixel moon[13 * 13];
   int moonCount = 0;
   GlowPixel glow[19 * 19];
@@ -403,6 +406,7 @@ void prepareStars(Noise& noise, Pass& p) {
   p.starCount = 0;
   p.hasFirst = false;
   p.firstIndex = -1;
+  p.hasSkyFirst = false;
   for (int i = 0; i < sky.count; ++i) {
     const SkyObject& o = sky.objects[i];
     if (o.alt < 1.5) continue;
@@ -411,6 +415,10 @@ void prepareStars(Noise& noise, Pass& p) {
     if (visible <= 0 || o.mag > limit) continue;
     const double x = xmasSkyX(o.az), y = xmasSkyY(o.alt);
     if (x < -1 || x > kWidth) continue;
+    if (!o.pleiades && (!p.hasSkyFirst || appears > p.skyFirstHeight)) {
+      p.hasSkyFirst = true;
+      p.skyFirstHeight = appears;
+    }
     const double clear = 1 - coverAt(noise, p, x, y);
     if (clear < 0.15) continue;
     const double ext = smooth(1.5, 8, o.alt);  // przygaszenie przy horyzoncie
@@ -1174,10 +1182,11 @@ void drawXmasScene(Canvas& frame, const XmasInput& in, XmasLayers& layers, bool 
   drawSleigh(s, p, in.animMs, caption.event, in.sleigh, info);
   drawPrecipitation(s, layers, p, t);
 
-  // Pierwsza gwiazdka w Wigilię: po zachodzie najwcześniej widoczny obiekt dostaje migające światełko.
-  const bool evening = now.month == 12 && now.day == 24 && p.hasFirst && p.input.sky.sunAz > 180 &&
-                       p.h < (p.firstHeight < -0.8 ? p.firstHeight : -0.8);
-  if (evening && p.h > p.firstHeight - 3.5) {
+  // Pierwsza gwiazdka w Wigilię, po zachodzie Słońca: napis zawsze (także przy chmurach, decyzja
+  // właściciela z 1.12.2026), migające światełko tylko na obiekcie, który naprawdę widać.
+  const bool eve = now.month == 12 && now.day == 24 && p.input.sky.sunAz > 180;
+  const auto after = [&p](bool has, double height) { return has && p.h < (height < -0.8 ? height : -0.8); };
+  if (eve && after(p.hasFirst, p.firstHeight) && p.h > p.firstHeight - 3.5) {
     const double a = 0.55 + 0.45 * std::sin(t / 300);
     const Col light{255, 236, 150};
     const int cross[4][2] = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
@@ -1185,7 +1194,7 @@ void drawXmasScene(Canvas& frame, const XmasInput& in, XmasLayers& layers, bool 
     for (const auto& d : cross) s.put(p.firstX + d[0], p.firstY + d[1], light, a * 0.7);
     for (const auto& d : corners) s.put(p.firstX + d[0], p.firstY + d[1], light, a * 0.25);
   }
-  const bool firstStar = evening && p.h > p.firstHeight - 6;
+  const bool firstStar = eve && after(p.hasSkyFirst, p.skyFirstHeight) && p.h > p.skyFirstHeight - 6;
 
   for (int y = 0; y < kHeight; ++y) {
     for (int x = 0; x < kWidth; ++x) {

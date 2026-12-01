@@ -181,6 +181,7 @@ def przypadki():
             ("chmury_noc", (2026, 12, 21), 18, 0, "przejasnienia", "brak", 64000),
             ("mikolajki_rano", (2026, 12, 6), 7, 0, "zachmurzenie", "co jakis czas", 12100),
             ("gwiazdka_przed", (2026, 12, 24), 15, 56, "pogodnie", "brak", 1200),
+            ("gwiazdka_za_chmurami", (2026, 12, 24), 16, 0, "zachmurzenie", "brak", 21000),
             ("wigilia_rano", (2026, 12, 24), 8, 0, "przejasnienia", "brak", 40000),
             ("fajerwerki_nowy_rok", (2027, 1, 1), 21, 0, "zachmurzenie", "co jakis czas", 2900),
             ("data_0201", (2027, 1, 2), 13, 0, "snieg", "brak", 1700),

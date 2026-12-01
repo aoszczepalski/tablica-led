@@ -185,7 +185,7 @@ Kiedy: po 5 min w nocnym cyklu.
 
 **Stan: zaprogramowane 1.12.2026** (`core/screens/xmas_screen`, `core/sky_view`). Na panelach jeszcze nie widziane. Zastąpiło pierwszą wersję F5 (stała noc, `F5_Swieta.dc.html`), której pliki zostają w `design/` tylko do wglądu.
 
-Pełna specyfikacja: **`F5_niebo_geochron.md`**. Wzorzec: `design/finalna/F5_niebo_geochron.html` (suwak czasu), kod `zrodla_js/geo_scene.js` i `geo_astro.js`, obrazki `podglad_niebo/`. 32 wzorce golden `swieta_*` (16 chwil z paczki i 16 dodatkowych) są identyczne z makietą co do diody; sama makieta bez zmian daje dokładnie obrazki z paczki (sprawdza to `generuj.py --sprawdz`).
+Pełna specyfikacja: **`F5_niebo_geochron.md`**. Wzorzec: `design/finalna/F5_niebo_geochron.html` (suwak czasu), kod `zrodla_js/geo_scene.js` i `geo_astro.js`, obrazki `podglad_niebo/`. 33 wzorce golden `swieta_*` (16 chwil z paczki i 17 dodatkowych) są identyczne z makietą co do diody; sama makieta bez zmian daje dokładnie obrazki z paczki (sprawdza to `generuj.py --sprawdz`).
 
 W skrócie: niebo i światło krajobrazu zależą od wysokości Słońca nad Warszawą (dzień, złota godzina, zachód, niebieska godzina, noc), widać prawdziwe Słońce, Księżyc z fazą, cztery planety i jasne gwiazdy; domek z bałwanem po lewej, choinka po prawej; sanie na zmianę w prawo i w lewo w kolorze światła; śnieg pada zawsze (30 płatków, przy śniegu 62, przy deszczu krople); 24.12 po zachodzie `JEST GWIAZDKA!`.
 
@@ -193,6 +193,7 @@ W skrócie: niebo i światło krajobrazu zależą od wysokości Słońca nad War
 
 - (30.11.2026) Okres 1.12-6.01. F5 zastępuje wtedy mapę świata w dziennych okienkach (:00 i :30, 2 min). W nocy bez F5, nocny cykl bez zmian (więc także o północy w Sylwestra).
 - (30.11.2026) Od 2 do 5.01 na dole sama data, bez daty u góry; 6.01 `TRZECH KROLI` w trybie event. Limit prądu przyciemnia F5 tak samo jak resztę.
+- (1.12.2026) `JEST GWIAZDKA!` w Wigilię także przy zachmurzonym niebie, od chwili, w której gwiazdę byłoby widać na czystym niebie (ok. 15:55 do ok. 16:40). Migające światełko pojawia się tylko, gdy gwiazdę naprawdę widać.
 - (1.12.2026, punkt 15) Domek z lewej, choinka z prawej; prawdziwa pogoda (chmury z 3 warstw jak na F3); napis `JEST GWIAZDKA!`; Księżyc o promieniu 4,2 diody; przelotu ISS na razie nie ma.
 
 **Jak działa na tablicy:**
@@ -204,9 +205,8 @@ W skrócie: niebo i światło krajobrazu zależą od wysokości Słońca nad War
 
 **Gdzie różni się od makiety albo specyfikacji:**
 
-- Tarcza Księżyca ma morza z mapy z ekranu F3 zamiast trzech plam (punkt 6 specyfikacji); to jedyne odstępstwo w rysowaniu (`tools/podglad/makieta_f5.js`).
+- Tarcza Księżyca ma morza z mapy z ekranu F3 zamiast trzech plam (punkt 6 specyfikacji). Razem z napisem o gwiazdce to dwa odstępstwa od makiety (`tools/podglad/makieta_f5.js`).
 - Astronomia z rdzenia (te same wzory co F2-F4): Słońce, planety i gwiazdy zgadzają się z makietą do 0,05 diody. Księżyc ma w F3 o kilka wyrazów mniej: średnio 0,2 diody różnicy, nisko nad horyzontem do 1 diody (0,8 stopnia); chwile z tabeli w punkcie 14 mieszczą się w 0,5 diody. Dołożenie wyrazów tylko dla F5 zmniejszyłoby błąd do 0,14 diody (sprawdzone obliczeniem, nie wdrożone).
-- `JEST GWIAZDKA!` pojawia się tylko, gdy gwiazdę widać: przy zakrytym niebie napisu nie ma (jak w makiecie). W grudniu to częsty przypadek.
 - Prąd w modelu symulatora przy 100% (24.12): pogodnie 2,6-5,0 A, przejaśnienia w południe 6,4 A (jasne chmury; ponad bezpiecznik 5 A, gdyby nie limit), zakryte niebo 5,2 A. Limit 3,5 A ściemnia wtedy do 48-64%; przy jasności dziennej z planu poniżej ok. 50% nie działa w ogóle. Między klatkami jasność zmienia się najwyżej o 1 stopień z 255.
 
 ## Odświeżanie

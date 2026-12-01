@@ -4,6 +4,8 @@
 // Odstępstwo od makiety (punkt 6 specyfikacji docs/F5_niebo_geochron.md): zamiast trzech
 // uproszczonych plam tarcza Księżyca bierze morza z mapy z ekranu F3 (assets/ksiezyc), obróconej
 // tak, że północ Księżyca wskazuje północny biegun nieba. To samo liczy core/screens/xmas_screen.
+// Drugie odstępstwo (decyzja właściciela, 1.12.2026): napis JEST GWIAZDKA! pojawia się w Wigilię
+// także przy chmurach, według pierwszego obiektu, który byłoby widać na czystym niebie.
 // BEZ_ODSTEPSTW=1 daje makietę bez zmian (do porównania z obrazkami od właściciela).
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +17,15 @@ const czytaj = (...p) => fs.readFileSync(path.join(...p), 'utf8').replace(/\r\n/
 const PLAMY = 'const mare = (Math.hypot(u + 0.25, v + 0.3) < 0.32 || Math.hypot(u - 0.2, v + 0.05) < 0.26 || ' +
   'Math.hypot(u + 0.05, v - 0.45) < 0.2) ? 0.82 : 1;';
 const KIERUNEK = 'const an = Math.hypot(ax, ay) || 1; ax /= an; ay /= an;';
+const ZAKRYCIE = 'const cv = 1 - coverAt(x, y); if (cv < 0.15) return;';
+const NAPIS = 'if (st.M === 11 && st.D === 24 && first && sun.az > 180 && h < Math.min(first.hv, -0.8) && ' +
+  'h > first.hv - 6) msg';
 const ZAMIANY = [
+  ['let first = null;', 'let first = null, pierwszyNaNiebie = null;'],
+  [ZAKRYCIE, "if (o.name !== 'Plejady' && (pierwszyNaNiebie === null || hv > pierwszyNaNiebie)) pierwszyNaNiebie = hv;\n        " +
+    ZAKRYCIE],
+  [NAPIS, 'if (st.M === 11 && st.D === 24 && pierwszyNaNiebie !== null && sun.az > 180 && ' +
+    'h < Math.min(pierwszyNaNiebie, -0.8) && h > pierwszyNaNiebie - 6) msg'],
   [PLAMY, 'const mare = morze(px, py, mx, my, nx, ny);'],
   [KIERUNEK, KIERUNEK + `
           const biegun = vec(0, LAT), ile = M[0] * biegun[0] + M[1] * biegun[1] + M[2] * biegun[2];
