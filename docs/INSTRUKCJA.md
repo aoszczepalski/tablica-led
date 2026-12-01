@@ -35,7 +35,7 @@ Pełny schemat: `02_sprzet.md`. Po kolei:
 
 ## 2. Wgranie programu testowego (z przeglądarki)
 
-0. **Sterownik (raz, Windows):** wgrywamy przez gniazdo opisane **UART** (układ CP2102N). Windows nie ma do niego sterownika: pobierz **CP210x Universal Windows Driver** ze strony silabs.com (Silicon Labs), zainstaluj i podłącz płytkę. W Menedżerze urządzeń w "Porty (COM i LPT)" pojawi się **Silicon Labs CP210x USB to UART Bridge (COMx)**. Gniazdo opisane USB (natywne) na tej płytce w Windows się nie zgłasza, więc go nie używamy.
+0. **Sterownik (raz, Windows):** wgrywamy przez gniazdo opisane **UART** (układ CP2102N). Windows nie ma do niego sterownika: pobierz **CP210x Universal Windows Driver** ze strony silabs.com (Silicon Labs), zainstaluj i podłącz płytkę. W Menedżerze urządzeń w "Porty (COM i LPT)" pojawi się **Silicon Labs CP210x USB to UART Bridge (COMx)**. Natywne gniazdo opisane USB też działa (bez sterownika, w Windows jako "Urządzenie szeregowe USB"), ale dziennik programu idzie tylko przez UART, więc używamy UART. Wtyczkę micro-USB wciśnij **do końca**: przy słabym styku płytka się nie zgłasza.
 1. Odłącz ładowarkę. Podłącz płytkę kablem micro-USB do komputera, do gniazda opisanego **UART**.
 2. Otwórz w Chrome albo Edge: https://aoszczepalski.github.io/tablica-led/instalator/
 3. Przy "1. Test paneli" kliknij **Wgraj test paneli**, wybierz port **"Silicon Labs CP210x USB to UART Bridge"** i potwierdź. Przy pierwszym wgraniu możesz zgodzić się na kasowanie pamięci.
@@ -121,7 +121,7 @@ BOOT 3 sekundy, na telefonie zaznacz "Pokazuj tylko Mandelbrota zamiast planu do
 
 ## 9. Gdy płytka się nie zgłasza
 
-1. Inny kabel: wiele kabli micro-USB tylko ładuje. Inne gniazdo w komputerze, bez przejściówek i hubów.
+1. Wciśnij wtyczkę micro-USB do końca (słaby styk wyglądał jak brak płytki). Inny kabel: wiele kabli micro-USB tylko ładuje. Inne gniazdo w komputerze, bez przejściówek i hubów.
 2. Przytrzymaj **BOOT**, naciśnij i puść **RESET**, puść BOOT. Płytka czeka teraz na wgrywanie: wybierz port jeszcze raz. Po wgraniu naciśnij RESET.
 3. Sprawdź, czy jest zainstalowany sterownik CP210x od Silicon Labs i czy kabel jest w gnieździe **UART**, a nie USB.
 4. Zamknij inne programy, które mogą trzymać port (np. terminal, Arduino IDE).
