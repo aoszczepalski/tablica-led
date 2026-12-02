@@ -73,8 +73,8 @@ CountryData* countryFor(BoardData& data, const std::string& code) {
 }
 
 // Lista "stopy" albo "rentownosci_10y".
-void readValues(JsonReader& r, BoardData& data, bool yields) {
-  r.array([&]() {
+bool readValues(JsonReader& r, BoardData& data, bool yields) {
+  return r.array([&]() {
     std::string code;
     double value = kNoValue, change = 0;
     DataDate date;
@@ -292,8 +292,7 @@ ParseStatus parseBoardData(std::string_view json, BoardData& out) {
     } else if (key == "wygenerowano_utc") {
       readTime(r, data.generatedMs);
     } else if (key == "stopy") {
-      hasRates = true;
-      readValues(r, data, false);
+      hasRates = readValues(r, data, false);  // "stopy" o zlym typie nie liczy sie jako dane
     } else if (key == "rentownosci_10y") {
       readValues(r, data, true);
     } else if (key == "pasek") {
