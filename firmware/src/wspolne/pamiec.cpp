@@ -19,9 +19,13 @@ void loadConfig(DeviceConfig& config) {
   Preferences p;
   // Przy pierwszym uruchomieniu przestrzeni jeszcze nie ma: zostają wartości domyślne.
   if (!p.begin(kSpace, false)) return;
-  config.wifiName = read(p, "wifi", config.wifiName).c_str();
-  config.wifiPassword = read(p, "haslo", config.wifiPassword).c_str();
-  config.token = read(p, "token", config.token).c_str();
+  // Sieć i token: jeden wpis "siec" (zapis atomowy); starsze osobne klucze tylko jako zapas.
+  const std::string packed = p.isKey("siec") ? p.getString("siec").c_str() : "";
+  if (!tablica::fw::unpackCredentials(packed, config.wifiName, config.wifiPassword, config.token)) {
+    config.wifiName = read(p, "wifi", config.wifiName).c_str();
+    config.wifiPassword = read(p, "haslo", config.wifiPassword).c_str();
+    config.token = read(p, "token", config.token).c_str();
+  }
   tablica::Settings& s = config.settings;
   s.brightnessDay = p.getInt("jd", s.brightnessDay);
   s.brightnessNight = p.getInt("jn", s.brightnessNight);
@@ -64,9 +68,7 @@ void loadConfig(DeviceConfig& config) {
 void saveConfig(const DeviceConfig& config) {
   Preferences p;
   if (!p.begin(kSpace, false)) return;
-  p.putString("wifi", config.wifiName.c_str());
-  p.putString("haslo", config.wifiPassword.c_str());
-  p.putString("token", config.token.c_str());
+  p.putString("siec", tablica::fw::packCredentials(config.wifiName, config.wifiPassword, config.token).c_str());
   const tablica::Settings& s = config.settings;
   p.putInt("jd", s.brightnessDay);
   p.putInt("jn", s.brightnessNight);

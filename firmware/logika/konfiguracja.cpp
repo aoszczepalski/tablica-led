@@ -79,6 +79,50 @@ Settings DeviceConfig::firstRunSettings() {
   return s;
 }
 
+namespace {
+uint32_t checksum(std::string_view text) {  // FNV-1a
+  uint32_t hash = 2166136261u;
+  for (const char c : text) hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
+  return hash;
+}
+}  // namespace
+
+std::string packCredentials(std::string_view wifiName, std::string_view wifiPassword, std::string_view token) {
+  std::string body = std::to_string(wifiName.size()) + ":" + std::to_string(wifiPassword.size()) + ":" +
+                     std::to_string(token.size()) + ":";
+  body += wifiName;
+  body += wifiPassword;
+  body += token;
+  char tail[16];
+  std::snprintf(tail, sizeof tail, "#%08x", static_cast<unsigned>(checksum(body)));
+  return "S1:" + body + tail;
+}
+
+bool unpackCredentials(std::string_view packed, std::string& wifiName, std::string& wifiPassword, std::string& token) {
+  if (packed.size() < 3 + 6 + 9 || packed.substr(0, 3) != "S1:") return false;
+  const std::string_view body = packed.substr(3, packed.size() - 3 - 9);
+  const std::string_view tail = packed.substr(packed.size() - 9);
+  char expected[16];
+  std::snprintf(expected, sizeof expected, "#%08x", static_cast<unsigned>(checksum(body)));
+  if (tail != expected) return false;
+  std::size_t sizes[3] = {};
+  std::size_t pos = 0;
+  for (std::size_t& size : sizes) {
+    const std::size_t colon = body.find(':', pos);
+    if (colon == std::string_view::npos || colon == pos || colon - pos > 4) return false;
+    for (std::size_t i = pos; i < colon; ++i) {
+      if (body[i] < '0' || body[i] > '9') return false;
+      size = size * 10 + static_cast<std::size_t>(body[i] - '0');
+    }
+    pos = colon + 1;
+  }
+  if (body.size() - pos != sizes[0] + sizes[1] + sizes[2]) return false;
+  wifiName = std::string(body.substr(pos, sizes[0]));
+  wifiPassword = std::string(body.substr(pos + sizes[0], sizes[1]));
+  token = std::string(body.substr(pos + sizes[0] + sizes[1], sizes[2]));
+  return true;
+}
+
 std::string urlDecode(std::string_view text) {
   std::string out;
   out.reserve(text.size());

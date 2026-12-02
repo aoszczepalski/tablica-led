@@ -145,6 +145,22 @@ TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   CHECK(!contains(json, ",}") && !contains(json, "{,"));
 }
 
+TEST(siec_i_token_w_jednym_wpisie_odporne_na_przerwany_zapis) {
+  const std::string packed = packCredentials("Dom:5G", "ha:slo\n#1", "ghp_abc");
+  std::string name, pass, token;
+  CHECK(unpackCredentials(packed, name, pass, token));
+  CHECK(name == "Dom:5G" && pass == "ha:slo\n#1" && token == "ghp_abc");
+  CHECK(unpackCredentials(packCredentials("", "", ""), name, pass, token) && name.empty() && token.empty());
+  // Kazdy ucięty wpis i kazda zmiana jednego znaku musi byc odrzucona (zachowujemy poprzednie dane).
+  for (std::size_t cut = 0; cut < packed.size(); ++cut) CHECK(!unpackCredentials(packed.substr(0, cut), name, pass, token));
+  for (std::size_t i = 0; i < packed.size(); ++i) {
+    std::string bad = packed;
+    bad[i] = static_cast<char>(bad[i] ^ 0x01);
+    CHECK(!unpackCredentials(bad, name, pass, token));
+  }
+  CHECK(!unpackCredentials("", name, pass, token) && !unpackCredentials("S1:", name, pass, token));
+}
+
 TEST(pilot_ustawienie_w_formularzu_portalu) {
   DeviceConfig config;
   CHECK(!config.settings.remoteEnabled);

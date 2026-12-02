@@ -32,6 +32,11 @@ struct DeviceConfig {
   bool hasWifi() const { return !wifiName.empty(); }
 };
 
+// Siec i token zapisujemy jednym kluczem pamieci, zeby przerwany zapis (zanik zasilania) nie zostawil
+// nowej nazwy sieci ze starym haslem. Odczyt zwraca false dla uciętego albo uszkodzonego wpisu.
+std::string packCredentials(std::string_view wifiName, std::string_view wifiPassword, std::string_view token);
+bool unpackCredentials(std::string_view packed, std::string& wifiName, std::string& wifiPassword, std::string& token);
+
 std::string urlDecode(std::string_view text);
 std::string htmlEscape(std::string_view text);
 // Wartość pola z treści "a=1&b=2" (zdekodowana). found = false, gdy pola nie ma.
