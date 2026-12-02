@@ -87,6 +87,15 @@ struct PilotStatus {
   uint32_t minFreeInternal = 0;
   int wifiRssi = 0;
   bool f8Enabled = false;
+  // Diagnostyka (sekcja "Diagnostyka" na stronie pilota). 0 albo -1: jeszcze nie bylo.
+  int frameMs = 0;               // najdluzsza klatka petli z ostatnich ok. 10 s
+  int64_t uptimeS = 0;           // sekundy od uruchomienia
+  std::string resetReason;       // powod ostatniego restartu (nazwa po polsku)
+  int64_t fetchErrorMs = 0;      // ostatnie nieudane pobranie dane.json (UTC)
+  int64_t planesMs = 0;          // ostatnie zapytanie o samoloty (UTC), 0: brak
+  int planesStatus = 0;          // kod HTTP ostatniego zapytania o samoloty, -1: brak polaczenia, 0: brak zapytan
+  int64_t planesErrorMs = 0;     // ostatnie nieudane zapytanie o samoloty (UTC)
+  int planesErrorStatus = 0;     // jego kod HTTP (-1: brak polaczenia)
 };
 
 // Stan jako JSON (adres /api/stan).

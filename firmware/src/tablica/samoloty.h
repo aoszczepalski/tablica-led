@@ -8,5 +8,13 @@
 bool beginPlanes(const tablica::fw::DeviceConfig& config);
 // Czy F8 jest na ekranie albo zaraz będzie.
 void planesWanted(bool wanted);
+// Diagnostyka zapytan o samoloty (do strony pilota). Zera: jeszcze nie bylo.
+struct PlanesDiag {
+  int64_t lastMs = 0;
+  int lastStatus = 0;  // kod HTTP, -1: brak polaczenia
+  int64_t errorMs = 0;
+  int errorStatus = 0;
+};
+PlanesDiag planesDiag();
 // Samoloty i napisy na chwilę nowMs.
 void planesView(int64_t nowMs, tablica::F8View& out);

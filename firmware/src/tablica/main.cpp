@@ -55,6 +55,8 @@ bool planesOk = false;
 // Ostatnie pobranie dane.json (dla strony pilota): chwila UTC i wynik (0 błąd, 1 nowe, 2 bez zmian, 3 token).
 volatile int64_t lastFetchMs = 0;
 volatile int lastFetchState = -1;
+volatile int64_t lastFetchErrorMs = 0;
+volatile int frameMsMax = 0;  // najdluzsza klatka od ostatniego raportu stanu
 TaskHandle_t fetchHandle = nullptr;
 
 // ---------- ostatni dobry plik w pamięci nieulotnej ----------
@@ -128,6 +130,7 @@ void fetchTask(void*) {
                      : outcome == fw::FetchOutcome::kAccessDenied  ? 3
                                                                    : 0;
     lastFetchMs = utcNowMs();
+    if (lastFetchState == 0 || lastFetchState == 3) lastFetchErrorMs = lastFetchMs;
     // Odrzucony albo brakujący token: dane zostają, tablica pokazuje je na żółto.
     if (outcome == fw::FetchOutcome::kAccessDenied) setDenied(true);
     else if (outcome != fw::FetchOutcome::kRetry) setDenied(false);
@@ -277,6 +280,9 @@ void loop() {
     status.palette = shown.palette;
     status.lastFetchMs = lastFetchMs;
     status.lastFetchState = lastFetchState;
+    status.fetchErrorMs = lastFetchErrorMs;
+    status.frameMs = frameMsMax;
+    frameMsMax = 0;
     status.amps = estimateAmps(frame, settings.colorBits, brightness, settings.power);
     status.f8Enabled = settings.f8Enabled;
     xSemaphoreTake(boardLock, portMAX_DELAY);
@@ -291,6 +297,7 @@ void loop() {
                             : screen == Screen::kXmas || screen == Screen::kMandelbrot ? 50
                                                                                                        : 100;
   const uint32_t spent = millis() - started;
+  if (static_cast<int>(spent) > frameMsMax) frameMsMax = static_cast<int>(spent);
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {
     reported = millis();

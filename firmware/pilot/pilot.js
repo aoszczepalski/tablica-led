@@ -86,8 +86,34 @@ async function odswiezStan() {
   }
   $('dane-opis').textContent = `Dane z godziny ${opisGodziny(stan.daneZ)}. Ostatnie sprawdzenie ${opisGodziny(stan.pobranie)}` +
     (stan.pobranieStan >= 0 ? `: ${STANY_POBRANIA[stan.pobranieStan]}` : '') + '.';
+  pokazDiagnostyke();
   $('s-tablica').textContent = `Wersja ${stan.wersja}. Wolna pamięć ${Math.round(stan.pamiec / 1024)} KB ` +
     `(wewnętrzna najmniej ${Math.round(stan.pamiecWewMin / 1024)} KB). WiFi ${stan.rssi} dBm.`;
+}
+
+// Sekcja Diagnostyka: same liczby z tablicy, bez wyliczania niczego po stronie telefonu.
+function czasTrwania(sekundy) {
+  const d = Math.floor(sekundy / 86400), g = Math.floor((sekundy % 86400) / 3600), m = Math.floor((sekundy % 3600) / 60);
+  return d > 0 ? `${d} d ${g} h ${m} min` : g > 0 ? `${g} h ${m} min` : `${m} min ${sekundy % 60} s`;
+}
+
+function opisKodu(kod) {
+  return kod === -1 ? 'brak połączenia' : `HTTP ${kod}`;
+}
+
+function pokazDiagnostyke() {
+  const wiersze = [
+    `Czas klatki (najdłuższa z ostatnich sekund): ${stan.klatkaMs} ms.`,
+    `Najmniejsza wolna pamięć wewnętrzna od startu: ${Math.round(stan.pamiecWewMin / 1024)} KB.`,
+    `Siła WiFi: ${stan.rssi} dBm.`,
+    `Od uruchomienia: ${czasTrwania(stan.odStartuS)}.`,
+    `Powód ostatniego restartu: ${stan.restart}.`,
+    `Ostatni błąd pobierania danych: ${stan.pobranieBlad > 0 ? opisGodziny(stan.pobranieBlad) : 'brak od startu'}.`,
+    `Samoloty, ostatnie zapytanie: ${stan.samolotyCzas > 0 ? `${opisGodziny(stan.samolotyCzas)}, ${opisKodu(stan.samolotyKod)}` : 'jeszcze nie było'}.`,
+    `Samoloty, ostatni błąd: ${stan.samolotyBladCzas > 0 ? `${opisGodziny(stan.samolotyBladCzas)}, ${opisKodu(stan.samolotyBladKod)}` : 'brak od startu'}.`,
+  ];
+  const lista = $('diagnostyka');
+  lista.replaceChildren(...wiersze.map((tekst) => Object.assign(document.createElement('li'), { textContent: tekst })));
 }
 
 async function odswiezKlatke() {

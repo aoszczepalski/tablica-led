@@ -21,6 +21,8 @@ using namespace tablica;
 
 namespace {
 
+PlanesDiag diag;  // pisze tylko zadanie "samoloty"; odczyt pod blokadą
+
 struct Planes {
   F8Traffic traffic;
   fw::F8RouteCache routes;
@@ -169,6 +171,14 @@ void task(void*) {
           parseF8Reply(std::string_view(planes->reply, planes->length), utcNowMs(), planes->snapshot);
       tlsUnlock();
       plan.result(status, usable, now);
+      xSemaphoreTake(lock, portMAX_DELAY);
+      diag.lastMs = utcNowMs();
+      diag.lastStatus = status;
+      if (!usable) {
+        diag.errorMs = diag.lastMs;
+        diag.errorStatus = status;
+      }
+      xSemaphoreGive(lock);
       if (usable) {
         xSemaphoreTake(lock, portMAX_DELAY);
         f8Add(planes->traffic, planes->snapshot);
@@ -213,6 +223,15 @@ bool beginPlanes(const fw::DeviceConfig& deviceConfig) {
 }
 
 void planesWanted(bool value) { wanted = value; }
+
+PlanesDiag planesDiag() {
+  PlanesDiag out;
+  if (planes == nullptr) return out;
+  xSemaphoreTake(lock, portMAX_DELAY);
+  out = diag;
+  xSemaphoreGive(lock);
+  return out;
+}
 
 void planesView(int64_t nowMs, F8View& out) {
   out.count = out.labelCount = 0;

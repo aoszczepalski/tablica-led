@@ -253,6 +253,22 @@ std::string statusJson(const PilotStatus& s) {
   put(out, s.wifiRssi);
   putKey(out, "f8");
   out += s.f8Enabled ? "true" : "false";
+  putKey(out, "klatkaMs");
+  put(out, s.frameMs);
+  putKey(out, "odStartuS");
+  put(out, s.uptimeS);
+  putKey(out, "restart");
+  putString(out, s.resetReason);
+  putKey(out, "pobranieBlad");
+  put(out, s.fetchErrorMs);
+  putKey(out, "samolotyCzas");
+  put(out, s.planesMs);
+  putKey(out, "samolotyKod");
+  put(out, s.planesStatus);
+  putKey(out, "samolotyBladCzas");
+  put(out, s.planesErrorMs);
+  putKey(out, "samolotyBladKod");
+  put(out, s.planesErrorStatus);
   out += '}';
   return out;
 }

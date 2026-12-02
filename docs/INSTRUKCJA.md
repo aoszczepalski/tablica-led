@@ -124,7 +124,8 @@ Pilot trzyma WiFi włączone cały czas, więc najpierw trzeba sprawdzić, czy n
 4. Sprawdź przyciski: następny i poprzedni ekran, wybór ekranu na 15 minut, jaśniej i ciemniej, wygaś i włącz, próba F8, wróć do planu. Podgląd na telefonie odświeża się raz na sekundę. **Odśwież dane teraz** pokazuje, z której godziny są dane.
 5. **Miganie paneli:** patrz na tablicę przez kilka minut przy pokazie z szybką animacją (Mandelbrot, dzień) i z telefonem odświeżającym podgląd. Panele nie mogą migać ani gasnąć. Jeśli migają, wyłącz pilota w ustawieniach i napisz.
 6. **Godzina pracy:** zostaw tablicę na godzinę z włączonym pilotem. Potem w pilocie (sekcja Tablica) sprawdź najmniejszą wolną pamięć wewnętrzną: poniżej 40 KB napisz. Sprawdź też, czy pilot nadal odpowiada, i dotknij płytki: ma być co najwyżej ciepła. Prąd płytki z miernika w ładowarce zapisz.
-7. Telefon zgubiony albo oddany? **Wyloguj wszystkie telefony** na dole pilota (każdy sparuje się potem od nowa).
+7. **Diagnostyka:** sekcja na dole pilota pokazuje czas klatki, najmniejszą wolną pamięć wewnętrzną, siłę WiFi, czas od uruchomienia, powód ostatniego restartu oraz ostatni błąd pobierania danych i zapytań o samoloty. Po godzinie pracy przepisz mi te liczby. Restart z powodem "watchdog", "panic" albo "spadek napiecia" bez Twojego udziału to sygnał do zgłoszenia.
+8. Telefon zgubiony albo oddany? **Wyloguj wszystkie telefony** na dole pilota (każdy sparuje się potem od nowa).
 
 Pilot działa tylko w sieci domowej: z internetu się do niego nie dostaniesz i tak ma być. Dane między telefonem a tablicą idą bez szyfrowania, więc nie włączaj pilota w sieci, do której mają dostęp obcy.
 

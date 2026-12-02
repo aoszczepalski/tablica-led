@@ -6,18 +6,36 @@
 #include <WiFi.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 
 #include <string>
 
 #include "lacze.h"
 #include "pilot_strona.h"
+#include "samoloty.h"
 #include "siec.h"
 #include "wspolne/pamiec.h"
 
 using namespace tablica;
 
 namespace {
+
+const char* resetReasonName(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON: return "wlaczenie zasilania";
+    case ESP_RST_EXT: return "reset zewnetrzny";
+    case ESP_RST_SW: return "restart z programu";
+    case ESP_RST_PANIC: return "awaria programu (panic)";
+    case ESP_RST_INT_WDT: return "watchdog przerwan";
+    case ESP_RST_TASK_WDT: return "watchdog zadania";
+    case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_DEEPSLEEP: return "wybudzenie ze snu";
+    case ESP_RST_BROWNOUT: return "spadek napiecia (brownout)";
+    case ESP_RST_SDIO: return "reset SDIO";
+    default: return "nieznany";
+  }
+}
 
 SemaphoreHandle_t lock = nullptr;  // chroni stan sterowania, stan do pokazania i parowanie
 Remote remote;
@@ -93,6 +111,13 @@ void handleStatus() {
   status.freeHeap = ESP.getFreeHeap();
   status.minFreeInternal = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
   status.wifiRssi = WiFi.RSSI();
+  status.uptimeS = esp_timer_get_time() / 1000000;
+  status.resetReason = resetReasonName(esp_reset_reason());
+  const PlanesDiag planes = planesDiag();
+  status.planesMs = planes.lastMs;
+  status.planesStatus = planes.lastStatus;
+  status.planesErrorMs = planes.errorMs;
+  status.planesErrorStatus = planes.errorStatus;
   sendJson(200, fw::statusJson(status));
 }
 

@@ -128,6 +128,19 @@ TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   CHECK(contains(json, "\"recznyDo\":1764676800000") && contains(json, "\"jasnoscReczna\":-10"));
   CHECK(contains(json, "\"daneZ\":1764670000000") && contains(json, "\"pobranieStan\":2") && contains(json, "\"prad\":1.23"));
   CHECK(contains(json, "\"rssi\":-61") && contains(json, "\"wygaszona\":false"));
+  CHECK(contains(json, "\"klatkaMs\":0") && contains(json, "\"restart\":\"\"") && contains(json, "\"samolotyKod\":0"));
+  status.frameMs = 87;
+  status.uptimeS = 90061;
+  status.resetReason = "watchdog";
+  status.fetchErrorMs = 1764670000000;
+  status.planesMs = 1764670100000;
+  status.planesStatus = 200;
+  status.planesErrorMs = 1764670050000;
+  status.planesErrorStatus = -1;
+  const std::string diag = statusJson(status);
+  CHECK(contains(diag, "\"klatkaMs\":87") && contains(diag, "\"odStartuS\":90061") && contains(diag, "\"restart\":\"watchdog\""));
+  CHECK(contains(diag, "\"pobranieBlad\":1764670000000") && contains(diag, "\"samolotyKod\":200"));
+  CHECK(contains(diag, "\"samolotyBladCzas\":1764670050000") && contains(diag, "\"samolotyBladKod\":-1"));
   CHECK(json.front() == '{' && json.back() == '}');
   CHECK(!contains(json, ",}") && !contains(json, "{,"));
 }
