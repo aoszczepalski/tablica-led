@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 
+#include "konfiguracja.h"
+
 using tablica::Canvas;
 using tablica::Rgb;
 namespace fw = tablica::fw;
