@@ -52,7 +52,7 @@ Włącz zasilacz paneli (płytka może zostać zasilana z komputera). Przycisk *
 | 1. Numery | na panelach duże 1, 2, 3, 4 ze strzałką "GORA" | zapisz, który numer jest gdzie (patrząc od przodu) i czy stoi prosto |
 | 2. Układ | napisy LG (lewy górny), PG, LD, PD w rogach, ciągłe linie przez środek | przytrzymuj BOOT, aż każdy napis będzie w swoim rogu i nic nie będzie do góry nogami (8 gotowych układów) |
 | 3. Kolory | czerwony pasek z napisem CZERWONY, zielony ZIELONY, niebieski NIEBIESKI | przytrzymuj BOOT, aż kolory się zgodzą |
-| 4. Sterownik | nazwa sterownika i równa kratka na dole | jeśli obraz jest pusty, przesunięty, powielony albo miga, przytrzymaj BOOT (płytka uruchomi się ponownie z następnym wariantem); jest ich 6, pierwszy to najbardziej prawdopodobny dla naszych paneli |
+| 4. Sterownik | nazwa sterownika i równa kratka na dole | jeśli obraz jest pusty, przesunięty, powielony albo miga, przytrzymaj BOOT (płytka uruchomi się ponownie z następnym wariantem); jest ich 6, pierwszy (FM6126A 16 MHZ) działa na naszych panelach, sprawdzone na jednym |
 | 5. Czarny | prawie nic (jedna ciemna kropka) | pomiar watomierzem, punkt 4 |
 | 6. Szary | cała tablica równo szara | pomiar watomierzem, punkt 4 |
 

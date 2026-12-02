@@ -101,18 +101,27 @@ Uwagi:
 - W 3.1.3 `ICN2038S`, `FM6126A` i `FM6124` wywołują ten sam kod (`fm6124init`, `clkphase = false`). Wariant "ICN2038S 10 MHz" był więc kopią "FM6126A 10 MHz" i wypadł z programu testowego.
 - Wartość `latch_blanking` biblioteka liczy tylko w konstruktorze (4 przy 10 MHz). Zmiana `i2sspeed` po utworzeniu ustawień jej nie przelicza, więc dotychczasowe warianty 16 MHz też miały 4.
 
-**Warianty w programie testowym** (kolejność: najpierw to, co ktoś już uruchomił na tym panelu; BOOT przełącza na następny):
+**Pierwsze uruchomienie na sprzęcie (2.12.2026, jeden panel, program testowy a3bcc41):** sterownik **FM6126A 16 MHz** (wtedy domyślny) działa z RUL6024 od razu: pełna ramka, obraz nie odbity, strzałka GORA w górę, bez przełączania wariantów. Jeden panel jako pierwszy w łańcuchu pokazuje segment "4" (żółta ramka), a na stronach 2-6 ćwiartkę obrazu 128x64. Kolory na zdjęciach: żółta ramka cieplejsza od białego napisu, skos bursztynowy, więc kolejność RGB wygląda dobrze (pełne sprawdzenie słupków przy 4 panelach). Dlatego ten wariant jest teraz pierwszy w tabeli; pozostałe zostają jako zapas. Wniosek: wydłużony LAT nie jest potrzebny, a wątek o wymogu 3 taktów nie dotyczy naszej partii paneli.
+
+**Zasilanie i pobór, pierwszy pomiar (2.12.2026, jeden panel, płytka zasilana z laptopa):**
+
+- 5,33 V na Wago bez obciążenia, biegunowość sprawdzona miernikiem.
+- Watomierz z gniazdka: czarny ekran 1,4 W, szary wzór kalibracyjny (`kCalibrationGray`, 100%) 2,9-3,0 W.
+- Wychodzi ok. **0,26 A na panel** ponad spoczynek przy wzorze szarym, a model domyślny zakłada 0,39 A. Spoczynek zgodny z modelem. Model domyślny jest więc po bezpiecznej stronie (ogranicznik przyciemnia za wcześnie, nie za późno).
+- Kalibrację `calibratedPower` robimy na 4 panelach (Etap 6, `docs/INSTRUKCJA.md`, punkt 4); pomiar z jednego panelu nie zastępuje jej.
+
+**Warianty w programie testowym** (kolejność: najpierw to, co działa na naszym panelu, potem to, co ktoś uruchomił na tym modelu; BOOT przełącza na następny):
 
 | Nr | Nazwa na ekranie | Ustawienia | Po co |
 |---|---|---|---|
-| 1 | SHIFTREG 10 MHZ B1 | SHIFTREG, 10 MHz, `latch_blanking` 1 | konfiguracja z #793 |
-| 2 | FM6126A 10 MHZ B1 | FM6126A (rejestry inicjalizacyjne), 10 MHz, `latch_blanking` 1 | billbrach w #525: SHIFTREG albo FM6126A działa |
-| 3 | LAT 3 TAKTY 10 MHZ | `DP3246`, 10 MHz, `latch_blanking` 1 | zapasowy, LAT 3 takty; ma też własną inicjalizację rejestrów DP3246 i `clkphase = true`, więc to próba doświadczalna |
-| 4 | SHIFTREG 10 MHZ | jak 1, ale `latch_blanking` domyślne (4) | dawny wariant, gdyby 1 dawał smugi |
-| 5 | FM6126A 16 MHZ | 16 MHz, `latch_blanking` 4 | szybsze odświeżanie, gdy 10 MHz działa |
-| 6 | SHIFTREG 16 MHZ | j.w. | j.w. |
+| 1 | FM6126A 16 MHZ | FM6126A (rejestry inicjalizacyjne), 16 MHz, `latch_blanking` 4 | **sprawdzony na naszym panelu 2.12.2026** |
+| 2 | SHIFTREG 10 MHZ B1 | SHIFTREG, 10 MHz, `latch_blanking` 1 | konfiguracja z #793 |
+| 3 | FM6126A 10 MHZ B1 | FM6126A, 10 MHz, `latch_blanking` 1 | billbrach w #525: SHIFTREG albo FM6126A działa |
+| 4 | LAT 3 TAKTY 10 MHZ | `DP3246`, 10 MHz, `latch_blanking` 1 | zapasowy, LAT 3 takty; ma też własną inicjalizację rejestrów DP3246 i `clkphase = true`, więc to próba doświadczalna |
+| 5 | SHIFTREG 10 MHZ | jak 2, ale `latch_blanking` domyślne (4) | dawny wariant |
+| 6 | SHIFTREG 16 MHZ | SHIFTREG, 16 MHz, `latch_blanking` 4 | zapas |
 
-Gdyby żaden wariant nie zadziałał: czysty SHIFTREG z LAT na 3 taktach wymaga zmiany w bibliotece (funkcja `applyRowControlPulses` jest prywatna, dodanie `BIT_LAT` na kolumnach szerokość-3 i szerokość-2 nie da się zrobić z zewnątrz). Nie jest przygotowany, bo nic go na razie nie uzasadnia. Drugi ratunek: inne panele (autor biblioteki proponował to w #525).
+Gdyby przy 4 panelach (dłuższy łańcuch) wariant 1 dawał błędy, próbować po kolei pozostałych. Gdyby żaden wariant nie zadziałał: czysty SHIFTREG z LAT na 3 taktach wymaga zmiany w bibliotece (funkcja `applyRowControlPulses` jest prywatna, dodanie `BIT_LAT` na kolumnach szerokość-3 i szerokość-2 nie da się zrobić z zewnątrz). Nie jest przygotowany, bo nic go na razie nie uzasadnia. Drugi ratunek: inne panele (autor biblioteki proponował to w #525).
 
 - Śmieci na ekranie przy starcie (zgłoszenie #469): opóźnienie ok. 500 ms przed `begin()`.
 - WiFi a DMA: jeśli WiFi się sypie, obniżyć `i2sspeed` (HZ_15M/HZ_20M zależnie od wersji), obniżyć moc nadawania (np. 8,5 dBm), WiFi tylko na czas pobierania.
@@ -132,7 +141,7 @@ Gdyby żaden wariant nie zadziałał: czysty SHIFTREG z LAT na 3 taktach wymaga 
 
 | Ryzyko | Poziom | Co zrobić |
 |---|---|---|
-| Scalak paneli (RUL6024) nie startuje | średnie | 6 wariantów w programie testowym (pierwszy to konfiguracja potwierdzona przez innych, `latch_blanking` 1), potem łatka biblioteki z LAT 3 takty albo inne panele; wcześniej planowana własna sekwencja init FM6127 (zdjęcia pokazały RUL6024, nie FM6127; wzór miał być w `hzeller/rpi-rgb-led-matrix`, plik `lib/framebuffer.cc`) |
+| Scalak paneli (RUL6024) nie startuje | średnie | na jednym panelu działa wariant 1 (FM6126A 16 MHz); przy 4 panelach 6 wariantów w programie testowym, potem łatka biblioteki z LAT 3 takty albo inne panele; wcześniej planowana własna sekwencja init FM6127 (zdjęcia pokazały RUL6024, nie FM6127; wzór miał być w `hzeller/rpi-rgb-led-matrix`, plik `lib/framebuffer.cc`) |
 | Panel 3-4 w łańcuchu z błędnym kolorem | niskie/średnie | wolniejszy zegar, przełożyć taśmy |
 | Zakłócenia WiFi | średnie | WiFi tylko przy pobieraniu, mniejsza moc, wolniejszy zegar DMA |
 | Przewody zasilające z zestawu paneli za krótkie | niskie | dokupić przewód 1-1,5 mm² |
