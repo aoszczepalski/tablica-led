@@ -172,3 +172,5 @@ data,klucz,wartosc,zrodlo
 2026-12-02,pasek_STOXX600,650.11,yahoo_^STOXX
 2026-12-02,10y_PL,6.15,bondspot
 2026-12-01,10y_NO,4.185,norges
+2026-12-02,pasek_EURPLN,4.432,nbp_eur
+2026-12-02,pasek_USDPLN,4.0808,nbp_usd
