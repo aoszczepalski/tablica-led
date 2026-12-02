@@ -133,6 +133,11 @@ Pilot działa tylko w sieci domowej: z internetu się do niego nie dostaniesz i 
 
 - **Przez WiFi:** BOOT 3 s, na telefonie na dole strony **Pobierz i zainstaluj najnowszą** (tablica łączy się wtedy z domowym WiFi). Telefon może na chwilę stracić sieć tablicy i nie dostać odpowiedzi: odczekaj 2 minuty, numer wersji pokazuje strona ustawień. Albo pobierz `tablica.ota.bin` ze strony instalatora i wyślij go przyciskiem **Wgraj plik**.
 - **Przez kabel:** instalator, **Wgraj tablicę**, bez kasowania pamięci.
+- **Zabezpieczenie po aktualizacji przez WiFi (próba, niesprawdzona na sprzęcie):** nowa wersja jest uznana za dobrą dopiero po 5 minutach pracy, gdy panele rysują, a WiFi połączyło się z serwerem danych. **Do tego czasu nie restartuj tablicy** (nie wyciągaj zasilania, nie przytrzymuj BOOT): każdy restart przed potwierdzeniem przywraca poprzednią wersję, i jest to zamierzone. Po aktualizacji z kabla (instalator) zabezpieczenie nie działa. W pilocie, w sekcji Diagnostyka, widać numer wersji, partycję, czy wersja jest już potwierdzona (z odliczaniem) i czy kiedykolwiek był powrót do poprzedniej.
+- **Test zabezpieczenia (Etap 6):**
+  1. Włącz pilota (rozdział 7). Zaktualizuj przez WiFi. Po restarcie w Diagnostyce ma być "czeka na potwierdzenie". Odczekaj 5 minut: "potwierdzona". Zapisz numer wersji.
+  2. Zaktualizuj jeszcze raz (gdy jest nowsza wersja albo wgraj ten sam plik **Wgraj plik**). Zaraz po restarcie, **przed upływem 5 minut**, wyciągnij zasilanie i włącz. Tablica ma wstać na poprzedniej wersji, a Diagnostyka pokazać "Powrót: był". Napisz mi, jaki numer wersji widzisz.
+  3. Gdy po restarcie wersja jest nowa, ale tablica nie ma WiFi (router wyłączony), po 10 minutach Diagnostyka ma nadal pokazywać "czeka na potwierdzenie": tak ma być.
 
 ## 9. Gdy płytka się nie zgłasza
 

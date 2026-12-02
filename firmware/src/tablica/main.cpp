@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <esp_heap_caps.h>
+#include <esp_ota_ops.h>
 
 #include <memory>
 #include <new>
@@ -15,6 +16,7 @@
 #include "lacze.h"
 #include "portal.h"
 #include "pilot_serwer.h"
+#include "potwierdzenie.h"
 #include "power_estimate.h"
 #include "rdzenie.h"
 #include "remote.h"
@@ -31,7 +33,15 @@
 
 using namespace tablica;
 
-SET_LOOP_TASK_STACK_SIZE(16 * 1024);  // rysowanie i czytanie pliku mają głębsze wywołania niż zwykły szkic
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
+// Samoczynny powrót po nieudanej aktualizacji OTA (docs/11_odpornosc.md, punkt 3). Bez tego Arduino
+// potwierdza nowy program od razu przy starcie. Tu potwierdza go dopiero loop() po kilku minutach pracy.
+#ifdef CONFIG_APP_ROLLBACK_ENABLE
+extern "C" bool verifyRollbackLater() { return true; }
+#else
+#error "Biblioteki Arduino bez CONFIG_APP_ROLLBACK_ENABLE: powrot po nieudanej aktualizacji nie zadziala (docs/11_odpornosc.md)"
+#endif  // rysowanie i czytanie pliku mają głębsze wywołania niż zwykły szkic
 
 namespace {
 
@@ -56,6 +66,11 @@ bool planesOk = false;
 volatile int64_t lastFetchMs = 0;
 volatile int lastFetchState = -1;
 volatile int64_t lastFetchErrorMs = 0;
+volatile bool fetchAnswered = false;  // od startu serwer danych odpowiedzial (WiFi dziala)
+bool panelsStarted = false;
+bool rolledBack = false;              // poprzednia aktualizacja odrzucona (byl powrot do starszej wersji)
+bool updatePending = false;           // ten program czeka na potwierdzenie (po aktualizacji OTA)
+uint32_t framesDrawn = 0;
 volatile int frameMsMax = 0;  // najdluzsza klatka od ostatniego raportu stanu
 TaskHandle_t fetchHandle = nullptr;
 
@@ -131,6 +146,7 @@ void fetchTask(void*) {
                                                                    : 0;
     lastFetchMs = utcNowMs();
     if (lastFetchState == 0 || lastFetchState == 3) lastFetchErrorMs = lastFetchMs;
+    if (lastFetchState != 0) fetchAnswered = true;
     // Odrzucony albo brakujący token: dane zostają, tablica pokazuje je na żółto.
     if (outcome == fw::FetchOutcome::kAccessDenied) setDenied(true);
     else if (outcome != fw::FetchOutcome::kRetry) setDenied(false);
@@ -176,7 +192,16 @@ void setup() {
   button.begin();
   loadConfig(config);
   const bool wantsSettings = takeBootNote("portal") != 0;
-  if (!panels.begin(config.driver)) Serial.println("BLAD: brak pamieci na bufory paneli");
+  panelsStarted = panels.begin(config.driver);
+  if (!panelsStarted) Serial.println("BLAD: brak pamieci na bufory paneli");
+  {
+    esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+    updatePending = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+                    state == ESP_OTA_IMG_PENDING_VERIFY;
+    rolledBack = esp_ota_get_last_invalid_partition() != nullptr;
+    if (rolledBack) Serial.println("OTA: poprzednia aktualizacja zostala odrzucona (powrot do starszej wersji)");
+    if (updatePending) Serial.println("OTA: nowa wersja czeka na potwierdzenie (restart przywroci poprzednia)");
+  }
   // Szacunek prądu liczony dla głębi koloru, której faktycznie używają panele.
   config.settings.colorBits = panels.colorBits();
   config.settings.power = calibratedPower(config.wattsBlack, config.wattsGray, config.settings.colorBits);
@@ -265,6 +290,20 @@ void loop() {
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   panels.show(frame, config.layout, config.colorOrder, brightness);
 
+  // Nowa wersja po aktualizacji: potwierdzenie dopiero po kilku minutach stabilnej pracy (panele, WiFi).
+  ++framesDrawn;
+  if (updatePending) {
+    fw::ConfirmInputs inputs;
+    inputs.uptimeMs = millis();
+    inputs.panelsStarted = panelsStarted;
+    inputs.frames = framesDrawn;
+    inputs.wifiAnswered = fetchAnswered;
+    if (fw::readyToConfirm(inputs) && esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
+      updatePending = false;
+      Serial.println("OTA: nowa wersja potwierdzona jako dobra");
+    }
+  }
+
   // Raz na sekundę stan dla strony pilota.
   static uint32_t statusSent = 0;
   if (settings.remoteEnabled && millis() - statusSent >= 1000) {
@@ -281,6 +320,10 @@ void loop() {
     status.lastFetchMs = lastFetchMs;
     status.lastFetchState = lastFetchState;
     status.fetchErrorMs = lastFetchErrorMs;
+    status.slot = esp_ota_get_running_partition()->label;
+    status.updatePending = updatePending;
+    status.confirmSeconds = updatePending ? fw::secondsToConfirm(millis()) : 0;
+    status.rolledBack = rolledBack;
     status.frameMs = frameMsMax;
     frameMsMax = 0;
     status.amps = estimateAmps(frame, settings.colorBits, brightness, settings.power);

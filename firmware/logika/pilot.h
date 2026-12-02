@@ -96,6 +96,10 @@ struct PilotStatus {
   int planesStatus = 0;          // kod HTTP ostatniego zapytania o samoloty, -1: brak polaczenia, 0: brak zapytan
   int64_t planesErrorMs = 0;     // ostatnie nieudane zapytanie o samoloty (UTC)
   int planesErrorStatus = 0;     // jego kod HTTP (-1: brak polaczenia)
+  std::string slot;              // partycja programu, z ktorej dziala tablica (app0 albo app1)
+  bool updatePending = false;    // nowa wersja czeka na potwierdzenie (restart przywroci poprzednia)
+  int confirmSeconds = 0;        // ile jeszcze minimum sekund pracy do potwierdzenia
+  bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
 };
 
 // Stan jako JSON (adres /api/stan).

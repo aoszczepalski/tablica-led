@@ -269,6 +269,14 @@ std::string statusJson(const PilotStatus& s) {
   put(out, s.planesErrorMs);
   putKey(out, "samolotyBladKod");
   put(out, s.planesErrorStatus);
+  putKey(out, "slot");
+  putString(out, s.slot);
+  putKey(out, "aktualizacjaCzeka");
+  out += s.updatePending ? "true" : "false";
+  putKey(out, "doPotwierdzeniaS");
+  put(out, s.confirmSeconds);
+  putKey(out, "powrot");
+  out += s.rolledBack ? "true" : "false";
   out += '}';
   return out;
 }

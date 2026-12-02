@@ -141,6 +141,14 @@ TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   CHECK(contains(diag, "\"klatkaMs\":87") && contains(diag, "\"odStartuS\":90061") && contains(diag, "\"restart\":\"watchdog\""));
   CHECK(contains(diag, "\"pobranieBlad\":1764670000000") && contains(diag, "\"samolotyKod\":200"));
   CHECK(contains(diag, "\"samolotyBladCzas\":1764670050000") && contains(diag, "\"samolotyBladKod\":-1"));
+  CHECK(contains(diag, "\"aktualizacjaCzeka\":false") && contains(diag, "\"powrot\":false") && contains(diag, "\"slot\":\"\""));
+  status.slot = "app1";
+  status.updatePending = true;
+  status.confirmSeconds = 123;
+  status.rolledBack = true;
+  const std::string ota = statusJson(status);
+  CHECK(contains(ota, "\"slot\":\"app1\"") && contains(ota, "\"aktualizacjaCzeka\":true"));
+  CHECK(contains(ota, "\"doPotwierdzeniaS\":123") && contains(ota, "\"powrot\":true"));
   CHECK(json.front() == '{' && json.back() == '}');
   CHECK(!contains(json, ",}") && !contains(json, "{,"));
 }

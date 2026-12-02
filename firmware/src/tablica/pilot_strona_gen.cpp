@@ -233,6 +233,10 @@ function pokazDiagnostyke() {
     `Czas klatki (najdłuższa z ostatnich sekund): ${stan.klatkaMs} ms.`,
     `Najmniejsza wolna pamięć wewnętrzna od startu: ${Math.round(stan.pamiecWewMin / 1024)} KB.`,
     `Siła WiFi: ${stan.rssi} dBm.`,
+    `Wersja ${stan.wersja}, partycja ${stan.slot}: ${stan.aktualizacjaCzeka ?
+      `nowa po aktualizacji, czeka na potwierdzenie (najwcześniej za ${Math.ceil(stan.doPotwierdzeniaS / 60)} min stabilnej pracy z WiFi; restart przed tym przywróci poprzednią wersję)` :
+      'potwierdzona'}.`,
+    `Powrót do poprzedniej wersji po nieudanej aktualizacji: ${stan.powrot ? 'był (ostatnia aktualizacja została odrzucona)' : 'nie było'}.`,
     `Od uruchomienia: ${czasTrwania(stan.odStartuS)}.`,
     `Powód ostatniego restartu: ${stan.restart}.`,
     `Ostatni błąd pobierania danych: ${stan.pobranieBlad > 0 ? opisGodziny(stan.pobranieBlad) : 'brak od startu'}.`,
