@@ -174,3 +174,12 @@ data,klucz,wartosc,zrodlo
 2026-12-01,10y_NO,4.185,norges
 2026-12-02,pasek_EURPLN,4.432,nbp_eur
 2026-12-02,pasek_USDPLN,4.0808,nbp_usd
+2026-12-01,stopa_NO,4.5,norges_stopa
+2026-12-01,10y_GB,5.258,riksbank_GB
+2026-12-01,10y_FR,4.714,riksbank_FR
+2026-11-30,10y_ES,3.829,bde
+2026-12-01,10y_NL,3.445,riksbank_NL
+2026-12-01,10y_SE,3.03,riksbank
+2026-12-01,10y_DK,3.115,riksbank_DK
+2026-12-01,10y_FI,3.72,riksbank_FI
+2026-12-01,10y_IS,6.727,sedlabanki
