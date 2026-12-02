@@ -83,9 +83,37 @@ Uwagi:
 ## Biblioteka i ustawienia firmware
 
 - Biblioteka: **mrcodetastic/ESP32-HUB75-MatrixPanel-DMA 3.1.3** na rdzeniu **Arduino-ESP32 3.3.13** (pioarduino 55.03.313). Wersje przypięte w `firmware/platformio.ini` (zgłoszenie #745: aktualizacja zepsuła WiFi na N16R8). Zmieniać tylko świadomie, z testem na sprzęcie.
-- Ustawienia w `firmware/src/wspolne/panele.cpp`: 8 bitów na kolor (6, gdy zabraknie pamięci), podwójny bufor, `clkphase = false`, odświeżanie min. 120 Hz. Wariant sterownika (FM6126A / SHIFTREG / ICN2038S, 16 albo 10 MHz) wybiera się programem testowym.
+- Ustawienia w `firmware/src/wspolne/panele.cpp`: 8 bitów na kolor (6, gdy zabraknie pamięci), podwójny bufor, `clkphase = false`, odświeżanie min. 120 Hz. Wariant sterownika (6 do wyboru, tabela `kSetups`) wybiera się programem testowym; kolejność i powody w podrozdziale "Scalaki paneli" niżej.
 - Rozmiar: 4 panele 64x32 = bufor DMA ok. 64 KB SRAM (128 KB z podwójnym buforowaniem), mieści się bez PSRAM.
-- **Scalak paneli:** Waveshare podaje dla P5 `--led-panel-type=FM6127` (Raspberry Pi). Biblioteka nie ma osobnego FM6127. Plan: `mxconfig.driver = HUB75_I2S_CFG::FM6126A`, zapasowo `SHIFTREG`. Oficjalny przykład Waveshare dla rodziny 64x32 na ESP32-S3 używa `SHIFTREG`, `clkphase = false`, `i2sspeed = HZ_16M`, `min_refresh_rate = 240`; przykłady płytki ESP32-S3-RGB-Matrix używają `FM6126A`. Partie paneli bywają różne (zgłoszenie #859: Waveshare P3 z ICN2037BP wymagał ICN2038S). Przy pierwszym uruchomieniu zrobić zdjęcie scalaków na panelu.
+- **Scalak paneli:** Waveshare podaje dla P5 `--led-panel-type=FM6127` (Raspberry Pi). Biblioteka nie ma osobnego FM6127. Plan: `mxconfig.driver = HUB75_I2S_CFG::FM6126A`, zapasowo `SHIFTREG`. Oficjalny przykład Waveshare dla rodziny 64x32 na ESP32-S3 używa `SHIFTREG`, `clkphase = false`, `i2sspeed = HZ_16M`, `min_refresh_rate = 240`; przykłady płytki ESP32-S3-RGB-Matrix używają `FM6126A`. Partie paneli bywają różne (zgłoszenie #859: Waveshare P3 z ICN2037BP wymagał ICN2038S). Scalaki naszych paneli są już sfotografowane (niżej): kolumny RUL6024, nie FM6127.
+### Scalaki paneli (zdjęcia z 2.12.2026, folder 03 Panele Waveshare na Dysku)
+
+- Panel P5(2121)-3264-16S-M5, data 2414, skan 1/16 (linie A-D, bez E).
+- Sterowniki kolumn: 24x RUL6024 (UR/UG/UB 1-8). Sterowniki wierszy: 4x T1-T4, napis odczytany jako RUC7258D (niepewny). Bufory U1, U2: W245SC lub podobny (245).
+- Ten sam model panelu ze scalakami RUL6024 i RUC7258D opisują zgłoszenia #793 i #792 oraz dyskusja #525 w repozytorium biblioteki (stan wątków 2.12.2026).
+
+**Co wiadomo o RUL6024 i zatrzasku LAT** (kod biblioteki 3.1.3 przeczytany 2.12.2026, wątki jw.; na naszych panelach nic z tego nie jest jeszcze sprawdzone):
+
+- RUL6024 to sterownik z podwójnym zatrzaskiem, bliski FM6126/ICN2038S. Tytuł dyskusji #525 i dokument `doc/NonStandardPanels.md` biblioteki zaliczają go do układów S-PWM, niezgodnych z biblioteką, a w tej samej dyskusji board707 ocenił po karcie katalogowej, że to zwykły sterownik z podwójnym zatrzaskiem. Wątki są ze sobą sprzeczne, rozstrzygnie sprzęt.
+- **Potwierdzona konfiguracja dla tego modelu panelu na ESP32-S3** (zgłoszenie #793, LEKPCSTEAM, wrzesień 2025, i odpowiedź autora biblioteki, listopad 2026): `SHIFTREG`, `clkphase = false`, `latch_blanking = 1`, `i2sspeed` 10 MHz, `min_refresh_rate = 30`, bez podwójnego bufora. Nasz program miał do tej pory `latch_blanking` domyślne (4) i odświeżanie min. 120 Hz.
+- LAT w normalnym wyświetlaniu: biblioteka podnosi go tylko na **ostatnim takcie** wiersza (SHIFTREG, FM6126A, ICN2038S). **3 takty** daje tylko `DP3246`. `latch_blanking` wyłącza OE na N pierwszych i N ostatnich taktach i nie zmienia LAT. W strukturze ustawień nie ma pola wydłużającego LAT.
+- Wymóg LAT wysoko przez 3 ostatnie takty zgłosili w #525 sigmafx (kwiecień 2024, z tabeli komend ICN2038S, własny kod, bez łatki do biblioteki) i billbrach. To jedyna wskazówka za wydłużonym LAT, a ten sam model panelu działa na standardowym SHIFTREG z jednym taktem LAT (#793). Dlatego wydłużony LAT jest wariantem zapasowym.
+- W 3.1.3 `ICN2038S`, `FM6126A` i `FM6124` wywołują ten sam kod (`fm6124init`, `clkphase = false`). Wariant "ICN2038S 10 MHz" był więc kopią "FM6126A 10 MHz" i wypadł z programu testowego.
+- Wartość `latch_blanking` biblioteka liczy tylko w konstruktorze (4 przy 10 MHz). Zmiana `i2sspeed` po utworzeniu ustawień jej nie przelicza, więc dotychczasowe warianty 16 MHz też miały 4.
+
+**Warianty w programie testowym** (kolejność: najpierw to, co ktoś już uruchomił na tym panelu; BOOT przełącza na następny):
+
+| Nr | Nazwa na ekranie | Ustawienia | Po co |
+|---|---|---|---|
+| 1 | SHIFTREG 10 MHZ B1 | SHIFTREG, 10 MHz, `latch_blanking` 1 | konfiguracja z #793 |
+| 2 | FM6126A 10 MHZ B1 | FM6126A (rejestry inicjalizacyjne), 10 MHz, `latch_blanking` 1 | billbrach w #525: SHIFTREG albo FM6126A działa |
+| 3 | LAT 3 TAKTY 10 MHZ | `DP3246`, 10 MHz, `latch_blanking` 1 | zapasowy, LAT 3 takty; ma też własną inicjalizację rejestrów DP3246 i `clkphase = true`, więc to próba doświadczalna |
+| 4 | SHIFTREG 10 MHZ | jak 1, ale `latch_blanking` domyślne (4) | dawny wariant, gdyby 1 dawał smugi |
+| 5 | FM6126A 16 MHZ | 16 MHz, `latch_blanking` 4 | szybsze odświeżanie, gdy 10 MHz działa |
+| 6 | SHIFTREG 16 MHZ | j.w. | j.w. |
+
+Gdyby żaden wariant nie zadziałał: czysty SHIFTREG z LAT na 3 taktach wymaga zmiany w bibliotece (funkcja `applyRowControlPulses` jest prywatna, dodanie `BIT_LAT` na kolumnach szerokość-3 i szerokość-2 nie da się zrobić z zewnątrz). Nie jest przygotowany, bo nic go na razie nie uzasadnia. Drugi ratunek: inne panele (autor biblioteki proponował to w #525).
+
 - Śmieci na ekranie przy starcie (zgłoszenie #469): opóźnienie ok. 500 ms przed `begin()`.
 - WiFi a DMA: jeśli WiFi się sypie, obniżyć `i2sspeed` (HZ_15M/HZ_20M zależnie od wersji), obniżyć moc nadawania (np. 8,5 dBm), WiFi tylko na czas pobierania.
 - Głębia koloru: do tekstu wystarczy 4-6 bitów na kanał, co poprawia odświeżanie. Mapa świata wygląda lepiej z większą głębią; dobrać kompromis w testach.
@@ -104,7 +132,7 @@ Uwagi:
 
 | Ryzyko | Poziom | Co zrobić |
 |---|---|---|
-| Scalak paneli nie startuje z FM6126A | średnie | próbować FM6126A, SHIFTREG, ICN2038S; zdjęcie scalaka; ewentualnie własna sekwencja init FM6127 (3 rejestry, wzór w `hzeller/rpi-rgb-led-matrix`, plik `lib/framebuffer.cc`) |
+| Scalak paneli (RUL6024) nie startuje | średnie | 6 wariantów w programie testowym (pierwszy to konfiguracja potwierdzona przez innych, `latch_blanking` 1), potem łatka biblioteki z LAT 3 takty albo inne panele; wcześniej planowana własna sekwencja init FM6127 (zdjęcia pokazały RUL6024, nie FM6127; wzór miał być w `hzeller/rpi-rgb-led-matrix`, plik `lib/framebuffer.cc`) |
 | Panel 3-4 w łańcuchu z błędnym kolorem | niskie/średnie | wolniejszy zegar, przełożyć taśmy |
 | Zakłócenia WiFi | średnie | WiFi tylko przy pobieraniu, mniejsza moc, wolniejszy zegar DMA |
 | Przewody zasilające z zestawu paneli za krótkie | niskie | dokupić przewód 1-1,5 mm² |

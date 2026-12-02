@@ -11,7 +11,7 @@ namespace tablica {
 namespace fw {
 
 // Warianty sterownika paneli (docs/02_sprzet.md): scalak i zegar.
-constexpr int kDriverVariants = 5;
+constexpr int kDriverVariants = 6;
 const char* driverName(int variant);
 
 struct DeviceConfig {

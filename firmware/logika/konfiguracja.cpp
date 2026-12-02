@@ -67,8 +67,10 @@ std::string clockValue(int minutes) {
 }  // namespace
 
 const char* driverName(int variant) {
-  static const char* const names[kDriverVariants] = {"FM6126A 16 MHZ", "FM6126A 10 MHZ", "SHIFTREG 16 MHZ",
-                                                     "SHIFTREG 10 MHZ", "ICN2038S 10 MHZ"};
+  // Kolejność i ustawienia: kSetups w firmware/src/wspolne/panele.cpp (uzasadnienie: docs/02_sprzet.md).
+  static const char* const names[kDriverVariants] = {"SHIFTREG 10 MHZ B1", "FM6126A 10 MHZ B1",
+                                                     "LAT 3 TAKTY 10 MHZ", "SHIFTREG 10 MHZ",
+                                                     "FM6126A 16 MHZ",     "SHIFTREG 16 MHZ"};
   return variant >= 0 && variant < kDriverVariants ? names[variant] : names[0];
 }
 

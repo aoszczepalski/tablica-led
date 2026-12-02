@@ -12,6 +12,28 @@ namespace {
 //                                  R1  G1 B1  R2  G2 B2  A  B   C  D   E   LAT OE CLK
 const HUB75_I2S_CFG::i2s_pins kPins = {18, 8, 17, 16, 1, 15, 7, 48, 6, 47, -1, 21, 4, 5};
 
+// Warianty sterownika w kolejności z tablica::fw::driverName. Pierwszy to konfiguracja potwierdzona
+// przez innych dla tego modelu panelu (RUL6024, zgłoszenie #793 w repozytorium biblioteki). Szczegóły i
+// powody kolejności: docs/02_sprzet.md, "Scalaki paneli".
+struct DriverSetup {
+  HUB75_I2S_CFG::shift_driver driver;
+  HUB75_I2S_CFG::clk_speed speed;
+  // Liczba taktów z wyłączonym OE na początku i końcu wiersza. 0 = zostaw domyślną z konstruktora
+  // biblioteki (4). B1 w nazwie wariantu = 1.
+  uint8_t latchBlanking;
+};
+const DriverSetup kSetups[] = {
+    {HUB75_I2S_CFG::SHIFTREG, HUB75_I2S_CFG::HZ_10M, 1},   // SHIFTREG 10 MHZ B1
+    {HUB75_I2S_CFG::FM6126A, HUB75_I2S_CFG::HZ_10M, 1},    // FM6126A 10 MHZ B1
+    // Jedyny sterownik biblioteki, który trzyma LAT przez 3 ostatnie takty wiersza (pozostałe: 1 takt).
+    // Bierze też własną inicjalizację rejestrów DP3246 i clkphase = true, więc to wariant doświadczalny.
+    {HUB75_I2S_CFG::DP3246, HUB75_I2S_CFG::HZ_10M, 1},     // LAT 3 TAKTY 10 MHZ
+    {HUB75_I2S_CFG::SHIFTREG, HUB75_I2S_CFG::HZ_10M, 0},   // SHIFTREG 10 MHZ
+    {HUB75_I2S_CFG::FM6126A, HUB75_I2S_CFG::HZ_16M, 0},    // FM6126A 16 MHZ
+    {HUB75_I2S_CFG::SHIFTREG, HUB75_I2S_CFG::HZ_16M, 0},   // SHIFTREG 16 MHZ
+};
+static_assert(sizeof(kSetups) / sizeof(kSetups[0]) == tablica::fw::kDriverVariants, "tabela i nazwy wariantow");
+
 uint8_t brightness8(double percent) {
   if (!(percent > 0)) return 0;
   const int v = static_cast<int>(percent * 255.0 / 100.0);  // w dół: nigdy powyżej limitu
@@ -21,10 +43,11 @@ uint8_t brightness8(double percent) {
 
 bool Panels::begin(int variant) {
   HUB75_I2S_CFG config(fw::kPanelWidth, fw::kPanelHeight, fw::kPanels, kPins);
-  config.driver = variant < 2 ? HUB75_I2S_CFG::FM6126A
-                  : variant < 4 ? HUB75_I2S_CFG::SHIFTREG : HUB75_I2S_CFG::ICN2038S;
-  config.i2sspeed = (variant == 0 || variant == 2) ? HUB75_I2S_CFG::HZ_16M : HUB75_I2S_CFG::HZ_10M;
-  config.clkphase = false;
+  const DriverSetup& setup = kSetups[variant >= 0 && variant < tablica::fw::kDriverVariants ? variant : 0];
+  config.driver = setup.driver;
+  config.i2sspeed = setup.speed;
+  if (setup.latchBlanking != 0) config.latch_blanking = setup.latchBlanking;
+  config.clkphase = false;  // sterowniki z własną inicjalizacją (FM6126A, DP3246) ustawiają je same
   config.double_buff = true;
   config.min_refresh_rate = 120;
   delay(500);  // bez tej przerwy po włączeniu zasilania panele pokazują śmieci

@@ -5,10 +5,12 @@
 #include <vector>
 
 #include "ekrany_pomocnicze.h"
+#include "fonts/fonts_gen.h"
 #include "konfiguracja.h"
 #include "pobieranie.h"
 #include "power_estimate.h"
 #include "testing.h"
+#include "text.h"
 #include "uklad_paneli.h"
 
 using namespace tablica;
@@ -185,3 +187,18 @@ TEST(ekrany_pomocnicze_i_wzor_kalibracyjny) {
   worst.fullWhiteAmps = 24;
   CHECK(estimateAmps(frame, 8, 100, worst) < 4.5);
 }
+
+TEST(warianty_sterownika_maja_rozne_czytelne_nazwy) {
+  CHECK(kDriverVariants == 6);
+  for (int a = 0; a < kDriverVariants; ++a) {
+    const std::string name = driverName(a);
+    CHECK(!name.empty() && textWidth(name, kF5) <= 120);  // mieści się na stronie 4 programu testowego
+    for (int b = a + 1; b < kDriverVariants; ++b) CHECK(name != driverName(b));
+    static FrameBuffer frame;
+    frame.clear();
+    drawDriverPage(frame, name);
+  }
+  // Numer spoza zakresu daje pierwszy wariant, tak jak przy starcie panele.
+  CHECK(std::string(driverName(-1)) == driverName(0) && std::string(driverName(kDriverVariants)) == driverName(0));
+}
+
