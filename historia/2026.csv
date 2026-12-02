@@ -186,3 +186,5 @@ data,klucz,wartosc,zrodlo
 2026-12-02,10y_DE,3.41,bundesbank
 2026-12-02,pasek_NIKKEI,60632.73,fred_NIKKEI225
 2026-12-02,pasek_SPX,7399.81,yahoo_^GSPC
+2026-12-02,10y_BE,4.33,nbb
+2026-12-02,pasek_EURUSD,1.0856,ebc_eurusd
