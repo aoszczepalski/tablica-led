@@ -331,6 +331,22 @@ void f8Evaluate(const F8Traffic& t, int64_t nowMs, F8RouteLookup routes, const v
       foundPlane[at] = out.count;
       ++labels;
     }
+    // Plynny ruch: rodzaj, trasa i napisy powyzej liczono z surowej pozycji nowego odczytu, a rysowana
+    // pozycja dochodzi do niej stopniowo z miejsca, w ktorym samolot byl wedlug poprzedniego odczytu.
+    if (elapsed < kF8SmoothSeconds && t.size > 1) {
+      const F8Snapshot& before = reading(t, 1);
+      if (const F8Aircraft* old = find(before, a.id)) {
+        const double oldAge = (std::isnan(old->positionAge) ? 0 : old->positionAge) +
+                              static_cast<double>(nowMs - before.receivedMs) / 1000;
+        if (oldAge <= kMaxExtrapolation + kFadeSeconds) {
+          double oldLat = 0, oldLon = 0;
+          moved(*old, oldAge < kMaxExtrapolation ? oldAge : kMaxExtrapolation, oldLat, oldLon);
+          const double weight = elapsed / kF8SmoothSeconds;
+          plane.x = f8MapX(oldLon) + (plane.x - f8MapX(oldLon)) * weight;
+          plane.y = f8MapY(oldLat) + (plane.y - f8MapY(oldLat)) * weight;
+        }
+      }
+    }
     ++out.count;
   }
   for (int i = 0; i < labels && i < kF8MaxLabels; ++i) {

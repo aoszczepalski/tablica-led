@@ -2,6 +2,9 @@
 // BEZ_ODSTEPSTW=1 wyłącza je wszystkie.
 // Przełącznik "samoloty": "brak" (tylko dla wzorców samego miasta, etap F8.1): bez samolotów i napisów,
 // zegar pokazuje chwilę makiety. Bez tego przełącznika makieta rysuje jak w oryginale.
+// Plynny ruch samolotow (propozycja przyjeta 2.12.2026): przez 1,5 s po nowym odczycie rysowana pozycja
+// przesuwa sie z miejsca wedlug poprzedniego odczytu do pozycji z nowego. Rodzaj, napisy i warunki
+// liczone sa z surowej pozycji, tak jak w rdzeniu (core/f8_traffic.cpp).
 // Szara kropka braku danych w lewym dolnym rogu (decyzja właściciela, 1.12.2026). Makieta nie ma
 // przerw w danych, więc włącza ją przełącznik "kropka"; kiedy się pojawia, decyduje rdzeń.
 const ZAMIANY = [
@@ -11,6 +14,8 @@ const ZAMIANY = [
   ['} else stan.forEach(({ l, f }) => {', '} else if (!bez) stan.forEach(({ l, f }) => {'],
   ['return { px: L.runs(fb) };',
     "if (this.props.kropka) { L.rect(fb, 0, 60, 4, 4, '#000000'); L.rect(fb, 1, 61, 2, 2, '#7a7a7a'); }\n    return { px: L.runs(fb) };"],
+  ["        lista.push({ x, y, typ, znak, sl, id: a.id, gasnie:",
+    "        let xs = x, ys = y;\n        const pr = k >= 1 ? row(k - 1, a.id) : null;\n        if (pr && dtS < 1.5 && (pr.seen || 0) + dtS + STEP <= 20 + STEP) {\n          const o = px(...dr(pr.lat, pr.lon, pr.gs, pr.trk, Math.min((pr.seen || 0) + dtS + STEP, 20))), w = dtS / 1.5;\n          xs = o[0] + (x - o[0]) * w; ys = o[1] + (y - o[1]) * w;\n        }\n        lista.push({ x: xs, y: ys, typ, znak, sl, id: a.id, gasnie:"],
 ];
 
 function zastosuj(kod) {

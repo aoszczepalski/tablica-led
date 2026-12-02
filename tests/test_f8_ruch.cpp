@@ -215,6 +215,60 @@ TEST(f8_skok_pozycji_i_gasniecie) {
   CHECK(view().count == 0);
 }
 
+TEST(f8_plynny_ruch_do_nowej_pozycji) {
+  F8Traffic& t = traffic();
+  F8Aircraft a = plane("a00003");
+  F8Snapshot& first = snapshot(1000000);
+  put(first, a);
+  f8Add(t, first);
+  // Nowy odczyt 10 s pozniej: samolot jest o ok. 0,3 km (kilka diod) dalej na wschod niz wynikalo z kursu.
+  a.longitude += 0.0045;
+  F8Snapshot& second = snapshot(1010000);
+  put(second, a);
+  f8Add(t, second);
+
+  // Surowa pozycja nowego odczytu (po 1,5 s i pozniej) oraz miejsce wedlug poprzedniego odczytu (w chwili odbioru).
+  f8Evaluate(t, 1010000 + 1500, nullptr, nullptr, view());
+  const double newX = view().planes[0].x, newY = view().planes[0].y;
+  f8Evaluate(t, 1010000, nullptr, nullptr, view());
+  const double oldX = view().planes[0].x, oldY = view().planes[0].y;
+  CHECK(std::fabs(newX - oldX) > 0.5);  // skok bylby widoczny
+
+  // Po drodze samolot przesuwa sie ciagle: srodek okna to srodek drogi (ruch po kursie dodaje te sama poprawke).
+  f8Evaluate(t, 1010000 + 750, nullptr, nullptr, view());
+  const double midX = view().planes[0].x;
+  CHECK(midX > std::fmin(oldX, newX) && midX < std::fmax(oldX, newX));
+  double previous = oldX;
+  for (int ms = 100; ms <= 1500; ms += 100) {
+    f8Evaluate(t, 1010000 + ms, nullptr, nullptr, view());
+    const double x = view().planes[0].x;
+    CHECK(std::fabs(x - previous) < std::fabs(newX - oldX) / 5);  // zadnego skoku w srodku okna
+    previous = x;
+  }
+
+  // Po oknie pozycja jest dokladnie taka jak bez wygladzania; rodzaj, napis i gasniecie sie nie zmieniaja.
+  f8Evaluate(t, 1010000 + 1500, nullptr, nullptr, view());
+  CHECK(view().planes[0].x == newX && view().planes[0].y == newY && view().planes[0].strength == 1);
+  f8Evaluate(t, 1010000 + 5000, nullptr, nullptr, view());
+  CHECK(view().count == 1 && view().planes[0].trailCount == 1);
+  (void)oldY;
+
+  // Nowy samolot (bez poprzedniego odczytu) pojawia sie od razu na swoim miejscu.
+  F8Aircraft b = plane("a00004");
+  b.longitude += 0.01;
+  F8Snapshot& third = snapshot(1020000);
+  put(third, b);
+  f8Add(t, third);
+  F8Traffic& solo = traffic();
+  F8Snapshot& only = snapshot(1020000);
+  put(only, b);
+  f8Add(solo, only);
+  f8Evaluate(solo, 1020000, nullptr, nullptr, view());
+  const double soloX = view().planes[0].x;
+  f8Evaluate(t, 1020000, nullptr, nullptr, view());
+  CHECK(view().count == 1 && view().planes[0].x == soloX);
+}
+
 TEST(f8_miasto_tylko_po_regule_epwa) {
   static F8RouteList routes;
   CHECK(parseF8Routes(R"({"trasy":{"AAA1":["EPWA","EPKK"],"AAA2":["XTAC","XTAD"],"AAA3":["EPKK","EPWA"]},

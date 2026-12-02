@@ -14,6 +14,9 @@ constexpr int kF8CallSize = 9;    // znak wywoławczy
 constexpr int kF8CitySize = 15;   // nazwa miasta, najwyżej 14 znaków
 // Tyle bez udanego odczytu i na ekranie pojawia się szara kropka (samoloty już wtedy zgasły).
 constexpr int64_t kF8NoDataMs = 30000;
+// Po nowym odczycie samolot przesuwa sie z miejsca, w ktorym byl (wg poprzedniego odczytu), do nowej
+// pozycji przez tyle sekund, zamiast skakac o 1-2 diody (propozycja ze specyfikacji, przyjeta 2.12.2026).
+constexpr double kF8SmoothSeconds = 1.5;
 
 // Jeden samolot z jednego odczytu. Brakująca liczba to NaN.
 struct F8Aircraft {
