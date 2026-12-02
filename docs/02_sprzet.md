@@ -110,6 +110,17 @@ Uwagi:
 - Wychodzi ok. **0,26 A na panel** ponad spoczynek przy wzorze szarym, a model domyślny zakłada 0,39 A. Spoczynek zgodny z modelem. Model domyślny jest więc po bezpiecznej stronie (ogranicznik przyciemnia za wcześnie, nie za późno).
 - Kalibrację `calibratedPower` robimy na 4 panelach (Etap 6, `docs/INSTRUKCJA.md`, punkt 4); pomiar z jednego panelu nie zastępuje jej.
 
+**Uruchomienie 4 paneli (2.12.2026, program testowy a3bcc41, ustawienia domyślne), potwierdzone na sprzęcie:**
+
+- Łańcuch (widok z tyłu): nakładka, prawy dolny, lewy dolny, lewy górny, prawy górny. Dolny rząd obrócony o 180 stopni (wężyk), taśmy wyjście do wejścia.
+- Strona UKLAD 2x2 przy układzie 1: LG, PG, LD, PD w dobrych rogach i kolorach, napis prosty, X ciągły przez 4 panele, linia środkowa ciągła. **Układ 1 pasuje, bez zmian.**
+- Kolory: słupki czerwony, zielony, niebieski we właściwej kolejności. Sterownik FM6126A 16 MHz działa z RUL6024, kratka równa.
+- Czarny: jedna kropka w rogu. Szary: wszystkie 4 panele równo, bez martwych diod.
+- Pomiar z gniazdka (płytka z laptopa): czarny 5,1-5,2 W, szary (`kCalibrationGray`, 100%) 11,4 W.
+- Przeliczenie (sprawdzone): sprawność 0,9, 5 V: spoczynek 5,15 W × 0,9 / 5 = 0,93 A, szary 11,4 W × 0,9 / 5 = 2,05 A. Wypełnienie wzoru 96 przy 8 bitach to 25/255 = 0,098, więc pełna biel = (2,05 − 0,93) / 0,098 = **11,5 A**. Zgodne z pomiarem jednego panelu (0,26-0,28 A na panel przy szarym).
+- Model domyślny (0,8 A i 16 A) zawyża pełną biel o ok. 40%, a spoczynek lekko zaniża (0,8 zamiast 0,93).
+- Ograniczenie wniosku: pełną biel wyznaczono z jednego punktu przy wypełnieniu 10%, przy założeniu, że prąd rośnie liniowo z wypełnieniem (sterownik prądowy). Dopiero po Etapie 6 można to sprawdzić drugim punktem, np. jasnym wzorem na małej jasności.
+
 **Warianty w programie testowym** (kolejność: najpierw to, co działa na naszym panelu, potem to, co ktoś uruchomił na tym modelu; BOOT przełącza na następny):
 
 | Nr | Nazwa na ekranie | Ustawienia | Po co |

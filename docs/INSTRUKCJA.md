@@ -65,6 +65,7 @@ Zacznij od strony 4, jeśli na stronie 1 w ogóle nic nie widać albo są śmiec
 3. Strona 6 (szary), po minucie zapisz waty.
 4. Spodziewane rzędy wielkości (szacunek, nie pomiar): czarny kilka watów, szary kilkanaście. **Jeśli szary pokazuje więcej niż 25 W, wyłącz zasilacz** i napisz.
 5. Wpisz obie liczby w ustawieniach tablicy (punkt 6) i w symulatorze: w obu miejscach pola nazywają się "Watomierz: czarny ekran" i "Watomierz: szary wzór". Program przeliczy z nich model prądu (przyjmuje sprawność zasilacza 90%, co daje raczej za duży prąd niż za mały) i ogranicznik 3,5 A będzie liczył dokładniej.
+   **Pomiar potwierdzony na sprzęcie (2.12.2026, 4 panele, płytka z laptopa):** czarny 5,1-5,2 W (wpisać 5,15), szary 11,4 W. Z tego `calibratedPower` daje spoczynek 0,93 A i 11,5 A przy pełnej bieli (model domyślny: 0,8 i 16 A). Wpisz więc w ustawieniach tablicy **5,15 i 11,4**.
 6. Po godzinie pracy dotknij zasilacza, złączy Wago i tyłu paneli: mają być co najwyżej ciepłe. Gorące złącze to zły styk: wyłącz i popraw.
 
 ## 5. Wgranie programu tablicy
