@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-02T09:26:47Z",
+"wygenerowano_utc":"2026-12-02T09:57:51Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-11-24","zrodlo":"bis"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-11-30","zrodlo":"nyfed"},
@@ -85,17 +85,17 @@
 "pasek":[
 {"nazwa":"SPX","wartosc":7404.2,"zmiana_proc_1d":0.81,"data":"2026-12-01","zrodlo":"yahoo_^GSPC","ath":7818.9302,"ath_data":"2026-10-06","od_szczytu_proc":-5.3},
 {"nazwa":"NASDAQ","wartosc":27523.77,"zmiana_proc_1d":1.69,"data":"2026-12-01","zrodlo":"fred_NASDAQ100","ath":31224.69,"ath_data":"2026-10-06","od_szczytu_proc":-11.85},
-{"nazwa":"BTC","wartosc":59858.0,"zmiana_proc_1d":-1.53,"data":"2026-12-02","zrodlo":"coingecko","ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-52.01},
+{"nazwa":"BTC","wartosc":59662.0,"zmiana_proc_1d":-2.12,"data":"2026-12-02","zrodlo":"coingecko","ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-52.16},
 {"nazwa":"WIG","wartosc":158423.89,"zmiana_proc_1d":1.94,"data":"2026-12-01","zrodlo":"gpw","ath":161968.32,"ath_data":"2026-11-16","od_szczytu_proc":-2.19},
-{"nazwa":"DAX","wartosc":25601.77,"zmiana_proc_1d":0.17,"data":"2026-12-02","zrodlo":"yahoo_^GDAXI","ath":26771.8809,"ath_data":"2026-11-12","od_szczytu_proc":-4.37},
-{"nazwa":"STOXX600","wartosc":650.64,"zmiana_proc_1d":0.29,"data":"2026-12-02","zrodlo":"yahoo_^STOXX","ath":664.14,"ath_data":"2026-11-13","od_szczytu_proc":-2.03},
+{"nazwa":"DAX","wartosc":25583.05,"zmiana_proc_1d":0.1,"data":"2026-12-02","zrodlo":"yahoo_^GDAXI","ath":26771.8809,"ath_data":"2026-11-12","od_szczytu_proc":-4.44},
+{"nazwa":"STOXX600","wartosc":650.32,"zmiana_proc_1d":0.24,"data":"2026-12-02","zrodlo":"yahoo_^STOXX","ath":664.14,"ath_data":"2026-11-13","od_szczytu_proc":-2.08},
 {"nazwa":"NIKKEI","wartosc":60355.85,"zmiana_proc_1d":0.47,"data":"2026-12-01","zrodlo":"fred_NIKKEI225","opozniony":true,"ath":72366.34,"ath_data":"2026-06-25","od_szczytu_proc":-16.6},
 {"nazwa":"EURUSD","wartosc":1.0907,"zmiana_proc_1d":0.12,"data":"2026-12-01","zrodlo":"ebc_eurusd"},
 {"nazwa":"EURPLN","wartosc":4.4522,"zmiana_proc_1d":-0.47,"data":"2026-12-01","zrodlo":"nbp_eur"},
 {"nazwa":"USDPLN","wartosc":4.0779,"zmiana_proc_1d":-0.61,"data":"2026-12-01","zrodlo":"nbp_usd"},
-{"nazwa":"ZLOTO","wartosc":3649.4,"zmiana_proc_1d":0.6,"data":"2026-12-02","zrodlo":"yahoo_GC=F","ath":5318.3999,"ath_data":"2026-01-29","od_szczytu_proc":-31.38},
-{"nazwa":"SREBRO","wartosc":43.95,"zmiana_proc_1d":1.56,"data":"2026-12-02","zrodlo":"yahoo_SI=F","ath":115.08,"ath_data":"2026-01-26","od_szczytu_proc":-61.81},
-{"nazwa":"ROPA","wartosc":95.77,"zmiana_proc_1d":1.03,"data":"2026-12-02","zrodlo":"yahoo_BZ=F","ath":146.08,"ath_data":"2008-07-03","od_szczytu_proc":-34.44}
+{"nazwa":"ZLOTO","wartosc":3648.7,"zmiana_proc_1d":0.58,"data":"2026-12-02","zrodlo":"yahoo_GC=F","ath":5318.3999,"ath_data":"2026-01-29","od_szczytu_proc":-31.39},
+{"nazwa":"SREBRO","wartosc":43.85,"zmiana_proc_1d":1.33,"data":"2026-12-02","zrodlo":"yahoo_SI=F","ath":115.08,"ath_data":"2026-01-26","od_szczytu_proc":-61.9},
+{"nazwa":"ROPA","wartosc":96.09,"zmiana_proc_1d":1.37,"data":"2026-12-02","zrodlo":"yahoo_BZ=F","ath":146.08,"ath_data":"2008-07-03","od_szczytu_proc":-34.22}
 ],
 "gieldy":[
 {"kod":"PL","sesje_utc":[["2026-12-02T08:00:00Z","2026-12-02T16:00:00Z"],["2026-12-03T08:00:00Z","2026-12-03T16:00:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:00:00Z"]]},
@@ -134,7 +134,7 @@
 {"kod":"KR","sesje_utc":[["2026-12-03T00:00:00Z","2026-12-03T06:30:00Z"],["2026-12-04T00:00:00Z","2026-12-04T06:30:00Z"]]},
 {"kod":"IL","sesje_utc":[["2026-12-02T07:59:00Z","2026-12-02T15:15:00Z"],["2026-12-03T07:59:00Z","2026-12-03T15:15:00Z"],["2026-12-04T07:59:00Z","2026-12-04T11:50:00Z"]]},
 {"kod":"TR","sesje_utc":[["2026-12-02T07:00:00Z","2026-12-02T15:00:00Z"],["2026-12-03T07:00:00Z","2026-12-03T15:00:00Z"],["2026-12-04T07:00:00Z","2026-12-04T15:00:00Z"]]},
-{"kod":"IS","sesje_utc":[["2026-12-02T09:30:00Z","2026-12-02T15:30:00Z"],["2026-12-03T09:30:00Z","2026-12-03T15:30:00Z"]]}
+{"kod":"IS","sesje_utc":[["2026-12-02T09:30:00Z","2026-12-02T15:30:00Z"],["2026-12-03T09:30:00Z","2026-12-03T15:30:00Z"],["2026-12-04T09:30:00Z","2026-12-04T15:30:00Z"]]}
 ],
 "gpw_fazy_utc":[
 {"od":"2026-12-02T07:30:00Z","do":"2026-12-02T08:00:00Z","faza":"PRZED OTW."},
@@ -150,7 +150,7 @@
 {"od":"2026-12-04T15:50:00Z","do":"2026-12-04T16:00:00Z","faza":"PRZED ZAMK."},
 {"od":"2026-12-04T16:00:00Z","do":"2026-12-04T16:05:00Z","faza":"DOGRYWKA"}
 ],
-"pogoda":{"teraz":{"chm_n":0,"chm_s":0,"chm_w":28,"ikona":"part","opad":0.0,"temp":-4.2},"noc":[{"T":-2.5,"Td":-7.8,"aod":0.09,"chm_n":0,"chm_s":0,"chm_w":64,"czas_utc":"2026-12-02T17:00:00Z","kod":2,"opad":0.0,"porywy":3.6,"rh":67,"wiatr":2.3,"wiatr_250":17.64},{"T":-2.8,"Td":-7.9,"aod":0.09,"chm_n":0,"chm_s":0,"chm_w":95,"czas_utc":"2026-12-02T18:00:00Z","kod":3,"opad":0.0,"porywy":3.6,"rh":68,"wiatr":1.7,"wiatr_250":16.35},{"T":-3.0,"Td":-7.9,"aod":0.09,"chm_n":0,"chm_s":0,"chm_w":100,"czas_utc":"2026-12-02T19:00:00Z","kod":3,"opad":0.0,"porywy":3.2,"rh":69,"wiatr":2.0,"wiatr_250":15.29},{"T":-2.7,"Td":-8.2,"aod":0.09,"chm_n":0,"chm_s":0,"chm_w":99,"czas_utc":"2026-12-02T20:00:00Z","kod":3,"opad":0.0,"porywy":5.1,"rh":66,"wiatr":2.9,"wiatr_250":13.81},{"T":-2.8,"Td":-8.3,"aod":0.09,"chm_n":0,"chm_s":0,"chm_w":39,"czas_utc":"2026-12-02T21:00:00Z","kod":1,"opad":0.0,"porywy":5.3,"rh":66,"wiatr":2.9,"wiatr_250":12.57},{"T":-3.1,"Td":-8.2,"aod":0.09,"chm_n":0,"chm_s":0,"chm_w":89,"czas_utc":"2026-12-02T22:00:00Z","kod":3,"opad":0.0,"porywy":5.1,"rh":68,"wiatr":2.5,"wiatr_250":11.39},{"T":-3.6,"Td":-8.1,"aod":0.09,"chm_n":0,"chm_s":0,"chm_w":100,"czas_utc":"2026-12-02T23:00:00Z","kod":3,"opad":0.0,"porywy":4.3,"rh":71,"wiatr":1.8,"wiatr_250":10.03},{"T":-3.7,"Td":-8.2,"aod":0.08,"chm_n":0,"chm_s":0,"chm_w":91,"czas_utc":"2026-12-03T00:00:00Z","kod":3,"opad":0.0,"porywy":3.8,"rh":71,"wiatr":2.2,"wiatr_250":8.77},{"T":-3.7,"Td":-8.2,"aod":0.08,"chm_n":0,"chm_s":0,"chm_w":98,"czas_utc":"2026-12-03T01:00:00Z","kod":3,"opad":0.0,"porywy":3.8,"rh":71,"wiatr":2.3,"wiatr_250":7.67},{"T":-3.9,"Td":-8.2,"aod":0.08,"chm_n":0,"chm_s":0,"chm_w":100,"czas_utc":"2026-12-03T02:00:00Z","kod":3,"opad":0.0,"porywy":3.7,"rh":72,"wiatr":2.2,"wiatr_250":6.96},{"T":-3.7,"Td":-7.9,"aod":0.09,"chm_n":0,"chm_s":0,"chm_w":94,"czas_utc":"2026-12-03T03:00:00Z","kod":3,"opad":0.0,"porywy":3.7,"rh":73,"wiatr":2.0,"wiatr_250":6.75},{"T":-3.3,"Td":-7.3,"aod":0.09,"chm_n":0,"chm_s":2,"chm_w":88,"czas_utc":"2026-12-03T04:00:00Z","kod":3,"opad":0.0,"porywy":5.7,"rh":74,"wiatr":3.1,"wiatr_250":7.34},{"T":-2.8,"Td":-6.9,"aod":0.1,"chm_n":0,"chm_s":11,"chm_w":100,"czas_utc":"2026-12-03T05:00:00Z","kod":3,"opad":0.0,"porywy":6.8,"rh":73,"wiatr":3.5,"wiatr_250":8.35},{"T":-2.3,"Td":-5.1,"aod":0.15,"chm_n":100,"chm_s":100,"chm_w":100,"czas_utc":"2026-12-03T06:00:00Z","kod":3,"opad":0.0,"porywy":6.8,"rh":81,"wiatr":3.1,"wiatr_250":10.23}]},
+"pogoda":{"teraz":{"temp":-3.0,"ikona":"sun","chm_n":0,"chm_s":0,"chm_w":28,"opad":0.0},"noc":[{"czas_utc":"2026-12-02T17:00:00Z","T":-2.5,"Td":-7.8,"rh":67,"chm_n":0,"chm_s":0,"chm_w":64,"wiatr":2.3,"porywy":3.6,"wiatr_250":17.5,"opad":0.0,"kod":2,"aod":0.09},{"czas_utc":"2026-12-02T18:00:00Z","T":-2.8,"Td":-7.9,"rh":68,"chm_n":0,"chm_s":0,"chm_w":95,"wiatr":1.7,"porywy":3.6,"wiatr_250":16.61,"opad":0.0,"kod":3,"aod":0.09},{"czas_utc":"2026-12-02T19:00:00Z","T":-3.0,"Td":-7.9,"rh":69,"chm_n":0,"chm_s":0,"chm_w":100,"wiatr":2.0,"porywy":3.2,"wiatr_250":15.62,"opad":0.0,"kod":3,"aod":0.09},{"czas_utc":"2026-12-02T20:00:00Z","T":-2.7,"Td":-8.2,"rh":66,"chm_n":0,"chm_s":0,"chm_w":99,"wiatr":2.9,"porywy":5.1,"wiatr_250":14.34,"opad":0.0,"kod":3,"aod":0.09},{"czas_utc":"2026-12-02T21:00:00Z","T":-2.8,"Td":-8.3,"rh":66,"chm_n":0,"chm_s":0,"chm_w":39,"wiatr":2.9,"porywy":5.3,"wiatr_250":13.31,"opad":0.0,"kod":1,"aod":0.09},{"czas_utc":"2026-12-02T22:00:00Z","T":-3.1,"Td":-8.2,"rh":68,"chm_n":0,"chm_s":0,"chm_w":89,"wiatr":2.5,"porywy":5.1,"wiatr_250":12.13,"opad":0.0,"kod":3,"aod":0.09},{"czas_utc":"2026-12-02T23:00:00Z","T":-3.6,"Td":-8.1,"rh":71,"chm_n":0,"chm_s":0,"chm_w":100,"wiatr":1.8,"porywy":4.3,"wiatr_250":10.76,"opad":0.0,"kod":3,"aod":0.09},{"czas_utc":"2026-12-03T00:00:00Z","T":-3.7,"Td":-8.2,"rh":71,"chm_n":0,"chm_s":0,"chm_w":91,"wiatr":2.2,"porywy":3.8,"wiatr_250":9.48,"opad":0.0,"kod":3,"aod":0.08},{"czas_utc":"2026-12-03T01:00:00Z","T":-3.7,"Td":-8.2,"rh":71,"chm_n":0,"chm_s":0,"chm_w":98,"wiatr":2.3,"porywy":3.8,"wiatr_250":8.34,"opad":0.0,"kod":3,"aod":0.08},{"czas_utc":"2026-12-03T02:00:00Z","T":-3.9,"Td":-8.2,"rh":72,"chm_n":0,"chm_s":0,"chm_w":100,"wiatr":2.2,"porywy":3.7,"wiatr_250":7.45,"opad":0.0,"kod":3,"aod":0.08},{"czas_utc":"2026-12-03T03:00:00Z","T":-3.7,"Td":-7.9,"rh":73,"chm_n":0,"chm_s":0,"chm_w":94,"wiatr":2.0,"porywy":3.7,"wiatr_250":7.31,"opad":0.0,"kod":3,"aod":0.09},{"czas_utc":"2026-12-03T04:00:00Z","T":-3.3,"Td":-7.3,"rh":74,"chm_n":0,"chm_s":2,"chm_w":88,"wiatr":3.1,"porywy":5.7,"wiatr_250":7.81,"opad":0.0,"kod":3,"aod":0.09},{"czas_utc":"2026-12-03T05:00:00Z","T":-2.8,"Td":-6.9,"rh":73,"chm_n":0,"chm_s":11,"chm_w":100,"wiatr":3.5,"porywy":6.8,"wiatr_250":8.8,"opad":0.0,"kod":3,"aod":0.1},{"czas_utc":"2026-12-03T06:00:00Z","T":-2.3,"Td":-5.1,"rh":81,"chm_n":100,"chm_s":100,"chm_w":100,"wiatr":3.1,"porywy":6.8,"wiatr_250":10.59,"opad":0.0,"kod":3,"aod":0.15}]},
 "ostrzezenia":[],
 "iss_tle":[
 "1 25544U 98067A   26335.90958545  .00005323  00000+0  10229-3 0  9993",
