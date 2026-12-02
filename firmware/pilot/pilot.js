@@ -1,0 +1,165 @@
+// Pilot tablicy. Strona nie liczy niczego sama: wysyła polecenia i pokazuje stan oraz klatkę z tablicy.
+'use strict';
+const $ = (id) => document.getElementById(id);
+const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami'];
+const STANY_POBRANIA = ['błąd pobierania', 'nowe dane', 'bez zmian (dane aktualne)', 'token odrzucony: dane mogą być stare'];
+const godzina = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
+const dzien = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' });
+let stan = null;
+let sparowany = false;
+let czasKlatki = 0;
+
+// Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
+async function wyslij(adres, metoda = 'GET') {
+  const odpowiedz = await fetch(adres, {
+    method: metoda,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: metoda === 'POST' ? { 'X-Pilot': '1' } : {},
+  });
+  if (odpowiedz.status === 401) {
+    pokazParowanie();
+    throw new Error('brak parowania');
+  }
+  return odpowiedz;
+}
+
+function pokazParowanie() {
+  sparowany = false;
+  $('parowanie').hidden = false;
+  $('pilot').hidden = true;
+}
+
+function pokazPilota() {
+  sparowany = true;
+  $('parowanie').hidden = true;
+  $('pilot').hidden = false;
+}
+
+async function polecenie(nazwa, wartosc = 0, minuty = 0) {
+  const odpowiedz = await wyslij(`/api/polecenie?c=${nazwa}&v=${wartosc}&min=${minuty}`, 'POST');
+  if (!odpowiedz.ok) komunikat('Tablica odrzuciła polecenie.');
+  await odswiezStan();
+}
+
+function komunikat(tekst) {
+  const e = $('alarm');
+  e.textContent = tekst;
+  e.hidden = !tekst;
+}
+
+function opisGodziny(ms) {
+  return ms > 0 ? `${godzina.format(ms)} (${dzien.format(ms)})` : 'brak';
+}
+
+async function odswiezStan() {
+  if (!sparowany) return;
+  try {
+    const odpowiedz = await wyslij('/api/stan');
+    stan = await odpowiedz.json();
+  } catch {
+    if (sparowany) komunikat('Brak połączenia z tablicą. Czy telefon jest w sieci domowej?');
+    return;
+  }
+  komunikat(stan.brakDostepu ? 'Tablica nie ma dostępu do danych (token). Pokazuje ostatnie dane.' : '');
+  $('s-ekran').textContent = EKRANY[stan.ekran] ?? '?';
+  $('s-jasnosc').textContent = stan.wygaszona ? 'wygaszona' : `${Math.round(stan.jasnosc)}%`;
+  $('s-prad').textContent = `${stan.prad.toLocaleString('pl-PL')} A`;
+  $('s-dane').textContent = opisGodziny(stan.daneZ);
+  $('wygas').textContent = stan.wygaszona ? 'Włącz' : 'Wygaś';
+  $('wygas').setAttribute('aria-pressed', String(stan.wygaszona));
+  const czesci = [];
+  if (stan.reczny) czesci.push(`Ręcznie: ${EKRANY[stan.ekran]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + godzina.format(stan.recznyDo)}.`);
+  else czesci.push('Tablica pokazuje plan doby.');
+  if (stan.jasnoscReczna) czesci.push(`Jasność ręcznie ${stan.jasnoscReczna > 0 ? '+' : ''}${stan.jasnoscReczna} punktów.`);
+  $('reczny').textContent = czesci.join(' ');
+  if (document.activeElement !== $('paleta')) $('paleta').value = String(stan.paleta);
+  $('dane-opis').textContent = `Dane z godziny ${opisGodziny(stan.daneZ)}. Ostatnie sprawdzenie ${opisGodziny(stan.pobranie)}` +
+    (stan.pobranieStan >= 0 ? `: ${STANY_POBRANIA[stan.pobranieStan]}` : '') + '.';
+  $('s-tablica').textContent = `Wersja ${stan.wersja}. Wolna pamięć ${Math.round(stan.pamiec / 1024)} KB ` +
+    `(wewnętrzna najmniej ${Math.round(stan.pamiecWewMin / 1024)} KB). WiFi ${stan.rssi} dBm.`;
+}
+
+async function odswiezKlatke() {
+  if (!sparowany || document.hidden || performance.now() - czasKlatki < 900) return;
+  czasKlatki = performance.now();
+  try {
+    const bajty = new Uint8Array(await (await wyslij('/api/klatka')).arrayBuffer());
+    if (bajty.length !== 128 * 64 * 3) return;
+    const obraz = new ImageData(128, 64);
+    for (let i = 0; i < 128 * 64; i++) {
+      obraz.data[i * 4] = bajty[i * 3];
+      obraz.data[i * 4 + 1] = bajty[i * 3 + 1];
+      obraz.data[i * 4 + 2] = bajty[i * 3 + 2];
+      obraz.data[i * 4 + 3] = 255;
+    }
+    const ctx = $('podglad').getContext('2d');
+    ctx.putImageData(obraz, 0, 0);
+    // Klatka jest przed jasnością panelu: przyciemniamy podgląd tak, jak świeci tablica.
+    const jasnosc = stan ? (stan.wygaszona ? 0 : stan.jasnosc) : 100;
+    ctx.fillStyle = `rgba(0,0,0,${Math.max(0, 1 - Math.max(jasnosc, 15) / 100)})`;
+    ctx.fillRect(0, 0, 128, 64);
+  } catch { /* następna próba za sekundę */ }
+}
+
+async function parowanie(akcja) {
+  const opis = $('parowanie-opis');
+  try {
+    if (akcja === 'pin') {
+      const odpowiedz = await fetch('/api/pin', { method: 'POST', headers: { 'X-Pilot': '1' } });
+      opis.textContent = odpowiedz.ok ? 'PIN jest na tablicy. Wpisz go poniżej.' :
+        'Za dużo błędnych prób. Poczekaj minutę i spróbuj jeszcze raz.';
+    } else {
+      const pin = $('pin').value.trim();
+      const odpowiedz = await fetch('/api/paruj?pin=' + encodeURIComponent(pin), {
+        method: 'POST', credentials: 'same-origin', headers: { 'X-Pilot': '1' },
+      });
+      if (odpowiedz.ok) {
+        $('pin').value = '';
+        pokazPilota();
+        await odswiezStan();
+      } else {
+        opis.textContent = odpowiedz.status === 429 ? 'Za dużo błędnych prób. Poczekaj minutę.' :
+          odpowiedz.status === 410 ? 'Najpierw naciśnij "Pokaż PIN na tablicy" (PIN ważny 2 minuty).' : 'Zły PIN.';
+      }
+    }
+  } catch {
+    opis.textContent = 'Brak połączenia z tablicą.';
+  }
+}
+
+function start() {
+  $('pokaz-pin').addEventListener('click', () => parowanie('pin'));
+  $('polacz').addEventListener('click', () => parowanie('paruj'));
+  for (const b of document.querySelectorAll('[data-pilot]')) {
+    b.addEventListener('click', () => {
+      let nazwa = b.dataset.pilot;
+      if (nazwa === 'wygas' && stan?.wygaszona) nazwa = 'wlacz';
+      polecenie(nazwa).catch(() => {});
+    });
+  }
+  $('pokaz').addEventListener('click', () => polecenie('ekran', Number($('ekran').value), Number($('czas').value)).catch(() => {}));
+  $('paleta').addEventListener('change', () => polecenie('paleta', Number($('paleta').value)).catch(() => {}));
+  $('odswiez').addEventListener('click', async () => {
+    $('dane-opis').textContent = 'Pobieram dane...';
+    try {
+      const odpowiedz = await wyslij('/api/odswiez', 'POST');
+      if (odpowiedz.status === 429) $('dane-opis').textContent = 'Dane odświeżano przed chwilą. Spróbuj za pół minuty.';
+      else setTimeout(odswiezStan, 6000);
+    } catch { /* komunikat pokazuje wyslij() */ }
+  });
+  $('wyloguj').addEventListener('click', async () => {
+    if (!confirm('Wylogować wszystkie telefony? Każdy będzie musiał się sparować ponownie.')) return;
+    try { await wyslij('/api/wyloguj', 'POST'); } catch { /* i tak wracamy do parowania */ }
+    pokazParowanie();
+  });
+  // Pierwsze zapytanie rozstrzyga, czy ten telefon jest już sparowany.
+  fetch('/api/stan', { credentials: 'same-origin', cache: 'no-store' }).then((o) => {
+    if (o.ok) { pokazPilota(); return odswiezStan(); }
+    pokazParowanie();
+  }).catch(() => { $('parowanie').hidden = false; $('parowanie-opis').textContent = 'Brak połączenia z tablicą.'; });
+  setInterval(odswiezStan, 3000);
+  setInterval(odswiezKlatke, 1000);
+}
+
+start();

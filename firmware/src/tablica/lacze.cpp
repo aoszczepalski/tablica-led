@@ -28,6 +28,13 @@ bool wifiAcquire(const tablica::fw::DeviceConfig& config) {
   return ok;
 }
 
+bool wifiEnsure(const tablica::fw::DeviceConfig& config) {
+  xSemaphoreTake(wifiMutex, portMAX_DELAY);
+  const bool ok = wifiConnected() || connectWifi(config);
+  xSemaphoreGive(wifiMutex);
+  return ok;
+}
+
 void wifiRelease() {
   xSemaphoreTake(wifiMutex, portMAX_DELAY);
   if (users.remove()) disconnectWifi();

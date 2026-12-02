@@ -1,0 +1,8 @@
+#pragma once
+// Strona pilota we flashu. Plik pilot_strona_gen.cpp generuje tools/zasoby/pilot.py z firmware/pilot/.
+extern const char kPilotIndex[];
+extern const char kPilotCss[];
+extern const char kPilotJs[];
+extern const char kPilotManifest[];
+extern const unsigned char kPilotIcon[];
+extern const unsigned kPilotIconSize;

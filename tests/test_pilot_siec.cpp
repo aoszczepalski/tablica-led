@@ -1,0 +1,142 @@
+// Pilot z telefonu: parowanie PIN-em, ciasteczka, adresy, ograniczenie odświeżania, opis stanu.
+#include <string>
+
+#include "konfiguracja.h"
+#include "pilot.h"
+#include "testing.h"
+
+using namespace tablica;
+using namespace tablica::fw;
+
+namespace {
+const uint32_t kRandomA[4] = {0x01234567u, 0x89abcdefu, 0xfedcba98u, 0x76543210u};
+const uint32_t kRandomB[4] = {0x11111111u, 0x22222222u, 0x33333333u, 0x44444444u};
+bool contains(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
+}  // namespace
+
+TEST(pilot_pin_ma_szesc_cyfr_i_jest_ten_sam_do_wygasniecia) {
+  PilotAuth auth;
+  const std::string pin = auth.beginPairing(1000, 123456789u);
+  CHECK(pin.size() == kPinDigits);
+  for (const char c : pin) CHECK(c >= '0' && c <= '9');
+  CHECK(auth.beginPairing(2000, 5u) == pin);       // kolejne wołanie nie zmienia PIN-u
+  CHECK(auth.pinToShow(1000 + kPinValidMs - 1) == pin);
+  CHECK(auth.pinToShow(1000 + kPinValidMs).empty());  // po 2 minutach PIN przepada
+  CHECK(auth.beginPairing(1000 + kPinValidMs, 987654321u) != pin);  // i powstaje nowy
+}
+
+TEST(pilot_parowanie_daje_ciasteczko_i_zuzywa_pin) {
+  PilotAuth auth;
+  std::string token;
+  CHECK(auth.tryPin("123456", 10, kRandomA, token) == PairResult::kNoPin);  // PIN nie był pokazany
+  const std::string pin = auth.beginPairing(10, 424242u);
+  CHECK(auth.tryPin(pin, 20, kRandomA, token) == PairResult::kOk);
+  CHECK(token == "0123456789abcdeffedcba9876543210");
+  CHECK(auth.authorized("pilot=" + token));
+  CHECK(auth.authorized("a=1; pilot=" + token + "; b=2"));
+  CHECK(!auth.authorized("") && !auth.authorized("pilot=") && !auth.authorized("xpilot=" + token));
+  CHECK(!auth.authorized("pilot=" + token.substr(0, 31) + "1"));
+  CHECK(auth.tryPin(pin, 30, kRandomB, token) == PairResult::kNoPin);  // PIN działa raz
+  CHECK(auth.pinToShow(30).empty());
+}
+
+TEST(pilot_zle_pin_i_przerwa_po_pieciu_probach) {
+  PilotAuth auth;
+  std::string token;
+  const std::string pin = auth.beginPairing(0, 111111u);
+  const std::string wrong = pin == "000000" ? "000001" : "000000";
+  for (int i = 0; i < kMaxPinTries - 1; ++i) CHECK(auth.tryPin(wrong, 100 + i, kRandomA, token) == PairResult::kWrongPin);
+  CHECK(auth.tryPin("12ab56", 200, kRandomA, token) == PairResult::kLocked);  // piąta próba
+  CHECK(auth.tryPin(pin, 300, kRandomA, token) == PairResult::kLocked);       // nawet dobry PIN już nie działa
+  CHECK(auth.beginPairing(300, 5u).empty());                                  // i nowego nie ma przez minutę
+  CHECK(auth.pairedCount() == 0);
+  CHECK(auth.beginPairing(200 + kPinCooldownMs, 222222u).size() == kPinDigits);
+}
+
+TEST(pilot_najstarszy_telefon_wypada_i_ciasteczka_przezywaja_restart) {
+  PilotAuth auth;
+  std::string tokens[kMaxPaired + 1];
+  for (int i = 0; i < kMaxPaired + 1; ++i) {
+    const uint32_t random[4] = {static_cast<uint32_t>(i + 1), 2u, 3u, 4u};
+    const std::string pin = auth.beginPairing(1000 * i, 100000u + static_cast<uint32_t>(i));
+    CHECK(auth.tryPin(pin, 1000 * i, random, tokens[i]) == PairResult::kOk);
+  }
+  CHECK(auth.pairedCount() == kMaxPaired);
+  CHECK(!auth.authorized("pilot=" + tokens[0]));  // pierwszy wypadł
+  for (int i = 1; i < kMaxPaired + 1; ++i) CHECK(auth.authorized("pilot=" + tokens[i]));
+
+  PilotAuth after;
+  after.load(auth.serialize());
+  for (int i = 1; i < kMaxPaired + 1; ++i) CHECK(after.authorized("pilot=" + tokens[i]));
+  CHECK(!after.authorized("pilot=" + tokens[0]));
+  after.load("to nie sa ciasteczka,0123");  // śmieci w pamięci nie dają dostępu
+  CHECK(after.pairedCount() == 0);
+  auth.revokeAll();
+  CHECK(!auth.authorized("pilot=" + tokens[2]) && auth.serialize().empty());
+}
+
+TEST(pilot_ciasteczko_tylko_dla_tej_strony) {
+  const std::string value = cookieHeaderValue("abc");
+  CHECK(contains(value, "pilot=abc") && contains(value, "HttpOnly") && contains(value, "SameSite=Strict") &&
+        contains(value, "Path=/"));
+}
+
+TEST(pilot_tylko_adresy_tablicy) {
+  CHECK(hostAllowed("tablica.local") && hostAllowed("tablica.local:80") && hostAllowed("tablica"));
+  CHECK(hostAllowed("192.168.1.45") && hostAllowed("192.168.1.45:80"));
+  CHECK(!hostAllowed("") && !hostAllowed("evil.example.com") && !hostAllowed("tablica.local.evil.com"));
+  CHECK(!hostAllowed("192.168.1") && !hostAllowed("192.168.1.2.3") && !hostAllowed("192.168.1.") &&
+        !hostAllowed("tablica.local:abc") && !hostAllowed("1.2.3.4x"));
+  CHECK(originAllowed("", "tablica.local") && originAllowed("http://tablica.local", "tablica.local"));
+  CHECK(!originAllowed("http://evil.example.com", "tablica.local") && !originAllowed("https://tablica.local", "tablica.local") &&
+        !originAllowed("null", "tablica.local"));
+}
+
+TEST(pilot_odswiezanie_danych_nie_czesciej_niz_co_30_s) {
+  RefreshLimiter limiter;
+  CHECK(limiter.allow(1000));
+  CHECK(!limiter.allow(1000 + kRefreshCooldownMs - 1));
+  CHECK(limiter.allow(1000 + kRefreshCooldownMs));
+}
+
+TEST(pilot_polecenie_z_adresu) {
+  Command c;
+  CHECK(commandFromArgs("ekran", "3", "60", c) && c.kind == CommandKind::kShowScreen && c.value == 3 && c.minutes == 60);
+  CHECK(commandFromArgs("jasniej", "", "", c) && c.kind == CommandKind::kBrighter);
+  CHECK(commandFromArgs("ekran", "2", "0", c) && c.minutes == 0);
+  CHECK(!commandFromArgs("ekran", "x", "", c) && !commandFromArgs("ekran", "1", "99999999", c));
+  CHECK(!commandFromArgs("reset", "", "", c) && !commandFromArgs("ekran", "-", "", c));
+}
+
+TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
+  PilotStatus status;
+  status.version = "abc1234\"x";  // cudzysłów jest usuwany
+  status.screen = 3;
+  status.manual = true;
+  status.manualUntilMs = 1764676800000;
+  status.brightness = 62.55;
+  status.brightnessDelta = -10;
+  status.dataGeneratedMs = 1764670000000;
+  status.lastFetchMs = 1764671000000;
+  status.lastFetchState = 2;
+  status.amps = 1.234;
+  status.freeHeap = 123456;
+  status.minFreeInternal = 40000;
+  status.wifiRssi = -61;
+  const std::string json = statusJson(status);
+  CHECK(contains(json, "\"wersja\":\"abc1234x\"") && contains(json, "\"ekran\":3") && contains(json, "\"reczny\":true"));
+  CHECK(contains(json, "\"recznyDo\":1764676800000") && contains(json, "\"jasnoscReczna\":-10"));
+  CHECK(contains(json, "\"daneZ\":1764670000000") && contains(json, "\"pobranieStan\":2") && contains(json, "\"prad\":1.23"));
+  CHECK(contains(json, "\"rssi\":-61") && contains(json, "\"wygaszona\":false"));
+  CHECK(json.front() == '{' && json.back() == '}');
+  CHECK(!contains(json, ",}") && !contains(json, "{,"));
+}
+
+TEST(pilot_ustawienie_w_formularzu_portalu) {
+  DeviceConfig config;
+  CHECK(!config.settings.remoteEnabled);
+  CHECK(applyForm(config, "dom_szer=&dom_dlug=&pilot=1").empty() && config.settings.remoteEnabled);
+  CHECK(contains(settingsPage(config, "x", ""), "name=\"pilot\""));
+  CHECK(applyForm(config, "limit=3").empty() && config.settings.remoteEnabled);  // formularz bez tego pola nie zmienia
+  CHECK(applyForm(config, "dom_szer=&dom_dlug=").empty() && !config.settings.remoteEnabled);  // odznaczony haczyk
+}

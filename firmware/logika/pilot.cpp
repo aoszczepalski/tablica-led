@@ -1,0 +1,261 @@
+#include "pilot.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace tablica {
+namespace fw {
+namespace {
+
+bool isDigits(std::string_view s) {
+  if (s.empty()) return false;
+  for (const char c : s) {
+    if (c < '0' || c > '9') return false;
+  }
+  return true;
+}
+
+bool isHex(std::string_view s) {
+  if (s.size() != kTokenHexChars) return false;
+  for (const char c : s) {
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+  }
+  return true;
+}
+
+// Porównanie bez skracania przy pierwszej różnicy.
+bool sameText(std::string_view a, std::string_view b) {
+  if (a.size() != b.size()) return false;
+  unsigned diff = 0;
+  for (std::size_t i = 0; i < a.size(); ++i) diff |= static_cast<unsigned char>(a[i] ^ b[i]);
+  return diff == 0;
+}
+
+bool parseInt(std::string_view text, int& out) {
+  if (text.empty()) {
+    out = 0;
+    return true;
+  }
+  std::size_t i = 0;
+  bool negative = false;
+  if (text[0] == '-') {
+    negative = true;
+    i = 1;
+  }
+  if (i >= text.size() || text.size() - i > 6) return false;
+  long value = 0;
+  for (; i < text.size(); ++i) {
+    if (text[i] < '0' || text[i] > '9') return false;
+    value = value * 10 + (text[i] - '0');
+  }
+  out = static_cast<int>(negative ? -value : value);
+  return true;
+}
+
+void put(std::string& out, long long value) { out += std::to_string(value); }
+
+void putFixed(std::string& out, double value, int digits) {
+  char buffer[32];
+  std::snprintf(buffer, sizeof buffer, "%.*f", digits, value);
+  out += buffer;
+}
+
+void putKey(std::string& out, const char* key) {
+  if (out.back() != '{') out += ',';
+  out += '"';
+  out += key;
+  out += "\":";
+}
+
+// Napisy w JSON bez cudzysłowów i znaków sterujących (wersja to zwykły skrót commita).
+void putString(std::string& out, std::string_view text) {
+  out += '"';
+  for (const char c : text) {
+    if (c == '"' || c == '\\' || static_cast<unsigned char>(c) < 0x20) continue;
+    out += c;
+  }
+  out += '"';
+}
+
+}  // namespace
+
+std::string PilotAuth::beginPairing(int64_t nowMs, uint32_t random) {
+  if (nowMs < lockedUntilMs_) return {};
+  if (!pinToShow(nowMs).empty()) return pin_;
+  char digits[kPinDigits + 1];
+  uint32_t value = random;
+  for (int i = 0; i < kPinDigits; ++i) {
+    digits[i] = static_cast<char>('0' + value % 10);
+    value /= 10;
+  }
+  digits[kPinDigits] = 0;
+  pin_ = digits;
+  pinUntilMs_ = nowMs + kPinValidMs;
+  tries_ = 0;
+  return pin_;
+}
+
+std::string PilotAuth::pinToShow(int64_t nowMs) const {
+  return !pin_.empty() && nowMs < pinUntilMs_ ? pin_ : std::string();
+}
+
+PairResult PilotAuth::tryPin(std::string_view pin, int64_t nowMs, const uint32_t random[4], std::string& token) {
+  if (nowMs < lockedUntilMs_) return PairResult::kLocked;
+  if (pinToShow(nowMs).empty()) return PairResult::kNoPin;
+  if (!isDigits(pin) || !sameText(pin, pin_)) {
+    if (++tries_ >= kMaxPinTries) {
+      pin_.clear();
+      tries_ = 0;
+      lockedUntilMs_ = nowMs + kPinCooldownMs;
+      return PairResult::kLocked;
+    }
+    return PairResult::kWrongPin;
+  }
+  static const char hex[] = "0123456789abcdef";
+  token.clear();
+  for (int i = 0; i < 4; ++i) {
+    for (int shift = 28; shift >= 0; shift -= 4) token += hex[(random[i] >> shift) & 0xf];
+  }
+  tokens_[next_] = token;
+  next_ = (next_ + 1) % kMaxPaired;
+  if (count_ < kMaxPaired) ++count_;
+  pin_.clear();
+  tries_ = 0;
+  return PairResult::kOk;
+}
+
+bool PilotAuth::authorized(std::string_view cookieHeader) const {
+  // Nagłówek wygląda tak: a=1; pilot=abc; b=2
+  while (!cookieHeader.empty()) {
+    while (!cookieHeader.empty() && (cookieHeader.front() == ' ' || cookieHeader.front() == ';')) {
+      cookieHeader.remove_prefix(1);
+    }
+    const std::size_t end = cookieHeader.find(';');
+    const std::string_view part = cookieHeader.substr(0, end);
+    if (part.size() > 6 && part.substr(0, 6) == "pilot=") {
+      const std::string_view value = part.substr(6);
+      if (isHex(value)) {
+        for (int i = 0; i < kMaxPaired; ++i) {
+          if (!tokens_[i].empty() && sameText(value, tokens_[i])) return true;
+        }
+      }
+    }
+    if (end == std::string_view::npos) break;
+    cookieHeader.remove_prefix(end + 1);
+  }
+  return false;
+}
+
+void PilotAuth::revokeAll() {
+  for (std::string& t : tokens_) t.clear();
+  count_ = 0;
+  next_ = 0;
+}
+
+std::string PilotAuth::serialize() const {
+  std::string out;
+  for (int i = 0; i < kMaxPaired; ++i) {
+    if (tokens_[i].empty()) continue;
+    if (!out.empty()) out += ',';
+    out += tokens_[i];
+  }
+  return out;
+}
+
+void PilotAuth::load(std::string_view text) {
+  revokeAll();
+  while (!text.empty() && count_ < kMaxPaired) {
+    const std::size_t end = text.find(',');
+    const std::string_view part = text.substr(0, end);
+    if (isHex(part)) tokens_[count_++] = std::string(part);
+    if (end == std::string_view::npos) break;
+    text.remove_prefix(end + 1);
+  }
+  next_ = count_ % kMaxPaired;
+}
+
+std::string cookieHeaderValue(std::string_view token) {
+  return "pilot=" + std::string(token) + "; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict";
+}
+
+bool hostAllowed(std::string_view host) {
+  const std::size_t colon = host.find(':');
+  const std::string_view name = host.substr(0, colon);
+  if (colon != std::string_view::npos && !isDigits(host.substr(colon + 1))) return false;
+  if (name == "tablica.local" || name == "tablica") return true;
+  // Adres IPv4 z czterema liczbami: do wejścia po adresie, gdy mDNS nie działa.
+  int parts = 0;
+  std::string_view rest = name;
+  while (!rest.empty()) {
+    const std::size_t dot = rest.find('.');
+    const std::string_view number = rest.substr(0, dot);
+    if (!isDigits(number) || number.size() > 3) return false;
+    ++parts;
+    if (dot == std::string_view::npos) break;
+    rest.remove_prefix(dot + 1);
+    if (rest.empty()) return false;
+  }
+  return parts == 4;
+}
+
+bool originAllowed(std::string_view origin, std::string_view host) {
+  if (origin.empty()) return true;  // zwykłe zapytanie bez Origin (np. odczyt strony)
+  return origin.size() == 7 + host.size() && origin.substr(0, 7) == "http://" && origin.substr(7) == host;
+}
+
+bool RefreshLimiter::allow(int64_t nowMs) {
+  if (nowMs < nextMs_) return false;
+  nextMs_ = nowMs + kRefreshCooldownMs;
+  return true;
+}
+
+bool commandFromArgs(std::string_view name, std::string_view value, std::string_view minutes, Command& out) {
+  int v = 0, m = 0;
+  if (!parseInt(value, v) || !parseInt(minutes, m)) return false;
+  return parseCommand(name, v, m, out);
+}
+
+std::string statusJson(const PilotStatus& s) {
+  std::string out = "{";
+  putKey(out, "wersja");
+  putString(out, s.version);
+  putKey(out, "ekran");
+  put(out, s.screen);
+  putKey(out, "reczny");
+  out += s.manual ? "true" : "false";
+  putKey(out, "recznyDo");
+  put(out, s.manualUntilMs);
+  putKey(out, "jasnosc");
+  putFixed(out, s.brightness, 1);
+  putKey(out, "jasnoscReczna");
+  put(out, s.brightnessDelta);
+  putKey(out, "wygaszona");
+  out += s.blank ? "true" : "false";
+  putKey(out, "paleta");
+  put(out, s.palette);
+  putKey(out, "teraz");
+  put(out, s.nowMs);
+  putKey(out, "daneZ");
+  put(out, s.dataGeneratedMs);
+  putKey(out, "pobranie");
+  put(out, s.lastFetchMs);
+  putKey(out, "pobranieStan");
+  put(out, s.lastFetchState);
+  putKey(out, "brakDostepu");
+  out += s.accessDenied ? "true" : "false";
+  putKey(out, "prad");
+  putFixed(out, s.amps, 2);
+  putKey(out, "pamiec");
+  put(out, s.freeHeap);
+  putKey(out, "pamiecWewMin");
+  put(out, s.minFreeInternal);
+  putKey(out, "rssi");
+  put(out, s.wifiRssi);
+  putKey(out, "f8");
+  out += s.f8Enabled ? "true" : "false";
+  out += '}';
+  return out;
+}
+
+}  // namespace fw
+}  // namespace tablica

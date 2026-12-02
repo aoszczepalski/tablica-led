@@ -215,6 +215,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body) {
     }
     field("f8");
     s.f8Enabled = has;
+    field("pilot");
+    s.remoteEnabled = has;
   }
 
   s.power = calibratedPower(next.wattsBlack, next.wattsGray, s.colorBits);
@@ -296,6 +298,11 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
         "inputmode=\"decimal\"");
   h += "<p class=\"opis\">Położenie domu zostaje tylko w pamięci tablicy. Samoloty: "
        "<a href=\"https://adsb.fi\">adsb.fi</a>. Trasy: adsbdb.com. Mapa: © OpenStreetMap.</p>";
+
+  h += "<h2>Pilot z telefonu</h2>";
+  check("Włącz pilota (WiFi działa wtedy cały czas, strona http://tablica.local w sieci domowej)", "pilot", s.remoteEnabled);
+  h += "<p class=\"opis\">Parowanie kodem PIN pokazanym na tablicy. Nic nie jest wystawiane do internetu. "
+       "To próba (docs/06_decyzje.md): sprawdź, czy panele nie migają.</p>";
 
   h += "<h2>Panele</h2><p class=\"opis\">Wartości ustala program testowy paneli.</p><label for=\"uklad\">Układ</label>"
        "<select id=\"uklad\" name=\"uklad\">";

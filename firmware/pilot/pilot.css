@@ -1,0 +1,22 @@
+:root { color-scheme: dark; --tlo: #0b0f14; --panel: #151b23; --tekst: #e8edf2; --przygaszony: #93a1b1; --akcent: #5ab4ff; --zly: #ff8a7a; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 30rem; padding: 16px; background: var(--tlo); color: var(--tekst); font: 16px/1.4 system-ui, sans-serif; }
+h1 { font-size: 1.3rem; margin: 0 0 12px; }
+h1 span { color: var(--akcent); font-weight: 400; }
+h2 { font-size: 1rem; margin: 22px 0 8px; color: var(--akcent); }
+canvas { width: 100%; image-rendering: pixelated; background: #000; border: 1px solid #2b3744; border-radius: 6px; display: block; aspect-ratio: 2 / 1; }
+label { display: block; margin: 10px 0; color: var(--przygaszony); font-size: .9rem; }
+input, select, button { font: inherit; color: var(--tekst); background: var(--panel); border: 1px solid #2b3744; border-radius: 8px; padding: 12px; width: 100%; margin-top: 4px; }
+input { letter-spacing: .3em; text-align: center; font-size: 1.4rem; }
+button { cursor: pointer; margin-top: 8px; }
+button:active { background: #223041; }
+button[aria-pressed="true"] { background: var(--akcent); color: #06121f; border-color: var(--akcent); }
+button.ostrozny { color: var(--zly); }
+.wiersz { display: flex; gap: 8px; }
+.wiersz > button { flex: 1; }
+.stan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.stan div { background: var(--panel); border-radius: 8px; padding: 8px 10px; }
+.stan dt { font-size: .75rem; color: var(--przygaszony); }
+.stan dd { margin: 2px 0 0; font-weight: 600; }
+.opis { color: var(--przygaszony); font-size: .85rem; }
+.komunikat { background: #3a1f1a; color: var(--zly); padding: 10px; border-radius: 8px; }

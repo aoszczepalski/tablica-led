@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tablica">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/ikona.png">
+  <link rel="apple-touch-icon" href="/ikona.png">
+  <link rel="stylesheet" href="/pilot.css">
+  <title>Tablica LED: pilot</title>
+</head>
+<body>
+  <h1>Tablica LED <span>pilot</span></h1>
+
+  <section id="parowanie" hidden>
+    <p>Ten telefon nie jest jeszcze sparowany z tablicą. Naciśnij przycisk: na tablicy pojawi się sześciocyfrowy kod PIN (ważny 2 minuty). Wpisz go tutaj.</p>
+    <button type="button" id="pokaz-pin">Pokaż PIN na tablicy</button>
+    <label>PIN z tablicy
+      <input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" placeholder="000000">
+    </label>
+    <button type="button" id="polacz">Połącz</button>
+    <p id="parowanie-opis" class="opis" role="status"></p>
+  </section>
+
+  <section id="pilot" hidden>
+    <canvas id="podglad" width="128" height="64" role="img" aria-label="Podgląd tablicy"></canvas>
+    <p id="alarm" class="komunikat" role="alert" hidden></p>
+    <dl class="stan">
+      <div><dt>Ekran</dt><dd id="s-ekran">-</dd></div>
+      <div><dt>Jasność</dt><dd id="s-jasnosc">-</dd></div>
+      <div><dt>Prąd (szacunek)</dt><dd id="s-prad">-</dd></div>
+      <div><dt>Dane z godziny</dt><dd id="s-dane">-</dd></div>
+    </dl>
+
+    <h2>Ekran</h2>
+    <div class="wiersz">
+      <button type="button" data-pilot="poprzedni">&laquo; Poprzedni</button>
+      <button type="button" data-pilot="nastepny">Następny &raquo;</button>
+    </div>
+    <label>Pokaż ekran
+      <select id="ekran">
+        <option value="0">Dzień</option>
+        <option value="1">Mapa świata</option>
+        <option value="2">Księżyc i niebo</option>
+        <option value="3">Układ Słoneczny</option>
+        <option value="5">Świąteczny</option>
+        <option value="6">Mandelbrot</option>
+        <option value="7">Warszawa z samolotami</option>
+      </select>
+    </label>
+    <label>Jak długo
+      <select id="czas">
+        <option value="15">15 minut</option>
+        <option value="60">1 godzinę</option>
+        <option value="0">do odwołania</option>
+      </select>
+    </label>
+    <div class="wiersz">
+      <button type="button" id="pokaz">Pokaż</button>
+      <button type="button" data-pilot="plan">Wróć do planu</button>
+    </div>
+    <button type="button" data-pilot="f8">Próba F8 (5 minut)</button>
+    <p id="reczny" class="opis"></p>
+
+    <h2>Jasność</h2>
+    <div class="wiersz">
+      <button type="button" data-pilot="ciemniej">Ciemniej</button>
+      <button type="button" data-pilot="jasniej">Jaśniej</button>
+      <button type="button" id="wygas" data-pilot="wygas" aria-pressed="false">Wygaś</button>
+    </div>
+
+    <h2>Mandelbrot</h2>
+    <label>Paleta
+      <select id="paleta">
+        <option value="0">złoto i błękit</option>
+        <option value="1">lód</option>
+        <option value="2">szarości</option>
+      </select>
+    </label>
+
+    <h2>Dane</h2>
+    <button type="button" id="odswiez">Odśwież dane teraz</button>
+    <p id="dane-opis" class="opis" role="status"></p>
+
+    <h2>Tablica</h2>
+    <p id="s-tablica" class="opis"></p>
+    <button type="button" id="wyloguj" class="ostrozny">Wyloguj wszystkie telefony</button>
+  </section>
+
+  <script src="/pilot.js"></script>
+</body>
+</html>

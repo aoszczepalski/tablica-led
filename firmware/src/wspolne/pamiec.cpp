@@ -34,6 +34,7 @@ void loadConfig(DeviceConfig& config) {
   s.schedule.onlyMandelbrot = p.getInt("mand", 0) != 0;
   s.mandelbrotPalette = p.getInt("paleta", 0);
   s.f8Enabled = p.getInt("f8on", 0) != 0;
+  s.remoteEnabled = p.getInt("pilot", 0) != 0;
   s.homeShown = p.getInt("dom", 0) != 0;
   s.homeLatitude = p.getDouble("domsz", 0);
   s.homeLongitude = p.getDouble("domdl", 0);
@@ -78,6 +79,7 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("mand", s.schedule.onlyMandelbrot ? 1 : 0);
   p.putInt("paleta", s.mandelbrotPalette);
   p.putInt("f8on", s.f8Enabled ? 1 : 0);
+  p.putInt("pilot", s.remoteEnabled ? 1 : 0);
   p.putInt("dom", s.homeShown ? 1 : 0);
   p.putDouble("domsz", s.homeLatitude);
   p.putDouble("domdl", s.homeLongitude);
@@ -91,6 +93,21 @@ void saveConfig(const DeviceConfig& config) {
   p.putBytes("uklad", raw, sizeof raw);
   p.putInt("kolory", config.colorOrder);
   p.putInt("sterownik", config.driver);
+  p.end();
+}
+
+std::string loadPilotTokens() {
+  Preferences p;
+  if (!p.begin(kSpace, true)) return {};
+  const std::string tokens = p.isKey("pilotsp") ? p.getString("pilotsp").c_str() : "";
+  p.end();
+  return tokens;
+}
+
+void savePilotTokens(const std::string& tokens) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  p.putString("pilotsp", tokens.c_str());
   p.end();
 }
 

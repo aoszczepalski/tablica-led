@@ -1,0 +1,351 @@
+// WYGENEROWANE przez tools/zasoby/pilot.py z firmware/pilot/. Nie edytować ręcznie.
+#include "pilot_strona.h"
+
+const char kPilotIndex[] = R"PILOT(<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tablica">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/ikona.png">
+  <link rel="apple-touch-icon" href="/ikona.png">
+  <link rel="stylesheet" href="/pilot.css">
+  <title>Tablica LED: pilot</title>
+</head>
+<body>
+  <h1>Tablica LED <span>pilot</span></h1>
+
+  <section id="parowanie" hidden>
+    <p>Ten telefon nie jest jeszcze sparowany z tablicą. Naciśnij przycisk: na tablicy pojawi się sześciocyfrowy kod PIN (ważny 2 minuty). Wpisz go tutaj.</p>
+    <button type="button" id="pokaz-pin">Pokaż PIN na tablicy</button>
+    <label>PIN z tablicy
+      <input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*" placeholder="000000">
+    </label>
+    <button type="button" id="polacz">Połącz</button>
+    <p id="parowanie-opis" class="opis" role="status"></p>
+  </section>
+
+  <section id="pilot" hidden>
+    <canvas id="podglad" width="128" height="64" role="img" aria-label="Podgląd tablicy"></canvas>
+    <p id="alarm" class="komunikat" role="alert" hidden></p>
+    <dl class="stan">
+      <div><dt>Ekran</dt><dd id="s-ekran">-</dd></div>
+      <div><dt>Jasność</dt><dd id="s-jasnosc">-</dd></div>
+      <div><dt>Prąd (szacunek)</dt><dd id="s-prad">-</dd></div>
+      <div><dt>Dane z godziny</dt><dd id="s-dane">-</dd></div>
+    </dl>
+
+    <h2>Ekran</h2>
+    <div class="wiersz">
+      <button type="button" data-pilot="poprzedni">&laquo; Poprzedni</button>
+      <button type="button" data-pilot="nastepny">Następny &raquo;</button>
+    </div>
+    <label>Pokaż ekran
+      <select id="ekran">
+        <option value="0">Dzień</option>
+        <option value="1">Mapa świata</option>
+        <option value="2">Księżyc i niebo</option>
+        <option value="3">Układ Słoneczny</option>
+        <option value="5">Świąteczny</option>
+        <option value="6">Mandelbrot</option>
+        <option value="7">Warszawa z samolotami</option>
+      </select>
+    </label>
+    <label>Jak długo
+      <select id="czas">
+        <option value="15">15 minut</option>
+        <option value="60">1 godzinę</option>
+        <option value="0">do odwołania</option>
+      </select>
+    </label>
+    <div class="wiersz">
+      <button type="button" id="pokaz">Pokaż</button>
+      <button type="button" data-pilot="plan">Wróć do planu</button>
+    </div>
+    <button type="button" data-pilot="f8">Próba F8 (5 minut)</button>
+    <p id="reczny" class="opis"></p>
+
+    <h2>Jasność</h2>
+    <div class="wiersz">
+      <button type="button" data-pilot="ciemniej">Ciemniej</button>
+      <button type="button" data-pilot="jasniej">Jaśniej</button>
+      <button type="button" id="wygas" data-pilot="wygas" aria-pressed="false">Wygaś</button>
+    </div>
+
+    <h2>Mandelbrot</h2>
+    <label>Paleta
+      <select id="paleta">
+        <option value="0">złoto i błękit</option>
+        <option value="1">lód</option>
+        <option value="2">szarości</option>
+      </select>
+    </label>
+
+    <h2>Dane</h2>
+    <button type="button" id="odswiez">Odśwież dane teraz</button>
+    <p id="dane-opis" class="opis" role="status"></p>
+
+    <h2>Tablica</h2>
+    <p id="s-tablica" class="opis"></p>
+    <button type="button" id="wyloguj" class="ostrozny">Wyloguj wszystkie telefony</button>
+  </section>
+
+  <script src="/pilot.js"></script>
+</body>
+</html>
+)PILOT";
+
+const char kPilotCss[] = R"PILOT(:root { color-scheme: dark; --tlo: #0b0f14; --panel: #151b23; --tekst: #e8edf2; --przygaszony: #93a1b1; --akcent: #5ab4ff; --zly: #ff8a7a; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 30rem; padding: 16px; background: var(--tlo); color: var(--tekst); font: 16px/1.4 system-ui, sans-serif; }
+h1 { font-size: 1.3rem; margin: 0 0 12px; }
+h1 span { color: var(--akcent); font-weight: 400; }
+h2 { font-size: 1rem; margin: 22px 0 8px; color: var(--akcent); }
+canvas { width: 100%; image-rendering: pixelated; background: #000; border: 1px solid #2b3744; border-radius: 6px; display: block; aspect-ratio: 2 / 1; }
+label { display: block; margin: 10px 0; color: var(--przygaszony); font-size: .9rem; }
+input, select, button { font: inherit; color: var(--tekst); background: var(--panel); border: 1px solid #2b3744; border-radius: 8px; padding: 12px; width: 100%; margin-top: 4px; }
+input { letter-spacing: .3em; text-align: center; font-size: 1.4rem; }
+button { cursor: pointer; margin-top: 8px; }
+button:active { background: #223041; }
+button[aria-pressed="true"] { background: var(--akcent); color: #06121f; border-color: var(--akcent); }
+button.ostrozny { color: var(--zly); }
+.wiersz { display: flex; gap: 8px; }
+.wiersz > button { flex: 1; }
+.stan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.stan div { background: var(--panel); border-radius: 8px; padding: 8px 10px; }
+.stan dt { font-size: .75rem; color: var(--przygaszony); }
+.stan dd { margin: 2px 0 0; font-weight: 600; }
+.opis { color: var(--przygaszony); font-size: .85rem; }
+.komunikat { background: #3a1f1a; color: var(--zly); padding: 10px; border-radius: 8px; }
+)PILOT";
+
+const char kPilotJs[] = R"PILOT(// Pilot tablicy. Strona nie liczy niczego sama: wysyła polecenia i pokazuje stan oraz klatkę z tablicy.
+'use strict';
+const $ = (id) => document.getElementById(id);
+const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami'];
+const STANY_POBRANIA = ['błąd pobierania', 'nowe dane', 'bez zmian (dane aktualne)', 'token odrzucony: dane mogą być stare'];
+const godzina = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
+const dzien = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' });
+let stan = null;
+let sparowany = false;
+let czasKlatki = 0;
+
+// Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
+async function wyslij(adres, metoda = 'GET') {
+  const odpowiedz = await fetch(adres, {
+    method: metoda,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: metoda === 'POST' ? { 'X-Pilot': '1' } : {},
+  });
+  if (odpowiedz.status === 401) {
+    pokazParowanie();
+    throw new Error('brak parowania');
+  }
+  return odpowiedz;
+}
+
+function pokazParowanie() {
+  sparowany = false;
+  $('parowanie').hidden = false;
+  $('pilot').hidden = true;
+}
+
+function pokazPilota() {
+  sparowany = true;
+  $('parowanie').hidden = true;
+  $('pilot').hidden = false;
+}
+
+async function polecenie(nazwa, wartosc = 0, minuty = 0) {
+  const odpowiedz = await wyslij(`/api/polecenie?c=${nazwa}&v=${wartosc}&min=${minuty}`, 'POST');
+  if (!odpowiedz.ok) komunikat('Tablica odrzuciła polecenie.');
+  await odswiezStan();
+}
+
+function komunikat(tekst) {
+  const e = $('alarm');
+  e.textContent = tekst;
+  e.hidden = !tekst;
+}
+
+function opisGodziny(ms) {
+  return ms > 0 ? `${godzina.format(ms)} (${dzien.format(ms)})` : 'brak';
+}
+
+async function odswiezStan() {
+  if (!sparowany) return;
+  try {
+    const odpowiedz = await wyslij('/api/stan');
+    stan = await odpowiedz.json();
+  } catch {
+    if (sparowany) komunikat('Brak połączenia z tablicą. Czy telefon jest w sieci domowej?');
+    return;
+  }
+  komunikat(stan.brakDostepu ? 'Tablica nie ma dostępu do danych (token). Pokazuje ostatnie dane.' : '');
+  $('s-ekran').textContent = EKRANY[stan.ekran] ?? '?';
+  $('s-jasnosc').textContent = stan.wygaszona ? 'wygaszona' : `${Math.round(stan.jasnosc)}%`;
+  $('s-prad').textContent = `${stan.prad.toLocaleString('pl-PL')} A`;
+  $('s-dane').textContent = opisGodziny(stan.daneZ);
+  $('wygas').textContent = stan.wygaszona ? 'Włącz' : 'Wygaś';
+  $('wygas').setAttribute('aria-pressed', String(stan.wygaszona));
+  const czesci = [];
+  if (stan.reczny) czesci.push(`Ręcznie: ${EKRANY[stan.ekran]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + godzina.format(stan.recznyDo)}.`);
+  else czesci.push('Tablica pokazuje plan doby.');
+  if (stan.jasnoscReczna) czesci.push(`Jasność ręcznie ${stan.jasnoscReczna > 0 ? '+' : ''}${stan.jasnoscReczna} punktów.`);
+  $('reczny').textContent = czesci.join(' ');
+  if (document.activeElement !== $('paleta')) $('paleta').value = String(stan.paleta);
+  $('dane-opis').textContent = `Dane z godziny ${opisGodziny(stan.daneZ)}. Ostatnie sprawdzenie ${opisGodziny(stan.pobranie)}` +
+    (stan.pobranieStan >= 0 ? `: ${STANY_POBRANIA[stan.pobranieStan]}` : '') + '.';
+  $('s-tablica').textContent = `Wersja ${stan.wersja}. Wolna pamięć ${Math.round(stan.pamiec / 1024)} KB ` +
+    `(wewnętrzna najmniej ${Math.round(stan.pamiecWewMin / 1024)} KB). WiFi ${stan.rssi} dBm.`;
+}
+
+async function odswiezKlatke() {
+  if (!sparowany || document.hidden || performance.now() - czasKlatki < 900) return;
+  czasKlatki = performance.now();
+  try {
+    const bajty = new Uint8Array(await (await wyslij('/api/klatka')).arrayBuffer());
+    if (bajty.length !== 128 * 64 * 3) return;
+    const obraz = new ImageData(128, 64);
+    for (let i = 0; i < 128 * 64; i++) {
+      obraz.data[i * 4] = bajty[i * 3];
+      obraz.data[i * 4 + 1] = bajty[i * 3 + 1];
+      obraz.data[i * 4 + 2] = bajty[i * 3 + 2];
+      obraz.data[i * 4 + 3] = 255;
+    }
+    const ctx = $('podglad').getContext('2d');
+    ctx.putImageData(obraz, 0, 0);
+    // Klatka jest przed jasnością panelu: przyciemniamy podgląd tak, jak świeci tablica.
+    const jasnosc = stan ? (stan.wygaszona ? 0 : stan.jasnosc) : 100;
+    ctx.fillStyle = `rgba(0,0,0,${Math.max(0, 1 - Math.max(jasnosc, 15) / 100)})`;
+    ctx.fillRect(0, 0, 128, 64);
+  } catch { /* następna próba za sekundę */ }
+}
+
+async function parowanie(akcja) {
+  const opis = $('parowanie-opis');
+  try {
+    if (akcja === 'pin') {
+      const odpowiedz = await fetch('/api/pin', { method: 'POST', headers: { 'X-Pilot': '1' } });
+      opis.textContent = odpowiedz.ok ? 'PIN jest na tablicy. Wpisz go poniżej.' :
+        'Za dużo błędnych prób. Poczekaj minutę i spróbuj jeszcze raz.';
+    } else {
+      const pin = $('pin').value.trim();
+      const odpowiedz = await fetch('/api/paruj?pin=' + encodeURIComponent(pin), {
+        method: 'POST', credentials: 'same-origin', headers: { 'X-Pilot': '1' },
+      });
+      if (odpowiedz.ok) {
+        $('pin').value = '';
+        pokazPilota();
+        await odswiezStan();
+      } else {
+        opis.textContent = odpowiedz.status === 429 ? 'Za dużo błędnych prób. Poczekaj minutę.' :
+          odpowiedz.status === 410 ? 'Najpierw naciśnij "Pokaż PIN na tablicy" (PIN ważny 2 minuty).' : 'Zły PIN.';
+      }
+    }
+  } catch {
+    opis.textContent = 'Brak połączenia z tablicą.';
+  }
+}
+
+function start() {
+  $('pokaz-pin').addEventListener('click', () => parowanie('pin'));
+  $('polacz').addEventListener('click', () => parowanie('paruj'));
+  for (const b of document.querySelectorAll('[data-pilot]')) {
+    b.addEventListener('click', () => {
+      let nazwa = b.dataset.pilot;
+      if (nazwa === 'wygas' && stan?.wygaszona) nazwa = 'wlacz';
+      polecenie(nazwa).catch(() => {});
+    });
+  }
+  $('pokaz').addEventListener('click', () => polecenie('ekran', Number($('ekran').value), Number($('czas').value)).catch(() => {}));
+  $('paleta').addEventListener('change', () => polecenie('paleta', Number($('paleta').value)).catch(() => {}));
+  $('odswiez').addEventListener('click', async () => {
+    $('dane-opis').textContent = 'Pobieram dane...';
+    try {
+      const odpowiedz = await wyslij('/api/odswiez', 'POST');
+      if (odpowiedz.status === 429) $('dane-opis').textContent = 'Dane odświeżano przed chwilą. Spróbuj za pół minuty.';
+      else setTimeout(odswiezStan, 6000);
+    } catch { /* komunikat pokazuje wyslij() */ }
+  });
+  $('wyloguj').addEventListener('click', async () => {
+    if (!confirm('Wylogować wszystkie telefony? Każdy będzie musiał się sparować ponownie.')) return;
+    try { await wyslij('/api/wyloguj', 'POST'); } catch { /* i tak wracamy do parowania */ }
+    pokazParowanie();
+  });
+  // Pierwsze zapytanie rozstrzyga, czy ten telefon jest już sparowany.
+  fetch('/api/stan', { credentials: 'same-origin', cache: 'no-store' }).then((o) => {
+    if (o.ok) { pokazPilota(); return odswiezStan(); }
+    pokazParowanie();
+  }).catch(() => { $('parowanie').hidden = false; $('parowanie-opis').textContent = 'Brak połączenia z tablicą.'; });
+  setInterval(odswiezStan, 3000);
+  setInterval(odswiezKlatke, 1000);
+}
+
+start();
+)PILOT";
+
+const char kPilotManifest[] = R"PILOT({
+  "name": "Tablica LED: pilot",
+  "short_name": "Tablica",
+  "description": "Pilot do domowej tablicy LED (tylko w sieci domowej).",
+  "lang": "pl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [
+    { "src": "/ikona.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}
+)PILOT";
+
+const unsigned char kPilotIcon[] = {
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 192, 0, 0, 0, 192,
+    8, 2, 0, 0, 0, 221, 190, 251, 80, 0, 0, 3, 152, 73, 68, 65, 84, 120, 218, 237, 219, 177, 77, 4,
+    65, 12, 5, 208, 203, 9, 72, 40, 135, 152, 34, 174, 8, 98, 10, 35, 166, 18, 122, 57, 42, 96, 110, 214,
+    227, 213, 106, 236, 39, 253, 248, 36, 190, 30, 210, 200, 246, 222, 94, 94, 223, 68, 194, 185, 169, 64, 0, 18,
+    128, 4, 32, 1, 72, 4, 32, 1, 72, 182, 7, 244, 184, 127, 60, 205, 224, 119, 31, 63, 239, 243, 25, 252,
+    206, 231, 239, 215, 124, 6, 191, 115, 255, 126, 204, 103, 244, 119, 77, 212, 82, 178, 31, 128, 0, 2, 8, 160,
+    98, 128, 254, 235, 232, 80, 59, 131, 142, 14, 181, 51, 232, 232, 144, 158, 65, 95, 135, 244, 20, 235, 7, 32,
+    128, 0, 2, 168, 24, 32, 111, 32, 111, 32, 128, 0, 2, 8, 160, 29, 1, 61, 157, 81, 174, 183, 115, 168,
+    163, 167, 191, 179, 174, 103, 253, 117, 184, 111, 63, 201, 128, 38, 231, 220, 235, 237, 76, 118, 52, 249, 59, 235,
+    122, 178, 254, 187, 182, 235, 39, 19, 208, 161, 93, 201, 122, 59, 79, 59, 58, 244, 59, 235, 122, 122, 246, 19,
+    95, 166, 198, 122, 25, 52, 181, 248, 59, 177, 94, 6, 77, 173, 254, 93, 189, 251, 177, 141, 23, 231, 28, 2,
+    144, 0, 36, 0, 137, 0, 36, 0, 73, 33, 64, 230, 55, 250, 9, 29, 213, 155, 32, 155, 176, 79, 148, 19,
+    1, 100, 135, 213, 112, 199, 151, 12, 200, 22, 189, 91, 63, 249, 128, 220, 241, 180, 234, 7, 32, 128, 0, 2,
+    168, 24, 32, 95, 83, 244, 233, 7, 32, 128, 0, 2, 168, 24, 32, 111, 32, 111, 32, 128, 0, 2, 8, 160,
+    29, 1, 153, 68, 155, 68, 219, 133, 217, 133, 93, 177, 11, 179, 141, 183, 141, 119, 15, 228, 30, 232, 228, 123,
+    32, 17, 39, 173, 2, 144, 0, 36, 0, 137, 0, 36, 0, 201, 126, 128, 204, 111, 244, 19, 1, 100, 130, 108,
+    194, 62, 83, 78, 4, 144, 29, 86, 195, 29, 95, 50, 32, 91, 244, 110, 253, 228, 3, 114, 199, 211, 170, 31,
+    128, 0, 2, 8, 160, 98, 128, 124, 77, 209, 167, 31, 128, 0, 2, 8, 160, 98, 128, 188, 129, 188, 129, 0,
+    2, 8, 32, 128, 118, 4, 100, 18, 109, 18, 109, 23, 102, 23, 118, 197, 46, 204, 54, 222, 54, 222, 61, 144,
+    123, 160, 147, 239, 129, 68, 156, 180, 10, 64, 2, 144, 0, 36, 2, 144, 0, 36, 251, 1, 50, 191, 209, 79,
+    4, 144, 9, 178, 9, 251, 76, 57, 17, 64, 118, 88, 13, 119, 124, 201, 128, 108, 209, 187, 245, 147, 15, 200,
+    29, 79, 171, 126, 0, 2, 8, 32, 128, 138, 1, 242, 53, 69, 159, 126, 0, 2, 8, 32, 128, 138, 1, 242,
+    6, 242, 6, 2, 8, 32, 128, 0, 218, 17, 144, 73, 180, 73, 180, 93, 152, 93, 216, 21, 187, 48, 219, 120,
+    219, 120, 247, 64, 238, 129, 78, 190, 7, 18, 113, 210, 42, 0, 9, 64, 2, 144, 8, 64, 2, 144, 236, 7,
+    200, 252, 70, 63, 17, 64, 38, 200, 38, 236, 51, 229, 68, 0, 217, 97, 53, 220, 241, 37, 3, 178, 69, 239,
+    214, 79, 62, 32, 119, 60, 173, 250, 1, 8, 32, 128, 0, 42, 6, 200, 215, 20, 125, 250, 1, 8, 32, 128,
+    0, 42, 6, 200, 27, 200, 27, 8, 32, 128, 0, 2, 104, 71, 64, 38, 209, 38, 209, 118, 97, 118, 97, 87,
+    236, 194, 108, 227, 109, 227, 221, 3, 185, 7, 58, 249, 30, 72, 196, 73, 171, 0, 36, 0, 9, 64, 34, 0,
+    9, 64, 178, 225, 119, 97, 230, 55, 250, 137, 124, 23, 102, 130, 108, 194, 62, 81, 78, 4, 144, 29, 86, 195,
+    29, 95, 50, 32, 91, 244, 110, 253, 228, 3, 114, 199, 211, 170, 31, 128, 0, 2, 8, 160, 98, 128, 124, 77,
+    209, 167, 31, 128, 0, 2, 8, 160, 98, 128, 188, 129, 188, 129, 0, 2, 8, 32, 128, 118, 4, 100, 18, 109,
+    18, 109, 23, 102, 23, 118, 197, 46, 204, 54, 222, 54, 222, 61, 144, 123, 160, 147, 239, 129, 68, 156, 180, 10,
+    64, 2, 144, 0, 36, 2, 144, 0, 36, 251, 1, 50, 191, 209, 79, 4, 144, 9, 178, 9, 251, 76, 57, 17,
+    64, 118, 88, 13, 119, 124, 201, 128, 108, 209, 187, 245, 147, 15, 200, 29, 79, 171, 126, 0, 2, 8, 32, 128,
+    138, 1, 242, 53, 69, 159, 126, 0, 2, 8, 32, 128, 138, 1, 242, 6, 242, 6, 2, 8, 32, 128, 0, 218,
+    17, 144, 73, 180, 73, 180, 93, 152, 93, 216, 21, 187, 48, 219, 120, 219, 120, 247, 64, 238, 129, 78, 190, 7,
+    18, 113, 210, 42, 0, 9, 64, 2, 144, 8, 64, 2, 144, 236, 7, 200, 252, 70, 63, 17, 64, 38, 200, 38,
+    236, 51, 229, 68, 0, 217, 97, 53, 220, 241, 37, 3, 178, 69, 239, 214, 79, 62, 32, 119, 60, 173, 250, 1,
+    8, 32, 128, 0, 42, 6, 200, 215, 20, 125, 250, 1, 8, 32, 128, 0, 42, 6, 200, 27, 200, 27, 8, 32,
+    128, 206, 1, 36, 98, 27, 47, 0, 9, 64, 2, 144, 8, 64, 2, 144, 0, 36, 165, 242, 7, 176, 3, 244,
+    131, 3, 122, 33, 92, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+};
+const unsigned kPilotIconSize = 977;

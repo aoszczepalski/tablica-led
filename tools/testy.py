@@ -135,6 +135,7 @@ def main():
     krok("wektory czasu warszawskiego", ["node", "tests/gen/czas.js", wektory])
     krok("dane F8 w C++ zgodne z makietą i słownikiem", ["node", "tools/zasoby/f8.js", "--sprawdz"])
     krok("mapy i Księżyc w C++ zgodne z assets", [sys.executable, "tools/zasoby/mapy.py", "--sprawdz"])
+    krok("strona pilota w firmware zgodna z firmware/pilot", [sys.executable, "tools/zasoby/pilot.py", "--sprawdz"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne"])

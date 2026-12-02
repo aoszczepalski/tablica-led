@@ -1,0 +1,96 @@
+#pragma once
+// Pilot z telefonu: parowanie PIN-em, ciasteczka, sprawdzanie adresów i opis stanu. Bez Arduino:
+// testowane na komputerze (tests/test_pilot_siec.cpp). Serwer HTTP jest w firmware/src/tablica/pilot.cpp.
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include "remote.h"
+
+namespace tablica {
+namespace fw {
+
+constexpr int kPinDigits = 6;
+constexpr int64_t kPinValidMs = 120 * 1000;      // jak długo PIN działa po pokazaniu na tablicy
+constexpr int kMaxPinTries = 5;                  // błędnych prób, po których PIN przepada
+constexpr int64_t kPinCooldownMs = 60 * 1000;    // przerwa przed następnym PIN-em po zbyt wielu próbach
+constexpr int kMaxPaired = 4;                    // sparowanych telefonów naraz (najstarszy wypada)
+constexpr int kTokenHexChars = 32;               // 128 bitów
+constexpr int64_t kRefreshCooldownMs = 30 * 1000;  // "odśwież dane teraz" najczęściej co 30 s
+
+enum class PairResult : uint8_t { kOk, kWrongPin, kNoPin, kLocked };
+
+class PilotAuth {
+ public:
+  // PIN do pokazania na tablicy. Dopóki poprzedni działa, zwraca ten sam. Pusty napis w czasie przerwy po
+  // zbyt wielu błędnych próbach. `random` to losowa liczba z generatora sprzętowego.
+  std::string beginPairing(int64_t nowMs, uint32_t random);
+  // PIN aktualnie pokazywany na tablicy (pusty, gdy nie ma).
+  std::string pinToShow(int64_t nowMs) const;
+  // Sprawdza PIN. Przy powodzeniu wpisuje do `token` nowe ciasteczko (32 znaki szesnastkowe) i zapamiętuje je.
+  PairResult tryPin(std::string_view pin, int64_t nowMs, const uint32_t random[4], std::string& token);
+  // Czy nagłówek Cookie zawiera sparowane ciasteczko.
+  bool authorized(std::string_view cookieHeader) const;
+  void revokeAll();
+  int pairedCount() const { return count_; }
+  // Zapis w pamięci nieulotnej: ciasteczka oddzielone przecinkami.
+  std::string serialize() const;
+  void load(std::string_view text);
+
+ private:
+  std::string pin_;
+  int64_t pinUntilMs_ = 0;
+  int tries_ = 0;
+  int64_t lockedUntilMs_ = 0;
+  std::string tokens_[kMaxPaired];
+  int count_ = 0;
+  int next_ = 0;  // gdzie wpisać następne (najstarsze wypada)
+};
+
+// Wartość nagłówka Set-Cookie dla sparowanego telefonu.
+std::string cookieHeaderValue(std::string_view token);
+
+// Zabezpieczenie przed przekierowaniem DNS i cudzymi stronami: Host to tablica.local, tablica albo adres IPv4,
+// a Origin (jeśli jest) wskazuje tę samą tablicę.
+bool hostAllowed(std::string_view host);
+bool originAllowed(std::string_view origin, std::string_view host);
+
+// "Odśwież dane teraz" nie częściej niż co kRefreshCooldownMs. Zwraca true, gdy wolno (i zapisuje chwilę).
+class RefreshLimiter {
+ public:
+  bool allow(int64_t nowMs);
+  int64_t nextAllowedMs() const { return nextMs_; }
+
+ private:
+  int64_t nextMs_ = 0;
+};
+
+// Polecenie z parametrów adresu (c, v, min). Puste v i min to 0. Zwraca false, gdy nazwa lub liczby są błędne.
+bool commandFromArgs(std::string_view name, std::string_view value, std::string_view minutes, Command& out);
+
+struct PilotStatus {
+  std::string version;
+  int screen = 0;
+  bool manual = false;
+  int64_t manualUntilMs = -1;  // -1: do odwołania (gdy manual) albo brak
+  double brightness = 0;       // procent po ograniczniku prądu
+  int brightnessDelta = 0;
+  bool blank = false;
+  int palette = 0;
+  int64_t nowMs = 0;
+  int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)
+  int64_t lastFetchMs = 0;      // 0: jeszcze nie było próby
+  int lastFetchState = -1;      // -1 brak, 0 błąd, 1 nowe dane, 2 bez zmian, 3 token odrzucony
+  bool accessDenied = false;
+  double amps = 0;
+  uint32_t freeHeap = 0;
+  uint32_t minFreeInternal = 0;
+  int wifiRssi = 0;
+  bool f8Enabled = false;
+};
+
+// Stan jako JSON (adres /api/stan).
+std::string statusJson(const PilotStatus& status);
+
+}  // namespace fw
+}  // namespace tablica

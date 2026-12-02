@@ -39,6 +39,8 @@ struct Settings {
   // Ekran F8: próby z samolotami na żywo i znacznik domu na mapie (tylko w ustawieniach tablicy).
   bool f8Enabled = false;
   bool homeShown = false;
+  // Pilot z telefonu: serwer HTTP w sieci domowej, WiFi stale włączone (docs/06_decyzje.md).
+  bool remoteEnabled = false;
   double homeLatitude = 0, homeLongitude = 0;
   // Miejsce obserwacji nieba (domyślnie Warszawa), stopnie.
   double latitude = 52.23;

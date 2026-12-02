@@ -9,6 +9,8 @@
 bool beginLink();
 bool wifiAcquire(const tablica::fw::DeviceConfig& config);  // false: nie udało się połączyć
 void wifiRelease();
+// Przywraca zerwane połączenie bez zmiany liczby użytkowników (pilot trzyma WiFi stale).
+bool wifiEnsure(const tablica::fw::DeviceConfig& config);
 
 // keep: połączenie, które ma zostać otwarte. Każde inne utrzymywane połączenie TLS jest zamykane,
 // zanim zacznie się nowe, więc nigdy nie ma dwóch sesji naraz.

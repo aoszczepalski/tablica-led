@@ -14,8 +14,10 @@
 #include "f8_traffic.h"
 #include "lacze.h"
 #include "portal.h"
+#include "pilot_serwer.h"
 #include "power_estimate.h"
 #include "rdzenie.h"
+#include "remote.h"
 #include "render.h"
 #include "samoloty.h"
 #include "scheduler.h"
@@ -43,10 +45,17 @@ RenderCache* cache = nullptr;
 BoardData board;
 SemaphoreHandle_t boardLock = nullptr;
 volatile const char* netStatus = "CZEKAM NA WIFI";
-// Próba ekranu F8 z portalu: przez 5 minut zamiast planu.
-bool f8Trial = false;
-int64_t f8StartMs = -1;
+// Próba F8 z portalu (przycisk po restarcie): zastosowana jako polecenie pilota, gdy zegar jest ustawiony.
+bool f8TrialPending = false;
+// Zasoby F8 powstają przy pierwszym pokazie (mapa i widok w PSRAM, zadanie samolotów).
 F8View* f8View = nullptr;
+bool f8Ready = false;
+bool f8Tried = false;
+bool planesOk = false;
+// Ostatnie pobranie dane.json (dla strony pilota): chwila UTC i wynik (0 błąd, 1 nowe, 2 bez zmian, 3 token).
+volatile int64_t lastFetchMs = 0;
+volatile int lastFetchState = -1;
+TaskHandle_t fetchHandle = nullptr;
 
 // ---------- ostatni dobry plik w pamięci nieulotnej ----------
 std::string readStored() {
@@ -114,13 +123,39 @@ void fetchTask(void*) {
       }
     }
     if (online) wifiRelease();
+    lastFetchState = outcome == fw::FetchOutcome::kNewData         ? 1
+                     : outcome == fw::FetchOutcome::kNotModified   ? 2
+                     : outcome == fw::FetchOutcome::kAccessDenied  ? 3
+                                                                   : 0;
+    lastFetchMs = utcNowMs();
     // Odrzucony albo brakujący token: dane zostają, tablica pokazuje je na żółto.
     if (outcome == fw::FetchOutcome::kAccessDenied) setDenied(true);
     else if (outcome != fw::FetchOutcome::kRetry) setDenied(false);
     failures = outcome == fw::FetchOutcome::kRetry ? failures + 1 : 0;
     const int minutes = utcNowMs() < 0 ? 1 : fw::minutesToNextFetch(outcome, failures, config.fetchMinutes);
-    vTaskDelay(pdMS_TO_TICKS(static_cast<uint32_t>(minutes) * 60000u));
+    // Czeka do następnego terminu albo do "odśwież teraz" z pilota (powiadomienie budzi od razu).
+    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(static_cast<uint32_t>(minutes) * 60000u));
   }
+}
+
+void refreshNow() {
+  if (fetchHandle != nullptr) xTaskNotifyGive(fetchHandle);
+}
+
+// Zasoby ekranu F8 tworzone przy pierwszej potrzebie. false: nie ma pamięci, tablica zostaje przy planie.
+bool ensureF8() {
+  if (f8Ready) return true;
+  if (f8Tried || cache == nullptr) return false;
+  f8Tried = true;
+  void* map = ps_malloc(f8LayersSize());
+  void* view = ps_malloc(sizeof(F8View));
+  if (map == nullptr || view == nullptr) return false;
+  cache->f8 = createF8Layers(map);
+  f8View = new (view) F8View();
+  planesOk = beginPlanes(config);
+  if (!planesOk) Serial.println("BLAD: zadanie samolotow, F8 bez samolotow");
+  f8Ready = true;
+  return true;
 }
 
 void showMessage(const char* line) {
@@ -159,18 +194,13 @@ void setup() {
   }
   boardLock = xSemaphoreCreateMutex();
   if (!beginLink()) Serial.println("BLAD: brak pamieci na blokady sieci");
-  if (takeBootNote("f8") != 0 && config.settings.f8Enabled && cache != nullptr) {
-    void* map = ps_malloc(f8LayersSize());
-    void* view = ps_malloc(sizeof(F8View));
-    if (map != nullptr && view != nullptr) {
-      cache->f8 = createF8Layers(map);
-      f8View = new (view) F8View();
-      f8Trial = true;
-      if (beginPlanes(config)) planesWanted(true);
-      else Serial.println("BLAD: zadanie samolotow, F8 bez samolotow");
-    }
+  if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
+  f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
+  xTaskCreatePinnedToCore(fetchTask, "pobieranie", 16384, nullptr, 1, &fetchHandle, 0);
+  // Pilot z telefonu (próba, domyślnie wyłączona): serwer w sieci domowej i stałe WiFi.
+  if (config.settings.remoteEnabled && config.hasWifi() && !beginPilot(config, &frame, refreshNow)) {
+    Serial.println("BLAD: pilot sie nie uruchomil");
   }
-  xTaskCreatePinnedToCore(fetchTask, "pobieranie", 16384, nullptr, 1, nullptr, 0);
 }
 
 void loop() {
@@ -190,45 +220,82 @@ void loop() {
   }
 
   const Settings& settings = config.settings;
-  Segment segment = segmentAt(now, settings.schedule);
-  if (f8Trial) {
-    if (f8StartMs < 0) f8StartMs = now;
-    if (now - f8StartMs < fw::kF8TrialMs) {
-      segment.screen = Screen::kWarsaw;  // jasność jak w planie o tej porze
-      segment.startMs = f8StartMs;
-      planesView(now, *f8View);
-      cache->f8View = f8View;
-    } else {
-      f8Trial = false;
-      cache->f8View = nullptr;
-      planesWanted(false);
-    }
+  if (f8TrialPending) {  // próba z portalu: 5 minut F8 jak z pilota
+    f8TrialPending = false;
+    remoteApply(Command{CommandKind::kF8Trial, 0, 0}, now, settings);
+  }
+  const Remote remote = remoteGet(now);
+  const Settings drawing = withRemote(settings, remote);
+  const Shown shown = resolve(remote, now, settings);
+  Screen screen = shown.screen;
+  if (screen == Screen::kWarsaw && !ensureF8()) screen = shown.planned;  // bez pamięci F8 nie ruszamy
+  const bool showPlanes = screen == Screen::kWarsaw;
+  static bool planesAsked = false;
+  if (planesAsked != (showPlanes && planesOk)) {
+    planesAsked = showPlanes && planesOk;
+    planesWanted(planesAsked);
+  }
+  if (cache != nullptr) {
+    if (showPlanes) planesView(now, *f8View);
+    cache->f8View = showPlanes ? f8View : nullptr;
   }
   // Zegar animacji rusza od zera przy każdym nowym pokazie ekranu.
   static int64_t shownSince = 0;
+  static Screen shownScreen = Screen::kDay;
   static uint32_t screenStarted = 0;
-  if (segment.startMs != shownSince) {
-    shownSince = segment.startMs;
+  if (shown.startMs != shownSince || screen != shownScreen) {
+    shownSince = shown.startMs;
+    shownScreen = screen;
     screenStarted = millis();
   }
+  const std::string pin = pilotPin();
+  double brightness = shown.brightness;
   xSemaphoreTake(boardLock, portMAX_DELAY);
-  renderScreen(frame, segment.screen, now, static_cast<int64_t>(millis() - screenStarted), board, settings, cache);
+  if (!pin.empty()) {  // parowanie telefonu: PIN zamiast ekranu
+    fw::drawMessage(frame, "PILOT", "PIN " + pin, "WPISZ GO W TELEFONIE", "WAZNY 2 MINUTY");
+    if (brightness < 40) brightness = 40;
+  } else {
+    renderScreen(frame, screen, now, static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
+  }
   xSemaphoreGive(boardLock);
 
-  double brightness = brightnessAt(segment, now, settings);
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   panels.show(frame, config.layout, config.colorOrder, brightness);
 
+  // Raz na sekundę stan dla strony pilota.
+  static uint32_t statusSent = 0;
+  if (settings.remoteEnabled && millis() - statusSent >= 1000) {
+    statusSent = millis();
+    fw::PilotStatus status;
+    status.version = WERSJA;
+    status.screen = static_cast<int>(screen);
+    status.manual = shown.manual;
+    status.manualUntilMs = shown.manual && shown.endMs != kUntilCancelled ? shown.endMs : -1;
+    status.brightness = brightness;
+    status.brightnessDelta = remote.brightnessDelta;
+    status.blank = shown.blank;
+    status.palette = shown.palette;
+    status.lastFetchMs = lastFetchMs;
+    status.lastFetchState = lastFetchState;
+    status.amps = estimateAmps(frame, settings.colorBits, brightness, settings.power);
+    status.f8Enabled = settings.f8Enabled;
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    status.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
+    status.accessDenied = board.accessDenied;
+    xSemaphoreGive(boardLock);
+    pilotReport(status);
+  }
+
   // Ekran dzienny ok. 30 klatek/s (pasek notowań i minuty), świąteczny i Mandelbrot do 20, pozostałe 10.
-  const uint32_t interval = segment.screen == Screen::kDay ? 33
-                            : segment.screen == Screen::kXmas || segment.screen == Screen::kMandelbrot ? 50
+  const uint32_t interval = screen == Screen::kDay ? 33
+                            : screen == Screen::kXmas || screen == Screen::kMandelbrot ? 50
                                                                                                        : 100;
   const uint32_t spent = millis() - started;
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {
     reported = millis();
     Serial.printf("klatka %u ms, ekran %d, jasnosc %.0f%%, wolna pamiec %u B (wewnetrzna najmniej %u B)\n",
-                  static_cast<unsigned>(spent), static_cast<int>(segment.screen), brightness,
+                  static_cast<unsigned>(spent), static_cast<int>(screen), brightness,
                   static_cast<unsigned>(ESP.getFreeHeap()),
                   static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
   }
