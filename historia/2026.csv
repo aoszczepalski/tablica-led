@@ -183,3 +183,5 @@ data,klucz,wartosc,zrodlo
 2026-12-01,10y_DK,3.115,riksbank_DK
 2026-12-01,10y_FI,3.72,riksbank_FI
 2026-12-01,10y_IS,6.727,sedlabanki
+2026-12-02,10y_DE,3.41,bundesbank
+2026-12-02,pasek_NIKKEI,60632.73,fred_NIKKEI225
