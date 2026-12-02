@@ -8,6 +8,8 @@ const dzien = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day:
 let stan = null;
 let sparowany = false;
 let czasKlatki = 0;
+let ostatniEkran = null;
+let ostatniaPaleta = null;
 
 // Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
 async function wyslij(adres, metoda = 'GET') {
@@ -73,7 +75,15 @@ async function odswiezStan() {
   else czesci.push('Tablica pokazuje plan doby.');
   if (stan.jasnoscReczna) czesci.push(`Jasność ręcznie ${stan.jasnoscReczna > 0 ? '+' : ''}${stan.jasnoscReczna} punktów.`);
   $('reczny').textContent = czesci.join(' ');
-  if (document.activeElement !== $('paleta')) $('paleta').value = String(stan.paleta);
+  // Listy pokazują faktyczny stan tablicy po każdej zmianie, także gdy zostały zaznaczone w telefonie.
+  if (stan.ekran !== ostatniEkran) {
+    ostatniEkran = stan.ekran;
+    if ($('ekran').querySelector(`option[value="${stan.ekran}"]`)) $('ekran').value = String(stan.ekran);
+  }
+  if (stan.paleta !== ostatniaPaleta) {
+    ostatniaPaleta = stan.paleta;
+    $('paleta').value = String(stan.paleta);
+  }
   $('dane-opis').textContent = `Dane z godziny ${opisGodziny(stan.daneZ)}. Ostatnie sprawdzenie ${opisGodziny(stan.pobranie)}` +
     (stan.pobranieStan >= 0 ? `: ${STANY_POBRANIA[stan.pobranieStan]}` : '') + '.';
   $('s-tablica').textContent = `Wersja ${stan.wersja}. Wolna pamięć ${Math.round(stan.pamiec / 1024)} KB ` +

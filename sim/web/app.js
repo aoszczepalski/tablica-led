@@ -129,7 +129,7 @@ function namaluj(piksele) {
 }
 
 // ---------- pętla ----------
-let rdzen = null, stan = null, ostatniPokazany = -1, kluczEkranu = '', startEkranu = 0, ostatniOpis = 0, dzienOsi = '';
+let rdzen = null, stan = null, ostatniPokazany = -1, ostatniWybrany = null, kluczEkranu = '', startEkranu = 0, ostatniOpis = 0, dzienOsi = '';
 
 // Rysuje od razu po zmianie ustawień, bez czekania na następną klatkę animacji
 // (w tle przeglądarka daje ich tylko kilka na sekundę).
@@ -228,8 +228,10 @@ function opisz(teraz) {
   }
   $('s-ekran').textContent = EKRANY[stan.pokazany] + (stan.reczny ? ' (ręcznie)' : '');
   // Lista ekranów pokazuje to, co jest na tablicy: ręczny ekran albo "według planu".
+  // Bez sprawdzania fokusu: lista zostaje zaznaczona po wyborze, a ma zawsze pokazywać faktyczny stan rdzenia.
   const wybrany = stan.reczny ? stan.pokazany : -1;
-  if (document.activeElement !== $('ekran') && u.ekran !== wybrany) {
+  if (wybrany !== ostatniWybrany) {
+    ostatniWybrany = wybrany;
     u.ekran = wybrany;
     $('ekran').value = String(wybrany);
     zapiszUstawienia();
