@@ -114,3 +114,6 @@ footer { margin-top: 8px; color: var(--cichy); font-size: 12px; }
 #pole-tokenu { display: grid; gap: 8px; }
 #pole-tokenu[hidden] { display: none; }
 #pole-tokenu input { width: 100%; }
+
+a.przycisk { display: inline-block; padding: 6px 12px; border: 1px solid var(--akcent); border-radius: 6px; color: var(--tekst); text-decoration: none; margin-right: 8px; }
+a.przycisk:hover { background: var(--akcent); color: #06121f; }

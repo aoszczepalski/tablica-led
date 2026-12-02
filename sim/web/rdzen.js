@@ -3,6 +3,8 @@
 
 export const EKRANY = ['Dzień', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami'];
 const PIKSELE = 128 * 64;
+// Kolejność jak CommandKind w core/remote.h.
+const POLECENIA = ['ekran', 'plan', 'nastepny', 'poprzedni', 'jasniej', 'ciemniej', 'wygas', 'wlacz', 'paleta', 'f8'];
 
 export async function wczytajRdzen(bajty) {
   const modul = await WebAssembly.compile(bajty);
@@ -72,14 +74,23 @@ export async function wczytajRdzen(bajty) {
       return x.tl_local_to_utc(rok, miesiac, dzien, godzina, minuta);
     },
 
+    // Polecenia pilota z core/remote (te same co na telefonie). Zwraca true, gdy rdzeń je przyjął.
+    polecenie(nazwa, wartosc = 0, minuty = 0, teraz = Date.now()) {
+      const rodzaj = POLECENIA.indexOf(nazwa);
+      if (rodzaj < 0) throw new Error('nieznane polecenie ' + nazwa);
+      return x.tl_remote(rodzaj, wartosc, minuty, teraz) === 1;
+    },
+
     rysuj({ teraz, naEkranie = 0, ekran = -1, trybJasnosci = 0, wygladPanelu = true }) {
       x.tl_render(teraz, naEkranie, ekran, trybJasnosci, wygladPanelu ? 1 : 0);
       const [pokazany, wedlugPlanu, noc, poczatek, koniec, jasnosc, ampery, rok, miesiac, dzien, godzina, minuta,
-        sekunda, przesuniecie, dzienTygodnia, jasnoscUstawiona, amperyBezLimitu] = liczby(17);
+        sekunda, przesuniecie, dzienTygodnia, jasnoscUstawiona, amperyBezLimitu,
+        reczny, recznyOd, recznyDo, wygaszona, jasnoscReczna] = liczby(22);
       return {
         pokazany, wedlugPlanu, noc: noc === 1, poczatek, koniec, jasnosc, ampery,
         rok, miesiac, dzien, godzina, minuta, sekunda, przesuniecie, dzienTygodnia,
         jasnoscUstawiona, amperyBezLimitu,
+        reczny: reczny === 1, recznyOd, recznyDo, wygaszona: wygaszona === 1, jasnoscReczna,
       };
     },
 

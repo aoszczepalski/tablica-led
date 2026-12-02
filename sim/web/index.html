@@ -64,6 +64,26 @@
           <option value="4">Wzornik diod</option>
         </select>
       </label>
+      <label class="szeroka">Jak długo
+        <select id="czas-reczny">
+          <option value="15">15 minut</option>
+          <option value="60">1 godzinę</option>
+          <option value="0">do odwołania</option>
+        </select>
+      </label>
+      <div class="przyciski" role="group" aria-label="Pilot">
+        <button type="button" data-pilot="poprzedni">&laquo; Poprzedni</button>
+        <button type="button" data-pilot="nastepny">Następny &raquo;</button>
+        <button type="button" data-pilot="ciemniej">Ciemniej</button>
+        <button type="button" data-pilot="jasniej">Jaśniej</button>
+        <button type="button" data-pilot="wygas" id="pilot-wygas" aria-pressed="false">Wygaś</button>
+        <button type="button" data-pilot="f8">Próba F8 (5 min)</button>
+        <button type="button" data-pilot="plan">Wróć do planu</button>
+      </div>
+      <p class="opis" id="pilot-stan"></p>
+      <p class="opis"><a class="przycisk" href="http://tablica.local" target="_blank" rel="noopener">Steruj tablicą</a>
+        Otwiera pilota prawdziwej tablicy (<code>http://tablica.local</code>) w nowej karcie. Działa tylko w sieci domowej
+        i gdy w ustawieniach tablicy włączony jest "Pilot z telefonu". To zwykłe przejście na inną stronę: ta strona nie łączy się z tablicą.</p>
       <div id="f8-wybor" hidden>
         <label class="szeroka">Nagranie samolotów
           <select id="nagranie"></select>

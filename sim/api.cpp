@@ -9,6 +9,7 @@
 #include "framebuffer.h"
 #include "panel_model.h"
 #include "power_estimate.h"
+#include "remote.h"
 #include "render.h"
 #include "scheduler.h"
 #include "settings.h"
@@ -28,6 +29,7 @@ uint8_t preview[kPixels * 4];  // RGBA do canvasa
 double result[kResultSize];
 Segment segments[kMaxSegments];
 Settings settings;
+Remote remote;  // ręczne sterowanie: te same polecenia co pilot z telefonu
 BoardData board;  // ostatnio wczytany dane.json
 bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
 constexpr int kDataCapacity = 1000000;
@@ -58,6 +60,7 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.colorBits = colorBits;
   s.fadeMs = fadeMs;
   s.mandelbrotPalette = mandelbrotPalette;
+  s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
   // Kalibracja watomierzem (0 = model domyślny).
   s.power = calibratedPower(wattsBlack, wattsGray, s.colorBits);
   settings = sanitized(s);
@@ -115,15 +118,33 @@ double tl_local_to_utc(int year, int month, int day, int hour, int minute) {
   return static_cast<double>(fromWarsaw(year, month, day, hour, minute));
 }
 
-// screen: -1 według planu, inaczej numer ekranu. brightnessMode: 0 według planu, 1 dzień, 2 noc.
+// Polecenie pilota (core/remote): kind 0-9 jak CommandKind, value i minutes jak w Command, nowMs czas symulacji.
+// Zwraca 1, gdy polecenie jest poprawne.
+TL_EXPORT(tl_remote)
+int tl_remote(int kind, int value, int minutes, double nowMs) {
+  if (kind < 0 || kind > static_cast<int>(CommandKind::kF8Trial)) return 0;
+  const Command command{static_cast<CommandKind>(kind), value, minutes};
+  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings) ? 1 : 0;
+}
+
+// screen: -1 ekran z planu albo z pilota (tl_remote), inaczej wymuszony numer ekranu (testy).
+// brightnessMode: 0 jasność z planu i pilota, 1 dzień, 2 noc.
 // panelLook: 1 = podgląd z gammą i jasnością, 0 = surowe kolory z makiet.
 TL_EXPORT(tl_render)
 void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, int panelLook) {
   const auto now = static_cast<int64_t>(nowMs);
+  expireRemote(remote, now);
   const Segment segment = segmentAt(now, settings.schedule);
   const bool forced = screen >= 0 && screen < kScreenCount;
-  const Screen shown = forced ? static_cast<Screen>(screen) : segment.screen;
-  if (shown == Screen::kWarsaw && recordingLoaded) {
+  Shown shown = resolve(remote, now, settings);
+  if (forced) {  // wymuszenie z testów: jasność pory doby bez wygaszenia na brzegach planu
+    shown.screen = static_cast<Screen>(screen);
+    double base = segment.night ? settings.brightnessNight : settings.brightnessDay;
+    base += remote.brightnessDelta;
+    shown.brightness = remote.blank ? 0 : (base < 0 ? 0 : (base > 100 ? 100 : base));
+  }
+  const Settings drawing = withRemote(settings, remote);
+  if (shown.screen == Screen::kWarsaw && recordingLoaded) {
     static F8Layers* const layers = createF8Layers(nullptr);
     const F8Home home = settings.homeShown ? f8HomeAt(settings.homeLatitude, settings.homeLongitude) : F8Home();
     frame.clear();
@@ -131,14 +152,12 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
       drawF8Recording(frame, static_cast<int64_t>(screenMs), board, home, playback, routes, *layers);
     }
   } else {
-    renderScreen(frame, shown, now, static_cast<int64_t>(screenMs), board, settings);
+    renderScreen(frame, shown.screen, now, static_cast<int64_t>(screenMs), board, drawing);
   }
 
-  double brightness = 0;
+  double brightness = shown.brightness;
   if (brightnessMode == 1) brightness = settings.brightnessDay;
   else if (brightnessMode == 2) brightness = settings.brightnessNight;
-  else if (forced) brightness = segment.night ? settings.brightnessNight : settings.brightnessDay;
-  else brightness = brightnessAt(segment, now, settings);
   const double requested = brightness;
   if (limitPower) {
     brightness = limitedBrightness(frame, settings.colorBits, requested, settings.powerLimitAmps, settings.power);
@@ -158,7 +177,7 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   }
 
   const LocalTime t = toWarsaw(now);
-  const double info[] = {static_cast<double>(shown),
+  const double info[] = {static_cast<double>(shown.screen),
                          static_cast<double>(segment.screen),
                          segment.night ? 1.0 : 0.0,
                          static_cast<double>(segment.startMs),
@@ -174,7 +193,12 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
                          static_cast<double>(t.offsetMinutes),
                          static_cast<double>(t.weekday),
                          requested,
-                         estimateAmps(frame, settings.colorBits, requested, settings.power)};
+                         estimateAmps(frame, settings.colorBits, requested, settings.power),
+                         shown.manual ? 1.0 : 0.0,
+                         static_cast<double>(remote.startMs),
+                         shown.manual && shown.endMs != kUntilCancelled ? static_cast<double>(shown.endMs) : -1.0,
+                         shown.blank ? 1.0 : 0.0,
+                         static_cast<double>(remote.brightnessDelta)};
   for (unsigned i = 0; i < sizeof(info) / sizeof(info[0]); ++i) result[i] = info[i];
 }
 

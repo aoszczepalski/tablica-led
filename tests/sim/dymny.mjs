@@ -33,6 +33,35 @@ for (const [g, m, ekran] of plan) {
   assert.equal(r.podglad().length, 128 * 64 * 4);
 }
 
+// Pilot: te same polecenia, które przyjmie tablica. Czas jest czasem symulacji.
+{
+  const t0 = czas(12, 10);
+  assert.throws(() => r.polecenie('nie-ma'), /nieznane polecenie/);
+  assert.equal(r.polecenie('ekran', 99, 15, t0), false, 'zły numer ekranu');
+  assert.equal(r.polecenie('ekran', 3, 15, t0), true);
+  let s = r.rysuj({ teraz: t0 + 14 * 60000 });
+  assert.equal(s.pokazany, 3);
+  assert.ok(s.reczny && s.recznyOd === t0 && s.recznyDo === t0 + 15 * 60000);
+  assert.equal(s.wedlugPlanu, 0);
+  s = r.rysuj({ teraz: t0 + 15 * 60000 });  // po 15 minutach z powrotem plan
+  assert.ok(!s.reczny && s.pokazany === s.wedlugPlanu);
+  r.polecenie('ekran', 1, 0, t0);
+  r.polecenie('ciemniej', 0, 0, t0);
+  r.polecenie('ciemniej', 0, 0, t0);
+  s = r.rysuj({ teraz: t0 + 3 * 3600000 });
+  assert.ok(s.reczny && s.recznyDo === -1 && s.jasnoscReczna === -20);
+  assert.equal(s.jasnosc <= 80, true);
+  r.polecenie('wygas', 0, 0, t0);
+  s = r.rysuj({ teraz: t0 });
+  assert.ok(s.wygaszona && s.jasnosc === 0);
+  r.polecenie('plan', 0, 0, t0);
+  s = r.rysuj({ teraz: t0 });
+  assert.ok(!s.reczny && !s.wygaszona && s.jasnoscReczna === 0);
+  r.polecenie('f8', 0, 0, t0);
+  assert.equal(r.rysuj({ teraz: t0 + 60000 }).pokazany, 7);
+  r.polecenie('plan', 0, 0, t0);
+}
+
 // Wybór ręczny, jasność i surowe kolory.
 const dzien = r.rysuj({ teraz: czas(12, 10), ekran: 4 });
 assert.equal(dzien.pokazany, 4);

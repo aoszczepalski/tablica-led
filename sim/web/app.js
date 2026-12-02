@@ -9,7 +9,7 @@ const KLUCZ = 'tablica-led-symulator';
 const DOMYSLNE = {
   poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
   ekran: -1, trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
-  watyCzarny: 0, watySzary: 0, paleta: 0,
+  watyCzarny: 0, watySzary: 0, paleta: 0, czasReczny: 0,
 };
 
 // Ustawienia widoku pamiętane w przeglądarce; brak pamięci niczego nie psuje.
@@ -129,7 +129,7 @@ function namaluj(piksele) {
 }
 
 // ---------- pętla ----------
-let rdzen = null, stan = null, kluczEkranu = '', startEkranu = 0, ostatniOpis = 0, dzienOsi = '';
+let rdzen = null, stan = null, ostatniPokazany = -1, kluczEkranu = '', startEkranu = 0, ostatniOpis = 0, dzienOsi = '';
 
 // Rysuje od razu po zmianie ustawień, bez czekania na następną klatkę animacji
 // (w tle przeglądarka daje ich tylko kilka na sekundę).
@@ -168,7 +168,7 @@ async function wybierzNagranie(plik) {
 
 // Pokazuje wybór nagrania i podpisy źródeł tylko dla F8; pliki pobiera przy pierwszym wejściu.
 async function pokazF8() {
-  const widac = u.ekran === EKRAN_F8;
+  const widac = stan?.pokazany === EKRAN_F8;
   $('f8-wybor').hidden = !widac;
   $('f8-zrodla').hidden = !widac;
   if (!widac || nagraniaWczytane || !rdzen) return;
@@ -190,11 +190,11 @@ function klatka() {
   if (!rdzen || !skala) return;
   const teraz = czasSymulacji();
   const opcje = () => ({
-    teraz, naEkranie: performance.now() - startEkranu, ekran: u.ekran,
+    teraz, naEkranie: performance.now() - startEkranu, ekran: -1,
     trybJasnosci: u.trybJasnosci, wygladPanelu: u.wygladPanelu,
   });
   stan = rdzen.rysuj(opcje());
-  const klucz = u.ekran >= 0 ? 'reczny ' + u.ekran : stan.pokazany + ' ' + stan.poczatek;
+  const klucz = stan.reczny ? 'reczny ' + stan.pokazany + ' ' + stan.recznyOd : stan.pokazany + ' ' + stan.poczatek;
   if (klucz !== kluczEkranu) {
     // Nowy ekran: zegar animacji rusza od zera.
     kluczEkranu = klucz;
@@ -222,7 +222,26 @@ function opisz(teraz) {
   const data = `${stan.rok}-${dwie(stan.miesiac)}-${dwie(stan.dzien)}`;
   const minuta = stan.godzina * 60 + stan.minuta;
   const dni = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
-  $('s-ekran').textContent = EKRANY[stan.pokazany];
+  if (stan.pokazany !== ostatniPokazany) {
+    ostatniPokazany = stan.pokazany;
+    pokazF8();
+  }
+  $('s-ekran').textContent = EKRANY[stan.pokazany] + (stan.reczny ? ' (ręcznie)' : '');
+  // Lista ekranów pokazuje to, co jest na tablicy: ręczny ekran albo "według planu".
+  const wybrany = stan.reczny ? stan.pokazany : -1;
+  if (document.activeElement !== $('ekran') && u.ekran !== wybrany) {
+    u.ekran = wybrany;
+    $('ekran').value = String(wybrany);
+    zapiszUstawienia();
+  }
+  $('pilot-wygas').textContent = stan.wygaszona ? 'Włącz' : 'Wygaś';
+  $('pilot-wygas').setAttribute('aria-pressed', String(stan.wygaszona));
+  const pilot = [];
+  if (stan.reczny) pilot.push(`Ręcznie: ${EKRANY[stan.pokazany]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + warszawa.format(stan.recznyDo)}`);
+  if (stan.jasnoscReczna) pilot.push(`jasność ${stan.jasnoscReczna > 0 ? '+' : ''}${stan.jasnoscReczna} punktów`);
+  if (stan.wygaszona) pilot.push('wygaszona');
+  const opisPilota = pilot.length ? pilot.join('; ') + '.' : 'Tablica pokazuje plan doby.';
+  if ($('pilot-stan').textContent !== opisPilota) $('pilot-stan').textContent = opisPilota;
   $('s-czas').textContent = `${dni[stan.dzienTygodnia]} ${dwie(stan.dzien)}.${dwie(stan.miesiac)}.${stan.rok} ` +
     `${hm(minuta)}:${dwie(stan.sekunda)}`;
   const pora = u.trybJasnosci === 1 ? 'dzienna' : u.trybJasnosci === 2 ? 'nocna' : stan.noc ? 'nocna' : 'dzienna';
@@ -336,6 +355,7 @@ function podlaczKontrolki() {
   // [identyfikator, klucz ustawienia, jak czytać, jak wpisać]
   const pola = [
     ['ekran', 'ekran', (e) => Number(e.value)],
+    ['czas-reczny', 'czasReczny', (e) => Number(e.value)],
     ['tryb-jasnosci', 'trybJasnosci', (e) => Number(e.value)],
     ['jasnosc-dzien', 'jasnoscDzien', (e) => Number(e.value)],
     ['jasnosc-noc', 'jasnoscNoc', (e) => Number(e.value)],
@@ -361,6 +381,23 @@ function podlaczKontrolki() {
       if (v === null) return;
       u[klucz] = v;
       zastosujUstawienia();
+    });
+  }
+
+  // Pilot: te same polecenia, które rdzeń przyjmie z telefonu (core/remote).
+  const wyslij = (nazwa, wartosc = 0, minuty = 0) => {
+    rdzen.polecenie(nazwa, wartosc, minuty, Math.floor(czasSymulacji()));
+    kluczEkranu = '';
+    odswiez();
+  };
+  const ekranZListy = () => (u.ekran < 0 ? wyslij('plan') : wyslij('ekran', u.ekran, u.czasReczny));
+  $('ekran').addEventListener('change', ekranZListy);
+  $('czas-reczny').addEventListener('change', () => { if (u.ekran >= 0) ekranZListy(); });
+  for (const b of document.querySelectorAll('[data-pilot]')) {
+    b.addEventListener('click', () => {
+      let nazwa = b.dataset.pilot;
+      if (nazwa === 'wygas' && stan?.wygaszona) nazwa = 'wlacz';
+      wyslij(nazwa);
     });
   }
 
@@ -543,6 +580,7 @@ async function start() {
   dopasujSkale();
   podlaczKontrolki();
   zastosujUstawienia();
+  if (u.ekran >= 0) rdzen.polecenie('ekran', u.ekran, u.czasReczny, Math.floor(czasSymulacji()));
   pokazPrzyciskiCzasu();
   new ResizeObserver(() => { dopasujSkale(); odswiez(); }).observe(plotno);
   wybierzDomyslne();
