@@ -56,6 +56,7 @@ Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to
 - `tests/test_swieta.cpp` robi to samo dla 33 przypadków ekranu świątecznego (niebo z kodu makiety, `tests/gen/swieta.js`) i sprawdza astronomię rdzenia oraz zachowania z punktu 14 `F5_niebo_geochron.md`.
 - `tests/test_mandelbrot.cpp` porównuje 15 przypadków Mandelbrota z makietą liczoną w float (`tools/podglad/makieta_f7.js`) i sprawdza podział na dwa rdzenie, postój oraz kolejność miejsc.
 - `tests/test_f8.cpp` porównuje 32 przypadki Warszawy z makietą (`tools/podglad/makieta_f8.js`), `tests/test_f8_ruch.cpp` sprawdza model samolotów na nagraniu i `oczekiwane.json`, `tests/test_f8_siec.cpp` zasady zapytań firmware. Symulator nie pobiera samolotów na żywo (CORS i CSP): odtwarza nagrania z `tests/f8`.
+- `tests/test_pilot.cpp` sprawdza polecenia pilota w rdzeniu (nadpisanie planu na czas i do odwołania, następny i poprzedni, jasność, wygaszenie, paleta, próba F8), `tests/test_pilot_siec.cpp` parowanie PIN-em, ciasteczka i adresy. Symulator ma te same polecenia w kontrolkach i przycisk "Steruj tablicą" (przejście na `http://tablica.local`).
 - Próg: 0 różnych diod. Gdyby inny kompilator dawał różnice na granicy zmierzchu albo krawędzi tarczy Księżyca, próg ustawiamy świadomie w teście.
 - Wzorce mapy zawierają uproszczoną orbitę ISS z makiety, więc test podaje ją mapie zamiast SGP4. SGP4 sprawdzają osobne testy na opublikowanych przykładach.
 

@@ -114,6 +114,20 @@ BOOT 3 sekundy, na telefonie zaznacz "Pokazuj tylko Mandelbrota zamiast planu do
 3. Sprawdź: czy samoloty pojawiają się w ciągu pół minuty, czy panele nie migają przy włączonym WiFi, czy to, co widać, zgadza się z mapą na adsb.fi, i jaki prąd pokazuje miernik.
 4. Szara kropka w lewym dolnym rogu znaczy, że od pół minuty nie przyszły dane o samolotach. Przy kłopotach skopiuj dziennik płytki: linie `samoloty: ...` mówią, co odpowiada serwer i ile zostało pamięci.
 
+### Pilot z telefonu (próba)
+
+Pilot trzyma WiFi włączone cały czas, więc najpierw trzeba sprawdzić, czy nie szkodzi panelom. To test do zrobienia przy pierwszym uruchomieniu.
+
+1. BOOT 3 sekundy, na telefonie zaznacz **Włącz pilota**, zapisz. Tablica uruchomi się ponownie.
+2. Telefon w tej samej sieci domowej co tablica: otwórz `http://tablica.local` (gdyby nie działało: adres IP tablicy z routera, np. `http://192.168.1.45`). To zwykły adres bez kłódki, tak ma być.
+3. Naciśnij **Pokaż PIN na tablicy**. Na tablicy pojawi się sześć cyfr (ważne 2 minuty). Wpisz je w telefonie i naciśnij **Połącz**. Po pięciu błędach jest minuta przerwy.
+4. Sprawdź przyciski: następny i poprzedni ekran, wybór ekranu na 15 minut, jaśniej i ciemniej, wygaś i włącz, próba F8, wróć do planu. Podgląd na telefonie odświeża się raz na sekundę. **Odśwież dane teraz** pokazuje, z której godziny są dane.
+5. **Miganie paneli:** patrz na tablicę przez kilka minut przy pokazie z szybką animacją (Mandelbrot, dzień) i z telefonem odświeżającym podgląd. Panele nie mogą migać ani gasnąć. Jeśli migają, wyłącz pilota w ustawieniach i napisz.
+6. **Godzina pracy:** zostaw tablicę na godzinę z włączonym pilotem. Potem w pilocie (sekcja Tablica) sprawdź najmniejszą wolną pamięć wewnętrzną: poniżej 40 KB napisz. Sprawdź też, czy pilot nadal odpowiada, i dotknij płytki: ma być co najwyżej ciepła. Prąd płytki z miernika w ładowarce zapisz.
+7. Telefon zgubiony albo oddany? **Wyloguj wszystkie telefony** na dole pilota (każdy sparuje się potem od nowa).
+
+Pilot działa tylko w sieci domowej: z internetu się do niego nie dostaniesz i tak ma być. Dane między telefonem a tablicą idą bez szyfrowania, więc nie włączaj pilota w sieci, do której mają dostęp obcy.
+
 ## 8. Aktualizacja programu
 
 - **Przez WiFi:** BOOT 3 s, na telefonie na dole strony **Pobierz i zainstaluj najnowszą** (tablica łączy się wtedy z domowym WiFi). Telefon może na chwilę stracić sieć tablicy i nie dostać odpowiedzi: odczekaj 2 minuty, numer wersji pokazuje strona ustawień. Albo pobierz `tablica.ota.bin` ze strony instalatora i wyślij go przyciskiem **Wgraj plik**.

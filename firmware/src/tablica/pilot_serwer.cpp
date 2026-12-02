@@ -202,7 +202,7 @@ void pilotTask(void*) {
   Serial.printf("pilot: http://tablica.local albo http://%s\n", WiFi.localIP().toString().c_str());
 
   server = new WebServer(80);
-  static const char* const headers[] = {"Cookie", "Origin", "X-Pilot"};
+  static const char* headers[] = {"Cookie", "Origin", "X-Pilot"};
   server->collectHeaders(headers, 3);
   server->on("/", HTTP_GET, []() { servePage("text/html; charset=utf-8", kPilotIndex, true); });
   server->on("/pilot.css", HTTP_GET, []() { servePage("text/css; charset=utf-8", kPilotCss, false); });

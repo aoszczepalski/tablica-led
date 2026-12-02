@@ -258,6 +258,22 @@ Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 32 wzorce golden `f8_*` (14 sameg
 
 **Nowe nagranie:** `.\.venv\Scripts\python.exe tools\f8\nagraj.py` (15 minut, `--minuty` do 60, `--trasy` zapisuje trasy tylko lokalnie w `build/f8/`). Plik trafia do `tests/f8/`; w symulatorze w internecie pojawi się dopiero po dodaniu do repo.
 
+## Pilot z telefonu (ręczne sterowanie)
+
+**Stan: zaprogramowane 2.12.2026** (decyzja właściciela, zatwierdzona warunkowo: `docs/06_decyzje.md`). Rdzeń i symulator są sprawdzone testami. Serwer w firmware kompiluje się w GitHub Actions, ale **na sprzęcie nieuruchomiony** (zasilacza jeszcze nie ma).
+
+**Rdzeń (`core/remote`):** polecenia nadpisujące plan: ekran na 15 minut, 1 godzinę albo do odwołania (potem powrót do planu), następny i poprzedni ekran (lista: dzień, mapa, niebo, układ, świąteczny w sezonie, Mandelbrot, F8 tylko gdy włączone próby F8; bez wzornika; z planu bez nadpisania zaczyna od ekranu z planu i trwa godzinę), jasność w krokach po 10 punktów procentowych, wygaszenie i włączenie, paleta Mandelbrota, próba F8 (5 minut), "wróć do planu" (kończy nadpisanie, zeruje jasność ręczną i wygaszenie). Stan jest tylko w pamięci: po restarcie tablica wraca do planu. Nadpisany ekran dostaje jasność pory doby; ogranicznik prądu działa jak zawsze.
+
+**Symulator:** te same polecenia pod listą "Pokazywany ekran" (czas trwania, poprzedni i następny, jaśniej i ciemniej, wygaś, próba F8, wróć do planu). Przycisk "Steruj tablicą" otwiera `http://tablica.local` w nowej karcie: zwykłe przejście, strona niczego nie pobiera z tablicy (przeglądarka blokuje połączenia z https do sieci lokalnej).
+
+**Firmware (`firmware/src/tablica/pilot_serwer.cpp`, logika w `firmware/logika/pilot`):** ustawienie "Pilot z telefonu" w portalu (domyślnie wyłączone). Po włączeniu: WiFi stale połączone w trybie oszczędnym modemu, mDNS `tablica`, serwer HTTP na porcie 80 w osobnym zadaniu. Strona pilota (`firmware/pilot/`) leży we flashu razem z programem (generator `tools/zasoby/pilot.py`), nie w LittleFS: jedno wgranie aktualizuje wszystko i kasowanie pamięci jej nie zgubi. Adresy: `/api/stan` (wersja, ekran, jasność, ostatnie pobranie danych, szacowany prąd, wolna pamięć), `/api/polecenie`, `/api/klatka` (surowe RGB 128x64, strona odświeża raz na sekundę), `/api/odswiez`, parowanie `/api/pin` i `/api/paruj`, `/api/wyloguj`.
+
+**Bezpieczeństwo:** tylko sieć lokalna, nic nie jest wystawione do internetu. Parowanie: telefon prosi o PIN, tablica pokazuje sześć cyfr zamiast ekranu (ważne 2 minuty, 5 prób, potem minuta przerwy), po poprawnym PIN-ie telefon dostaje ciasteczko (128 bitów, `HttpOnly`, `SameSite=Strict`); do 4 telefonów, w pamięci nieulotnej. Wszystkie polecenia wymagają ciasteczka, nagłówka `X-Pilot` i zgodnego `Origin`, a adres `Host` musi być `tablica.local` albo adresem IPv4 (ochrona przed przekierowaniem DNS). Ruch w sieci domowej nie jest szyfrowany (http): pilot ma działać tylko w zaufanej sieci.
+
+**"Odśwież dane teraz":** budzi zadanie pobierania, które pobiera `dane.json` wspólnym łączem (nigdy dwie sesje TLS naraz), nie częściej niż co 30 sekund. Strona pokazuje godzinę, z której są dane, i wynik ostatniego sprawdzenia. Tablica nie ma ani nie potrzebuje tokenu z prawem zapisu (token tylko do odczytu, jak dotąd).
+
+**Niesprawdzone, wymaga sprzętu (Etap 6):** miganie paneli przy stałym WiFi i z serwerem, zapas pamięci wewnętrznej (zadanie pilota ma 10 KB stosu), stabilność przez godzinę, prąd płytki, działanie mDNS (`tablica.local`) na telefonie, czas odpowiedzi podglądu, zachowanie po zerwaniu WiFi (serwer sprawdza połączenie co 30 s), dodanie strony do ekranu głównego telefonu.
+
 ## Odświeżanie
 
 Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Ekran świąteczny: co 50 ms. Mandelbrot: tak często, jak płytka zdąży liczyć (do 20 na sekundę). Warszawa z samolotami: 10 razy na sekundę. Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
