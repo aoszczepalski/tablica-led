@@ -215,6 +215,7 @@ void drawFlamingAth(Canvas& frame, int x, int y, int width, uint32_t item, int64
 struct ChangeColumn {
   char letter;
   double TickerItem::*value;
+  int decimals;  // M i W z jednym miejscem (krótszy pasek), D z dwoma
 };
 
 // Rysuje cały pasek od kolumny `origin` (może być poza ekranem). Zwraca jego długość.
@@ -234,14 +235,14 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
          4;
     // Wariant A: trzy zmiany w kolejności M, W, D: litera (mała, szara), 2 diody odstępu, zmiana ze znakiem i %.
     static const ChangeColumn columns[3] = {
-        {'M', &TickerItem::changePct1m}, {'W', &TickerItem::changePct1w}, {'D', &TickerItem::changePct}};
+        {'M', &TickerItem::changePct1m, 1}, {'W', &TickerItem::changePct1w, 1}, {'D', &TickerItem::changePct, 2}};
     for (const ChangeColumn& column : columns) {
       const double pct = item.*(column.value);
       if (std::isnan(pct)) continue;
       const char letter[2] = {column.letter, 0};
       x += drawText(frame, x, kTickerY + 2, letter, kF3, color::kGray) + 2;
       const Rgb c = pct > 0 ? color::kGreen : pct < 0 ? color::kRed : color::kGray;
-      x += drawText(frame, x, kTickerY, fmtSigned(pct) + "%", kF5, c) + 4;
+      x += drawText(frame, x, kTickerY, fmtSigned(pct, column.decimals) + "%", kF5, c) + 4;
     }
     // Notowanie opóźnione względem rynku: data, z której pochodzi (docs/01_ekrany.md).
     if ((item.delayed || data.accessDenied) && item.date.month != 0) {
