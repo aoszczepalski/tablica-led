@@ -11,6 +11,7 @@
 #include "civil_time.h"
 #include "data_model.h"
 #include "render.h"
+#include "map_projection.h"
 #include "screens/map_screen.h"
 #include "testing.h"
 
@@ -113,4 +114,28 @@ TEST(ekrany_zgodne_z_wzorcami) {
   }
   std::printf("      %d ekranow porownanych, identycznych co do diody: %d\n", compared, identical);
   CHECK(compared == 84);
+}
+
+// Podgląd wariantów rzutu mapy (tools/testy.py składa z nich build/mapa_warianty.png).
+TEST(mapa_warianty_rzutu_podglad) {
+  static FrameBuffer frame;
+  const MockupIss mockupIss;
+  const int saved = mapVariant();
+  struct Moment {
+    const char* name;
+    int y, m, d, h;
+  };
+  const Moment moments[] = {{"sty_1200", 2027, 1, 15, 12}, {"lip_0300", 2026, 7, 15, 3}, {"gru_2100", 2026, 12, 3, 21}};
+  for (int v = 0; v < kMapVariantCount; ++v) {
+    setMapVariant(v);
+    for (const Moment& mo : moments) {
+      const int64_t now = utcMsFromCivil(mo.y, mo.m, mo.d) + mo.h * 3600000LL;
+      frame.clear();
+      drawMapScreen(frame, now, 0, &mockupIss);
+      char name[64];
+      std::snprintf(name, sizeof name, "/mapa_wariant%c_%s.ppm", 'A' + v, mo.name);
+      savePpm(testing::outputDir() + name, reinterpret_cast<const unsigned char*>(frame.data()));
+    }
+  }
+  setMapVariant(saved);
 }

@@ -9,13 +9,13 @@
 #include "../civil_time.h"
 #include "../fonts/fonts_gen.h"
 #include "../format.h"
+#include "../map_projection.h"
 #include "../text.h"
 #include "../world_time.h"
 
 namespace tablica {
 namespace {
 
-constexpr double kDegreesPerLed = 2.8125;
 constexpr Rgb kPanel = rgb(0x050505);
 constexpr Rgb kIss = rgb(0x7fe7ff);
 
@@ -23,19 +23,21 @@ struct Led {
   int x, y;
 };
 
+// Dioda, w której leży punkt (przez wspólny rzut mapy).
 Led ledAt(double lon, double lat) {
-  const double wrapped = std::fmod(std::fmod(lon + 540, 360) + 360, 360);
-  return {static_cast<int>(std::floor(wrapped / kDegreesPerLed)),
-          static_cast<int>(std::floor((90 - lat) / kDegreesPerLed))};
+  const MapPoint p = projectToMap(lon, lat);
+  return {static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y))};
 }
 
 void drawMap(Canvas& frame, int month, double sunLat, double sunLon) {
-  const uint8_t* day = gen::kDayMaps[month - 1];
+  const int variant = mapVariant();
+  const uint8_t* day = gen::kDayMaps[variant][month - 1];
+  const uint8_t* night = gen::kNightMap[variant];
   for (int y = 0; y < kHeight; ++y) {
     for (int x = 0; x < kWidth; ++x) {
       const int i = y * kWidth + x;
       const Daylight light = daylightAt(x, y, sunLat, sunLon);
-      Rgb c = gen::kMapPalette[light == Daylight::kNight ? gen::kNightMap[i] : day[i]];
+      Rgb c = gen::kMapPalette[light == Daylight::kNight ? night[i] : day[i]];
       // Zmierzch: kolor dnia przyciemniony o połowę, z lekkim niebieskim.
       if (light == Daylight::kTwilight) {
         c = Rgb{static_cast<uint8_t>(c.r / 2), static_cast<uint8_t>(c.g / 2), static_cast<uint8_t>(c.b / 2 + 6)};
@@ -70,8 +72,11 @@ void drawStation(Canvas& frame, int64_t nowMs, const GroundTrack& track) {
 }  // namespace
 
 Daylight daylightAt(int x, int y, double sunLatDeg, double sunLonDeg) {
-  const double hourAngle = (-180 + (x + 0.5) * kDegreesPerLed - sunLonDeg) * kRad;
-  const double lat = (90 - (y + 0.5) * kDegreesPerLed) * kRad;
+  double lon = 0, latDeg = 0;
+  // Poza mapą (przy biegunach w wariantach zwężonych) wygląda jak noc, ale nic tam nie jest rysowane.
+  if (!unprojectFromMap(x + 0.5, y + 0.5, lon, latDeg)) return Daylight::kNight;
+  const double hourAngle = (lon - sunLonDeg) * kRad;
+  const double lat = latDeg * kRad;
   const double sine = std::sin(lat) * std::sin(sunLatDeg * kRad) +
                       std::cos(lat) * std::cos(sunLatDeg * kRad) * std::cos(hourAngle);
   if (sine < std::sin(-6 * kRad)) return Daylight::kNight;
@@ -127,21 +132,23 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
     frame.set(p.x, p.y, i == shown[0] || i == shown[1] ? blink : rgb(0x8a8a8a));
   }
 
-  // Ramka w kształcie litery L na Pacyfiku: nie zasłania lądu.
+  // Dwa bloki zegara: miejsce wybiera generator map (assets/mapy/*/ramka.json) tak, by nie zasłaniały lądu.
   const std::string date = {static_cast<char>('0' + t.day / 10), static_cast<char>('0' + t.day % 10), '.',
                             static_cast<char>('0' + t.month / 10), static_cast<char>('0' + t.month % 10)};
-  // Sekundy obok daty; górna część ramki rozszerza się, żeby je zmieścić.
-  const int secondsX = 1 + textWidth(date, kF3) + 3;
-  frame.rect(0, 29, std::max(28, secondsX + textWidth(":00", kF3) + 2), 14, kPanel);
-  frame.rect(0, 43, 37, 13, kPanel);
-  drawText(frame, 1, 30, fmtHm(std::floor(utcMin + t.offsetMinutes)), kF5, color::kBlue);
-  drawText(frame, 1, 38, date, kF3, rgb(0x6a6a6a));
-  drawText(frame, secondsX, 38, fmtSeconds(t.second), kF3, color::kSeconds);
+  const int fx = gen::kMapFrame[mapVariant()][0], fy = gen::kMapFrame[mapVariant()][1];
+  const int cx = gen::kMapFrame[mapVariant()][2], cy = gen::kMapFrame[mapVariant()][3];
+  // Sekundy obok daty; blok godziny rozszerza się, żeby je zmieścić (generator rezerwuje 38 diod).
+  const int secondsX = fx + 1 + textWidth(date, kF3) + 3;
+  frame.rect(fx, fy, std::max(28, secondsX - fx + textWidth(":00", kF3) + 2), 14, kPanel);
+  frame.rect(cx, cy, 37, 13, kPanel);
+  drawText(frame, fx + 1, fy + 1, fmtHm(std::floor(utcMin + t.offsetMinutes)), kF5, color::kBlue);
+  drawText(frame, fx + 1, fy + 9, date, kF3, rgb(0x6a6a6a));
+  drawText(frame, secondsX, fy + 9, fmtSeconds(t.second), kF3, color::kSeconds);
   for (int row = 0; row < 2; ++row) {
     const int city = shown[row];
-    const int y = 44 + row * 6;
-    drawText(frame, 1, y, kCities[city].name, kF3, color::kAmber);
-    drawTextRight(frame, 36, y, fmtHm(local[city]), kF3, color::kWhite);
+    const int y = cy + 1 + row * 6;
+    drawText(frame, cx + 1, y, kCities[city].name, kF3, color::kAmber);
+    drawTextRight(frame, cx + 36, y, fmtHm(local[city]), kF3, color::kWhite);
   }
 }
 

@@ -7,6 +7,7 @@
 256 kolorów, więc każda dioda to jeden bajt (numer koloru we wspólnej palecie), bez żadnej straty.
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -26,39 +27,56 @@ def bajty(dane, w_wierszu=32):
                      for i in range(0, len(dane), w_wierszu))
 
 
-def piksele(nazwa):
-    with Image.open(MAPY / f"{nazwa}.png") as obraz:
+def piksele(wariant, nazwa):
+    with Image.open(KORZEN / "assets" / "mapy" / wariant / "128x64" / f"{nazwa}.png") as obraz:
         if obraz.size != (SZEROKOSC, WYSOKOSC):
             sys.exit(f"{nazwa}.png: zły rozmiar {obraz.size}")
         rgb = obraz.convert("RGB").tobytes()
     return [tuple(rgb[i:i + 3]) for i in range(0, len(rgb), 3)]
 
 
+WARIANTY = ("A", "B", "C")  # warianty rzutu mapy, patrz tools/mapy/rzut.py
+
+
 def mapy():
     nazwy = [f"day_{m:02d}" for m in range(1, 13)] + ["night"]
-    obrazy = [piksele(n) for n in nazwy]
-    paleta = sorted({kolor for obraz in obrazy for kolor in obraz})
+    obrazy = {}
+    ramki = {}
+    for w in WARIANTY:
+        for n in nazwy:
+            obrazy[w, n] = piksele(w, n)
+        ramki[w] = json.loads((KORZEN / "assets" / "mapy" / w / "ramka.json").read_text(encoding="utf-8"))
+    paleta = sorted({kolor for obraz in obrazy.values() for kolor in obraz})
     if len(paleta) > 256:
         sys.exit(f"mapy mają {len(paleta)} kolorów, a w jednym bajcie mieści się 256")
     numer = {kolor: i for i, kolor in enumerate(paleta)}
     naglowek = (NAGLOWEK + '#pragma once\n#include <cstdint>\n\n#include "../colors.h"\n\n'
                 "namespace tablica {\nnamespace gen {\n\n"
                 f"constexpr int kMapPixels = {SZEROKOSC} * {WYSOKOSC};\n"
+                f"constexpr int kMapVariants = {len(WARIANTY)};\n"
                 "// Wspólna paleta wszystkich map.\n"
                 "extern const Rgb kMapPalette[];\n"
                 "extern const int kMapPaletteSize;\n"
-                "// Mapy dzienne od stycznia do grudnia i mapa nocna: numery kolorów wiersz po wierszu od góry.\n"
-                "extern const uint8_t kDayMaps[12][kMapPixels];\n"
-                "extern const uint8_t kNightMap[kMapPixels];\n\n"
+                "// Warianty rzutu, mapy dzienne od stycznia do grudnia i mapa nocna: numery kolorów wiersz po wierszu od góry.\n"
+                "extern const uint8_t kDayMaps[kMapVariants][12][kMapPixels];\n"
+                "extern const uint8_t kNightMap[kMapVariants][kMapPixels];\n"
+                "// Lewe górne rogi dwóch bloków zegara (godzina i data: x, y; dwa miasta: x, y) dla każdego wariantu.\n"
+                "extern const int kMapFrame[kMapVariants][4];\n\n"
                 "}  // namespace gen\n}  // namespace tablica\n")
     kolory = "\n".join("    rgb(0x%02x%02x%02x)," % k for k in paleta)
-    dzienne = "\n".join("{  // " + n + "\n" + bajty([numer[k] for k in obraz]) + "\n},"
-                        for n, obraz in zip(nazwy[:12], obrazy[:12]))
+    dzienne = "\n".join(
+        "{  // wariant " + w + "\n" + "\n".join(
+            "{  // " + n + "\n" + bajty([numer[k] for k in obrazy[w, n]]) + "\n}," for n in nazwy[:12]) + "\n},"
+        for w in WARIANTY)
+    nocne = "\n".join("{  // wariant " + w + "\n" + bajty([numer[k] for k in obrazy[w, "night"]]) + "\n},"
+                      for w in WARIANTY)
+    ramka = ", ".join("{%d, %d, %d, %d}" % (ramki[w]["gora"]["x"], ramki[w]["gora"]["y"], ramki[w]["dol"]["x"], ramki[w]["dol"]["y"]) for w in WARIANTY)
     kod = (NAGLOWEK + '#include "maps_gen.h"\n\nnamespace tablica {\nnamespace gen {\n\n'
            f"const Rgb kMapPalette[] = {{\n{kolory}\n}};\n"
            f"const int kMapPaletteSize = {len(paleta)};\n\n"
-           f"const uint8_t kDayMaps[12][kMapPixels] = {{\n{dzienne}\n}};\n\n"
-           f"const uint8_t kNightMap[kMapPixels] = {{\n{bajty([numer[k] for k in obrazy[12]])}\n}};\n\n"
+           f"const uint8_t kDayMaps[kMapVariants][12][kMapPixels] = {{\n{dzienne}\n}};\n\n"
+           f"const uint8_t kNightMap[kMapVariants][kMapPixels] = {{\n{nocne}\n}};\n\n"
+           f"const int kMapFrame[kMapVariants][4] = {{{ramka}}};\n\n"
            "}  // namespace gen\n}  // namespace tablica\n")
     return {"maps_gen.h": naglowek, "maps_gen.cpp": kod}
 

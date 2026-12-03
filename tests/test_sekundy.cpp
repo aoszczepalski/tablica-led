@@ -8,6 +8,8 @@
 #include "colors.h"
 #include "data_model.h"
 #include "render.h"
+#include "assets/maps_gen.h"
+#include "map_projection.h"
 #include "testing.h"
 
 using namespace tablica;
@@ -117,16 +119,18 @@ TEST(mapa_ma_sekundy_w_poszerzonej_ramce) {
   const int64_t now = fromWarsaw(2026, 11, 29, 12, 0);
   draw(a, Screen::kMap, now + 11000, data);
   draw(b, Screen::kMap, now + 12000, data);
-  CHECK(has(a, 21, 38, 29, 42, color::kSeconds));
+  // Położenie bloku godziny wybiera generator map (assets/mapy/*/ramka.json); w środku układ jak dotąd.
+  const int fx = gen::kMapFrame[mapVariant()][0], fy = gen::kMapFrame[mapVariant()][1];
+  CHECK(has(a, fx + 21, fy + 9, fx + 29, fy + 13, color::kSeconds));
   bool differ = false;
-  for (int y = 38; y <= 42; ++y) {
-    for (int x = 21; x <= 29; ++x) differ = differ || a.get(x, y) != b.get(x, y);
+  for (int y = fy + 9; y <= fy + 13; ++y) {
+    for (int x = fx + 21; x <= fx + 29; ++x) differ = differ || a.get(x, y) != b.get(x, y);
   }
   CHECK(differ);
-  // Ramka: data kończy się w kolumnie 17, sekundy zaczynają w 21, całość ma 32 kolumny.
+  // Blok: data kończy się w kolumnie 17, sekundy zaczynają w 21, całość ma 32 kolumny.
   const Rgb panel = rgb(0x050505);
-  CHECK(a.get(31, 29) == panel && a.get(31, 42) == panel && a.get(0, 29) == panel);
-  CHECK(a.get(32, 29) != panel && a.get(32, 36) != panel);
+  CHECK(a.get(fx + 31, fy) == panel && a.get(fx + 31, fy + 13) == panel && a.get(fx, fy) == panel);
+  if (fx + 32 < kWidth) CHECK(a.get(fx + 32, fy) != panel && a.get(fx + 32, fy + 7) != panel);
 }
 
 TEST(uklad_zegar_ustepuje_liscie_planet) {

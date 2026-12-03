@@ -5,3 +5,7 @@ Pillow==12.2.0
 ziglang==0.17.1
 # Automat danych (te same wersje co w GitHub Actions).
 -r pipeline/requirements.txt
+# Generowanie map świata (tools/mapy/mapa_v2.py), tylko przy zmianie map; wersje z 3.12.2026.
+global-land-mask==1.0.0
+pyshp==3.1.11
+scipy==1.18.1

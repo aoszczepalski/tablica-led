@@ -195,14 +195,19 @@ console.log(`F8 z nagrania: do ${f8Najwiecej.toFixed(2)} A bez ogranicznika, w n
 
 console.log('przy jasności 100%, bez ogranicznika (A) i najniższa jasność z nim: ' +
   najwiecej.map((a, i) => `${EKRANY[i]} ${a.toFixed(2)} A, ${najnizszaJasnosc[i].toFixed(1)}%`).join('; '));
-assert.ok(najnizszaJasnosc[1] < 100, 'mapa powinna być czasem przyciemniana');
+// Nowa mapa (3.12.2026) bierze najwyżej ok. 2,9 A, więc ogranicznik jej nie przyciemnia; działanie ogranicznika sprawdza test_panel i F8.
 
 // Wyłączony ogranicznik pokazuje klatkę tak, jak ją ustawiono.
 r.ustawienia({ poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
   ogranicznik: false });
-const bezLimitu = r.rysuj({ teraz: czas(12, 0), ekran: 1, naEkranie: 10000, trybJasnosci: 1 });
+// Nowa mapa bierze najwyżej ok. 2,9 A, więc "ponad próg" pokazuje najjaśniejsza chwila F8 (ok. 3,7 A).
+let bezLimitu = null;
+for (let ms = 0; ms < 800000 && !bezLimitu; ms += 3700) {
+  const s = r.rysuj({ teraz: czas(12, 0), ekran: 7, naEkranie: ms, trybJasnosci: 1 });
+  if (s.ampery > r.progOstrzezenia) bezLimitu = s;
+}
+assert.ok(bezLimitu, 'F8 powinno przekroczyć próg ostrzeżenia bez ogranicznika');
 assert.equal(bezLimitu.jasnosc, 100);
-assert.ok(bezLimitu.ampery > r.progOstrzezenia);
 for (const a of najwiecej) assert.ok(a < r.bezpiecznik, 'prąd ponad bezpiecznik: ' + a);
 
 // Zmiana ustawień działa od razu.

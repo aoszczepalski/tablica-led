@@ -21,3 +21,19 @@ Zasady w `biomes.py`:
 - noc: ciemny ląd + światła miast (90. percentyl jasności z tekstury świateł).
 
 Wersje 128x64 w `assets/mapy/128x64/` to te same obrazy zmniejszone 8x (każdy blok 8x8 ma jeden kolor, więc konwersja jest bezstratna).
+
+## Mapy od 3.12.2026 (`mapa_v2.py`, `rzut.py`)
+
+Dane (pobrane za zgodą właściciela 3.12.2026, nie w repo): tekstury NASA z three.js, lodowce Natural Earth 1:10m
+(`ne_10m_glaciated_areas`, domena publiczna), maska lądu `global-land-mask`. Zależności: `requirements-dev.txt`.
+
+```
+python tools/mapy/mapa_v2.py KATALOG_Z_DANYMI A B C     # assets/mapy/<wariant>/128x64/*.png i ramka.json
+python tools/zasoby/mapy.py                             # core/assets/maps_gen.*
+```
+
+Rzut jest w `rzut.py` (Python) i `core/map_projection.cpp` (C++), te same wzory; zmieniając jeden, zmień drugi.
+Zasady: 24x24 próbki na diodę, wyspy (udział lądu > 0,4 albo > 0,18 przy mniej niż dwóch lądowych sąsiadach),
+grupy wysp >= 800 km2 dostają diodę, Gibraltar to woda, całoroczny śnieg tylko na lodowcach (>= 15% próbek albo
+diody ręczne `RECZNE_LODOWCE`), lód morski ciemniejszy od śniegu na lądzie, bloki zegara bez lądu pod spodem
+(Antarktyda może być pod nimi).
