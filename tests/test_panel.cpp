@@ -63,6 +63,30 @@ TEST(prad_czerni_i_bieli) {
   CHECK(near(estimateAmps(fb, 8, 100), 0.8 + 16.0 / 12.0, 1e-6));
 }
 
+TEST(prad_i_ogranicznik_przy_6_bitach) {
+  static FrameBuffer fb;
+  // Gradient szarości (jak niebo i mapa): 6 bitów zmienia szacunek o ułamek procenta.
+  for (int x = 0; x < 128; ++x) fb.rect(x, 0, 1, 64, rgb(static_cast<uint32_t>((x * 2) * 0x010101)));
+  const double a8 = estimateAmps(fb, 8, 100), a6 = estimateAmps(fb, 6, 100);
+  CHECK(std::fabs(a6 - a8) / a8 < 0.01);
+  // Ciemny gradient (0..40): ciemne wartości spadają do zera, szacunek rośnie o mniej niż 10% w dół.
+  for (int x = 0; x < 128; ++x) fb.rect(x, 0, 1, 64, rgb(static_cast<uint32_t>((x * 40 / 127) * 0x010101)));
+  const double d8 = estimateAmps(fb, 8, 100) - 0.8, d6 = estimateAmps(fb, 6, 100) - 0.8;
+  CHECK(d6 <= d8 && d6 > 0.9 * d8);
+  // Ogranicznik przy 6 bitach dotrzymuje limitu na obu klatkach i na pełnej bieli (0,8 A + 16 A * jasność).
+  fb.rect(0, 0, 128, 64, rgb(0xffffff));
+  const double white = limitedBrightness(fb, 6, 100, 3.5);
+  CHECK(near(white, 16.8, 1e-9) && estimateAmps(fb, 6, white) <= 3.5 + 1e-9);
+  for (int x = 0; x < 128; ++x) fb.rect(x, 0, 1, 64, rgb(static_cast<uint32_t>((x * 2) * 0x010101)));
+  const double ramp = limitedBrightness(fb, 6, 100, 3.5);
+  CHECK(estimateAmps(fb, 6, ramp) <= 3.5 + 1e-9 && (ramp == 100 || estimateAmps(fb, 6, ramp + 0.1) > 3.5));
+  // Kalibracja watomierzem dla 6 bitów odtwarza zmierzone prądy.
+  const double gray = 17.0 * kSupplyEfficiency / 5;
+  const PowerModel measured = calibratedPower(6.0, 17.0, 6);
+  fb.clear(rgb(0x606060));
+  CHECK(near(estimateAmps(fb, 6, 100, measured), gray, 1e-6));
+}
+
 TEST(ogranicznik_pradu) {
   static FrameBuffer fb;
   fb.clear();

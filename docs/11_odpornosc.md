@@ -96,6 +96,16 @@ Wpływ 6 bitów na obraz: `docs/img/glebia_koloru_8_vs_6.png` (te same wzorce ek
 
 Rekomendacja bez pomiaru: najpierw przeczytać z Diagnostyki zrzut pamięci i licznik alokatora z tego wydania. Jeśli najmniej od startu nadal poniżej 40 KB, wypróbować tryb 1 (6 bitów), a dopiero potem tryby z pojedynczym buforem.
 
+### 5b. Wynik w trybie "6 bitów, podwójny bufor" (b5d7e5c, 3.12.2026) i decyzja
+
+Z tablicy (właściciel): pobieranie działa, dane z 16:01, brak błędów od startu. Pamięć wewnętrzna najmniej 36 KB (w trybie 8 bitów: 1-2 KB i błąd `ESP_ERR_HTTP_CONNECT`), największy blok 31 KB (było 10 KB), koszt jednego połączenia 18 KB, mbedTLS: 2 duże bufory do PSRAM (32 KB), 0 dużych w pamięci wewnętrznej, WiFi -49 dBm, czas klatki 40 ms (było 34).
+
+Decyzje w kodzie: **domyślny tryb to 6 bitów z podwójnym buforem** (nowe i wyczyszczone ustawienia; zapisane ustawienia zostają). Automatycznego doboru trybu po starcie nie ma: bufory DMA powstają przy starcie paneli i później nie da się ich zmienić bez restartu.
+
+Obraz: różnice 6 i 8 bitów są w ciemnych gradientach (mapa, noc), niebo F5 prawie bez różnic (`docs/img/glebia_koloru_8_vs_6.png`, trzy przykłady: dzień, mapa, niebo F5). Prąd: `tests/test_panel.cpp` (`prad_i_ogranicznik_przy_6_bitach`) sprawdza, że szacunek prądu dla gradientu różni się od 8 bitów o mniej niż 1%, ciemne wartości spadają do zera (to praktycznie zero prądu), ogranicznik dotrzymuje 3,5 A i kalibracja watomierzem odtwarza zmierzone prądy także dla 6 bitów. Pomiar miernikiem na sprzęcie nadal czeka.
+
+Dobicie do 40 KB (36 KB teraz): bez ryzyka nie da się go zrobić w kodzie. Stosy zadań (pobieranie 16 KB, pilot 10 KB, samoloty 12 KB, liczenie 4 KB, razem 42 KB w pamięci wewnętrznej) nie przenosimy do PSRAM: zadania pobierania i pilota zapisują pliki i pamięć nieulotną (flash), a wtedy stos w PSRAM kończy się awarią, poza tym wersja bibliotek nie ma sprawdzonego ustawienia na stos w PSRAM. Bufory WiFi i lwIP są ustawione w skompilowanej bibliotece, której nie przebudowujemy (wersje przypięte). Co zostaje: (1) zmniejszyć stosy po odczycie "Wolny stos zadania pobierania" z Diagnostyki (zapas poniżej tego nie wolno zabrać; liczby jeszcze nie mamy), (2) tryb 3 (6 bitów, pojedynczy bufor) daje ok. 52 KB więcej, ale może zakłócać obraz przy zmianie klatki: tylko po teście na tablicy. Najpierw potrzebny pomiar po godzinie pracy z włączonym F8 (Diagnostyka: najmniej od startu, największy blok, wolny stos pobierania).
+
 ## 6. Pilot przestaje odpowiadać, a tablica działa (3.12.2026, wersja 5947106)
 
 Objaw z testu: ok. 15:45 `http://tablica.local` nie otwiera się ani w Safari, ani na laptopie, a tablica pokazuje ekran F5 i pogodę normalnie. Przyczyna **nie jest ustalona** (podejrzenie: ta sama pamięć wewnętrzna, minimum 3 KB, przy której nie dałoby się założyć gniazda, uruchomić serwera albo mDNS). Zmiany w tym wydaniu nie leczą przyczyny, tylko ją pokażą i podniosą usługi bez restartu płytki.

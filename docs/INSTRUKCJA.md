@@ -146,7 +146,7 @@ Na sprzęcie niesprawdzone (`docs/11_odpornosc.md`, punkt 5). Włącz pilota, od
 2. **Bufory TLS w PSRAM**: ma być "tak". Jeśli "nie", napisz mi to.
 3. **Pamięć wewnętrzna przy ostatnim pobraniu** i **Alokacje bufory mbedTLS**: przepisz mi oba wiersze (pokazują, ile pamięci kosztuje połączenie i czy bufory TLS idą do PSRAM).
 4. Po godzinie pracy: **najmniejsza wolna pamięć wewnętrzna od startu** (cel: co najmniej 40 KB) i **największy wolny blok** (cel: co najmniej 17 KB).
-5. Jeśli najmniej od startu jest poniżej 40 KB, w ustawieniach (portal) pole **Pamięć buforów paneli** przełącz na "6 bitów, podwójny bufor", zapisz i powtórz test. Porównanie obrazu 8 i 6 bitów: `docs/img/glebia_koloru_8_vs_6.png`.
+5. Domyślnie tablica używa już "6 bitów, podwójny bufor" (pomiar 3.12.2026: najmniej 36 KB). Jeśli po godzinie z włączonym F8 najmniej od startu jest poniżej 40 KB, napisz mi razem z wierszem "Wolny stos zadania pobierania"; kolejny krok to zmniejszenie stosów albo tryb z pojedynczym buforem (pole **Pamięć buforów paneli** w portalu). Porównanie obrazu 8 i 6 bitów: `docs/img/glebia_koloru_8_vs_6.png`.
 
 ## 8. Aktualizacja programu
 

@@ -213,14 +213,14 @@ TEST(warianty_sterownika_maja_rozne_czytelne_nazwy) {
 }
 
 
-TEST(tryb_pamieci_paneli_domyslny_bez_zmian) {
+TEST(tryb_pamieci_paneli_domyslny_6_bitow_podwojny_bufor) {
   using namespace tablica::fw;
-  CHECK(DeviceConfig().panelMemory == 0);
+  CHECK(DeviceConfig().panelMemory == 1);  // domyslnie 6 bitow (pomiar na sprzecie 3.12.2026: min 36 KB zamiast 1-2 KB)
   CHECK(panelMemory(0).bits == 8 && panelMemory(0).doubleBuffer);
   CHECK(panelMemory(1).bits == 6 && panelMemory(1).doubleBuffer);
   CHECK(panelMemory(2).bits == 8 && !panelMemory(2).doubleBuffer);
   CHECK(panelMemory(3).bits == 6 && !panelMemory(3).doubleBuffer);
-  CHECK(panelMemory(99).approxKb == panelMemory(0).approxKb);  // zła wartość: dotychczasowy
+  CHECK(panelMemory(99).approxKb == panelMemory(0).approxKb);  // zła wartość: 8 bitów, podwójny bufor
   DeviceConfig c;
   CHECK(applyForm(c, "pamiec_paneli=3").empty() && c.panelMemory == 3);
   CHECK(applyForm(c, "pamiec_paneli=9").empty() && c.panelMemory == 3);  // poza zakresem ignorowane
