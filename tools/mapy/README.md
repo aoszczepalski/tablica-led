@@ -34,7 +34,7 @@ python tools/zasoby/mapy.py                             # core/assets/maps_gen.*
 
 Rzut (pelny prostokat 128x64) jest w `rzut.py` (tabela kolumn dla kazdego wiersza) i `core/map_projection.cpp` (to samo
 czytanie tabeli); tabela jest w `assets/mapy/128x64/kolumny.json`. Opis wag: poczatek `rzut.py`.
-Zasady: 24x24 probki na diode, wyspy (udzialladu > 0,4 albo > 0,18 przy mniej niz dwoch ladowych sasiadach),
-grupy wysp >= 800 km2 dostaja diode, Gibraltar to woda, calosc roczny snieg tylko na lodowcach (>= 15% probek albo
+Zasady: 24x24 probki na diode, wyspy (udzial lądu > 0,4 albo > 0,18 przy mniej niz dwoch ladowych sasiadach),
+grupy wysp >= 800 km2 dostaja diode, Gibraltar to woda, całoroczny śnieg tylko na lodowcach (>= 15% probek albo
 diody reczne `RECZNE_LODOWCE`), lod morski ciemniejszy od sniegu na ladzie. Zegar i miasta maja stale miejsce
 (`core/screens/map_screen.cpp`), test `mapa_zegar_nie_zaslania_ziemi_ognistej`.
