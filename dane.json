@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-03T17:01:31Z",
+"wygenerowano_utc":"2026-12-03T17:31:40Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-03","zrodlo":"nbp_stopa"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-12-02","zrodlo":"nyfed"},
@@ -83,9 +83,9 @@
 {"kod":"IS","wartosc":6.776,"zmiana_1m":-0.157,"data":"2026-12-02","zrodlo":"sedlabanki"}
 ],
 "pasek":[
-{"nazwa":"SPX","wartosc":7412.43,"zmiana_proc_1d":0.15,"data":"2026-12-03","zrodlo":"yahoo_^GSPC","ath":7818.9302,"ath_data":"2026-10-06","od_szczytu_proc":-5.2},
+{"nazwa":"SPX","wartosc":7411.37,"zmiana_proc_1d":0.14,"data":"2026-12-03","zrodlo":"yahoo_^GSPC","ath":7818.9302,"ath_data":"2026-10-06","od_szczytu_proc":-5.21},
 {"nazwa":"NASDAQ","wartosc":27367.56,"zmiana_proc_1d":-0.57,"data":"2026-12-02","zrodlo":"fred_NASDAQ100","ath":31224.69,"ath_data":"2026-10-06","od_szczytu_proc":-12.35},
-{"nazwa":"BTC","wartosc":54034.0,"zmiana_proc_1d":-9.44,"data":"2026-12-03","zrodlo":"coingecko","ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-56.68},
+{"nazwa":"BTC","wartosc":53464.0,"zmiana_proc_1d":-10.1,"data":"2026-12-03","zrodlo":"coingecko","ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-57.13},
 {"nazwa":"WIG","wartosc":159042.05,"zmiana_proc_1d":0.39,"data":"2026-12-02","zrodlo":"gpw","ath":161968.32,"ath_data":"2026-11-16","od_szczytu_proc":-1.81},
 {"nazwa":"DAX","wartosc":25812.68,"zmiana_proc_1d":0.04,"data":"2026-12-03","zrodlo":"yahoo_^GDAXI","ath":26771.8809,"ath_data":"2026-11-12","od_szczytu_proc":-3.58},
 {"nazwa":"STOXX600","wartosc":656.67,"zmiana_proc_1d":0.1,"data":"2026-12-03","zrodlo":"yahoo_^STOXX","ath":664.14,"ath_data":"2026-11-13","od_szczytu_proc":-1.12},
@@ -93,9 +93,9 @@
 {"nazwa":"EURUSD","wartosc":1.0827,"zmiana_proc_1d":-0.27,"data":"2026-12-03","zrodlo":"ebc_eurusd"},
 {"nazwa":"EURPLN","wartosc":4.4418,"zmiana_proc_1d":0.22,"data":"2026-12-03","zrodlo":"nbp_eur"},
 {"nazwa":"USDPLN","wartosc":4.1002,"zmiana_proc_1d":0.48,"data":"2026-12-03","zrodlo":"nbp_usd"},
-{"nazwa":"ZLOTO","wartosc":3770.0,"zmiana_proc_1d":2.46,"data":"2026-12-03","zrodlo":"yahoo_GC=F","ath":5318.3999,"ath_data":"2026-01-29","od_szczytu_proc":-29.11},
-{"nazwa":"SREBRO","wartosc":46.465,"zmiana_proc_1d":3.89,"data":"2026-12-03","zrodlo":"yahoo_SI=F","ath":115.08,"ath_data":"2026-01-26","od_szczytu_proc":-59.62},
-{"nazwa":"ROPA","wartosc":91.53,"zmiana_proc_1d":-1.22,"data":"2026-12-03","zrodlo":"yahoo_BZ=F","ath":146.08,"ath_data":"2008-07-03","od_szczytu_proc":-37.34}
+{"nazwa":"ZLOTO","wartosc":3767.6,"zmiana_proc_1d":2.39,"data":"2026-12-03","zrodlo":"yahoo_GC=F","ath":5318.3999,"ath_data":"2026-01-29","od_szczytu_proc":-29.16},
+{"nazwa":"SREBRO","wartosc":46.44,"zmiana_proc_1d":3.83,"data":"2026-12-03","zrodlo":"yahoo_SI=F","ath":115.08,"ath_data":"2026-01-26","od_szczytu_proc":-59.65},
+{"nazwa":"ROPA","wartosc":90.98,"zmiana_proc_1d":-1.81,"data":"2026-12-03","zrodlo":"yahoo_BZ=F","ath":146.08,"ath_data":"2008-07-03","od_szczytu_proc":-37.72}
 ],
 "gieldy":[
 {"kod":"PL","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:00:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:00:00Z"]]},
@@ -109,15 +109,15 @@
 {"kod":"NL","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:30:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:30:00Z"]]},
 {"kod":"CH","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:30:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:30:00Z"]]},
 {"kod":"SE","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:30:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:30:00Z"]]},
-{"kod":"NO","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T15:20:00Z"],["2026-12-04T08:00:00Z","2026-12-04T15:20:00Z"]]},
+{"kod":"NO","sesje_utc":[["2026-12-04T08:00:00Z","2026-12-04T15:20:00Z"]]},
 {"kod":"DK","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:00:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:00:00Z"]]},
 {"kod":"FI","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:30:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:30:00Z"]]},
 {"kod":"AT","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:30:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:30:00Z"]]},
 {"kod":"BE","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:30:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:30:00Z"]]},
 {"kod":"IE","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:28:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:28:00Z"]]},
 {"kod":"PT","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:30:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:30:00Z"]]},
-{"kod":"GR","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T15:20:00Z"],["2026-12-04T08:00:00Z","2026-12-04T15:20:00Z"]]},
-{"kod":"CZ","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T15:20:00Z"],["2026-12-04T08:00:00Z","2026-12-04T15:20:00Z"]]},
+{"kod":"GR","sesje_utc":[["2026-12-04T08:00:00Z","2026-12-04T15:20:00Z"]]},
+{"kod":"CZ","sesje_utc":[["2026-12-04T08:00:00Z","2026-12-04T15:20:00Z"]]},
 {"kod":"HU","sesje_utc":[["2026-12-03T08:00:00Z","2026-12-03T16:00:00Z"],["2026-12-04T08:00:00Z","2026-12-04T16:00:00Z"]]},
 {"kod":"SK","sesje_utc":[["2026-12-04T10:00:00Z","2026-12-04T14:30:00Z"]]},
 {"kod":"SI","sesje_utc":[["2026-12-04T08:15:00Z","2026-12-04T14:15:00Z"]]},
@@ -132,9 +132,9 @@
 {"kod":"AU","sesje_utc":[["2026-12-03T23:00:00Z","2026-12-04T05:00:00Z"]]},
 {"kod":"NZ","sesje_utc":[["2026-12-03T21:00:00Z","2026-12-04T03:45:00Z"]]},
 {"kod":"KR","sesje_utc":[["2026-12-04T00:00:00Z","2026-12-04T06:30:00Z"]]},
-{"kod":"IL","sesje_utc":[["2026-12-03T07:59:00Z","2026-12-03T15:15:00Z"],["2026-12-04T07:59:00Z","2026-12-04T11:50:00Z"]]},
+{"kod":"IL","sesje_utc":[["2026-12-04T07:59:00Z","2026-12-04T11:50:00Z"]]},
 {"kod":"TR","sesje_utc":[["2026-12-04T07:00:00Z","2026-12-04T15:00:00Z"]]},
-{"kod":"IS","sesje_utc":[["2026-12-03T09:30:00Z","2026-12-03T15:30:00Z"],["2026-12-04T09:30:00Z","2026-12-04T15:30:00Z"]]}
+{"kod":"IS","sesje_utc":[["2026-12-04T09:30:00Z","2026-12-04T15:30:00Z"]]}
 ],
 "gpw_fazy_utc":[
 {"od":"2026-12-03T07:30:00Z","do":"2026-12-03T08:00:00Z","faza":"PRZED OTW."},
