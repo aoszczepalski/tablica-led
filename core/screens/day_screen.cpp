@@ -405,6 +405,15 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
 
   const RotationPair pair = rotationPair(data, nowMs);
   drawTextRight(frame, 53, 10, "STOPA", kF3, color::kGray);
+  // Data z dniem tygodnia (jak na F5) w miejscu dawnego licznika; bez dnia tygodnia, gdy zbliża się do STOPA (min 2 diody odstępu).
+  {
+    static const char* const weekdays[7] = {"PN", "WT", "SR", "CZ", "PT", "SB", "ND"};
+    const std::string dm = std::string{static_cast<char>('0' + t.day / 10), static_cast<char>('0' + t.day % 10), '.',
+                                       static_cast<char>('0' + t.month / 10), static_cast<char>('0' + t.month % 10)};
+    const std::string full = std::string(weekdays[t.weekday]) + " " + dm;
+    const int limit = 53 - textWidth("STOPA", kF3) + 1 - 2;
+    drawText(frame, 0, 10, textWidth(full, kF3) <= limit ? full : dm, kF3, color::kGray);
+  }
   drawTextRight(frame, 87, 10, "10Y", kF3, color::kGray);
   drawTextRight(frame, 127, 10, "ZM. 1M", kF3, color::kGray);
 
