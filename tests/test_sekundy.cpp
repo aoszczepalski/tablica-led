@@ -240,3 +240,37 @@ TEST(dzien_ogien_i_poza_sesja_podglad) {
   savePpm(testing::outputDir() + "/poza_sesja_przygaszona.ppm", f);
   setOffSessionDim(1.0);
 }
+
+TEST(mapa_znane_miasta_leza_na_ladzie) {
+  // Dioda wyznaczona przez rzut dla 20 miast ma być lądem (mapa nocna: ląd to nie kolor oceanu), a przy miastach
+  // nadmorskich co najmniej sąsiednia dioda. Sprawdza, że ląd i rzut liczą się z tej samej tabeli.
+  struct City {
+    const char* name;
+    double lon, lat;
+  };
+  const City cities[20] = {{"Londyn", -0.1, 51.5}, {"Paryz", 2.35, 48.85}, {"Madryt", -3.7, 40.4},
+                           {"Rzym", 12.5, 41.9}, {"Oslo", 10.75, 59.9}, {"Seattle", -122.3, 47.6},
+                           {"San Francisco", -122.4, 37.8}, {"Vancouver", -123.1, 49.3},
+                           {"Anchorage", -149.9, 61.2}, {"Moskwa", 37.6, 55.75}, {"Tokio", 139.7, 35.7},
+                           {"Sydney", 151.2, -33.9}, {"Kapsztad", 18.4, -33.9}, {"Rio", -43.2, -22.9},
+                           {"Nowy Jork", -74, 40.7}, {"Chicago", -87.6, 41.9}, {"Reykjavik", -21.9, 64.1},
+                           {"Kair", 31.2, 30}, {"Delhi", 77.2, 28.6}, {"Pekin", 116.4, 39.9}};
+  const Rgb nightOcean = rgb(0x040816);
+  const auto isLand = [&](int x, int y) {
+    return x >= 0 && x < kWidth && y >= 0 && y < kHeight && gen::kMapPalette[gen::kNightMap[y * kWidth + x]] != nightOcean;
+  };
+  int exact = 0;
+  for (const City& c : cities) {
+    const MapPoint p = projectToMap(c.lon, c.lat);
+    const int x = static_cast<int>(p.x), y = static_cast<int>(p.y);
+    const bool hit = isLand(x, y);
+    bool near = hit;
+    for (int dy = -1; dy <= 1; ++dy) {
+      for (int dx = -1; dx <= 1; ++dx) near = near || isLand(x + dx, y + dy);
+    }
+    exact += hit ? 1 : 0;
+    if (!hit) std::printf("      %s (%d,%d): dioda to woda, sasiednia ladowa: %d\n", c.name, x, y, near ? 1 : 0);
+    CHECK(near);
+  }
+  CHECK(exact >= 15);
+}
