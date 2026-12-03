@@ -1,8 +1,7 @@
 #pragma once
-// Rzut mapy świata na pełny prostokąt 128x64 diod. Tabela kolumn dla każdego wiersza (core/assets/maps_gen.*) powstaje
-// w tools/mapy/rzut.py: poniżej 40 stopni N długość liniowo, na północy kolumny rozdzielane nierówno (więcej miejsca
-// w oceanie). Wiersze to szerokość geograficzna liniowo. Wszystko na mapie (ląd, noc, Słońce, ISS, miasta) idzie
-// przez ten rzut.
+// Rzut mapy świata na pełny prostokąt 128x64 diod: liniowy (równokątny), długość 0 pośrodku, wiersze to
+// szerokość geograficzna (2,8125 stopnia na diodę). Tak samo w tools/mapy/rzut.py. Wszystko na mapie (ląd, noc, Słońce,
+// ISS, miasta) idzie przez ten rzut.
 namespace tablica {
 
 struct MapPoint {

@@ -15,7 +15,6 @@ from PIL import Image
 
 KORZEN = Path(__file__).resolve().parents[2]
 MAPY = KORZEN / "assets" / "mapy" / "128x64"
-KOLUMNY = MAPY / "kolumny.json"
 KSIEZYC = KORZEN / "assets" / "ksiezyc" / "moon96.gray8.bin"
 CEL = KORZEN / "core" / "assets"
 NAGLOWEK = ("// WYGENEROWANE przez tools/zasoby/mapy.py z katalogu assets/.\n"
@@ -39,35 +38,29 @@ def piksele(nazwa):
 def mapy():
     nazwy = [f"day_{m:02d}" for m in range(1, 13)] + ["night"]
     obrazy = {n: piksele(n) for n in nazwy}
-    kolumny = json.loads(KOLUMNY.read_text(encoding="utf-8"))["kolumny"]
     paleta = sorted({kolor for obraz in obrazy.values() for kolor in obraz})
     if len(paleta) > 256:
         sys.exit(f"mapy mają {len(paleta)} kolorów, a w jednym bajcie mieści się 256")
     numer = {kolor: i for i, kolor in enumerate(paleta)}
-    wezly = len(kolumny[0])
     naglowek = (NAGLOWEK + '#pragma once\n#include <cstdint>\n\n#include "../colors.h"\n\n'
                 "namespace tablica {\nnamespace gen {\n\n"
                 f"constexpr int kMapPixels = {SZEROKOSC} * {WYSOKOSC};\n"
-                f"constexpr int kMapColumnNodes = {wezly};\n"
                 "// Wspólna paleta wszystkich map.\n"
                 "extern const Rgb kMapPalette[];\n"
                 "extern const int kMapPaletteSize;\n"
                 "// Mapy dzienne od stycznia do grudnia i mapa nocna: numery kolorów wiersz po wierszu od góry.\n"
                 "extern const uint8_t kDayMaps[12][kMapPixels];\n"
                 "extern const uint8_t kNightMap[kMapPixels];\n"
-                "// Rzut: dla każdego wiersza położenie x (w diodach razy 256) długości -180 + i stopni, i = 0..360.\n"
-                "extern const uint16_t kMapColumns[64][kMapColumnNodes];\n\n"
+                "\n"
                 "}  // namespace gen\n}  // namespace tablica\n")
     kolory = "\n".join("    rgb(0x%02x%02x%02x)," % k for k in paleta)
     dzienne = "\n".join("{  // " + n + "\n" + bajty([numer[k] for k in obrazy[n]]) + "\n}," for n in nazwy[:12])
     nocna = bajty([numer[k] for k in obrazy["night"]])
-    tabela = "\n".join("{" + ",".join(str(v) for v in wiersz) + "}," for wiersz in kolumny)
     kod = (NAGLOWEK + '#include "maps_gen.h"\n\nnamespace tablica {\nnamespace gen {\n\n'
            f"const Rgb kMapPalette[] = {{\n{kolory}\n}};\n"
            f"const int kMapPaletteSize = {len(paleta)};\n\n"
            f"const uint8_t kDayMaps[12][kMapPixels] = {{\n{dzienne}\n}};\n\n"
            f"const uint8_t kNightMap[kMapPixels] = {{\n{nocna}\n}};\n\n"
-           f"const uint16_t kMapColumns[64][kMapColumnNodes] = {{\n{tabela}\n}};\n\n"
            "}  // namespace gen\n}  // namespace tablica\n")
     return {"maps_gen.h": naglowek, "maps_gen.cpp": kod}
 

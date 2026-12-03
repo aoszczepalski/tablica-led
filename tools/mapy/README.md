@@ -28,12 +28,11 @@ Dane (pobrane za zgodą właściciela 3.12.2026, nie w repo): tekstury NASA z th
 (`ne_10m_glaciated_areas`, domena publiczna), maska lądu `global-land-mask`. Zależności: `requirements-dev.txt`.
 
 ```
-python tools/mapy/mapa_v2.py KATALOG_Z_DANYMI [K]       # assets/mapy/128x64/*.png i kolumny.json (K domyslnie 4)
-python tools/zasoby/mapy.py                             # core/assets/maps_gen.* (mapy i tabela rzutu)
+python tools/mapy/mapa_v2.py KATALOG_Z_DANYMI           # assets/mapy/128x64/*.png
+python tools/zasoby/mapy.py                             # core/assets/maps_gen.* (mapy)
 ```
 
-Rzut (pelny prostokat 128x64) jest w `rzut.py` (tabela kolumn dla kazdego wiersza) i `core/map_projection.cpp` (to samo
-czytanie tabeli); tabela jest w `assets/mapy/128x64/kolumny.json`. Opis wag: poczatek `rzut.py`.
+Rzut (liniowy, pelny prostokat) jest w `rzut.py` i `core/map_projection.cpp`, te same wzory.
 Zasady: 24x24 probki na diode, wyspy (udzial lądu > 0,4 albo > 0,18 przy mniej niz dwoch ladowych sasiadach),
 grupy wysp >= 800 km2 dostaja diode, Gibraltar to woda, całoroczny śnieg tylko na lodowcach (>= 15% probek albo
 diody reczne `RECZNE_LODOWCE`), lod morski ciemniejszy od sniegu na ladzie. Zegar i miasta maja stale miejsce

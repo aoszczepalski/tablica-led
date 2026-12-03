@@ -1,11 +1,11 @@
 """Mapy świata 128x64 (wersja z 3.12.2026): wyspy, lodowce, Arktyka zimą, rzut z tabeli rzut.py.
 
-    python tools/mapy/mapa_v2.py DANE_DIR [K]      (K: siła zwężenia północy, domyślnie 4)
+    python tools/mapy/mapa_v2.py DANE_DIR
 
 DANE_DIR to katalog z pobranymi danymi:
     tekstury/earth_atmos_2048.jpg, tekstury/earth_lights_2048.png   (NASA Blue Marble z repozytorium three.js)
     ne/rozpakowane/ne_10m_glaciated_areas.shp                       (Natural Earth, domena publiczna)
-Maska lądu: pip install global-land-mask. Wyniki: assets/mapy/128x64/day_MM.png, night.png, kolumny.json (tabela rzutu).
+Maska lądu: pip install global-land-mask. Wyniki: assets/mapy/128x64/day_MM.png, night.png.
 
 Zasady (decyzje właściciela 3.12.2026):
   * każda dioda to 24x24 próbki z rzutu odwrotnego; ląd, gdy udział lądu > 0,4 albo (> 0,18 i mniej niż dwóch
@@ -111,14 +111,10 @@ def grupy_wysp():
 
 def main():
     dane = Path(sys.argv[1])
-    K = float(sys.argv[2]) if len(sys.argv) > 2 else 4.0
     atmos = np.asarray(Image.open(dane / "tekstury" / "earth_atmos_2048.jpg").convert("RGB")).astype(float)
     swiatla = np.asarray(Image.open(dane / "tekstury" / "earth_lights_2048.png").convert("L")).astype(float)
     lodowce = wczytaj_lodowce(dane / "ne" / "rozpakowane" / "ne_10m_glaciated_areas.shp")
-    tab = rzut.zbuduj(K)
-    rzut.zapisz(tab, K)
-    rzut.ustaw(tab)
-    generuj("K=%g" % K, atmos, swiatla, lodowce)
+    generuj("liniowy", atmos, swiatla, lodowce)
 
 
 def generuj(wariant, atmos, swiatla, lodowce):
