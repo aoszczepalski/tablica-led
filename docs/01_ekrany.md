@@ -326,3 +326,7 @@ Lewy dolny róg, tło #050505 w kształcie schodka: wyżej data z dniem tygodnia
 - Sekundnik :SS i pasek minuty w y8 zawsze, nie tylko w NOTOWANIA; napis "GPW" usunięty, faza stoi w tym samym miejscu. Poza notowaniami kolory jak w NOTOWANIA (`setOffSessionDim(1.0)`, domyślnie); wersja przygaszona o 30 % to `setOffSessionDim(0.7)`. Podgląd obu: `docs/img/poza_sesja.png` (góra pełne, dół przygaszone).
 - ATH jako ogień: litery to żar (złoto, pomarańcz, biel w środku, zmiana co 60-90 ms), nad nimi języki ognia w wierszach 52-56 z bezstanowej symulacji (kroki 70 ms), wyżej iskry; gwiazdka pulsuje. Klatki: `docs/img/ogien_ath.png`, animacja `docs/img/ogien_ath.gif`.
 - Kraje miesięczne (EE LV LT LU CR): zmiana za ostatni miesiąc w F3 w kolorach zmian zamiast `MIES.`; data na żółto zostaje.
+
+### Rzut mapy (decyzja właściciela 3.12.2026)
+
+Pełny prostokąt 128x64, bez pustych narożników. Poniżej 40 stopni N długość liniowo (lon0 = 0, bez rozciągania i ściskania). Na północy (smoothstep 40 do 62 N) waga kolumny w wierszu = 1 + K * w(lat) * min(1, d / 6 stopni), d to odległość wzdłuż wiersza w stopniach długości od najbliższego lądu (ląd z wierszy +-1,2 stopnia też się liczy), wagi wygładzone pionowo (gauss, sigma 1 wiersz), położenie kolumny to suma wag znormalizowana do 128. K = 4. Porównanie z K = 6: `docs/img/mapa_rzut_k4_k6.png` (góra K = 4, dół K = 6). Warianty A, B, C usunięte.

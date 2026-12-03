@@ -28,12 +28,13 @@ Dane (pobrane za zgodą właściciela 3.12.2026, nie w repo): tekstury NASA z th
 (`ne_10m_glaciated_areas`, domena publiczna), maska lądu `global-land-mask`. Zależności: `requirements-dev.txt`.
 
 ```
-python tools/mapy/mapa_v2.py KATALOG_Z_DANYMI A B C     # assets/mapy/<wariant>/128x64/*.png i ramka.json
-python tools/zasoby/mapy.py                             # core/assets/maps_gen.*
+python tools/mapy/mapa_v2.py KATALOG_Z_DANYMI [K]       # assets/mapy/128x64/*.png i kolumny.json (K domyslnie 4)
+python tools/zasoby/mapy.py                             # core/assets/maps_gen.* (mapy i tabela rzutu)
 ```
 
-Rzut jest w `rzut.py` (Python) i `core/map_projection.cpp` (C++), te same wzory; zmieniając jeden, zmień drugi.
-Zasady: 24x24 próbki na diodę, wyspy (udział lądu > 0,4 albo > 0,18 przy mniej niż dwóch lądowych sąsiadach),
-grupy wysp >= 800 km2 dostają diodę, Gibraltar to woda, całoroczny śnieg tylko na lodowcach (>= 15% próbek albo
-diody ręczne `RECZNE_LODOWCE`), lód morski ciemniejszy od śniegu na lądzie, bloki zegara bez lądu pod spodem
-(Antarktyda może być pod nimi).
+Rzut (pelny prostokat 128x64) jest w `rzut.py` (tabela kolumn dla kazdego wiersza) i `core/map_projection.cpp` (to samo
+czytanie tabeli); tabela jest w `assets/mapy/128x64/kolumny.json`. Opis wag: poczatek `rzut.py`.
+Zasady: 24x24 probki na diode, wyspy (udzialladu > 0,4 albo > 0,18 przy mniej niz dwoch ladowych sasiadach),
+grupy wysp >= 800 km2 dostaja diode, Gibraltar to woda, calosc roczny snieg tylko na lodowcach (>= 15% probek albo
+diody reczne `RECZNE_LODOWCE`), lod morski ciemniejszy od sniegu na ladzie. Zegar i miasta maja stale miejsce
+(`core/screens/map_screen.cpp`), test `mapa_zegar_nie_zaslania_ziemi_ognistej`.

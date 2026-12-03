@@ -142,16 +142,22 @@ TEST(mapa_ma_sekundy_w_poszerzonej_ramce) {
 }
 
 TEST(mapa_zegar_nie_zaslania_ziemi_ognistej) {
-  // Ziemia Ognista i Wyspa Stanów: prostokąt długości -74..-64, szerokości -56..-52,5 przez rzut mapy.
-  const double lons[2] = {-74, -64}, lats[2] = {-52.5, -56};
-  for (const double lon : lons) {
-    for (const double lat : lats) {
-      const MapPoint p = projectToMap(lon, lat);
-      const int x = static_cast<int>(p.x), y = static_cast<int>(p.y);
-      const bool inDate = y >= 50 && y < 56 && x < 40;
-      const bool inClock = y >= 56 && x < 50;
-      std::printf("      Ziemia Ognista %.0f,%.1f -> %d,%d\n", lon, lat, x, y);
-      CHECK(!inDate && !inClock);
+  // Ziemia Ognista i Wyspa Stanów: prostokąt długości -74..-64, szerokości -56..-52,5 przez rzut mapy; w każdym
+  // miesiącu żadna dioda tego prostokąta nie może mieć koloru tła bloków zegara.
+  BoardData data = mockData();
+  data.iss = Sgp4{};  // etykieta ISS ma to samo tło co bloki zegara
+  static FrameBuffer frame;
+  const Rgb panel = rgb(0x050505);
+  const double lons[3] = {-74, -69, -64}, lats[3] = {-52.5, -54.5, -56};
+  for (int month = 1; month <= 12; ++month) {
+    draw(frame, Screen::kMap, fromWarsaw(2026, month, 15, 12, 0) + 11000, data);
+    for (const double lon : lons) {
+      for (const double lat : lats) {
+        const MapPoint p = projectToMap(lon, lat);
+        const int x = static_cast<int>(p.x), y = static_cast<int>(p.y);
+        if (month == 1) std::printf("      Ziemia Ognista %.0f,%.1f -> %d,%d\n", lon, lat, x, y);
+        CHECK(frame.get(x, y) != panel);
+      }
     }
   }
 }

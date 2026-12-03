@@ -2,53 +2,43 @@
 
 #include <cmath>
 
-#include "astro.h"
+#include "assets/maps_gen.h"
 #include "framebuffer.h"
 
 namespace tablica {
-
-const MapProjection kMapProjections[kMapVariantCount] = {
-    {0.35, false, 0.0},
-    {0.35, true, -10.0},
-    {0.0, true, -10.0},
-};
-
 namespace {
-int gVariant = 0;
+constexpr double kDegPerRow = 180.0 / kHeight;
+constexpr int kNodes = gen::kMapColumnNodes;
 
-double g(double t, bool stretch) { return stretch ? 0.5 * (t + std::sin(kPi * t / 2)) : t; }
-
-double gInverse(double value, bool stretch) {
-  if (!stretch) return value;
-  double lo = -1, hi = 1;
-  for (int i = 0; i < 40; ++i) {
-    const double mid = (lo + hi) / 2;
-    (g(mid, true) < value ? lo : hi) = mid;
-  }
-  return (lo + hi) / 2;
+int rowOf(double y) {
+  const int row = static_cast<int>(std::floor(y));
+  return row < 0 ? 0 : row >= kHeight ? kHeight - 1 : row;
 }
-
-double scale(const MapProjection& p, double latDeg) { return 1 - p.c * (1 - std::cos(latDeg * kRad)); }
 }  // namespace
 
-int mapVariant() { return gVariant; }
-
-void setMapVariant(int variant) { gVariant = variant < 0 || variant >= kMapVariantCount ? 0 : variant; }
-
 MapPoint projectToMap(double lonDeg, double latDeg) {
-  const MapProjection& p = kMapProjections[gVariant];
-  const double t = (std::fmod(std::fmod(lonDeg - p.lon0 + 540, 360) + 360, 360) - 180) / 180;
-  const double u = 0.5 + 0.5 * g(t, p.stretch) * scale(p, latDeg);
-  return {u * kWidth, (90 - latDeg) / (180.0 / kHeight)};
+  const double y = (90 - latDeg) / kDegPerRow;
+  const uint16_t* nodes = gen::kMapColumns[rowOf(y)];
+  const double t = std::fmod(std::fmod(lonDeg + 180, 360) + 360, 360);
+  int i = static_cast<int>(std::floor(t));
+  if (i > kNodes - 2) i = kNodes - 2;
+  const double f = t - i;
+  return {(nodes[i] * (1 - f) + nodes[i + 1] * f) / 256.0, y};
 }
 
 bool unprojectFromMap(double x, double y, double& lonDeg, double& latDeg) {
-  const MapProjection& p = kMapProjections[gVariant];
-  latDeg = 90 - y * (180.0 / kHeight);
-  const double value = (x / kWidth - 0.5) * 2 / scale(p, latDeg);
-  if (std::fabs(value) >= 1) return false;
-  const double t = gInverse(value, p.stretch);
-  lonDeg = std::fmod(std::fmod(p.lon0 + 180 * t + 540, 360) + 360, 360) - 180;
+  latDeg = 90 - y * kDegPerRow;
+  const uint16_t* nodes = gen::kMapColumns[rowOf(y)];
+  const double target = x * 256;
+  int lo = 0, hi = kNodes - 1;  // nodes rosną; szukamy odcinka z target
+  while (hi - lo > 1) {
+    const int mid = (lo + hi) / 2;
+    (nodes[mid] <= target ? lo : hi) = mid;
+  }
+  const double span = nodes[hi] - nodes[lo];
+  double f = span > 0 ? (target - nodes[lo]) / span : 0;
+  f = f < 0 ? 0 : f > 1 ? 1 : f;
+  lonDeg = std::fmod(std::fmod(lo + f - 180 + 540, 360) + 360, 360) - 180;
   return true;
 }
 

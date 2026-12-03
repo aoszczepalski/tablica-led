@@ -30,9 +30,8 @@ Led ledAt(double lon, double lat) {
 }
 
 void drawMap(Canvas& frame, int month, double sunLat, double sunLon) {
-  const int variant = mapVariant();
-  const uint8_t* day = gen::kDayMaps[variant][month - 1];
-  const uint8_t* night = gen::kNightMap[variant];
+  const uint8_t* day = gen::kDayMaps[month - 1];
+  const uint8_t* night = gen::kNightMap;
   for (int y = 0; y < kHeight; ++y) {
     for (int x = 0; x < kWidth; ++x) {
       const int i = y * kWidth + x;
@@ -73,8 +72,7 @@ void drawStation(Canvas& frame, int64_t nowMs, const GroundTrack& track) {
 
 Daylight daylightAt(int x, int y, double sunLatDeg, double sunLonDeg) {
   double lon = 0, latDeg = 0;
-  // Poza mapą (przy biegunach w wariantach zwężonych) wygląda jak noc, ale nic tam nie jest rysowane.
-  if (!unprojectFromMap(x + 0.5, y + 0.5, lon, latDeg)) return Daylight::kNight;
+  unprojectFromMap(x + 0.5, y + 0.5, lon, latDeg);
   const double hourAngle = (lon - sunLonDeg) * kRad;
   const double lat = latDeg * kRad;
   const double sine = std::sin(lat) * std::sin(sunLatDeg * kRad) +

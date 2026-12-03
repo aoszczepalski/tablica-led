@@ -1,11 +1,11 @@
 """Mapy świata 128x64 (wersja z 3.12.2026): wyspy, lodowce, Arktyka zimą, rzut z tabeli rzut.py.
 
-    python tools/mapy/mapa_v2.py DANE_DIR WARIANT [WARIANT ...]
+    python tools/mapy/mapa_v2.py DANE_DIR [K]      (K: siła zwężenia północy, domyślnie 4)
 
 DANE_DIR to katalog z pobranymi danymi:
     tekstury/earth_atmos_2048.jpg, tekstury/earth_lights_2048.png   (NASA Blue Marble z repozytorium three.js)
     ne/rozpakowane/ne_10m_glaciated_areas.shp                       (Natural Earth, domena publiczna)
-Maska lądu: pip install global-land-mask. Wyniki: assets/mapy/<wariant>/128x64/day_MM.png, night.png, ramka.json.
+Maska lądu: pip install global-land-mask. Wyniki: assets/mapy/128x64/day_MM.png, night.png, kolumny.json (tabela rzutu).
 
 Zasady (decyzje właściciela 3.12.2026):
   * każda dioda to 24x24 próbki z rzutu odwrotnego; ląd, gdy udział lądu > 0,4 albo (> 0,18 i mniej niż dwóch
@@ -69,12 +69,12 @@ def wczytaj_lodowce(sciezka, szer=4096, wys=2048):
     return np.asarray(obraz) > 0
 
 
-def probki(wariant):
+def probki():
     """Siatka próbek (SUB x SUB na diodę): długość, szerokość, czy w mapie; kształt (H*SUB, W*SUB)."""
     xs = (np.arange(W * SUB) + 0.5) / SUB
     ys = (np.arange(H * SUB) + 0.5) / SUB
     x, y = np.meshgrid(xs, ys)
-    return rzut.wstecz(x, y, wariant)
+    return rzut.wstecz(x, y)
 
 
 def na_diody(a):
@@ -89,7 +89,7 @@ def probka_tekstury(tex, lon, lat):
     return tex[j, i]
 
 
-def grupy_wysp(wariant):
+def grupy_wysp():
     """Grupy wysp z maski 0,1 stopnia: lista (powierzchnia km2, ślad diod, średni kolor, id)."""
     n_lon, n_lat = 3600, 1800
     lons = -180 + (np.arange(n_lon) + 0.5) * 0.1
@@ -105,22 +105,24 @@ def grupy_wysp(wariant):
         if a and b and a != b:
             etykiety[etykiety == b] = a
     etykiety = np.where(land, etykiety, 0)
-    x, y = rzut.do_przodu(lon, lat, wariant)
+    x, y = rzut.do_przodu(lon, lat)
     return land, etykiety, szer, x, y, lon, lat
 
 
 def main():
     dane = Path(sys.argv[1])
-    warianty = sys.argv[2:] or list(rzut.WARIANTY)
+    K = float(sys.argv[2]) if len(sys.argv) > 2 else 4.0
     atmos = np.asarray(Image.open(dane / "tekstury" / "earth_atmos_2048.jpg").convert("RGB")).astype(float)
     swiatla = np.asarray(Image.open(dane / "tekstury" / "earth_lights_2048.png").convert("L")).astype(float)
     lodowce = wczytaj_lodowce(dane / "ne" / "rozpakowane" / "ne_10m_glaciated_areas.shp")
-    for wariant in warianty:
-        generuj(wariant, atmos, swiatla, lodowce)
+    tab = rzut.zbuduj(K)
+    rzut.zapisz(tab, K)
+    rzut.ustaw(tab)
+    generuj("K=%g" % K, atmos, swiatla, lodowce)
 
 
 def generuj(wariant, atmos, swiatla, lodowce):
-    lon, lat, ok = probki(wariant)
+    lon, lat, ok = probki()
     w_mapie = na_diody(ok.astype(float))
     pustka = w_mapie < 0.5
     ladowe = globe.is_land(np.clip(lat, -89.95, 89.95), lon) & ok
@@ -146,7 +148,7 @@ def generuj(wariant, atmos, swiatla, lodowce):
     z_progu = int(ladu.sum())
 
     # Grupy wysp >= 800 km2 bez żadnej diody lądu dostają jedną.
-    ziemia, etyk, szer, gx, gy, glon, glat = grupy_wysp(wariant)
+    ziemia, etyk, szer, gx, gy, glon, glat = grupy_wysp()
     dioda = (np.clip(gy.astype(int), 0, H - 1), np.clip(gx.astype(int), 0, W - 1))
     n = int(etyk.max()) + 1
     powierzchnia = np.bincount(etyk[ziemia], weights=szer[ziemia], minlength=n)
@@ -168,13 +170,13 @@ def generuj(wariant, atmos, swiatla, lodowce):
         ladu[y, x] = True
         wymuszone.append((x, y, powierzchnia[g]))
     # Cieśnina Gibraltarska: woda.
-    gx_, gy_ = rzut.do_przodu(GIBRALTAR[1], GIBRALTAR[0], wariant)
+    gx_, gy_ = rzut.do_przodu(GIBRALTAR[1], GIBRALTAR[0])
     ladu[int(gy_), int(gx_)] = False
     # Lodowce.
     lodowiec = (udzial_lodowca >= 0.15) & ladu
     reczne = []
     for nazwa, la, lo in RECZNE_LODOWCE:
-        x, y = rzut.do_przodu(lo, la, wariant)
+        x, y = rzut.do_przodu(lo, la)
         x, y = int(x), int(y)
         if pustka[y, x]:
             continue
@@ -186,7 +188,7 @@ def generuj(wariant, atmos, swiatla, lodowce):
     print(f"[{wariant}] lad z progu: {z_progu}, wymuszone wyspy: {len(wymuszone)} grup, "
           f"lodowce: {int(lodowiec.sum())} diod (w tym ręczne: {len(reczne)}), lad razem: {int(ladu.sum())}")
 
-    dlon, dlat, _ = rzut.wstecz(*np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5), wariant)
+    dlon, dlat, _ = rzut.wstecz(*np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5))
     biom = np.full((H, W), "ocean", dtype=object)
     biom[pustka] = "void"
     for j in range(H):
@@ -213,7 +215,7 @@ def generuj(wariant, atmos, swiatla, lodowce):
             else:
                 biom[j, i] = "rain" if A < 24 else ("temperate" if A < 50 else "taiga")
 
-    wyjscie = KORZEN / "assets" / "mapy" / wariant / "128x64"
+    wyjscie = KORZEN / "assets" / "mapy" / "128x64"
     wyjscie.mkdir(parents=True, exist_ok=True)
     # Udział oceanu w sąsiedztwie (kontynentalność) liczony w diodach.
     R = 6
@@ -277,42 +279,6 @@ def generuj(wariant, atmos, swiatla, lodowce):
                 k = np.clip((swiatlo_diody[j, i] - 70) / 120, 0, 1)
                 noc[j, i] = tuple(int(a * (1 - k) + c * k) for a, c in zip((26, 30, 46), (255, 206, 96)))
     Image.fromarray(noc).save(wyjscie / "night.png")
-
-    ramka = wybierz_ramke(ladu, pustka, wymuszone)
-    (wyjscie.parent / "ramka.json").write_text(json.dumps(ramka, indent=1) + "\n")
-    print(f"[{wariant}] ramka zegara: {ramka}")
-
-
-def wybierz_ramke(ladu, pustka, wymuszone):
-    """Dwa bloki zegara: górny 38x14 (godzina, data, sekundy) i dolny 37x13 (dwa miasta). Każdy blok szuka
-    miejsca bez lądu osobno (dolny nie może zachodzić na górny); Antarktyda (szerokość poniżej -62) może być pod ramką. Najpierw minimalizujemy diody lądu "dużego"
-    (z progu udziału albo lodowiec), potem maleńkich wysp z reguły 800 km2, na końcu odległość od starego
-    miejsca (0, 29) i (0, 43). Zwraca położenia lewych górnych rogów."""
-    male = np.zeros((H, W), bool)
-    for x, y, _ in wymuszone:
-        male[y, x] = True
-    duze = ladu & ~male
-    duze[54:, :] = False  # Antarktyda (szerokość poniżej -62) nie liczy się jako zasłonięty ląd
-
-    def najlepszy(szer, wys, stary, zajete=None):
-        wynik = None
-        for y in range(0, H - wys + 1):
-            for x in range(0, W - szer + 1):
-                if zajete is not None:
-                    gx, gy, gw, gh = zajete
-                    if x < gx + gw and gx < x + szer and y < gy + gh and gy < y + wys:
-                        continue
-                d = int(duze[y:y + wys, x:x + szer].sum())
-                m = int(male[y:y + wys, x:x + szer].sum())
-                klucz = (d, m, abs(x - stary[0]) + abs(y - stary[1]))
-                if wynik is None or klucz < wynik[0]:
-                    wynik = (klucz, x, y)
-        return wynik
-
-    g = najlepszy(38, 14, (0, 29))
-    d = najlepszy(37, 13, (g[1], g[2] + 14), (g[1], g[2], 38, 14))  # jak najbliżej górnego bloku
-    return {"gora": {"x": g[1], "y": g[2]}, "dol": {"x": d[1], "y": d[2]},
-            "duzy_lad_pod_ramka": g[0][0] + d[0][0], "male_wyspy_pod_ramka": g[0][1] + d[0][1]}
 
 
 if __name__ == "__main__":
