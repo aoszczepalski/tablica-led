@@ -35,14 +35,16 @@ BIS = Zrodlo("bis", "BIS", s.bis, co_ile_h=6)
 NYFED = Zrodlo("nyfed", "NY FED", s.nyfed_gorna_granica, co_ile_h=6)
 FED = Zrodlo("fed", "FRED", s.fed_gorna_granica, co_ile_h=6)
 NBP_STOPA = Zrodlo("nbp_stopa", "NBP", s.nbp, co_ile_h=6)
-EBC_STOPA = Zrodlo("ebc_stopa", "EBC", s.ebc_depozytowa, co_ile_h=6)
+EBC_STOPA = Zrodlo("ebc_stopa", "EBC", s.ebc_depozytowa, co_ile_h=1)
 # Wprost z banków centralnych tam, gdzie BIS się spóźnia. Izraela tu nie ma: Bank Izraela nie pozwala
 # publikować swoich danych bez pisemnej zgody (docs/08_dzienne_10y.md).
 STOPY_Z_BANKU = {
-    "NO": Zrodlo("norges_stopa", "NORGES BANK", s.norwegia, co_ile_h=6),
-    "AU": Zrodlo("rba", "RBA", s.australia, co_ile_h=6),
-    "HU": Zrodlo("mnb", "MNB", s.wegry, co_ile_h=6),
-    "KR": Zrodlo("ecos_stopa", "ECOS", s.korea, co_ile_h=6),
+    "NO": Zrodlo("norges_stopa", "NORGES BANK", s.norwegia, co_ile_h=1),
+    "AU": Zrodlo("rba", "RBA", s.australia, co_ile_h=1),
+    "CA": Zrodlo("boc_stopa", "BANK OF CANADA", s.kanada, co_ile_h=1),
+    "SE": Zrodlo("riksbank_stopa", "RIKSBANK", lambda siec, dzis: r.riksbank(siec, dzis, "SECBREPOEFF"), co_ile_h=1),
+    "HU": Zrodlo("mnb", "MNB", s.wegry, co_ile_h=1),
+    "KR": Zrodlo("ecos_stopa", "ECOS", s.korea, co_ile_h=1),
 }
 
 
@@ -52,7 +54,8 @@ def lancuch_stopy(kod):
     if kod == "CR":
         return []  # BIS nie ma Kostaryki; wartość tylko z pliku stopy_override.json
     if kod in STREFA_EURO:
-        return [_kraj(BIS, "XM"), _kraj(EBC_STOPA)]
+        # Stopa depozytowa wprost z EBC (jasna licencja, seria dzienna do bieżącego dnia); BIS zapasem.
+        return [_kraj(EBC_STOPA), _kraj(BIS, "XM")]
     lancuch = [_kraj(BIS, kod)]
     if kod in STOPY_Z_BANKU:
         lancuch.insert(0, _kraj(STOPY_Z_BANKU[kod]))
@@ -79,6 +82,8 @@ DZIENNE = {
     "BE": [Zrodlo("nbb", "NBB", r.belgia)],
     "CL": [Zrodlo("bcch", "BANCO CENTRAL CHILE", r.chile, co_ile_h=6)],
     "KR": [Zrodlo("ecos_10y", "ECOS", r.korea)],
+    # F2 bywa niedostępna dla automatów (serwer odmawia): wtedy zostaje wartość miesięczna OECD.
+    "AU": [Zrodlo("rba_f2", "RBA", r.australia, co_ile_h=6)],
     "IS": [Zrodlo("sedlabanki", "SEDLABANKI", r.islandia, co_ile_h=6)],
 }
 for _kod in ("FR", "NL", "DK", "FI"):

@@ -290,6 +290,48 @@ class ZrodlaZapasowe(unittest.TestCase):
 
         self.assertEqual(stopy.australia(Udawana(), date(2026, 11, 29))[-1], (date(2026, 11, 26), 4.85))
 
+    def test_rentownosc_australii_z_tabeli_f2(self):
+        class Udawana:
+            def tekst(self, url, params=None, naglowki=None):
+                # Układ pliku F2 (RBA, 3.12.2026): nagłówek z tytułami, opisy, wiersze dzienne; ostatni bywa pusty.
+                lines = ["F2 CAPITAL MARKET YIELDS", "Title,Australian Government 2 year bond,Australian Government 10 year bond",
+                         "Description,x,y", "24-Nov-2026,4.20,4.847", "25-Nov-2026,4.18,4.823", "26-Nov-2026,,"]
+                return chr(13).join(lines[:1]) + chr(10) + (chr(13) + chr(10)).join(lines[1:])
+
+        self.assertEqual(rentownosci.australia(Udawana(), date(2026, 11, 29))[-1], (date(2026, 11, 25), 4.823))
+
+        class BezKolumny:
+            def tekst(self, url, params=None, naglowki=None):
+                return "Title,Cos innego" + chr(10) + "25-Nov-2026,1.0"
+
+        with self.assertRaises(BladZrodla):
+            rentownosci.australia(BezKolumny(), date(2026, 11, 29))
+
+    def test_stopa_kanady_z_valet(self):
+        class Udawana:
+            def tekst(self, url, params=None, naglowki=None):
+                self.adres = pelny_adres(url, params)
+                return json.dumps({"observations": [{"d": "2026-11-30", "V39079": {"v": "2.50"}},
+                                                    {"d": "2026-12-01", "V39079": {"v": "2.50"}}]})
+
+        siec = Udawana()
+        self.assertEqual(stopy.kanada(siec, date(2026, 12, 3))[-1], (date(2026, 12, 1), 2.5))
+        self.assertIn("/valet/observations/V39079/json", siec.adres)
+
+    def test_kolejnosc_zrodel_stop_wprost_z_banku_przed_bis(self):
+        from pipeline import plan_zrodel as plan
+        # Strefa euro: EBC przed BIS; kraje z własnym źródłem: bank przed BIS; reszta: BIS.
+        self.assertEqual([o.zrodlo.nazwa for o in plan.lancuch_stopy("DE")], ["ebc_stopa", "bis"])
+        for kod, bank in (("CA", "boc_stopa"), ("SE", "riksbank_stopa"), ("NO", "norges_stopa"), ("AU", "rba")):
+            nazwy = [o.zrodlo.nazwa for o in plan.lancuch_stopy(kod)]
+            self.assertEqual(nazwy, [bank, "bis"], kod)
+        # Banki, których warunków nie rozstrzygnięto (docs/03_dane.md), zostają przy BIS.
+        for kod in ("PL", "CZ", "CH", "JP", "DK", "IL"):
+            self.assertEqual(plan.lancuch_stopy(kod)[0].zrodlo.nazwa, "bis", kod)
+        # Źródła bezpośrednie sprawdzamy co godzinę, BIS co 6 godzin.
+        self.assertEqual(plan.EBC_STOPA.co_ile_h, 1)
+        self.assertEqual(plan.BIS.co_ile_h, 6)
+
     def test_zmiana_stopy_wegier_z_arkusza(self):
         _, d, _, _ = uruchom(Odtwarzanie(NAGRANIA), TERAZ)
         siec = Odtwarzanie(NAGRANIA)

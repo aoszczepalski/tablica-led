@@ -126,6 +126,26 @@ def kanada(siec, dzis):
     return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
 
 
+def australia(siec, dzis):
+    """RBA, tabela F2 (dzienne rentowności), kolumna obligacji rządowych 10-letnich. Licencja: dane finansowe
+    wolno publikować ze wskazaniem źródła (https://www.rba.gov.au/copyright/). Źródło: RBA."""
+    miesiace = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    tekst = siec.tekst("https://www.rba.gov.au/statistics/tables/csv/f2-data.csv").replace("\r", "")
+    wiersze = [linia.split(",") for linia in tekst.split("\n")]
+    naglowek = next((w for w in wiersze if w and w[0] == "Title"), [])
+    if "Australian Government 10 year bond" not in naglowek:
+        raise BladZrodla("RBA F2: brak kolumny 10-letniej")
+    k = naglowek.index("Australian Government 10 year bond")
+    punkty = []
+    for w in wiersze:
+        m = re.fullmatch(r"(\d\d)-(\w{3})-(\d{4})", w[0]) if w else None
+        if m and m.group(2) in miesiace and len(w) > k and liczba(w[k]) is not None:
+            d = date(int(m.group(3)), miesiace.index(m.group(2)) + 1, int(m.group(1)))
+            if d >= dzis - timedelta(days=ILE_DNI):
+                punkty.append((d, liczba(w[k])))
+    return uporzadkuj(punkty)
+
+
 def riksbank(siec, dzis, seria):
     """Riksbank publikuje dzienne 10Y także dla kilku innych krajów (dostawcą liczb jest Refinitiv)."""
     tekst = siec.tekst(f"https://api.riksbank.se/swea/v1/Observations/{seria}/"

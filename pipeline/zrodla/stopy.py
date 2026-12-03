@@ -73,6 +73,18 @@ def norwegia(siec, dzis):
     return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
 
 
+def kanada(siec, dzis):
+    """Bank of Canada, Valet API: docelowa stopa jednodniowa (seria V39079), bez klucza.
+    Warunki: https://www.bankofcanada.ca/terms/ (treści wolno kopiować i rozpowszechniać)."""
+    tekst = siec.tekst("https://www.bankofcanada.ca/valet/observations/V39079/json",
+                       {"start_date": (dzis - timedelta(days=HISTORIA_DNI)).isoformat()})
+    try:
+        punkty = [(data_iso(o["d"]), liczba(o["V39079"]["v"])) for o in json.loads(tekst)["observations"]]
+    except (ValueError, KeyError, TypeError) as e:
+        raise BladZrodla("Bank of Canada: zła odpowiedź na stopę") from e
+    return uporzadkuj((d, v) for d, v in punkty if d and v is not None)
+
+
 MIESIACE_EN = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 

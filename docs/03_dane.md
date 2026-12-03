@@ -56,20 +56,56 @@ Lista i kolejność: `pipeline/plan_zrodel.py`. Stooq odpadł (zabezpieczenie an
 | KR | ECOS Banku Korei, tylko z kluczem `ECOS_API_KEY` | OECD, FRED (miesięczne) |
 | IS | Sedlabanki, szacowana krzywa nieindeksowana 10 lat | brak |
 | pozostałe kraje UE | EBC, stopy konwergencji (miesięczne, także EE, LV, LT) | FRED (bez EE, LV, LT) |
-| CH, MX, CO, CR, AU, NZ, IL | OECD (miesięczne) | FRED (bez CO, CR) |
+| AU | RBA, tabela F2 (dzienne, kolumna 10-letnich obligacji rządowych; licencja pozwala publikować ze źródłem; serwer bywa niedostępny dla automatów, wtedy OECD) | OECD (miesięczne), FRED |
+| CH, MX, CO, CR, NZ, IL | OECD (miesięczne) | FRED (bez CO, CR) |
 | TR | brak (`B/D`, decyzja D5) | |
 
 EE, LV, LT, LU, CR mają w pliku `bez_benchmarku: true` (tablica pokazuje `MIES.`). Węgier z Agencji Długu ÁKK celowo nie ma: strona zastrzega wyłączne prawo do wykorzystania, a `dane.json` jest publiczny. Warunki i braki: `08_dzienne_10y.md`.
 
 Dane miesięczne mają datę końca miesiąca. Zmiana 1M: dzienne względem sesji sprzed co najmniej 30 dni, miesięczne względem poprzedniego miesiąca. Średnia miesięczna z zapasu nie zastępuje nowszej wartości dziennej.
 
+**Przegląd dziennych 10Y dla krajów z danymi miesięcznymi (3.12.2026).** Wdrożone: tylko AU (RBA F2, ostatni punkt 25.11, publikacja 27.11, czyli ok. 8 dni opóźnienia kalendarzowego, a RBA oznacza dane jako dzienne). Reszta, wszystko sprawdzone na żywo tego dnia:
+
+| Kraj | Co znalazłem | Decyzja |
+|---|---|---|
+| CH | SNB: kostki dzienne `rendoblid`, `rendopar` i miesięczna `rendoblim` stoją od 31.07.2025. Żyje tylko `rendoeid` (rentowności pojedynczych emisji, ostatnia obserwacja 30.11, opublikowana 1.12), brak benchmarku 10Y, trzeba by interpolować do 10 lat (przykład: ok. 0,56 z obligacji o 9,27 i 10,6 roku, moje wyliczenie) | nie wdrożone: interpolacja to moja metoda, nie dana SNB, a licencja SNB to cele niekomercyjne. Do decyzji |
+| NZ | RBNZ B2 i strona OCR: 403 dla automatów (nie obchodzę); NZ Debt Management 403 | zostaje OECD miesięczne |
+| MX | Banxico SIE: tylko z tokenem (rejestracja, darmowa, robi właściciel); identyfikatora serii 10Y nie znam | zostaje OECD; do decyzji, czy zakładasz token |
+| CO | Banco de la República: ochrona antybotowa; SUAMECA 403; ministerstwo w przeglądzie technicznym | zostaje OECD |
+| CR | BCCR: 503, rejestracja | zostaje OECD (`MIES.`) |
+| IL | Bank Izraela ma tylko miesięczne zerokuponowe 10Y; warunki zabraniają publikacji bez zgody | zostaje OECD |
+| EE LV LT LU | nie znalazłem dziennych odpowiedników w ich bankach centralnych (EBC API dawało 503 w teście) | zostaje EBC miesięczne z `MIES.` |
+
 ### Stopy banków centralnych
 
-- BIS `WS_CBPOL` (strefa euro: stopa EBC). Zapas: NBP XML dla PL, EBC dla strefy euro.
-- Wprost z banku centralnego, z BIS jako zapasem (BIS bywa spóźniony o tygodnie): NO (Norges Bank, seria `KPRA`), AU (RBA, tabela F1, CC BY 4.0; serwer czasem odmawia, wtedy BIS), HU (arkusz zmian stopy MNB), KR (ECOS, tylko z kluczem `ECOS_API_KEY`).
-- IL zostaje z BIS: Bank Izraela ma adres z bieżącą stopą (`boi.org.il/PublicApi/GetInterest`), ale jego warunki zabraniają publikacji bez pisemnej zgody.
-- USA: górna granica przedziału Fed (decyzja D6) z interfejsu NY Fed (`targetRateTo`), zapas FRED `DFEDTARU`.
-- Kostaryki BIS nie ma: `B/D`, można wpisać ręcznie w `pipeline/stopy_override.json`.
+Przegląd z 3.12.2026 (odczyty na żywo wykonane tego dnia; warunki użycia czytane głównie ze streszczeń wyszukiwarki, pełną stronę z warunkami potwierdzono tylko dla EBC i Banku Kanady). Kolejność w łańcuchu: źródło główne, potem zapas. BIS (`WS_CBPOL`) jest zapasem wszędzie, bo bywa spóźniony o tygodnie. Źródła bezpośrednie sprawdzamy co godzinę (BIS co 6 godzin): to kilka małych zapytań, więc koszt jest pomijalny. Osobnego kalendarza posiedzeń nie dodawałem: nie umiem sprawdzić dat posiedzeń bez wymyślania, a godzinne sprawdzanie źródeł bezpośrednich obejmuje każdy dzień decyzji.
+
+| Źródło główne | Kraje | Adres i format | Klucz | Warunki |
+|---|---|---|---|---|
+| EBC (stopa depozytowa, seria dzienna do bieżącego dnia) | strefa euro (17 krajów) | `data-api.ecb.europa.eu` FM/D.U2.EUR.4F.KR.DFR.LEV, SDMX CSV | nie | wolne użycie z podaniem źródła i bez zniekształceń (strona warunków EBC, potwierdzone) |
+| Bank of Canada | CA | `bankofcanada.ca/valet/observations/V39079/json` | nie | treści wolno kopiować i rozpowszechniać (`bankofcanada.ca/terms`, potwierdzone) |
+| Riksbank (stopa polityki `SECBREPOEFF`, ostatnia zmiana 11.11.2026 widoczna 3.12) | SE | `api.riksbank.se/swea/v1/Observations/...` JSON | nie | FAQ API: swobodne przetwarzanie (jak dla 10Y; z wyszukiwarki) |
+| Norges Bank (`KPRA`) | NO | `data.norges-bank.no`, CSV | nie | ze źródłem, bez zmian treści |
+| RBA (tabela F1) | AU | `rba.gov.au/statistics/tables/csv/f1-data.csv` | nie | CC BY 4.0; serwer czasem odmawia automatom, wtedy BIS |
+| MNB (arkusz zmian stopy) | HU | `mnb.hu/root/BaseRate/...xlsx` | nie | ze źródłem |
+| ECOS Banku Korei | KR | API | tak, darmowy (`ECOS_API_KEY`) | niekomercyjnie, ze źródłem |
+| NY Fed (górna granica przedziału Fed) | US | `markets.newyorkfed.org`, JSON | nie | dane publiczne USA |
+| BIS | pozostałe 18 krajów oraz zapas wszędzie | `stats.bis.org` | nie | ze źródłem |
+
+Kostaryki BIS nie ma: `B/D`, można wpisać ręcznie w `pipeline/stopy_override.json`. Opóźnienia bezpośrednich źródeł względem decyzji nie mierzyłem (stan na 3.12 był zgodny z ostatnimi zmianami: Riksbank 11.11, ČNB 6.11, EBC 16.09, Dania 11.09, Japonia 24.09).
+
+**Sprawdzone 3.12.2026, działają, ale warunki niejasne albo ograniczone, więc NIE wdrożone (do decyzji właściciela):**
+
+| Bank | Źródło (odczyt na żywo) | Dlaczego czeka |
+|---|---|---|
+| NBP (PL) | `static.nbp.pl/dane/stopy/stopy_procentowe.xml`, stopa referencyjna 3,75 od 5.03.2026, plik ma `obowiazuje_od` | nie znalazłem warunków ponownej publikacji (strona regulaminu zablokowana detektorem botów); dziś zapas po BIS. Plik daje tylko stan bieżący, więc zmianę 1M liczyłaby tablica z własnej historii |
+| ČNB (CZ) | `cnb.cz/cs/casto-kladene-dotazy/.galleries/vyvoj_repo_historie.txt`, 4,00 od 6.11.2026, pełna historia z datami | wg streszczenia: ze źródłem i bez zmian treści; strony warunków nie otworzyłem |
+| Danmarks Nationalbank (DK) | `api.statbank.dk` tabela DNRENTD, certyfikaty depozytowe 2,10 | wg streszczenia ze źródłem i bez zmian; stopa polityki to moja interpretacja (certyfikaty) |
+| SNB (CH) | `data.snb.ch/api/cube/snbgwdzid`, 0 % | tylko cele niekomercyjne |
+| BoJ (JP) | API `stat-search.boj.or.jp`; plik `cdab0101.csv` to Basic Loan Rate (1,5), a docelowa stopa 1,25 wynika z odjęcia 0,25 | brak bezpośredniej serii stopy docelowej; kopiowanie niekomercyjne |
+| Bank of England (GB) | IADB CSV `IUDBEDR` | DNS nie działał w teście, wartości nie sprawdziłem; OGL v3.0 ze streszczenia. Do ponowienia |
+
+**Zablokowane, bez klucza albo bez warunków:** Banxico (MX, tylko z tokenem, rejestracja), Bank Centralny Chile (API z loginem, strona ładowana skryptem), BCCR (CR, 503 i token), Banco de la República (CO, ochrona antybotowa, nie obchodzę), RBNZ (NZ, 403, nie obchodzę), Bank Izraela (IL: API działa, ale warunki zabraniają publikacji bez zgody), TCMB (TR: tabela HTML bez warunków; EVDS wymaga klucza), Seðlabanki (IS: baner na stronie `cb.is`, warunki nieodczytane). BIS zostaje tam zapasem.
 
 ### Kalendarz giełd (kropki otwarte/zamknięte + faza GPW)
 
