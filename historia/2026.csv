@@ -280,3 +280,10 @@ data,klucz,wartosc,zrodlo
 2026-12-03,pasek_EURUSD,1.0827,ebc_eurusd
 2026-12-02,stopa_US,4.0,nyfed
 2026-12-03,pasek_WIG,157488.11,gpw
+2026-12-03,pasek_KOSPI,5518.27,yahoo_^KS11
+2026-12-03,pasek_WIG20,4160.71,gpw_wig20
+2026-12-03,pasek_MWIG40,10730.5,gpw_mwig40
+2026-12-03,pasek_SWIG80,29170.62,gpw_swig80
+2026-12-03,pasek_MDAX,30435.73,yahoo_^MDAXI
+2026-12-03,pasek_ETH,1594.96,coingecko_eth
+2026-12-03,pasek_GBPPLN,5.3195,nbp_gbp
