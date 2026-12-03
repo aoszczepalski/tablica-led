@@ -28,6 +28,7 @@
 #include "screens/mandelbrot_screen.h"
 #include "screens/xmas_screen.h"
 #include "siec.h"
+#include "siec_probna.h"
 #include "swiatlo.h"
 #include "wspolne/pamiec.h"
 #include "wspolne/panele.h"
@@ -68,6 +69,11 @@ bool planesOk = false;
 volatile int64_t lastFetchMs = 0;
 volatile int lastFetchState = -1;
 volatile int64_t lastFetchErrorMs = 0;
+// Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
+bool networkTrial = false;
+bool networkHasOld = false;
+bool networkReverted = false;          // w tym uruchomieniu wrócono do poprzedniej sieci
+volatile bool wifiOnlineOnce = false;  // od startu połączono z siecią WiFi
 volatile bool fetchAnswered = false;  // od startu serwer danych odpowiedzial (WiFi dziala)
 bool panelsStarted = false;
 bool rolledBack = false;              // poprzednia aktualizacja odrzucona (byl powrot do starszej wersji)
@@ -141,6 +147,7 @@ void fetchTask(void*) {
         netStatus = "BRAK CZASU Z SIECI";
       }
     }
+    if (online) wifiOnlineOnce = true;
     if (online) wifiRelease();
     lastFetchState = outcome == fw::FetchOutcome::kNewData         ? 1
                      : outcome == fw::FetchOutcome::kNotModified   ? 2
@@ -195,6 +202,19 @@ void setup() {
   loadConfig(config);
   const bool wantsSettings = takeBootNote("portal") != 0;
   panelsStarted = panels.begin(config.driver);
+  networkReverted = takeBootNote("wifiwrot") != 0;
+  if (networkReverted && panelsStarted) {
+    // Poprzednie uruchomienie nie połączyło się z nową siecią i przywróciło starą.
+    fw::drawMessage(frame, "WIFI", "NOWA SIEC NIE DZIALALA", "WROCILEM DO POPRZEDNIEJ", "SPRAWDZ DANE W USTAWIENIACH");
+    panels.show(frame, config.layout, config.colorOrder, config.settings.brightnessDay > 20 ? 20 : config.settings.brightnessDay);
+    delay(8000);
+  }
+  {
+    std::string oldName, oldPassword;
+    networkTrial = networkTrialPending();
+    networkHasOld = networkTrial && loadPreviousNetwork(oldName, oldPassword);
+    if (networkTrial) Serial.println("WiFi: nowa siec jest probna (2 minuty na polaczenie)");
+  }
   if (!panelsStarted) Serial.println("BLAD: brak pamieci na bufory paneli");
   {
     esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
@@ -317,6 +337,29 @@ void loop() {
     }
   }
 
+  if (networkTrial) {
+    const fw::NetworkTrial step = fw::networkTrialStep(true, networkHasOld, millis(), wifiOnlineOnce);
+    if (step == fw::NetworkTrial::kConfirmed) {
+      endNetworkTrial();
+      networkTrial = false;
+      Serial.println("WiFi: nowa siec potwierdzona");
+    } else if (step == fw::NetworkTrial::kRevert) {
+      std::string oldName, oldPassword;
+      if (loadPreviousNetwork(oldName, oldPassword)) {
+        config.wifiName = oldName;
+        config.wifiPassword = oldPassword;
+        saveConfig(config);
+        endNetworkTrial();
+        setBootNote("wifiwrot", 1);
+        showMessage("WRACAM DO STAREJ SIECI");
+        Serial.println("WiFi: nowa siec nie polaczyla sie, wracam do poprzedniej");
+        delay(3000);
+        ESP.restart();
+      }
+      networkTrial = false;  // brak zapisu poprzedniej sieci: zostajemy przy obecnej
+    }
+  }
+
   // Raz na sekundę stan dla strony pilota.
   static uint32_t statusSent = 0;
   if (settings.remoteEnabled && millis() - statusSent >= 1000) {
@@ -337,6 +380,7 @@ void loop() {
     status.updatePending = updatePending;
     status.confirmSeconds = updatePending ? fw::secondsToConfirm(millis()) : 0;
     status.rolledBack = rolledBack;
+    status.networkReverted = networkReverted;
     status.lux = lux;
     status.autoPercent = autoLight.valid ? autoLight.percent : -1;
     status.frameMs = frameMsMax;

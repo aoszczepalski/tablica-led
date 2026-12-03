@@ -109,6 +109,7 @@ function pokazDiagnostyke() {
     `Wersja ${stan.wersja}, partycja ${stan.slot}: ${stan.aktualizacjaCzeka ?
       `nowa po aktualizacji, czeka na potwierdzenie (najwcześniej za ${Math.ceil(stan.doPotwierdzeniaS / 60)} min stabilnej pracy z WiFi; restart przed tym przywróci poprzednią wersję)` :
       'potwierdzona'}.`,
+    `Zmiana sieci WiFi: ${stan.siecPowrot ? 'ostatnia zmiana sieci nie połączyła się w ciągu 2 minut, tablica wróciła do poprzedniej sieci' : 'bez cofania'}.`,
     `Powrót do poprzedniej wersji po nieudanej aktualizacji: ${stan.powrot ? 'był (ostatnia aktualizacja została odrzucona)' : 'nie było'}.`,
     `Światło w pokoju: ${stan.lux >= 0 ? `${Math.round(stan.lux)} lx` : 'brak odczytu (czujnik wyłączony albo niepodłączony)'}; jasność automatyczna: ${stan.autoProcent >= 0 ? `${Math.round(stan.autoProcent)}%` : 'nieaktywna (plan doby)'}.`,
     `Od uruchomienia: ${czasTrwania(stan.odStartuS)}.`,

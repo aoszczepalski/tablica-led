@@ -142,6 +142,10 @@ TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   CHECK(contains(diag, "\"pobranieBlad\":1764670000000") && contains(diag, "\"samolotyKod\":200"));
   CHECK(contains(diag, "\"samolotyBladCzas\":1764670050000") && contains(diag, "\"samolotyBladKod\":-1"));
   CHECK(contains(diag, "\"aktualizacjaCzeka\":false") && contains(diag, "\"powrot\":false") && contains(diag, "\"slot\":\"\""));
+  CHECK(contains(diag, "\"siecPowrot\":false"));
+  status.networkReverted = true;
+  CHECK(contains(statusJson(status), "\"siecPowrot\":true"));
+  status.networkReverted = false;
   status.slot = "app1";
   status.updatePending = true;
   status.confirmSeconds = 123;

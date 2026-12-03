@@ -84,12 +84,16 @@ Przy pierwszym uruchomieniu tablica pokazuje **USTAWIENIA**: nazwę swojej sieci
 1. W telefonie połącz się z tą siecią WiFi, wpisując hasło z tablicy. Telefon może ostrzec, że sieć nie ma internetu: zostań w niej.
 2. Strona ustawień powinna otworzyć się sama; jeśli nie, wpisz w przeglądarce `192.168.4.1`.
 3. Wpisz:
-   - nazwę i hasło domowego WiFi (**2,4 GHz**; tablica nie widzi sieci 5 GHz),
-   - **token** `tablica odczyt` (wklej z menedżera haseł; nie przepisuj go nigdzie indziej),
+   - zaznaczone **Zmień sieć**, nazwę i hasło domowego WiFi (**2,4 GHz**; tablica nie widzi sieci 5 GHz),
+   - zaznaczone **Zmień token** i **token** `tablica odczyt` (wklej z menedżera haseł; nie przepisuj go nigdzie indziej),
    - ewentualnie waty z punktu 4 i własny układ paneli.
 4. Naciśnij **Zapisz i uruchom ponownie**.
 
 Jasność na start jest niska (dzień 20%, noc 8%). Podnieś ją w tym samym miejscu dopiero po sprawdzeniu temperatur i prądu.
+
+**Wchodzisz w ustawienia tylko po to, żeby dodać token albo zmienić jasność? Nie ruszaj pól WiFi i nie zaznaczaj "Zmień sieć".** Strona pokazuje obecną nazwę sieci tekstem, a nazwę i hasło sieci zmienia dopiero po zaznaczeniu "Zmień sieć" (token po zaznaczeniu "Zmień token"). Gdyby przeglądarka albo menedżer haseł wypełnił pola sam, tablica je pominie i napisze o tym na stronie potwierdzenia. Strona potwierdzenia wypisuje, co się zmieniło: sieć, hasło, token (zmienione albo bez zmian); haseł ani tokenu nie pokazuje.
+
+**Zmiana sieci jest próbna (nie sprawdzone na sprzęcie):** jeśli po zapisaniu nowej sieci tablica nie połączy się z nią w ciągu 2 minut od uruchomienia, sama wraca do poprzedniej sieci i hasła, na panelach pokazuje na 8 sekund "NOWA SIEC NIE DZIALALA, WROCILEM DO POPRZEDNIEJ", a pilot w Diagnostyce wypisuje "wróciła do poprzedniej sieci". Test (Etap 6): zmień sieć na nieistniejącą (np. z błędnym hasłem), zapisz, odczekaj 2 minuty; po restarcie tablica ma wrócić do starej sieci i działać.
 
 Wejście w ustawienia później: **przytrzymaj BOOT 3 sekundy**, puść, gdy pojawi się napis. Wyjście bez zapisu: krótko BOOT (albo 10 minut bezczynności).
 

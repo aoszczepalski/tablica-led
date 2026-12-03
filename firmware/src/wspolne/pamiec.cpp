@@ -136,3 +136,38 @@ int takeBootNote(const char* key) {
   p.end();
   return value;
 }
+
+// ---------- próbna zmiana sieci ----------
+bool networkTrialPending() {
+  Preferences p;
+  if (!p.begin(kSpace, true)) return false;
+  const bool pending = p.isKey("siecprob") && p.getInt("siecprob", 0) != 0;
+  p.end();
+  return pending;
+}
+
+bool loadPreviousNetwork(std::string& name, std::string& password) {
+  Preferences p;
+  if (!p.begin(kSpace, true)) return false;
+  const std::string packed = p.isKey("siecpop") ? p.getString("siecpop").c_str() : "";
+  p.end();
+  std::string token;  // pusty: tokenu tu nie trzymamy
+  return !packed.empty() && tablica::fw::unpackCredentials(packed, name, password, token) && !name.empty();
+}
+
+// keepOlder: próba już trwa, więc zostaje starsza, sprawdzona sieć (nie ta niepotwierdzona).
+void startNetworkTrial(const std::string& previousName, const std::string& previousPassword, bool keepOlder) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (!keepOlder) p.putString("siecpop", tablica::fw::packCredentials(previousName, previousPassword, "").c_str());
+  p.putInt("siecprob", 1);
+  p.end();
+}
+
+void endNetworkTrial() {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (p.isKey("siecprob")) p.remove("siecprob");
+  if (p.isKey("siecpop")) p.remove("siecpop");
+  p.end();
+}

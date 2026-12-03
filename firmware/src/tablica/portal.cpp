@@ -15,6 +15,7 @@
 #include "json_reader.h"
 #include "power_estimate.h"
 #include "siec.h"
+#include "siec_probna.h"
 #include "wspolne/pamiec.h"
 
 namespace fw = tablica::fw;
@@ -131,13 +132,31 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
       if (server.argName(i) == "plain") continue;
       body += encoded(server.argName(i)) + "=" + encoded(server.arg(i)) + "&";
     }
-    const std::string problem = fw::applyForm(config, body);
+    const fw::DeviceConfig before = config;
+    std::string notes;
+    const std::string problem = fw::applyForm(config, body, &notes);
     if (!problem.empty()) {
       server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, problem).c_str());
       return;
     }
     saveConfig(config);
-    sendMessage(server, "Zapisano. Tablica uruchamia się ponownie.");
+    // Zmiana sieci jest próbna: po 2 minutach bez połączenia tablica wraca do poprzedniej (main.cpp).
+    if (fw::networkChanged(before, config)) {
+      std::string oldName, oldPassword;
+      const bool trialRunning = networkTrialPending() && loadPreviousNetwork(oldName, oldPassword);
+      if (trialRunning && oldName == config.wifiName && oldPassword == config.wifiPassword) {
+        endNetworkTrial();  // użytkownik sam wrócił do sprawdzonej sieci
+      } else if (before.hasWifi() || trialRunning) {
+        startNetworkTrial(before.wifiName, before.wifiPassword, trialRunning);
+      }
+    }
+    // Co się zmieniło, bez haseł i tokenów (tylko "zmienione" albo "bez zmian").
+    std::string html = "Zapisano.<br><br>";
+    const std::string summary = fw::changesSummary(before, config, notes);
+    for (const char c : fw::htmlEscape(summary)) html += c == '
+' ? std::string("<br>") : std::string(1, c);
+    html += "<br>Tablica uruchamia się ponownie.";
+    sendMessage(server, html.c_str());
     restart = true;
   });
   server.on("/f8", HTTP_POST, [&]() {

@@ -44,7 +44,10 @@ std::string formField(std::string_view body, std::string_view name, bool& found)
 
 // Wpisuje do `config` pola formularza. Pola puste dla sekretów zostawiają dotychczasową wartość,
 // liczby poza zakresem są przycinane albo pomijane. Zwraca pusty napis albo opis problemu.
-std::string applyForm(DeviceConfig& config, std::string_view body);
+// Sieć zmienia się tylko przy polu "zmien_siec" (nowa_siec, nowe_haslo, siec_otwarta), token tylko przy
+// "zmien_token" (nowy_token); samo wypełnione pole (autouzupełnianie) jest pomijane, a `notes` (jeśli podane)
+// dostaje o tym uwagę dla strony potwierdzenia.
+std::string applyForm(DeviceConfig& config, std::string_view body, std::string* notes = nullptr);
 
 // Cała strona ustawień (HTML). `notice` pokazywany u góry.
 std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice);

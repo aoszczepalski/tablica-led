@@ -279,6 +279,8 @@ std::string statusJson(const PilotStatus& s) {
   putFixed(out, s.lux, 1);
   putKey(out, "autoProcent");
   putFixed(out, s.autoPercent, 1);
+  putKey(out, "siecPowrot");
+  out += s.networkReverted ? "true" : "false";
   putKey(out, "powrot");
   out += s.rolledBack ? "true" : "false";
   out += '}';

@@ -170,33 +170,48 @@ std::string formField(std::string_view body, std::string_view name, bool& found)
   return {};
 }
 
-std::string applyForm(DeviceConfig& config, std::string_view body) {
+std::string applyForm(DeviceConfig& config, std::string_view body, std::string* notes) {
   DeviceConfig next = config;
   bool has = false;
   const auto field = [&body, &has](const char* name) { return formField(body, name, has); };
+  std::string skipped;  // uwagi o polach, których nie zastosowano
 
-  const std::string name = field("wifi");
-  if (has && !name.empty()) {
+  // Sieć zmienia się tylko po zaznaczeniu "Zmień sieć". Przeglądarka albo menedżer haseł potrafi wypełnić pola
+  // sam (3.12.2026 tak zniknęło WiFi), więc same wypełnione pola niczego nie zmieniają.
+  field("zmien_siec");
+  const bool changeNetwork = has;
+  const std::string name = field("nowa_siec");
+  const std::string password = field("nowe_haslo");
+  field("siec_otwarta");
+  const bool openNetwork = has;
+  if (changeNetwork) {
+    if (name.empty()) return "Zmiana sieci: podaj nazwę nowej sieci albo odznacz \"Zmień sieć\".";
     if (name.size() > kMaxName) return "Nazwa sieci WiFi jest za długa.";
-    // Nowa sieć bez hasła w formularzu: stare hasło do niej nie pasuje.
-    if (name != next.wifiName) next.wifiPassword.clear();
+    if (openNetwork) {
+      next.wifiPassword.clear();
+    } else if (!password.empty()) {
+      if (password.size() < 8 || password.size() > kMaxPassword) return "Hasło WiFi ma od 8 do 64 znaków.";
+      next.wifiPassword = password;
+    } else if (name != next.wifiName) {
+      return "Zmiana sieci: podaj hasło do nowej sieci albo zaznacz \"Sieć bez hasła\".";
+    }
     next.wifiName = name;
+  } else if ((!name.empty() && name != next.wifiName) || !password.empty() || openNetwork) {
+    skipped += "Pola sieci WiFi pominięte: nie zaznaczono \"Zmień sieć\".\n";
   }
-  const std::string password = field("haslo");
-  if (has && !password.empty()) {
-    if (password.size() < 8 || password.size() > kMaxPassword) return "Hasło WiFi ma od 8 do 64 znaków.";
-    next.wifiPassword = password;
-  }
-  field("bez_hasla");
-  if (has) next.wifiPassword.clear();
 
-  const std::string token = trimmed(field("token"));
-  if (has && !token.empty()) {
+  field("zmien_token");
+  const bool changeToken = has;
+  const std::string token = trimmed(field("nowy_token"));
+  if (changeToken) {
+    if (token.empty()) return "Zmiana tokenu: wklej token albo odznacz \"Zmień token\".";
     if (token.size() > kMaxToken) return "Token jest za długi.";
     for (const char c : token) {
       if (c <= ' ' || c > '~') return "Token zawiera niedozwolone znaki (spacje?).";
     }
     next.token = token;
+  } else if (!token.empty()) {
+    skipped += "Pole tokenu pominięte: nie zaznaczono \"Zmień token\".\n";
   }
   field("usun_token");
   if (has) next.token.clear();
@@ -274,6 +289,7 @@ std::string applyForm(DeviceConfig& config, std::string_view body) {
   s.power = calibratedPower(next.wattsBlack, next.wattsGray, s.colorBits);
   s = sanitized(s);
   config = next;
+  if (notes != nullptr) *notes = skipped;
   return {};
 }
 
@@ -304,19 +320,32 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
     h += "<option value=\"" + std::to_string(value) + "\"" + (selected ? " selected" : "") + ">" + label + "</option>";
   };
 
+  // Pola WiFi i tokenu: nazwy bez "haslo" i "wifi", autocomplete wyłączone, token nie jest polem hasła, żeby
+  // przeglądarka ani menedżer haseł ich nie wypełniały (zdarzyło się 3.12.2026). Zapis i tak ignoruje pola
+  // bez zaznaczonego "Zmień ...".
+  const char* const noFill = "autocomplete=\"off\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" "
+                             "data-lpignore=\"true\" data-1p-ignore=\"true\" data-bwignore=\"true\" "
+                             "data-form-type=\"other\"";
   h += "<form method=\"post\" action=\"/zapisz\" autocomplete=\"off\"><h2>WiFi (2,4 GHz)</h2>";
-  input("Nazwa sieci", "wifi", config.wifiName, "text", "maxlength=\"32\" autocapitalize=\"none\"");
-  input("Hasło", "haslo", "", "password",
-        config.wifiPassword.empty() ? "placeholder=\"wpisz hasło\""
-                                    : "placeholder=\"zapisane (wpisz tylko, żeby zmienić)\"");
-  check("Sieć bez hasła", "bez_hasla", false);
+  h += config.hasWifi() ? "<p>Obecna sieć: <b>" + htmlEscape(config.wifiName) + "</b> (hasło " +
+                              (config.wifiPassword.empty() ? "brak" : "zapisane") + ")</p>"
+                        : std::string("<p class=\"uwaga\">Brak zapisanej sieci WiFi.</p>");
+  h += "<p class=\"opis\">Wchodzisz tu tylko po to, żeby zmienić coś innego (np. dodać token)? Nie ruszaj pól "
+       "WiFi i nie zaznaczaj \"Zmień sieć\".</p>";
+  check("Zmień sieć", "zmien_siec", !config.hasWifi());
+  input("Nazwa nowej sieci", "nowa_siec", "", "text", (std::string("maxlength=\"32\" ") + noFill).c_str());
+  input("Hasło nowej sieci", "nowe_haslo", "", "text",
+        (std::string("style=\"-webkit-text-security:disc\" placeholder=\"od 8 do 64 znaków\" ") + noFill).c_str());
+  check("Sieć bez hasła", "siec_otwarta", false);
+  h += "<p class=\"opis\">Nowa sieć jest próbna: jeśli tablica nie połączy się z nią w ciągu 2 minut od "
+       "uruchomienia, wróci do poprzedniej i pokaże to na ekranie.</p>";
 
   h += "<h2>Token do odczytu danych</h2>";
-  input("Token", "token", "", "password",
-        config.token.empty() ? "placeholder=\"wklej token\""
-                             : "placeholder=\"zapisany (wklej tylko, żeby zmienić)\"");
   h += std::string("<p class=\"opis\">") + (config.token.empty() ? "Brak tokenu." : "Token jest zapisany.") +
        " Nigdy nie jest tu pokazywany.</p>";
+  check("Zmień token", "zmien_token", false);
+  input("Nowy token", "nowy_token", "", "text",
+        (std::string("style=\"-webkit-text-security:disc\" placeholder=\"wklej token\" ") + noFill).c_str());
   check("Usuń zapisany token", "usun_token", false);
 
   h += "<h2>Jasność i prąd</h2>";

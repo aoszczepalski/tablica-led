@@ -98,7 +98,7 @@ TEST(pierwsze_uruchomienie_na_niskiej_jasnosci) {
 TEST(formularz_portalu) {
   DeviceConfig config;
   CHECK(urlDecode("a+b%21%C5%82%zz%4") == "a b!\xC5\x82%zz%4");
-  CHECK(applyForm(config, "wifi=Dom+%26+ogr%C3%B3d&haslo=tajne-haslo-1&token=+abc_DEF123+&jasnosc_dzien=55&limit=3%2C0"
+  CHECK(applyForm(config, "zmien_siec=1&nowa_siec=Dom+%26+ogr%C3%B3d&nowe_haslo=tajne-haslo-1&zmien_token=1&nowy_token=+abc_DEF123+&jasnosc_dzien=55&limit=3%2C0"
                           "&szerokosc=52%2C40&dzien_od=06%3A30&noc_od=23%3A00&uklad=3&kolory=5&sterownik=2")
             .empty());
   CHECK(config.wifiName == "Dom & ogr\xC3\xB3""d" && config.wifiPassword == "tajne-haslo-1");
@@ -108,22 +108,23 @@ TEST(formularz_portalu) {
   CHECK(presetOf(config.layout) == 3 && config.colorOrder == 5 && config.driver == 2);
 
   // Puste pola sekretów niczego nie kasują, liczby spoza zakresu są przycinane.
-  CHECK(applyForm(config, "wifi=&haslo=&token=&limit=9&jasnosc_dzien=500&odswiezanie=1").empty());
+  CHECK(applyForm(config, "nowa_siec=&nowe_haslo=&nowy_token=&limit=9&jasnosc_dzien=500&odswiezanie=1").empty());
   CHECK(config.wifiPassword == "tajne-haslo-1" && config.token == "abc_DEF123");
   CHECK(config.settings.powerLimitAmps == 4.5 && config.settings.brightnessDay == 100 && config.fetchMinutes == 10);
 
   // Błąd w jednym polu nie zmienia niczego.
   const std::string before = config.wifiName;
-  CHECK(!applyForm(config, "wifi=Inna&haslo=krotkie&jasnosc_dzien=1").empty());
+  CHECK(!applyForm(config, "zmien_siec=1&nowa_siec=Inna&nowe_haslo=krotkie&jasnosc_dzien=1").empty());
   CHECK(config.wifiName == before && config.settings.brightnessDay == 100);
-  CHECK(!applyForm(config, "token=ma%20spacje+w+srodku").empty());
+  CHECK(!applyForm(config, "zmien_token=1&nowy_token=ma%20spacje+w+srodku").empty());
   CHECK(!applyForm(config, "uklad=wlasny&odcinek0=1&odcinek1=1&odcinek2=3&odcinek3=4").empty());
   CHECK(!applyForm(config, "dzien_od=23%3A00&noc_od=07%3A00").empty());
 
   CHECK(applyForm(config, "uklad=wlasny&odcinek0=4&odcinek1=3&odcinek2=2&odcinek3=1&obrot2=1").empty());
   CHECK(config.layout.segment[0] == 3 && config.layout.rotated[2] && !config.layout.rotated[0]);
-  // Nowa sieć bez hasła w formularzu: stare hasło nie zostaje.
-  CHECK(applyForm(config, "wifi=Inna&usun_token=1").empty());
+  // Nowa sieć bez hasła i bez "Sieć bez hasła": błąd, nic się nie zmienia (stare hasło do niej nie pasuje).
+  CHECK(!applyForm(config, "zmien_siec=1&nowa_siec=Obca").empty() && config.wifiName != "Obca");
+  CHECK(applyForm(config, "zmien_siec=1&nowa_siec=Inna&siec_otwarta=1&usun_token=1").empty());
   CHECK(config.wifiName == "Inna" && config.wifiPassword.empty() && config.token.empty());
   // Kalibracja watomierzem zmienia model prądu.
   CHECK(applyForm(config, "waty_czarny=6%2C0&waty_szary=17").empty());
