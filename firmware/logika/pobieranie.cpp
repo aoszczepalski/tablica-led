@@ -1,5 +1,7 @@
 #include "pobieranie.h"
 
+#include <cstdio>
+
 namespace tablica {
 namespace fw {
 
@@ -16,6 +18,36 @@ int minutesToNextFetch(FetchOutcome outcome, int failures, int regularMinutes) {
   if (outcome != FetchOutcome::kRetry) return regularMinutes;
   const int quick = failures <= 1 ? 2 : failures == 2 ? 5 : 10;
   return failures <= 3 && quick < regularMinutes ? quick : regularMinutes;
+}
+
+std::string describeFetchFailure(const FetchFailure& f, const char* errorName, const std::string& snippet) {
+  std::string out;
+  char buffer[48];
+  if (f.status > 0) {
+    std::snprintf(buffer, sizeof buffer, "HTTP %d", f.status);
+    out = buffer;
+    std::string clean;
+    for (const char c : snippet) {
+      if (c >= 0x20 && c < 0x7f && c != '"' && c != '\\') clean += c;
+      if (clean.size() >= 100) break;
+    }
+    if (!clean.empty()) out += " (odpowiedź: " + clean + ")";
+  } else {
+    std::snprintf(buffer, sizeof buffer, "0x%X", static_cast<unsigned>(f.error));
+    out = std::string("brak odpowiedzi: ") + (errorName != nullptr ? errorName : "?") + " (" + buffer + ")";
+    if (f.errnoValue != 0) {
+      std::snprintf(buffer, sizeof buffer, ", errno %d", f.errnoValue);
+      out += buffer;
+    }
+  }
+  std::snprintf(buffer, sizeof buffer, "%u", static_cast<unsigned>(f.freeInternal / 1024));
+  out += std::string("; pamięć wewnętrzna wolna ") + buffer + " KB";
+  std::snprintf(buffer, sizeof buffer, "%u", static_cast<unsigned>(f.largestInternal / 1024));
+  out += std::string(", największy blok ") + buffer + " KB";
+  if (f.status <= 0 && f.largestInternal < kTlsRecordBytes) {
+    out += ". Możliwy brak pamięci na TLS (największy wolny blok mniejszy niż bufor rekordu TLS ok. 16,6 KB)";
+  }
+  return out;
 }
 
 }  // namespace fw

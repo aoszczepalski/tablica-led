@@ -153,8 +153,7 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
     // Co się zmieniło, bez haseł i tokenów (tylko "zmienione" albo "bez zmian").
     std::string html = "Zapisano.<br><br>";
     const std::string summary = fw::changesSummary(before, config, notes);
-    for (const char c : fw::htmlEscape(summary)) html += c == '
-' ? std::string("<br>") : std::string(1, c);
+    for (const char c : fw::htmlEscape(summary)) html += c == '\n' ? std::string("<br>") : std::string(1, c);
     html += "<br>Tablica uruchamia się ponownie.";
     sendMessage(server, html.c_str());
     restart = true;

@@ -2,6 +2,7 @@
 // Co zrobić z odpowiedzią GitHuba i kiedy pobrać następny raz (docs/10_prywatne_repo.md).
 // Te same przypadki co w sim/web/prywatne.js.
 #include <cstdint>
+#include <string>
 
 namespace tablica {
 namespace fw {
@@ -20,6 +21,23 @@ FetchOutcome classifyResponse(int status, int rateRemaining);
 // Za ile minut następne pobranie. failures: liczba kolejnych nieudanych prób (0 po sukcesie).
 // Po chwilowym błędzie 2, 5, 10 minut, potem zwykły odstęp; po odmowie dostępu zwykły odstęp.
 int minutesToNextFetch(FetchOutcome outcome, int failures, int regularMinutes);
+
+// Przyczyna nieudanego pobrania (Diagnostyka w pilocie i dziennik). status: kod HTTP albo <= 0 bez odpowiedzi.
+struct FetchFailure {
+  int status = 0;
+  int error = 0;                 // esp_err_t z esp_http_client_perform (0 = bez błędu biblioteki)
+  int errnoValue = 0;            // esp_http_client_get_errno
+  uint32_t freeInternal = 0;     // wolna pamięć wewnętrzna w chwili błędu
+  uint32_t largestInternal = 0;  // największy wolny blok pamięci wewnętrznej w chwili błędu
+};
+
+// Bufor rekordu TLS w mbedTLS ma do ok. 16,6 KB: bez tak dużego wolnego bloku handshake może się nie udać.
+constexpr uint32_t kTlsRecordBytes = 16700;
+
+// Jedno zdanie po polsku: kod HTTP albo nazwa i numer błędu, początek odpowiedzi serwera przy HTTP (bez
+// tokenu: odpowiedź GitHuba go nie zawiera), pamięć w chwili błędu i podpowiedź o pamięci.
+// errorName: nazwa esp_err_t (esp_err_to_name), snippet: początek treści odpowiedzi (może być pusty).
+std::string describeFetchFailure(const FetchFailure& failure, const char* errorName, const std::string& snippet);
 
 }  // namespace fw
 }  // namespace tablica

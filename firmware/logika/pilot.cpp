@@ -279,6 +279,14 @@ std::string statusJson(const PilotStatus& s) {
   putFixed(out, s.lux, 1);
   putKey(out, "autoProcent");
   putFixed(out, s.autoPercent, 1);
+  putKey(out, "pobranieBladOpis");
+  putString(out, s.fetchFailure);
+  putKey(out, "pamiecWewBlok");
+  put(out, s.largestInternal);
+  putKey(out, "tlsPsram");
+  out += s.tlsExternal ? "true" : "false";
+  putKey(out, "stosPobierania");
+  put(out, s.fetchStackFree);
   putKey(out, "siecPowrot");
   out += s.networkReverted ? "true" : "false";
   putKey(out, "powrot");

@@ -137,6 +137,14 @@ Pilot trzyma WiFi włączone cały czas, więc najpierw trzeba sprawdzić, czy n
 
 Pilot działa tylko w sieci domowej: z internetu się do niego nie dostaniesz i tak ma być. Dane między telefonem a tablicą idą bez szyfrowania, więc nie włączaj pilota w sieci, do której mają dostęp obcy.
 
+### Test pobierania danych z pilotem (Etap 6)
+
+Na sprzęcie niesprawdzone (`docs/11_odpornosc.md`, punkt 5). Włącz pilota, odczekaj 2 minuty. W Diagnostyce przeczytaj:
+
+1. **Przyczyna ostatniego nieudanego pobrania danych**: "brak" oznacza, że się udało. Jeśli jest tekst (kod HTTP, błąd TLS, brak WiFi), **przepisz go mi w całości**.
+2. **Bufory TLS w PSRAM**: ma być "tak". Jeśli "nie", napisz mi to.
+3. Po godzinie pracy: **najmniejsza wolna pamięć wewnętrzna od startu** (cel: co najmniej 40 KB) i **największy wolny blok** (cel: co najmniej 17 KB).
+
 ## 8. Aktualizacja programu
 
 - **Przez WiFi:** BOOT 3 s, na telefonie na dole strony **Pobierz i zainstaluj najnowszą** (tablica łączy się wtedy z domowym WiFi). Telefon może na chwilę stracić sieć tablicy i nie dostać odpowiedzi: odczekaj 2 minuty, numer wersji pokazuje strona ustawień. Albo pobierz `tablica.ota.bin` ze strony instalatora i wyślij go przyciskiem **Wgraj plik**.

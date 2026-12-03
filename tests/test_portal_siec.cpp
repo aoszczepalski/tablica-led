@@ -4,6 +4,7 @@
 #include <string>
 
 #include "konfiguracja.h"
+#include "pobieranie.h"
 #include "siec_probna.h"
 #include "testing.h"
 
@@ -125,4 +126,29 @@ TEST(portal_proba_sieci_wraca_po_dwoch_minutach_bez_polaczenia) {
   b = a;
   b.token = "inny";
   CHECK(!networkChanged(a, b));  // sam token nie uruchamia próby sieci
+}
+
+TEST(pobieranie_przyczyna_bledu_w_jednym_zdaniu) {
+  FetchFailure f;
+  f.status = 400;
+  f.freeInternal = 31 * 1024;
+  f.largestInternal = 12 * 1024;
+  const std::string http = describeFetchFailure(f, "ESP_OK", "{\"message\":\"Unsupported API version\"}");
+  CHECK(has(http, "HTTP 400") && has(http, "Unsupported API version") && has(http, "wolna 31 KB") && has(http, "blok 12 KB"));
+  CHECK(!has(http, "Możliwy brak pamięci"));  // przy kodzie HTTP połączenie TLS się udało
+
+  FetchFailure tls;
+  tls.status = 0;
+  tls.error = 0x8001;
+  tls.errnoValue = 11;
+  tls.freeInternal = 20 * 1024;
+  tls.largestInternal = 9 * 1024;
+  const std::string no = describeFetchFailure(tls, "ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME", "");
+  CHECK(has(no, "brak odpowiedzi: ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME (0x8001), errno 11"));
+  CHECK(has(no, "Możliwy brak pamięci"));  // największy blok poniżej bufora rekordu TLS
+  tls.largestInternal = 40 * 1024;
+  CHECK(!has(describeFetchFailure(tls, "X", ""), "Możliwy brak pamięci"));
+  // Odpowiedź serwera nie przenosi cudzysłowów ani znaków sterujących na stronę pilota.
+  const std::string odd = describeFetchFailure(f, "", "a\"b\\c\n\x01zz");
+  CHECK(!has(odd, "\"") && !has(odd, "\\") && !has(odd, "\n"));
 }

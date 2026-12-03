@@ -20,6 +20,7 @@ struct Download {
   std::string body;  // tylko dla kNewData
   std::string etag;
   int status = 0;
+  std::string failure;  // przyczyna nieudanego pobrania po polsku (pusta, gdy się udało)
 };
 
 // Pobiera dane.json z prywatnego repo (HTTPS z weryfikacją certyfikatu).

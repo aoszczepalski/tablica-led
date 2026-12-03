@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_crt_bundle.h>
+#include <esp_heap_caps.h>
 #include <esp_http_client.h>
 #include <sys/time.h>
 #include <time.h>
@@ -103,15 +104,31 @@ Download downloadData(const std::string& token, const std::string& etag) {
   if (!etag.empty()) esp_http_client_set_header(client, "If-None-Match", etag.c_str());
   const esp_err_t error = esp_http_client_perform(client);
   result.status = esp_http_client_get_status_code(client);
+  const int errnoValue = esp_http_client_get_errno(client);
   esp_http_client_cleanup(client);
+  // Pamięć wewnętrzna w chwili błędu: bez niej nie da się odróżnić braku pamięci na TLS od innych przyczyn.
+  const auto describe = [&]() {
+    fw::FetchFailure failure;
+    failure.status = result.status;
+    failure.error = static_cast<int>(error);
+    failure.errnoValue = errnoValue;
+    failure.freeInternal = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    failure.largestInternal = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    result.failure = fw::describeFetchFailure(failure, esp_err_to_name(error), reply.body);
+    Serial.printf("pobieranie: NIEUDANE: %s\n", result.failure.c_str());
+  };
   // Przy 401 biblioteka zgłasza błąd, ale kod odpowiedzi jest znany.
   if (error != ESP_OK && result.status <= 0) {
-    Serial.printf("pobieranie: blad polaczenia %s\n", esp_err_to_name(error));
+    describe();
     return result;
   }
   result.outcome = fw::classifyResponse(result.status, reply.rateRemaining);
+  if (result.outcome == fw::FetchOutcome::kRetry || result.outcome == fw::FetchOutcome::kAccessDenied) describe();
   if (result.outcome == fw::FetchOutcome::kNewData) {
-    if (error != ESP_OK || reply.tooLong) result.outcome = fw::FetchOutcome::kRetry;
+    if (error != ESP_OK || reply.tooLong) {
+      result.outcome = fw::FetchOutcome::kRetry;
+      describe();
+    }
     else result.body = std::move(reply.body), result.etag = std::move(reply.etag);
   }
   return result;

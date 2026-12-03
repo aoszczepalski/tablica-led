@@ -142,6 +142,15 @@ TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   CHECK(contains(diag, "\"pobranieBlad\":1764670000000") && contains(diag, "\"samolotyKod\":200"));
   CHECK(contains(diag, "\"samolotyBladCzas\":1764670050000") && contains(diag, "\"samolotyBladKod\":-1"));
   CHECK(contains(diag, "\"aktualizacjaCzeka\":false") && contains(diag, "\"powrot\":false") && contains(diag, "\"slot\":\"\""));
+  CHECK(contains(diag, "\"pobranieBladOpis\":\"\"") && contains(diag, "\"tlsPsram\":false") && contains(diag, "\"pamiecWewBlok\":0"));
+  status.fetchFailure = "HTTP 400 (odpowiedź: x); pamięć wewnętrzna wolna 31 KB, największy blok 12 KB";
+  status.largestInternal = 12288;
+  status.tlsExternal = true;
+  status.fetchStackFree = 4096;
+  const std::string cause = statusJson(status);
+  CHECK(contains(cause, "\"pobranieBladOpis\":\"HTTP 400") && contains(cause, "\"pamiecWewBlok\":12288"));
+  CHECK(contains(cause, "\"tlsPsram\":true") && contains(cause, "\"stosPobierania\":4096"));
+  status.fetchFailure.clear();
   CHECK(contains(diag, "\"siecPowrot\":false"));
   status.networkReverted = true;
   CHECK(contains(statusJson(status), "\"siecPowrot\":true"));

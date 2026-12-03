@@ -30,6 +30,7 @@
 #include "siec.h"
 #include "siec_probna.h"
 #include "swiatlo.h"
+#include "tls_pamiec.h"
 #include "wspolne/pamiec.h"
 #include "wspolne/panele.h"
 #include "wspolne/przycisk.h"
@@ -70,10 +71,13 @@ volatile int64_t lastFetchMs = 0;
 volatile int lastFetchState = -1;
 volatile int64_t lastFetchErrorMs = 0;
 // Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
+bool tlsExternal = false;      // bufory mbedTLS w PSRAM (tls_pamiec.cpp)
+std::string fetchFailureText;  // przyczyna ostatniego nieudanego pobrania (chroniona przez boardLock)
 bool networkTrial = false;
 bool networkHasOld = false;
 bool networkReverted = false;          // w tym uruchomieniu wrócono do poprzedniej sieci
 volatile bool wifiOnlineOnce = false;  // od startu połączono z siecią WiFi
+volatile uint32_t fetchStackFree = 0;  // najmniejszy wolny stos zadania pobierania (bajty)
 volatile bool fetchAnswered = false;  // od startu serwer danych odpowiedzial (WiFi dziala)
 bool panelsStarted = false;
 bool rolledBack = false;              // poprzednia aktualizacja odrzucona (byl powrot do starszej wersji)
@@ -116,8 +120,10 @@ void fetchTask(void*) {
     fw::FetchOutcome outcome = fw::FetchOutcome::kRetry;
     netStatus = "LACZE Z WIFI";
     const bool online = wifiAcquire(config);
+    std::string failure;  // przyczyna, gdy pobranie się nie udało (Diagnostyka w pilocie)
     if (!online) {
       netStatus = "BRAK WIFI: SPRAWDZ HASLO";
+      failure = "brak połączenia z WiFi (próba 25 s)";
     } else {
       netStatus = "USTAWIAM CZAS";
       if (syncClock()) {
@@ -128,6 +134,7 @@ void fetchTask(void*) {
           Download got = downloadData(config.token, etag);
           tlsUnlock();
           outcome = got.outcome;
+          failure = got.failure;
           Serial.printf("pobieranie: HTTP %d\n", got.status);
           if (outcome == fw::FetchOutcome::kNewData) {
             std::unique_ptr<BoardData> fresh(new BoardData());
@@ -140,11 +147,13 @@ void fetchTask(void*) {
               etag = got.etag;
             } else {
               outcome = fw::FetchOutcome::kRetry;
+              failure = "plik dane.json z serwera nie przeszedł kontroli formatu";
             }
           }
         }
       } else {
         netStatus = "BRAK CZASU Z SIECI";
+        failure = "brak czasu z sieci (NTP)";
       }
     }
     if (online) wifiOnlineOnce = true;
@@ -154,6 +163,12 @@ void fetchTask(void*) {
                      : outcome == fw::FetchOutcome::kAccessDenied  ? 3
                                                                    : 0;
     lastFetchMs = utcNowMs();
+    if (outcome == fw::FetchOutcome::kNewData || outcome == fw::FetchOutcome::kNotModified) failure.clear();
+    if (!failure.empty()) Serial.printf("pobieranie: przyczyna: %s\n", failure.c_str());
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    fetchFailureText = failure;
+    xSemaphoreGive(boardLock);
+    fetchStackFree = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
     if (lastFetchState == 0 || lastFetchState == 3) lastFetchErrorMs = lastFetchMs;
     if (lastFetchState != 0) fetchAnswered = true;
     // Odrzucony albo brakujący token: dane zostają, tablica pokazuje je na żółto.
@@ -197,6 +212,8 @@ void showMessage(const char* line) {
 
 void setup() {
   Serial.begin(115200);
+  tlsExternal = tlsUseExternalMemory();
+  Serial.printf("TLS: bufory mbedTLS w PSRAM: %s\n", tlsExternal ? "tak" : "nie (domyslny alokator)");
   // UART0 nie wstrzymuje programu, gdy nikt nie słucha (inaczej niż natywne USB CDC)
   button.begin();
   loadConfig(config);
@@ -381,6 +398,9 @@ void loop() {
     status.confirmSeconds = updatePending ? fw::secondsToConfirm(millis()) : 0;
     status.rolledBack = rolledBack;
     status.networkReverted = networkReverted;
+    status.largestInternal = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    status.fetchStackFree = fetchStackFree;
+    status.tlsExternal = tlsExternal;
     status.lux = lux;
     status.autoPercent = autoLight.valid ? autoLight.percent : -1;
     status.frameMs = frameMsMax;
@@ -390,6 +410,7 @@ void loop() {
     xSemaphoreTake(boardLock, portMAX_DELAY);
     status.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
     status.accessDenied = board.accessDenied;
+    status.fetchFailure = fetchFailureText;
     xSemaphoreGive(boardLock);
     pilotReport(status);
   }

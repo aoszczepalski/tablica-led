@@ -37,9 +37,44 @@ Przegląd kodu, bez sprzętu. Co jest sprawdzone testem na komputerze, a co wyma
 - Sparowane telefony pilota (`pilotsp`) to jeden klucz, więc zapis jest atomowy.
 - Zapis danych (`/dane.json`) opisany w punkcie 2.
 
+## 5. Pobieranie danych nie działa na sprzęcie: pamięć wewnętrzna i TLS (3.12.2026)
+
+**Objaw (pierwszy test na sprzęcie z tokenem, wersja c28fe2c, pilot włączony):** "Dane z godziny brak. Ostatnie sprawdzenie 12:14: błąd pobierania" (to stan "błąd", nie "brak dostępu", więc nie token). Wolna pamięć wewnętrzna 32 KB, najmniej od startu 19 KB po minucie pracy. Dziennik przy starcie: "Panele: 8 bitow na kolor, wolna pamiec wewnetrzna 123876 B".
+
+**Przyczyna: nie ustalona.** Bez dziennika z tablicy nie da się jej wskazać, a dotąd tablica nie zapisywała powodu błędu. Z liczb właściciela wynika coś ważnego: wolna pamięć spadła najniżej do 19 KB, czyli **pula wewnętrzna się nie wyczerpała** (handshake zjadł najwyżej ok. 13 KB poniżej tego, co było wolne w spoczynku). To nie wyklucza braku pamięci, bo mogło zabraknąć jednego dużego, ciągłego bloku (bufor rekordu TLS ma do ok. 16,6 KB). Kandydaci, od najbardziej do najmniej prawdopodobnych (kolejność to ocena, nie pomiar):
+
+1. **Brak dużego ciągłego bloku pamięci wewnętrznej** na rekord TLS (fragmentacja po WiFi, pilocie i stosach zadań).
+2. **Odpowiedź HTTP inna niż 200, 304, 401, 403, 404**: np. 400 (zły nagłówek `X-GitHub-Api-Version`), 429 albo 5xx. Wszystkie dają "błąd pobierania". Kod wersji API `2026-03-10` z `siec.cpp` nie był sprawdzony na prawdziwym serwerze z tablicy.
+3. Błąd weryfikacji certyfikatu, DNS albo limit czasu 15 s przy słabym sygnale (-69 dBm to słaby sygnał).
+
+**Co zużywa pamięć wewnętrzną (ustalone z kodu i konfiguracji bibliotek, nie z pomiaru):**
+
+- Bufory DMA paneli: `double_buff = true` (`firmware/src/wspolne/panele.cpp`) podwaja bufory DMA; to prawdopodobnie największy pojedynczy odbiorca (rząd kilkudziesięciu KB na bufor, szacunek). Ten stan po starcie paneli to 123 876 B wolnych.
+- Stosy zadań (zawsze w pamięci wewnętrznej): pobieranie 16 KB, pilot 10 KB, samoloty 12 KB (tylko w F8), liczenie 4 KB.
+- WiFi, lwIP, WebServer i mDNS pilota, LittleFS.
+- Konfiguracja bibliotek Arduino-ESP32 (`esp32-arduino-lib-builder`, gałąź release/v5.5): `CONFIG_MBEDTLS_DYNAMIC_BUFFER=y` (bufory TLS rosną na żądanie), `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096` (zwykłe `malloc` powyżej 4096 B trafia do PSRAM), `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y` (WiFi i lwIP próbują PSRAM), `CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=8`, `STATIC_TX_BUFFER_NUM=8`. Opcji wyboru pamięci dla mbedTLS (`MBEDTLS_EXTERNAL_MEM_ALLOC`) plik nie ustawia, więc obowiązuje domyślna (pamięć wewnętrzna; domyślnego wyboru z samego pliku nie widzę, to wniosek z dokumentacji ESP-IDF). Plików konfiguracyjnych nie da się zmienić bez budowania własnych bibliotek (pioarduino: opcja `custom_sdkconfig`, nie znalazłem jej opisu, więc jej nie używam).
+
+**Co zrobiłem (w kodzie, skompilowane tylko w GitHub Actions, na sprzęcie niesprawdzone):**
+
+1. **Diagnostyka przyczyny błędu pobierania** (to przede wszystkim): `describeFetchFailure` (`firmware/logika/pobieranie.cpp`, testy `tests/test_portal_siec.cpp`) składa jedno zdanie: kod HTTP i początek odpowiedzi serwera (np. komunikat GitHuba o złej wersji API; odpowiedź nie zawiera tokenu) albo nazwę i numer błędu `esp_err_t` z `errno`, a do tego **wolną pamięć wewnętrzną i największy wolny blok w chwili błędu** oraz podpowiedź "możliwy brak pamięci na TLS", gdy największy blok jest mniejszy niż 16,7 KB. Zdanie trafia do dziennika (`pobieranie: NIEUDANE: ...`) i na stronę pilota (Diagnostyka, wiersz "Przyczyna ostatniego nieudanego pobrania danych"). Brak WiFi, brak czasu z sieci i odrzucony format pliku mają własne opisy.
+2. W Diagnostyce także: największy wolny blok pamięci wewnętrznej, czy bufory TLS są w PSRAM i najmniejszy wolny stos zadania pobierania (bajty), żeby kolejne zmniejszenie stosu opierać na pomiarze.
+3. **Bufory mbedTLS w PSRAM** (`firmware/src/tablica/tls_pamiec.cpp`): na starcie `mbedtls_platform_set_calloc_free` podmienia alokator tak, że bloki od 1 KB idą do PSRAM (rekordy TLS do 16,6 KB, parsowanie certyfikatów), a mniejsze zostają w pamięci wewnętrznej; gdy PSRAM odmówi, bufor trafia do pamięci wewnętrznej. Funkcja jest zadeklarowana jako słaba: gdy zbudowana biblioteka jej nie ma, program i tak się linkuje, a Diagnostyka i dziennik pokażą "Bufory TLS w PSRAM: nie". **Niesprawdzone:** czy ta funkcja jest w zbudowanych bibliotekach i czy akceleracja sprzętowa AES/SHA działa na buforach w PSRAM (ESP-IDF to wspiera, ale nie próbowałem).
+
+**Czego NIE zmieniłem i dlaczego:**
+
+- **Pojedynczy bufor DMA paneli** zwolniłby kilkadziesiąt KB, ale ekran byłby rysowany na wyświetlanym obrazie (przy odświeżaniu całej klatki ok. 30 razy na sekundę to widoczne migotanie, nie sprawdzone). Zmiana wygląda na ostatnią deskę ratunku, decyzja właściciela.
+- **6 bitów na kolor** zmniejsza bufory DMA o ok. jedną czwartą, ale obniża jakość ciemnych gradientów (niebo F5, tło mapy). Kod już się na to cofa, gdy 8 bitów się nie zmieści.
+- **Mniejsze stosy zadań** dopiero po odczycie wolnego stosu z Diagnostyki (zgadywanie grozi zawieszeniem).
+- Pobieranie strumieniowe: plik trafia do `std::string` w PSRAM (powyżej 4 KB), więc nie obciąża pamięci wewnętrznej.
+
+**Próg:** najmniejsza wolna pamięć wewnętrzna po godzinie pracy co najmniej 40 KB. **Nie mam dowodu, że go osiągnie:** przesunięcie buforów TLS do PSRAM odciąża pamięć w chwili pobierania (handshake nie bierze już dziesiątek KB z puli wewnętrznej), ale stałe obciążenie (DMA, stosy, WiFi) zostaje. Jeśli po godzinie pracy najmniej będzie poniżej 40 KB, kolejne kroki w kolejności: stosy według pomiaru, 6 bitów na kolor, pojedynczy bufor DMA.
+
+**Test w Etapie 6** (`docs/INSTRUKCJA.md`, rozdział 7): zaktualizuj tablicę, włącz pilota, odczekaj 2 minuty, w Diagnostyce przeczytaj "Przyczyna ostatniego nieudanego pobrania" i "Bufory TLS w PSRAM"; napisz mi ten tekst, jeśli pobranie się nie udało. Po godzinie pracy sprawdź "Najmniejsza wolna pamięć wewnętrzna od startu" (cel co najmniej 40 KB) i największy wolny blok (cel co najmniej 17 KB).
+
 ## Co wymaga sprzętu
 
 1. Powrót WiFi po dłuższym zaniku routera (punkt 1).
 2. Przerwanie aktualizacji przez wyciągnięcie wtyczki (punkt 3). Test: zacznij aktualizację z portalu, w trakcie odłącz zasilanie, włącz. Tablica ma wstać na starym programie.
 2a. Powrót po restarcie w ciągu 5 minut od aktualizacji i potwierdzenie po 5 minutach (punkt 3, test w `docs/INSTRUKCJA.md`, rozdział 8).
-3. Przerwanie zapisu ustawień. Test jest trudny do wykonania ręcznie (okno zapisu to ułamki sekundy), więc opieramy się na teście logiki i dokumentacji NVS.
+3. Pobieranie danych z włączonym pilotem i F8: przyczyna błędu, pamięć po godzinie (punkt 5).
+4. Przerwanie zapisu ustawień. Test jest trudny do wykonania ręcznie (okno zapisu to ułamki sekundy), więc opieramy się na teście logiki i dokumentacji NVS.
