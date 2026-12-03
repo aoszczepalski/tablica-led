@@ -273,3 +273,4 @@ data,klucz,wartosc,zrodlo
 2026-12-02,10y_FI,3.705,riksbank_FI
 2026-12-02,10y_IS,6.776,sedlabanki
 2026-12-03,pasek_NIKKEI,61609.9,fred_NIKKEI225
+2026-12-03,pasek_SPX,7353.13,yahoo_^GSPC
