@@ -96,10 +96,25 @@ Wpływ 6 bitów na obraz: `docs/img/glebia_koloru_8_vs_6.png` (te same wzorce ek
 
 Rekomendacja bez pomiaru: najpierw przeczytać z Diagnostyki zrzut pamięci i licznik alokatora z tego wydania. Jeśli najmniej od startu nadal poniżej 40 KB, wypróbować tryb 1 (6 bitów), a dopiero potem tryby z pojedynczym buforem.
 
+## 6. Pilot przestaje odpowiadać, a tablica działa (3.12.2026, wersja 5947106)
+
+Objaw z testu: ok. 15:45 `http://tablica.local` nie otwiera się ani w Safari, ani na laptopie, a tablica pokazuje ekran F5 i pogodę normalnie. Przyczyna **nie jest ustalona** (podejrzenie: ta sama pamięć wewnętrzna, minimum 3 KB, przy której nie dałoby się założyć gniazda, uruchomić serwera albo mDNS). Zmiany w tym wydaniu nie leczą przyczyny, tylko ją pokażą i podniosą usługi bez restartu płytki.
+
+Co zrobiono (`firmware/logika/nadzor_lacza.*`, testy `tests/test_nadzor_lacza.cpp`, wykonanie w `pilot_serwer.cpp`):
+
+- Nadzór co obieg pętli pilota sprawdza WiFi. Gdy zerwane: próba przywrócenia co 10 s (dwie szybkie `reconnect`, co trzecia pełne łączenie od nowa). Po powrocie sieci albo zmianie adresu IP mDNS jest uruchamiany od nowa. Na zapas mDNS jest też uruchamiany od nowa co 10 minut, a gdy się nie uruchomił, próba co 30 s.
+- Co 15 s tablica łączy się sama ze sobą (własny adres, port 80) i prosi o `/api/stan`. Odpowiedź 401 wystarcza: dowodzi, że gniazdo i obsługa działają. Dwa nieudane sprawdzenia z rzędu uruchamiają serwer od nowa (`close` i `begin`), bez restartu płytki.
+- Diagnostyka pokazuje: adres IP, od kiedy brak WiFi, liczbę rozłączeń z kodem powodu (kod esp-idf: 2 utrata uwierzytelnienia, 8 rozłączyliśmy sami, 200 utrata sygnału, 201 nie znaleziono sieci) i kiedy były, najdłuższą przerwę, próby przywrócenia, restarty serwera i nieudane sprawdzenia, stan mDNS i jego restarty. Powód ostatniego restartu i czas od uruchomienia były już wcześniej.
+- Adres IP: na ekranie startowym (komunikat przed ustawieniem zegara), raz po starcie na 6 s (gdy pilot włączony) i w portalu ustawień (ostatni znany adres, zapisywany w pamięci tylko przy zmianie).
+- Ekran F5 pokazuje czerwony napis BRAK WIFI w lewym dolnym rogu, gdy ostatnie pobranie nie połączyło się z WiFi albo (przy włączonym pilocie) WiFi jest zerwane dłużej niż 30 s.
+
+Ograniczenie: gdy strona pilota w ogóle się nie otwiera, nie przeczytasz Diagnostyki. Wtedy służą dwie rzeczy: adres IP na ekranie startowym i w portalu oraz port szeregowy (wiersze "pilot: ..."). Na sprzęcie nieprzetestowane.
+
 ## Co wymaga sprzętu
 
 1. Powrót WiFi po dłuższym zaniku routera (punkt 1).
 2. Przerwanie aktualizacji przez wyciągnięcie wtyczki (punkt 3). Test: zacznij aktualizację z portalu, w trakcie odłącz zasilanie, włącz. Tablica ma wstać na starym programie.
 2a. Powrót po restarcie w ciągu 5 minut od aktualizacji i potwierdzenie po 5 minutach (punkt 3, test w `docs/INSTRUKCJA.md`, rozdział 8).
 3. Pobieranie danych z włączonym pilotem i F8: przyczyna błędu, pamięć po godzinie (punkt 5).
+3a. Pilot po godzinie i po zerwaniu WiFi na kilka minut (wyłącz router i włącz): czy `tablica.local` wraca sama, co pokazuje Diagnostyka (punkt 6).
 4. Przerwanie zapisu ustawień. Test jest trudny do wykonania ręcznie (okno zapisu to ułamki sekundy), więc opieramy się na teście logiki i dokumentacji NVS.

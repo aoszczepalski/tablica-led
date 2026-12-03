@@ -145,6 +145,15 @@ TEST(formularz_przelacznik_mandelbrota) {
   CHECK(contains(page, "name=\"mandelbrot\"") && contains(page, "name=\"paleta\""));
 }
 
+TEST(strona_ustawien_pokazuje_ostatni_adres_tablicy) {
+  DeviceConfig config;
+  CHECK(!contains(settingsPage(config, "x", ""), "Adres tablicy w sieci domowej"));
+  config.lastIp = "192.168.1.23";
+  CHECK(contains(settingsPage(config, "x", ""), "http://192.168.1.23"));
+  config.lastIp = "<b>";
+  CHECK(!contains(settingsPage(config, "x", ""), "http://<b>"));
+}
+
 TEST(strona_ustawien_nie_pokazuje_sekretow) {
   DeviceConfig config;
   config.wifiName = "<sie\"c>";

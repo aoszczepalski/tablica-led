@@ -4,14 +4,17 @@
 #include <ESPmDNS.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <WiFiClient.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <esp_system.h>
 #include <esp_timer.h>
 
+#include <cstring>
 #include <string>
 
 #include "lacze.h"
+#include "nadzor_lacza.h"
 #include "pilot_strona.h"
 #include "samoloty.h"
 #include "siec.h"
@@ -111,6 +114,22 @@ void handleStatus() {
   status.freeHeap = ESP.getFreeHeap();
   status.minFreeInternal = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
   status.wifiRssi = WiFi.RSSI();
+  {
+    const WifiEvents events = wifiEvents();
+    const fw::LinkStats& link = supervisor.stats();
+    status.ip = wifiIpText();
+    status.wifiDisconnects = events.disconnects;
+    status.wifiLastReason = events.lastReason;
+    status.wifiLastDisconnectAgoS =
+        events.disconnects == 0 ? -1 : esp_timer_get_time() / 1000000 - static_cast<int64_t>(events.lastDisconnectS);
+    status.wifiDownS = link.downSinceMs < 0 ? 0 : (monotonicMs() - link.downSinceMs) / 1000;
+    status.wifiLongestDownS = link.longestDownMs / 1000;
+    status.wifiReconnectTries = link.reconnectTries;
+    status.serverRestarts = link.serverRestarts;
+    status.serverProbeFails = link.serverProbeFails;
+    status.mdnsRunning = mdnsRunning;
+    status.mdnsRestarts = link.mdnsRestarts;
+  }
   status.uptimeS = esp_timer_get_time() / 1000000;
   status.resetReason = resetReasonName(esp_reset_reason());
   const PlanesDiag planes = planesDiag();
@@ -218,13 +237,67 @@ void servePage(const char* type, const char* body, bool page) {
   server->send_P(200, type, body);
 }
 
+bool mdnsRunning = false;
+fw::LinkSupervisor supervisor;  // używany tylko w zadaniu pilota (handleStatus też tam działa)
+std::string savedIp;            // ostatni adres zapisany w pamięci nieulotnej
+
+bool startMdns() {
+  MDNS.end();
+  mdnsRunning = MDNS.begin("tablica");
+  if (mdnsRunning) MDNS.addService("http", "tcp", 80);
+  else Serial.println("pilot: mDNS sie nie uruchomil, wejdz po adresie IP");
+  return mdnsRunning;
+}
+
+// Sprawdza, czy serwer naprawdę odpowiada: łączy się z własnym adresem i prosi o /api/stan (bez ciasteczka
+// odpowiedź to 401, ale to dowodzi, że gniazdo przyjmuje połączenia i procedura obsługi działa).
+bool probeServer() {
+  const IPAddress ip = WiFi.localIP();
+  if (ip == IPAddress(0, 0, 0, 0)) return false;
+  WiFiClient client;
+  if (!client.connect(ip, 80, 1500)) return false;
+  static const char kCrLf[3] = {13, 10, 0};
+  client.print("GET /api/stan HTTP/1.0");
+  client.print(kCrLf);
+  client.print("Host: ");
+  client.print(ip.toString());
+  client.print(kCrLf);
+  client.print("Connection: close");
+  client.print(kCrLf);
+  client.print(kCrLf);
+  char head[8] = {};
+  size_t got = 0;
+  const uint32_t started = millis();
+  while (millis() - started < 2000 && got < 7) {
+    server->handleClient();  // ten sam wątek: sam obsługuje własne zapytanie
+    while (client.available() > 0 && got < 7) head[got++] = static_cast<char>(client.read());
+    delay(5);
+  }
+  client.stop();
+  return got == 7 && strncmp(head, "HTTP/1.", 7) == 0;
+}
+
+void restartServer() {
+  server->close();
+  server->begin();
+  Serial.println("pilot: serwer nie odpowiadal, uruchomiony od nowa");
+}
+
+void applyLinkActions(uint32_t actions) {
+  if ((actions & fw::kActionReconnect) != 0) {
+    Serial.printf("pilot: WiFi zerwane, %s\n", (actions & fw::kActionFullReconnect) != 0 ? "pelne laczenie" : "reconnect");
+    if ((actions & fw::kActionFullReconnect) != 0) wifiEnsure(*config);
+    else WiFi.reconnect();
+  }
+  if ((actions & fw::kActionRestartMdns) != 0) startMdns();
+  if ((actions & fw::kActionProbeServer) != 0 && supervisor.serverProbeResult(probeServer())) restartServer();
+}
+
 void pilotTask(void*) {
   // Pilot wymaga stałego WiFi: bierzemy je raz i nie oddajemy (wyjątek od zasady "WiFi tylko na czas pobierania").
   while (!wifiAcquire(*config)) vTaskDelay(pdMS_TO_TICKS(30000));
   WiFi.setSleep(WIFI_PS_MIN_MODEM);
-  if (MDNS.begin("tablica")) MDNS.addService("http", "tcp", 80);
-  else Serial.println("pilot: mDNS sie nie uruchomil, wejdz po adresie IP");
-  Serial.printf("pilot: http://tablica.local albo http://%s\n", WiFi.localIP().toString().c_str());
+  Serial.printf("pilot: http://tablica.local albo http://%s\n", wifiIpText().c_str());
 
   server = new WebServer(80);
   static const char* headers[] = {"Cookie", "Origin", "X-Pilot"};
@@ -247,15 +320,21 @@ void pilotTask(void*) {
   server->on("/api/paruj", HTTP_POST, handlePair);
   server->on("/api/wyloguj", HTTP_POST, handleLogoutAll);
   server->onNotFound([]() { sendJson(404, "{\"blad\":\"nie ma\"}"); });
-  server->begin();
+  server->begin();  // mDNS startuje w pierwszym obiegu nadzoru
+  savedIp = config->lastIp;
 
-  uint32_t checked = millis();
   for (;;) {
     server->handleClient();
     vTaskDelay(pdMS_TO_TICKS(5));
-    if (millis() - checked > 30000) {
-      checked = millis();
-      if (!wifiConnected()) wifiEnsure(*config);
+    const int64_t now = monotonicMs();
+    const bool up = wifiConnected();
+    applyLinkActions(supervisor.step(now, up, wifiIpValue(), mdnsRunning));
+    if (up) {  // ostatni adres do ustawień (zapis tylko przy zmianie, żeby nie zużywać pamięci)
+      const std::string ip = wifiIpText();
+      if (!ip.empty() && ip != savedIp) {
+        saveLastIp(ip);
+        savedIp = ip;
+      }
     }
   }
 }

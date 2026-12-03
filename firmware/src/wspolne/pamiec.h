@@ -6,6 +6,9 @@
 void loadConfig(tablica::fw::DeviceConfig& config);
 void saveConfig(const tablica::fw::DeviceConfig& config);
 
+// Ostatni adres IP tablicy w sieci domowej (zapisywany tylko przy zmianie, czyta go loadConfig).
+void saveLastIp(const std::string& ip);
+
 // Sparowane telefony pilota (ciasteczka, tekst z logika/pilot): przeżywają restart.
 std::string loadPilotTokens();
 void savePilotTokens(const std::string& tokens);

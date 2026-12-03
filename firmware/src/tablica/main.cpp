@@ -12,6 +12,7 @@
 #include "data_model.h"
 #include "ekrany_pomocnicze.h"
 #include "f8_siec.h"
+#include "fonts/fonts_gen.h"
 #include "f8_traffic.h"
 #include "lacze.h"
 #include "light.h"
@@ -30,6 +31,7 @@
 #include "siec.h"
 #include "siec_probna.h"
 #include "swiatlo.h"
+#include "text.h"
 #include "tls_pamiec.h"
 #include "wspolne/pamiec.h"
 #include "wspolne/panele.h"
@@ -59,6 +61,7 @@ RenderCache* cache = nullptr;
 BoardData board;
 SemaphoreHandle_t boardLock = nullptr;
 volatile const char* netStatus = "CZEKAM NA WIFI";
+volatile bool fetchNoWifi = false;  // ostatnia próba pobrania nie połączyła się z WiFi
 // Próba F8 z portalu (przycisk po restarcie): zastosowana jako polecenie pilota, gdy zegar jest ustawiony.
 bool f8TrialPending = false;
 // Zasoby F8 powstają przy pierwszym pokazie (mapa i widok w PSRAM, zadanie samolotów).
@@ -122,6 +125,7 @@ void fetchTask(void*) {
     netStatus = "LACZE Z WIFI";
     const bool online = wifiAcquire(config);
     std::string failure;  // przyczyna, gdy pobranie się nie udało (Diagnostyka w pilocie)
+    fetchNoWifi = !online;
     if (!online) {
       netStatus = "BRAK WIFI: SPRAWDZ HASLO";
       failure = "brak połączenia z WiFi (próba 25 s)";
@@ -207,12 +211,23 @@ bool ensureF8() {
   return true;
 }
 
-void showMessage(const char* line) {
-  fw::drawMessage(frame, "TABLICA", line, "WERSJA " WERSJA, "BOOT 3 S: USTAWIENIA");
+void showLines(const char* title, const std::string& l1, const std::string& l2, const std::string& l3,
+               const std::string& l4) {
+  fw::drawMessage(frame, title, l1, l2, l3, l4);
   panels.show(frame, config.layout, config.colorOrder,
               limitedBrightness(frame, panels.colorBits(), config.settings.brightnessDay,
                                 config.settings.powerLimitAmps, config.settings.power));
 }
+
+// Adres tablicy w sieci domowej: bieżący, a bez WiFi ostatni znany (oznaczony napisem OSTATNI).
+std::string addressLine() {
+  const std::string ip = wifiIpText();
+  if (!ip.empty()) return "IP " + ip;
+  if (!config.lastIp.empty()) return "IP OSTATNI " + config.lastIp;
+  return "";
+}
+
+void showMessage(const char* line) { showLines("TABLICA", line, "WERSJA " WERSJA, "BOOT 3 S: USTAWIENIA", addressLine()); }
 
 }  // namespace
 
@@ -293,6 +308,16 @@ void loop() {
   }
 
   const Settings& settings = config.settings;
+  // Raz po starcie, gdy pilot jest włączony: adres, pod którym wejdzie telefon (gdy tablica.local nie działa).
+  static bool addressShown = false;
+  if (!addressShown && settings.remoteEnabled) {
+    addressShown = true;
+    const std::string ip = wifiIpText();
+    if (!ip.empty()) {
+      showLines("PILOT", "TABLICA.LOCAL ALBO", "HTTP://" + ip, "WERSJA " WERSJA, "");
+      delay(6000);
+    }
+  }
   if (f8TrialPending) {  // próba z portalu: 5 minut F8 jak z pilota
     f8TrialPending = false;
     remoteApply(Command{CommandKind::kF8Trial, 0, 0}, now, settings);
@@ -341,6 +366,20 @@ void loop() {
     renderScreen(frame, screen, now, static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
   }
   xSemaphoreGive(boardLock);
+  // Brak WiFi pokazujemy też na ekranie F5 (świąteczne niebo): pilot trzyma stałe WiFi, więc jego zerwanie ponad
+  // 30 s liczy się, a bez pilota liczy się nieudane połączenie przy ostatnim pobraniu.
+  static uint32_t wifiLostSince = 0;
+  if (settings.remoteEnabled) {
+    if (wifiConnected()) wifiLostSince = 0;
+    else if (wifiLostSince == 0) wifiLostSince = millis() | 1;
+  } else {
+    wifiLostSince = 0;
+  }
+  const bool noWifi = fetchNoWifi || (wifiLostSince != 0 && millis() - wifiLostSince > 30000);
+  if (screen == Screen::kXmas && noWifi && pin.empty()) {
+    frame.rect(0, 57, 38, 7, color::kBlack);
+    drawText(frame, 2, 58, "BRAK WIFI", kF3, color::kRed);
+  }
 
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   lastBrightness = brightness;

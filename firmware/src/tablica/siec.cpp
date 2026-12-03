@@ -73,6 +73,7 @@ int64_t utcNowMs() {
 bool connectWifi(const fw::DeviceConfig& config) {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("tablica");
+  WiFi.setAutoReconnect(true);
   WiFi.begin(config.wifiName.c_str(), config.wifiPassword.empty() ? nullptr : config.wifiPassword.c_str());
   const uint32_t start = millis();
   while (WiFi.status() != WL_CONNECTED) {

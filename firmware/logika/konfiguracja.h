@@ -36,6 +36,7 @@ struct DeviceConfig {
   int driver = 0;
   int panelMemory = 0;  // tryb pamięci buforów paneli (panelMemory())
   int fetchMinutes = 30;
+  std::string lastIp;  // ostatni adres tablicy w sieci domowej (pokazywany w ustawieniach, nie zapisywany z formularza)
   // Pomiary watomierzem z gniazdka (docs/INSTRUKCJA.md), 0 = brak kalibracji.
   double wattsBlack = 0;
   double wattsGray = 0;

@@ -62,6 +62,7 @@ void loadConfig(DeviceConfig& config) {
   config.colorOrder = p.getInt("kolory", 0);
   config.driver = p.getInt("sterownik", 0);
   config.panelMemory = p.getInt("pamiecp", 0);
+  config.lastIp = p.isKey("ostatnieip") ? p.getString("ostatnieip").c_str() : "";
   p.end();
   if (config.fetchMinutes < 10 || config.fetchMinutes > 120) config.fetchMinutes = 30;
   if (config.panelMemory < 0 || config.panelMemory >= tablica::fw::kPanelMemoryModes) config.panelMemory = 0;
@@ -106,6 +107,13 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("kolory", config.colorOrder);
   p.putInt("sterownik", config.driver);
   p.putInt("pamiecp", config.panelMemory);
+  p.end();
+}
+
+void saveLastIp(const std::string& ip) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  p.putString("ostatnieip", ip.c_str());
   p.end();
 }
 

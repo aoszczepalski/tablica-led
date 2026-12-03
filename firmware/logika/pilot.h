@@ -107,6 +107,18 @@ struct PilotStatus {
   bool tlsExternal = false;      // bufory mbedTLS w PSRAM
   std::string fetchTrace;        // describeHeapTrace ostatniego pobrania
   std::string tlsAllocStats;     // ile alokacji mbedTLS poszlo do PSRAM, a ile do pamieci wewnetrznej
+  // Łącze (nadzór WiFi, serwera i mDNS, logika/nadzor_lacza.h).
+  std::string ip;                    // adres tablicy w sieci domowej, pusty: WiFi nie działa
+  uint32_t wifiDisconnects = 0;      // rozłączenia WiFi od startu (zdarzenia systemu)
+  int wifiLastReason = 0;            // kod powodu ostatniego rozłączenia (esp-idf), 0: nie było
+  int64_t wifiLastDisconnectAgoS = -1;  // ile sekund temu, -1: nie było
+  int64_t wifiDownS = 0;             // od ilu sekund WiFi nie działa, 0: działa
+  int64_t wifiLongestDownS = 0;      // najdłuższa przerwa od startu
+  uint32_t wifiReconnectTries = 0;   // próby przywrócenia połączenia przez nadzór
+  uint32_t serverRestarts = 0;       // ile razy nadzór uruchomił serwer pilota od nowa
+  uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
+  bool mdnsRunning = false;          // tablica.local ogłaszane
+  uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, co 10 min)
   bool networkReverted = false;  // po nieudanej zmianie sieci tablica wrocila do poprzedniej sieci WiFi
   bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
 };

@@ -350,6 +350,10 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   h += config.hasWifi() ? "<p>Obecna sieć: <b>" + htmlEscape(config.wifiName) + "</b> (hasło " +
                               (config.wifiPassword.empty() ? "brak" : "zapisane") + ")</p>"
                         : std::string("<p class=\"uwaga\">Brak zapisanej sieci WiFi.</p>");
+  if (!config.lastIp.empty()) {
+    h += "<p class=\"opis\">Adres tablicy w sieci domowej (pilot z telefonu, gdy tablica.local nie działa): <b>http://" +
+         htmlEscape(config.lastIp) + "</b></p>";
+  }
   h += "<p class=\"opis\">Wchodzisz tu tylko po to, żeby zmienić coś innego (np. dodać token)? Nie ruszaj pól "
        "WiFi i nie zaznaczaj \"Zmień sieć\".</p>";
   check("Zmień sieć", "zmien_siec", !config.hasWifi());
