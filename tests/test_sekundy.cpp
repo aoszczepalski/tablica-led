@@ -119,18 +119,34 @@ TEST(mapa_ma_sekundy_w_poszerzonej_ramce) {
   const int64_t now = fromWarsaw(2026, 11, 29, 12, 0);
   draw(a, Screen::kMap, now + 11000, data);
   draw(b, Screen::kMap, now + 12000, data);
-  // Położenie bloku godziny wybiera generator map (assets/mapy/*/ramka.json); w środku układ jak dotąd.
-  const int fx = gen::kMapFrame[mapVariant()][0], fy = gen::kMapFrame[mapVariant()][1];
-  CHECK(has(a, fx + 21, fy + 9, fx + 29, fy + 13, color::kSeconds));
+  // Sekundnik F3 stoi w wierszach 59-63 zaraz za godziną (2 diody odstępu), zmienia się co sekundę.
+  CHECK(has(a, 20, 59, 45, 63, color::kSeconds));
   bool differ = false;
-  for (int y = fy + 9; y <= fy + 13; ++y) {
-    for (int x = fx + 21; x <= fx + 29; ++x) differ = differ || a.get(x, y) != b.get(x, y);
+  for (int y = 59; y <= 63; ++y) {
+    for (int x = 20; x <= 45; ++x) differ = differ || a.get(x, y) != b.get(x, y);
   }
   CHECK(differ);
-  // Blok: data kończy się w kolumnie 17, sekundy zaczynają w 21, całość ma 32 kolumny.
+  // Schodek: wyżej tło daty (wiersze 50-55), niżej zegara (56-63); nad sekundnikiem mapa.
   const Rgb panel = rgb(0x050505);
-  CHECK(a.get(fx + 31, fy) == panel && a.get(fx + 31, fy + 13) == panel && a.get(fx, fy) == panel);
-  if (fx + 32 < kWidth) CHECK(a.get(fx + 32, fy) != panel && a.get(fx + 32, fy + 7) != panel);
+  CHECK(a.get(0, 50) == panel && a.get(0, 63) == panel && a.get(1, 56) == panel);
+  CHECK(a.get(0, 49) != panel);
+  // Miasta: blok w wierszach 57-63 przy prawej krawędzi.
+  CHECK(a.get(127, 57) == panel && a.get(127, 63) == panel && a.get(127, 56) != panel);
+}
+
+TEST(mapa_zegar_nie_zaslania_ziemi_ognistej) {
+  // Ziemia Ognista i Wyspa Stanów: prostokąt długości -74..-64, szerokości -56..-52,5 przez rzut mapy.
+  const double lons[2] = {-74, -64}, lats[2] = {-52.5, -56};
+  for (const double lon : lons) {
+    for (const double lat : lats) {
+      const MapPoint p = projectToMap(lon, lat);
+      const int x = static_cast<int>(p.x), y = static_cast<int>(p.y);
+      const bool inDate = y >= 50 && y < 56 && x < 40;
+      const bool inClock = y >= 56 && x < 50;
+      std::printf("      Ziemia Ognista %.0f,%.1f -> %d,%d\n", lon, lat, x, y);
+      CHECK(!inDate && !inClock);
+    }
+  }
 }
 
 TEST(uklad_zegar_ustepuje_liscie_planet) {

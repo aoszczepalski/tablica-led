@@ -132,23 +132,37 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
     frame.set(p.x, p.y, i == shown[0] || i == shown[1] ? blink : rgb(0x8a8a8a));
   }
 
-  // Dwa bloki zegara: miejsce wybiera generator map (assets/mapy/*/ramka.json) tak, by nie zasłaniały lądu.
-  const std::string date = {static_cast<char>('0' + t.day / 10), static_cast<char>('0' + t.day % 10), '.',
-                            static_cast<char>('0' + t.month / 10), static_cast<char>('0' + t.month % 10)};
-  const int fx = gen::kMapFrame[mapVariant()][0], fy = gen::kMapFrame[mapVariant()][1];
-  const int cx = gen::kMapFrame[mapVariant()][2], cy = gen::kMapFrame[mapVariant()][3];
-  // Sekundy obok daty; blok godziny rozszerza się, żeby je zmieścić (generator rezerwuje 38 diod).
-  const int secondsX = fx + 1 + textWidth(date, kF3) + 3;
-  frame.rect(fx, fy, std::max(28, secondsX - fx + textWidth(":00", kF3) + 2), 14, kPanel);
-  frame.rect(cx, cy, 37, 13, kPanel);
-  drawText(frame, fx + 1, fy + 1, fmtHm(std::floor(utcMin + t.offsetMinutes)), kF5, color::kBlue);
-  drawText(frame, fx + 1, fy + 9, date, kF3, rgb(0x6a6a6a));
-  drawText(frame, secondsX, fy + 9, fmtSeconds(t.second), kF3, color::kSeconds);
-  for (int row = 0; row < 2; ++row) {
-    const int city = shown[row];
-    const int y = cy + 1 + row * 6;
-    drawText(frame, cx + 1, y, kCities[city].name, kF3, color::kAmber);
-    drawTextRight(frame, cx + 36, y, fmtHm(local[city]), kF3, color::kWhite);
+  // Zegar w lewym dolnym rogu: tlo w ksztalcie schodka (data wyzej, zegar z sekundnikiem nizej).
+  static const char* const weekdays[7] = {"PN", "WT", "SR", "CZ", "PT", "SB", "ND"};
+  const std::string date = std::string(weekdays[t.weekday]) + " " + static_cast<char>('0' + t.day / 10) +
+                           static_cast<char>('0' + t.day % 10) + "." + static_cast<char>('0' + t.month / 10) +
+                           static_cast<char>('0' + t.month % 10);
+  const std::string hm = fmtHm(std::floor(utcMin + t.offsetMinutes));
+  const std::string sec = fmtSeconds(t.second);
+  const int clockW = textWidth(hm, kF5);
+  const int secW = textWidth(sec, kF3);
+  frame.rect(0, 50, textWidth(date, kF3) + 3, 6, kPanel);
+  frame.rect(0, 56, clockW + 2 + secW + 3, 8, kPanel);
+  drawText(frame, 1, 51, date, kF3, rgb(0x6a6a6a));
+  drawText(frame, 1, 57, hm, kF5, color::kBlue);
+  drawText(frame, 1 + clockW + 2, 59, sec, kF3, color::kSeconds);
+
+  // Dwa miasta obok siebie w prawym dolnym rogu, wyrownane do prawej krawedzi.
+  std::string names[2], hours[2];
+  int widths[2];
+  for (int i = 0; i < 2; ++i) {
+    names[i] = kCities[shown[i]].name;
+    hours[i] = fmtHm(local[shown[i]]);
+    widths[i] = textWidth(names[i], kF3) + 2 + textWidth(hours[i], kF3);
+  }
+  const int total = 1 + widths[0] + 5 + widths[1] + 1;
+  int x = 128 - total;
+  frame.rect(x, 57, total, 7, kPanel);
+  x += 1;
+  for (int i = 0; i < 2; ++i) {
+    drawText(frame, x, 58, names[i], kF3, color::kAmber);
+    drawText(frame, x + textWidth(names[i], kF3) + 2, 58, hours[i], kF3, color::kWhite);
+    x += widths[i] + 5;
   }
 }
 

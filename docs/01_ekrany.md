@@ -315,3 +315,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 - Mapa: 18 zegarów, 9 par po 4 s (obieg 36 s). Reszta zmian mapy (wyspy, Arktyka, projekcja, Gibraltar, lodowce) czeka na zgodę na pobrania.
 - Głębia koloru: tryb 6-bitowy z ditheringiem jest domyślny.
 
+
+### Zegar na mapie (układ właściciela, 3.12.2026)
+
+Lewy dolny róg, tło #050505 w kształcie schodka: wyżej data z dniem tygodnia (F3 #6a6a6a, tło od (0,50), szerokość daty + 3, wysokość 6), niżej zegar Warszawy (F5 BLUE w (1,57)) i sekundnik :SS (F3, 2 diody za godziną, y59), tło od (0,56), wysokość 8. Prawy dolny róg: dwa miasta obok siebie w wierszach 57-63 (nazwa AMBER, 2 diody, godzina WHITE, 5 diod przerwy), wyrównane do prawej. Ziemia Ognista (rzut A: kolumny 41-44, wiersze 50-51) nie jest zasłaniana (test `mapa_zegar_nie_zaslania_ziemi_ognistej`). Podgląd: `docs/img/mapa_zegar_uklad.png`.
