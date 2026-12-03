@@ -1157,8 +1157,15 @@ void drawTexts(Canvas& frame, const Pass& p, const XmasInput& in, const LocalTim
       frame.set(i, 55, (i + shift) % 4 == 0 ? rgb(0xffd23f) : rgb(0x7a0a12));
     }
     drawText(frame, x, 58, message, kF3, white);
-  } else {
-    drawText(frame, x, 57, message, kF3, p.day > 0.5 ? rgb(0xc40f1a) : rgb(0xff3a40));
+  } else if (!message.empty()) {
+    // Odstępstwo od makiety (decyzja właściciela, 3.12.2026): czerwień ginęła na śniegu i krajobrazie.
+    // Napis na ciemnogranatowej podkładce z 1 diodą marginesu, litery jasnobursztynowe (kontrast z jasności,
+    // nie z koloru), świąteczny akcent w czerwonym obramowaniu podkładki.
+    const int plate = width + 4 < 72 ? width + 4 : 72;
+    const int left = jsRound(64 - plate / 2.0) + 1;
+    frame.rect(left, 55, plate, 9, rgb(0xc4121c));
+    frame.rect(left + 1, 56, plate - 2, 7, rgb(0x0a1a3c));
+    drawText(frame, x, 57, message, kF3, rgb(0xffe9a8));
   }
 }
 

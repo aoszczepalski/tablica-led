@@ -6,6 +6,8 @@
 // tak, że północ Księżyca wskazuje północny biegun nieba. To samo liczy core/screens/xmas_screen.
 // Drugie odstępstwo (decyzja właściciela, 1.12.2026): napis JEST GWIAZDKA! pojawia się w Wigilię
 // także przy chmurach, według pierwszego obiektu, który byłoby widać na czystym niebie.
+// Trzecie odstępstwo (decyzja właściciela, 3.12.2026): napis odliczania na dole (bez wydarzenia) na ciemnogranatowej
+// podkładce z jasnobursztynowymi literami i czerwonym obramowaniem, bo czerwień ginęła na śniegu.
 // BEZ_ODSTEPSTW=1 daje makietę bez zmian (do porównania z obrazkami od właściciela).
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +35,17 @@ const ZAMIANY = [
           let nx = tn[0] * east[0] + tn[1] * east[1], ny = -(tn[0] * up[0] + tn[1] * up[1] + tn[2] * up[2]);
           const dn = Math.hypot(nx, ny) || 1; nx /= dn; ny /= dn;`],
 ];
+
+// Napis odliczania na dole (decyzja właściciela, 3.12.2026): ciemnogranatowa podkładka z 1 diodą marginesu,
+// jasnobursztynowe litery, czerwone obramowanie jako świąteczny akcent (core/screens/xmas_screen, drawTexts).
+const NAPIS_ODLICZANIA = "} else L.text(fb, tx, 57, msg, L.F3, day > 0.5 ? '#c40f1a' : '#ff3a40');";
+const NAPIS_NA_PODKLADCE = `} else if (msg.length > 0) {
+        const pw = Math.min(72, tw + 4), px = Math.round(64 - pw / 2) + 1;
+        L.rect(fb, px, 55, pw, 9, '#c4121c');
+        L.rect(fb, px + 1, 56, pw - 2, 7, '#0a1a3c');
+        L.text(fb, tx, 57, msg, L.F3, '#ffe9a8');
+      }`;
+ZAMIANY.push([NAPIS_ODLICZANIA, NAPIS_NA_PODKLADCE]);
 
 const MORZE = `
   function morze(px, py, mx, my, nx, ny) {

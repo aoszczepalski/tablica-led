@@ -144,7 +144,7 @@ W rdzeniu zamiast tych 6 stanow uzyj chmur z 3 warstw, ktore ma juz F3. Przy pra
 
 - Zegar, sekundnik, data i temperatura zawsze na wierzchu.
 - Gdy `day > 0,35`: cien 1 diody `#0a1a3c` w prawo i w dol, data i sekundnik na bialo / `#d8eaff` (na jasnym niebie `#bcd8ff` znikal).
-- Odliczanie na dole: w dzien `#c40f1a` (ciemniejsza czerwien na bialym sniegu), w nocy `#ff3a40`.
+- Odliczanie na dole: w dzien `#c40f1a` (ciemniejsza czerwien na bialym sniegu), w nocy `#ff3a40`. **Zmienione 3.12.2026 (decyzja właściciela):** napis jest teraz jasnobursztynowy (`#ffe9a8`) na ciemnogranatowej podkładce (`#0a1a3c`) z czerwonym obramowaniem (`#c4121c`), patrz `docs/01_ekrany.md`.
 - Ksiezyc wieczorem przechodzi przez gorny lewy rog (np. 24.12 o 21:00 tuz za data). Tekst ma pierwszenstwo, Ksiezyc zostaje pod nim.
 
 ## 11. Jasnosc i prad
