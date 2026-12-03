@@ -50,6 +50,9 @@ const fw::DeviceConfig* config = nullptr;
 const FrameBuffer* frameSource = nullptr;
 void (*refreshHook)() = nullptr;
 WebServer* server = nullptr;
+bool mdnsRunning = false;
+fw::LinkSupervisor supervisor;  // używany tylko w zadaniu pilota (handleStatus też tam działa)
+std::string savedIp;            // ostatni adres zapisany w pamięci nieulotnej
 
 // Czas monotoniczny (nie zawija się po 49 dniach jak millis()): okna PIN-u i przerwy.
 int64_t monotonicMs() { return esp_timer_get_time() / 1000; }
@@ -236,10 +239,6 @@ void servePage(const char* type, const char* body, bool page) {
   securityHeaders(page);
   server->send_P(200, type, body);
 }
-
-bool mdnsRunning = false;
-fw::LinkSupervisor supervisor;  // używany tylko w zadaniu pilota (handleStatus też tam działa)
-std::string savedIp;            // ostatni adres zapisany w pamięci nieulotnej
 
 bool startMdns() {
   MDNS.end();
