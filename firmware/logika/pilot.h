@@ -105,6 +105,8 @@ struct PilotStatus {
   uint32_t largestInternal = 0;  // najwiekszy wolny blok pamieci wewnetrznej
   uint32_t fetchStackFree = 0;   // najmniejszy wolny stos zadania pobierania (bajty), 0: nieznany
   bool tlsExternal = false;      // bufory mbedTLS w PSRAM
+  std::string fetchTrace;        // describeHeapTrace ostatniego pobrania
+  std::string tlsAllocStats;     // ile alokacji mbedTLS poszlo do PSRAM, a ile do pamieci wewnetrznej
   bool networkReverted = false;  // po nieudanej zmianie sieci tablica wrocila do poprzedniej sieci WiFi
   bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
 };

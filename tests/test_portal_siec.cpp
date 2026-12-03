@@ -152,3 +152,17 @@ TEST(pobieranie_przyczyna_bledu_w_jednym_zdaniu) {
   const std::string odd = describeFetchFailure(f, "", "a\"b\\c\n\x01zz");
   CHECK(!has(odd, "\"") && !has(odd, "\\") && !has(odd, "\n"));
 }
+
+TEST(pobieranie_slad_pamieci_opisuje_koszt_polaczenia) {
+  FetchTrace t;
+  CHECK(has(describeHeapTrace(t), "jeszcze nie było"));
+  t.valid = true;
+  t.before = {31 * 1024, 20 * 1024, 5 * 1024};
+  t.during = {9 * 1024, 4 * 1024, 3 * 1024};
+  t.after = {30 * 1024, 19 * 1024, 3 * 1024};
+  const std::string text = describeHeapTrace(t);
+  CHECK(has(text, "przed 31 KB") && has(text, "w trakcie 9 KB") && has(text, "koszt połączenia 22 KB"));
+  CHECK(has(text, "po zwolnieniu 30 KB (nie oddano 1 KB)") && has(text, "najmniej od startu 3 KB"));
+  t.after.freeBytes = 33 * 1024;  // po zwolnieniu więcej niż przed (inne zadania oddały pamięć)
+  CHECK(has(describeHeapTrace(t), "oddano więcej o 2 KB"));
+}

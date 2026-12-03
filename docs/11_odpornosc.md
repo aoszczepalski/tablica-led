@@ -71,6 +71,31 @@ Przegląd kodu, bez sprzętu. Co jest sprawdzone testem na komputerze, a co wyma
 
 **Test w Etapie 6** (`docs/INSTRUKCJA.md`, rozdział 7): zaktualizuj tablicę, włącz pilota, odczekaj 2 minuty, w Diagnostyce przeczytaj "Przyczyna ostatniego nieudanego pobrania" i "Bufory TLS w PSRAM"; napisz mi ten tekst, jeśli pobranie się nie udało. Po godzinie pracy sprawdź "Najmniejsza wolna pamięć wewnętrzna od startu" (cel co najmniej 40 KB) i największy wolny blok (cel co najmniej 17 KB).
 
+### 5a. Drugi test na sprzęcie (wersja 5947106, 3 min 25 s od startu) i co z niego wynika
+
+Wynik: pierwsze pobranie po starcie udane, drugie (12:41) "błąd pobierania"; wolna pamięć wewnętrzna 24 KB, **najmniej od startu 3 KB**; czas klatki 34 ms (wcześniej 25 ms). Pola "Przyczyna błędu" i "Bufory TLS w PSRAM" właściciel zostawił puste, więc przyczyny drugiego błędu nadal nie znam.
+
+Wnioski (z liczb, nie z domysłów):
+
+- 3 KB to praktycznie zero zapasu: to nie jest "mało miejsca na jeden bufor", tylko pula wewnętrzna wyczerpana. Pierwsze pobranie przeszło, więc handshake mieści się w puli tylko wtedy, gdy nic innego jej akurat nie zajmuje.
+- Największy odbiorca to bufory DMA paneli: ok. 134 KB wewnętrznej pamięci (wzór biblioteki HUB75 3.1.3: 256 x 16 x bity x 2 B na bufor plus deskryptory). Stosy zadań (16 + 10 + 4 KB, F8 jeszcze 12 KB) i WiFi z pilotem robią resztę. Rząd wielkości zgadza się z 123 876 B wolnych po starcie paneli.
+- Wolna pamięć 24 KB przy zakończonym pobraniu mówi, że klient HTTP/TLS po pobraniu nie trzyma pamięci. Kod i tak go zwalnia po każdym pobraniu (`esp_http_client_cleanup`), a teraz **mierzy to**: zrzut pamięci (`heap_caps`) przed pobraniem, tuż po wymianie danych przy otwartym połączeniu TLS, i po zwolnieniu klienta (`FetchTrace`, `describeHeapTrace`). Wiersz w Diagnostyce "Pamięć wewnętrzna przy ostatnim pobraniu" i linia w dzienniku `pobieranie: pamiec wewnetrzna: ...` pokazują koszt połączenia i to, czego klient nie oddał.
+- Czy bufory mbedTLS naprawdę idą do PSRAM, rozstrzyga licznik alokatora (Diagnostyka: "Alokacje bufory mbedTLS: wywolan N, do PSRAM M"). Jeśli N = 0, podmiana alokatora nie działa (ESP-IDF może w ogóle nie czytać funkcji ustawianej w czasie działania) i trzeba innej drogi (opcja budowania bibliotek), której bez własnego zestawu bibliotek nie mam.
+- Brak WiFi przez ok. 2 minuty po wgraniu: logika powrotu do poprzedniej sieci uruchamia się **tylko po zapisaniu zmienionej sieci w portalu** (`networkChanged`), a po zwykłym wgraniu programu nie jest aktywna, więc to nie ona. Pozostaje cykl ponawiania (25 s próba plus przerwa) przy braku pamięci; Diagnostyka "Zmiana sieci WiFi" powinna pokazać, że powrotu nie było.
+
+**Nowe ustawienie "Pamięć buforów paneli"** (portal, restart po zmianie; `DeviceConfig::panelMemory`, `firmware/src/wspolne/panele.cpp`): 0 = 8 bitów z podwójnym buforem (dotychczasowy, **domyślny, nic się nie zmieniło**), 1 = 6 bitów podwójny (ok. 104 KB), 2 = 8 bitów pojedynczy (ok. 67 KB), 3 = 6 bitów pojedynczy (ok. 52 KB). Zwolnione miejsce w porównaniu z trybem 0: ok. 30, 67 i 82 KB (rozmiary ze wzoru biblioteki, nie z pomiaru).
+
+| Tryb | Pamięć paneli | Zysk | Cena |
+|---|---|---|---|
+| 0 (domyślny) | ok. 134 KB | 0 | brak |
+| 1: 6 bitów | ok. 104 KB | ok. 30 KB | nieco grubsze ciemne gradienty |
+| 2: pojedynczy bufor | ok. 67 KB | ok. 67 KB | możliwe zakłócenia obrazu przy zmianie klatki |
+| 3: 6 bitów, pojedynczy | ok. 52 KB | ok. 82 KB | obie |
+
+Wpływ 6 bitów na obraz: `docs/img/glebia_koloru_8_vs_6.png` (te same wzorce ekranów przepuszczone przez wzór `core/panel_model`, trzecia kolumna to różnica wzmocniona 8 razy; `python tools/podglad/glebia_koloru.py`). Napisy i ikony wyglądają tak samo; różnice są w ciemnych gradientach (ocean i noc na mapie: największa różnica kanału 22 z 255 przy pełnej jasności, 8 z 255 przy 30%, średnio 6 i 2,7), na niebie niemal żadne. Pojedynczy bufor tego nie da się pokazać w symulatorze (to kwestia chwili zmiany klatki na prawdziwych panelach); opcja `-DSPIRAM_DMA_BUFFER` (bufory DMA w PSRAM) wymaga nowej kompilacji, zwalnia taktowanie do 8 MHz i nie jest włączona.
+
+Rekomendacja bez pomiaru: najpierw przeczytać z Diagnostyki zrzut pamięci i licznik alokatora z tego wydania. Jeśli najmniej od startu nadal poniżej 40 KB, wypróbować tryb 1 (6 bitów), a dopiero potem tryby z pojedynczym buforem.
+
 ## Co wymaga sprzętu
 
 1. Powrót WiFi po dłuższym zaniku routera (punkt 1).

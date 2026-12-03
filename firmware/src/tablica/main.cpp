@@ -72,6 +72,7 @@ volatile int lastFetchState = -1;
 volatile int64_t lastFetchErrorMs = 0;
 // Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
 bool tlsExternal = false;      // bufory mbedTLS w PSRAM (tls_pamiec.cpp)
+std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock)
 std::string fetchFailureText;  // przyczyna ostatniego nieudanego pobrania (chroniona przez boardLock)
 bool networkTrial = false;
 bool networkHasOld = false;
@@ -135,6 +136,11 @@ void fetchTask(void*) {
           tlsUnlock();
           outcome = got.outcome;
           failure = got.failure;
+          if (got.trace.valid) {
+            xSemaphoreTake(boardLock, portMAX_DELAY);
+            fetchTraceText = fw::describeHeapTrace(got.trace);
+            xSemaphoreGive(boardLock);
+          }
           Serial.printf("pobieranie: HTTP %d\n", got.status);
           if (outcome == fw::FetchOutcome::kNewData) {
             std::unique_ptr<BoardData> fresh(new BoardData());
@@ -218,7 +224,7 @@ void setup() {
   button.begin();
   loadConfig(config);
   const bool wantsSettings = takeBootNote("portal") != 0;
-  panelsStarted = panels.begin(config.driver);
+  panelsStarted = panels.begin(config.driver, config.panelMemory);
   networkReverted = takeBootNote("wifiwrot") != 0;
   if (networkReverted && panelsStarted) {
     // Poprzednie uruchomienie nie połączyło się z nową siecią i przywróciło starą.
@@ -401,6 +407,14 @@ void loop() {
     status.largestInternal = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     status.fetchStackFree = fetchStackFree;
     status.tlsExternal = tlsExternal;
+    {
+      const TlsAllocStats tls = tlsAllocStats();
+      char text[120];
+      snprintf(text, sizeof text, "wywolan %u, do PSRAM %u (%u KB), duze w pamieci wewnetrznej %u",
+               static_cast<unsigned>(tls.calls), static_cast<unsigned>(tls.external),
+               static_cast<unsigned>(tls.externalBytes / 1024), static_cast<unsigned>(tls.internalLarge));
+      status.tlsAllocStats = text;
+    }
     status.lux = lux;
     status.autoPercent = autoLight.valid ? autoLight.percent : -1;
     status.frameMs = frameMsMax;
@@ -411,6 +425,7 @@ void loop() {
     status.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
     status.accessDenied = board.accessDenied;
     status.fetchFailure = fetchFailureText;
+    status.fetchTrace = fetchTraceText;
     xSemaphoreGive(boardLock);
     pilotReport(status);
   }

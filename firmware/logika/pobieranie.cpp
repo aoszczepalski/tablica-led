@@ -50,5 +50,21 @@ std::string describeFetchFailure(const FetchFailure& f, const char* errorName, c
   return out;
 }
 
+std::string describeHeapTrace(const FetchTrace& t) {
+  if (!t.valid) return "jeszcze nie było pobrania";
+  char buffer[200];
+  const long cost = (static_cast<long>(t.before.freeBytes) - static_cast<long>(t.during.freeBytes)) / 1024;
+  const long kept = (static_cast<long>(t.before.freeBytes) - static_cast<long>(t.after.freeBytes)) / 1024;
+  const uint32_t least = t.during.minEver < t.after.minEver ? t.during.minEver : t.after.minEver;
+  std::snprintf(buffer, sizeof buffer,
+                "przed %u KB (blok %u KB), w trakcie %u KB (blok %u KB, koszt połączenia %ld KB), po zwolnieniu %u KB "
+                "(%s %ld KB), najmniej od startu %u KB",
+                static_cast<unsigned>(t.before.freeBytes / 1024), static_cast<unsigned>(t.before.largestBlock / 1024),
+                static_cast<unsigned>(t.during.freeBytes / 1024), static_cast<unsigned>(t.during.largestBlock / 1024), cost,
+                static_cast<unsigned>(t.after.freeBytes / 1024), kept > 0 ? "nie oddano" : "oddano więcej o",
+                kept > 0 ? kept : -kept, static_cast<unsigned>(least / 1024));
+  return buffer;
+}
+
 }  // namespace fw
 }  // namespace tablica

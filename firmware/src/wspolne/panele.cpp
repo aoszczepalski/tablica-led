@@ -44,18 +44,19 @@ uint8_t brightness8(double percent) {
 }
 }  // namespace
 
-bool Panels::begin(int variant) {
+bool Panels::begin(int variant, int memoryMode) {
+  const fw::PanelMemory memory = fw::panelMemory(memoryMode);
   HUB75_I2S_CFG config(fw::kPanelWidth, fw::kPanelHeight, fw::kPanels, kPins);
   const DriverSetup& setup = kSetups[variant >= 0 && variant < tablica::fw::kDriverVariants ? variant : 0];
   config.driver = setup.driver;
   config.i2sspeed = setup.speed;
   if (setup.latchBlanking != 0) config.latch_blanking = setup.latchBlanking;
   config.clkphase = false;  // sterowniki z własną inicjalizacją (FM6126A, DP3246) ustawiają je same
-  config.double_buff = true;
+  config.double_buff = memory.doubleBuffer;  // pojedynczy bufor: rysowanie na wyświetlanym obrazie
   config.min_refresh_rate = 120;
   delay(500);  // bez tej przerwy po włączeniu zasilania panele pokazują śmieci
   // Bufory obrazu muszą leżeć w pamięci wewnętrznej. Gdy 8 bitów na kolor się nie mieści, 6 wystarczy.
-  for (const int bits : {8, 6}) {
+  for (const int bits : {memory.bits, 6}) {
     config.setPixelColorDepthBits(static_cast<uint8_t>(bits));
     panel_ = new MatrixPanel_I2S_DMA(config);
     if (panel_->begin()) break;

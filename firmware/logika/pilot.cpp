@@ -283,6 +283,10 @@ std::string statusJson(const PilotStatus& s) {
   putString(out, s.fetchFailure);
   putKey(out, "pamiecWewBlok");
   put(out, s.largestInternal);
+  putKey(out, "pobranieSlad");
+  putString(out, s.fetchTrace);
+  putKey(out, "tlsAlokacje");
+  putString(out, s.tlsAllocStats);
   putKey(out, "tlsPsram");
   out += s.tlsExternal ? "true" : "false";
   putKey(out, "stosPobierania");

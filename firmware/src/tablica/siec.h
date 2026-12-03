@@ -20,6 +20,7 @@ struct Download {
   std::string body;  // tylko dla kNewData
   std::string etag;
   int status = 0;
+  tablica::fw::FetchTrace trace;  // pamięć wewnętrzna przed, w trakcie i po pobraniu
   std::string failure;  // przyczyna nieudanego pobrania po polsku (pusta, gdy się udało)
 };
 

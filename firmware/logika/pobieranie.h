@@ -39,5 +39,23 @@ constexpr uint32_t kTlsRecordBytes = 16700;
 // errorName: nazwa esp_err_t (esp_err_to_name), snippet: początek treści odpowiedzi (może być pusty).
 std::string describeFetchFailure(const FetchFailure& failure, const char* errorName, const std::string& snippet);
 
+// Zrzut pamięci wewnętrznej w jednym punkcie pobierania (heap_caps).
+struct HeapSample {
+  uint32_t freeBytes = 0;
+  uint32_t largestBlock = 0;
+  uint32_t minEver = 0;  // najmniejsza wolna od startu
+};
+
+// Ślad jednego pobrania: przed, tuż po wymianie danych (połączenie TLS jeszcze otwarte, bufory zajęte),
+// po zwolnieniu klienta HTTP/TLS. Różnica "przed" minus "w trakcie" to koszt połączenia, "po" minus "przed"
+// to to, czego klient nie oddał (powinno być blisko zera).
+struct FetchTrace {
+  bool valid = false;
+  HeapSample before, during, after;
+};
+
+// Jedno zdanie dla Diagnostyki, np. "przed 31 KB, w trakcie 9 KB (koszt 22 KB), po 30 KB (nie oddano 1 KB), najmniej od startu 3 KB".
+std::string describeHeapTrace(const FetchTrace& trace);
+
 }  // namespace fw
 }  // namespace tablica

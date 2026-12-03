@@ -61,8 +61,10 @@ void loadConfig(DeviceConfig& config) {
   }
   config.colorOrder = p.getInt("kolory", 0);
   config.driver = p.getInt("sterownik", 0);
+  config.panelMemory = p.getInt("pamiecp", 0);
   p.end();
   if (config.fetchMinutes < 10 || config.fetchMinutes > 120) config.fetchMinutes = 30;
+  if (config.panelMemory < 0 || config.panelMemory >= tablica::fw::kPanelMemoryModes) config.panelMemory = 0;
   if (config.driver < 0 || config.driver >= tablica::fw::kDriverVariants) config.driver = 0;
   if (config.colorOrder < 0 || config.colorOrder >= tablica::fw::kColorOrders) config.colorOrder = 0;
   s.power = tablica::calibratedPower(config.wattsBlack, config.wattsGray, s.colorBits);
@@ -103,6 +105,7 @@ void saveConfig(const DeviceConfig& config) {
   p.putBytes("uklad", raw, sizeof raw);
   p.putInt("kolory", config.colorOrder);
   p.putInt("sterownik", config.driver);
+  p.putInt("pamiecp", config.panelMemory);
   p.end();
 }
 

@@ -8,7 +8,8 @@
 class Panels {
  public:
   // variant: numer z tablica::fw::driverName. false, gdy zabrakło pamięci na bufory.
-  bool begin(int variant);
+  // memoryMode: tablica::fw::panelMemory (0 = 8 bitów, podwójny bufor, dotychczasowy).
+  bool begin(int variant, int memoryMode = 0);
   // Klatka 128x64 według układu paneli. brightness w procentach (po ograniczniku prądu).
   void show(const tablica::Canvas& frame, const tablica::fw::PanelLayout& layout, int colorOrder, double brightness);
   // Bufor łańcucha 256x32 bez przestawiania (numery paneli w programie testowym).

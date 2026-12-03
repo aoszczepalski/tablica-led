@@ -203,3 +203,16 @@ TEST(warianty_sterownika_maja_rozne_czytelne_nazwy) {
   CHECK(std::string(driverName(-1)) == driverName(0) && std::string(driverName(kDriverVariants)) == driverName(0));
 }
 
+
+TEST(tryb_pamieci_paneli_domyslny_bez_zmian) {
+  using namespace tablica::fw;
+  CHECK(DeviceConfig().panelMemory == 0);
+  CHECK(panelMemory(0).bits == 8 && panelMemory(0).doubleBuffer);
+  CHECK(panelMemory(1).bits == 6 && panelMemory(1).doubleBuffer);
+  CHECK(panelMemory(2).bits == 8 && !panelMemory(2).doubleBuffer);
+  CHECK(panelMemory(3).bits == 6 && !panelMemory(3).doubleBuffer);
+  CHECK(panelMemory(99).approxKb == panelMemory(0).approxKb);  // zła wartość: dotychczasowy
+  DeviceConfig c;
+  CHECK(applyForm(c, "pamiec_paneli=3").empty() && c.panelMemory == 3);
+  CHECK(applyForm(c, "pamiec_paneli=9").empty() && c.panelMemory == 3);  // poza zakresem ignorowane
+}

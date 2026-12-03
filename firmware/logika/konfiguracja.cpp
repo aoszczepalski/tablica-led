@@ -74,6 +74,25 @@ const char* driverName(int variant) {
   return variant >= 0 && variant < kDriverVariants ? names[variant] : names[0];
 }
 
+PanelMemory panelMemory(int mode) {
+  // Rozmiary: 256 px x 16 wierszy x bity x 2 B na bufor + deskryptory (wzór biblioteki HUB75 3.1.3, docs/11).
+  switch (mode) {
+    case 1: return {6, true, 104};
+    case 2: return {8, false, 67};
+    case 3: return {6, false, 52};
+    default: return {8, true, 134};
+  }
+}
+
+const char* panelMemoryName(int mode) {
+  switch (mode) {
+    case 1: return "6 bitów, podwójny bufor (ok. 104 KB)";
+    case 2: return "8 bitów, pojedynczy bufor (ok. 67 KB)";
+    case 3: return "6 bitów, pojedynczy bufor (ok. 52 KB)";
+    default: return "8 bitów, podwójny bufor (ok. 134 KB, dotychczasowy)";
+  }
+}
+
 Settings DeviceConfig::firstRunSettings() {
   Settings s;
   s.brightnessDay = 20;
@@ -252,6 +271,7 @@ std::string applyForm(DeviceConfig& config, std::string_view body, std::string* 
   }
   if (parseNumber(field("kolory"), v) && v >= 0 && v < kColorOrders) next.colorOrder = static_cast<int>(v);
   if (parseNumber(field("sterownik"), v) && v >= 0 && v < kDriverVariants) next.driver = static_cast<int>(v);
+  if (parseNumber(field("pamiec_paneli"), v) && v >= 0 && v < kPanelMemoryModes) next.panelMemory = static_cast<int>(v);
 
   // Pole palety wysyła zawsze cała strona; niezaznaczonego haczyka przeglądarka nie wysyła wcale.
   if (parseNumber(field("paleta"), v) && v >= 0 && v < kMandelbrotPalettes) {
@@ -406,7 +426,13 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   for (int n = 0; n < kColorOrders; ++n) option(n, colorOrderName(n), n == config.colorOrder);
   h += "</select><label for=\"sterownik\">Sterownik paneli</label><select id=\"sterownik\" name=\"sterownik\">";
   for (int n = 0; n < kDriverVariants; ++n) option(n, driverName(n), n == config.driver);
-  h += "</select><button type=\"submit\">Zapisz i uruchom ponownie</button></form>";
+  h += "</select><label for=\"pamiec_paneli\">Pamięć buforów paneli (zmiana po restarcie)</label>"
+       "<select id=\"pamiec_paneli\" name=\"pamiec_paneli\">";
+  for (int n = 0; n < kPanelMemoryModes; ++n) option(n, panelMemoryName(n), n == config.panelMemory);
+  h += "</select><p class=\"opis\">Mniej pamięci na panele zostawia więcej pamięci wewnętrznej na WiFi i pobieranie danych. "
+       "6 bitów to nieco mniej płynne ciemne gradienty, pojedynczy bufor może dawać drobne zakłócenia obrazu przy "
+       "zmianie klatki. Zmieniaj tylko, gdy dane się nie pobierają.</p>"
+       "<button type=\"submit\">Zapisz i uruchom ponownie</button></form>";
   if (s.f8Enabled) {
     h += "<form method=\"post\" action=\"/f8\"><button type=\"submit\">Pokaż F8 przez 5 minut</button></form>"
          "<p class=\"opis\">Tablica uruchomi się ponownie, pokaże F8 przez 5 minut i wróci do planu.</p>";

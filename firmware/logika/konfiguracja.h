@@ -14,6 +14,18 @@ namespace fw {
 constexpr int kDriverVariants = 6;
 const char* driverName(int variant);
 
+// Pamięć buforów DMA paneli (docs/11_odpornosc.md, punkt 5). Bufory DMA leżą w pamięci wewnętrznej:
+// 8 bitów z podwójnym buforem to ok. 134 KB, 6 bitów ok. 104 KB, pojedynczy bufor ok. połowy. Pojedynczy bufor
+// jest rysowany na wyświetlanym obrazie (możliwe drobne zakłócenia przy zmianie klatki). Tryb 0 to dotychczasowy.
+constexpr int kPanelMemoryModes = 4;
+struct PanelMemory {
+  int bits;
+  bool doubleBuffer;
+  int approxKb;  // bufory DMA wraz z deskryptorami, wyliczone ze wzoru biblioteki (nie pomiar)
+};
+PanelMemory panelMemory(int mode);
+const char* panelMemoryName(int mode);
+
 struct DeviceConfig {
   std::string wifiName;
   std::string wifiPassword;
@@ -22,6 +34,7 @@ struct DeviceConfig {
   PanelLayout layout;
   int colorOrder = 0;
   int driver = 0;
+  int panelMemory = 0;  // tryb pamięci buforów paneli (panelMemory())
   int fetchMinutes = 30;
   // Pomiary watomierzem z gniazdka (docs/INSTRUKCJA.md), 0 = brak kalibracji.
   double wattsBlack = 0;

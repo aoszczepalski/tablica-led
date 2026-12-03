@@ -53,6 +53,14 @@ esp_http_client_handle_t openClient(const char* url, Reply& reply) {
   return esp_http_client_init(&config);
 }
 
+fw::HeapSample heapSample() {
+  fw::HeapSample s;
+  s.freeBytes = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  s.largestBlock = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  s.minEver = static_cast<uint32_t>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+  return s;
+}
+
 }  // namespace
 
 int64_t utcNowMs() {
@@ -95,6 +103,7 @@ bool syncClock() {
 Download downloadData(const std::string& token, const std::string& etag) {
   Download result;
   Reply reply;
+  result.trace.before = heapSample();
   esp_http_client_handle_t client = openClient(kDataUrl, reply);
   if (client == nullptr) return result;
   const std::string authorization = "Bearer " + token;  // tylko w nagłówku, nigdy w adresie ani dzienniku
@@ -105,7 +114,11 @@ Download downloadData(const std::string& token, const std::string& etag) {
   const esp_err_t error = esp_http_client_perform(client);
   result.status = esp_http_client_get_status_code(client);
   const int errnoValue = esp_http_client_get_errno(client);
+  result.trace.during = heapSample();  // połączenie TLS jeszcze otwarte
   esp_http_client_cleanup(client);
+  result.trace.after = heapSample();
+  result.trace.valid = true;
+  Serial.printf("pobieranie: pamiec wewnetrzna: %s\n", fw::describeHeapTrace(result.trace).c_str());
   // Pamięć wewnętrzna w chwili błędu: bez niej nie da się odróżnić braku pamięci na TLS od innych przyczyn.
   const auto describe = [&]() {
     fw::FetchFailure failure;
