@@ -90,20 +90,22 @@ Przegląd z 3.12.2026 (odczyty na żywo wykonane tego dnia; warunki użycia czyt
 | MNB (arkusz zmian stopy) | HU | `mnb.hu/root/BaseRate/...xlsx` | nie | ze źródłem |
 | ECOS Banku Korei | KR | API | tak, darmowy (`ECOS_API_KEY`) | niekomercyjnie, ze źródłem |
 | NY Fed (górna granica przedziału Fed) | US | `markets.newyorkfed.org`, JSON | nie | dane publiczne USA |
-| BIS | pozostałe 18 krajów oraz zapas wszędzie | `stats.bis.org` | nie | ze źródłem |
+| NBP (stopa referencyjna; decyzja właściciela 3.12.2026, główne źródło PL) | PL | `static.nbp.pl/dane/stopy/stopy_procentowe.xml`, plik podaje tylko stan bieżący z `obowiazuje_od`, więc zmianę 1M liczy tablica z własnej historii | nie | warunków ponownej publikacji nie odczytałem (strona regulaminu blokowana); wdrożone na decyzję właściciela |
+| ČNB (repo 2T, decyzja 3.12.2026) | CZ | `cnb.cz/cs/casto-kladene-dotazy/.galleries/vyvoj_repo_historie.txt`, pełna historia `data|stopa` | nie | wg streszczenia ze źródłem i bez zmian treści; wdrożone na decyzję właściciela |
+| Danmarks Nationalbank (certyfikaty depozytowe, decyzja 3.12.2026) | DK | `api.statbank.dk/v1/data/DNRENTD/CSV`, INSTRUMENT=OIBNAA, dziennie | nie | ze źródłem i bez zmian; wdrożone na decyzję właściciela |
+| SNB (stopa polityki, wiersz `LZ`, decyzja 3.12.2026) | CH | `data.snb.ch/api/cube/snbgwdzid/data/csv/en?fromDate=` | nie | tylko użytek niekomercyjny: projekt domowy, zgoda właściciela |
+| Bank of England (Bank Rate `IUDBEDR`, decyzja 3.12.2026) | GB | IADB CSV `_iadb-fromshowcolumns.asp` | nie | OGL v3.0 ze streszczenia. **Z komputera Claude nadal nie rozwiązuje się DNS, więc parsera nie sprawdziłem na prawdziwych danych**: zweryfikuje go dopiero przebieg w CI; w razie błędu stopa idzie z BIS |
+| BIS | pozostałe kraje oraz zapas wszędzie | `stats.bis.org` | nie | ze źródłem |
 
 Kostaryki BIS nie ma: `B/D`, można wpisać ręcznie w `pipeline/stopy_override.json`. Opóźnienia bezpośrednich źródeł względem decyzji nie mierzyłem (stan na 3.12 był zgodny z ostatnimi zmianami: Riksbank 11.11, ČNB 6.11, EBC 16.09, Dania 11.09, Japonia 24.09).
 
-**Sprawdzone 3.12.2026, działają, ale warunki niejasne albo ograniczone, więc NIE wdrożone (do decyzji właściciela):**
+**Decyzje właściciela 3.12.2026, których NIE wdrożono:** BoJ wyliczana (Basic Loan Rate minus 0,25): NIE, JP zostaje przy BIS. CH 10Y z interpolacji emisji SNB: NIE, zostaje OECD miesięczne. Banxico z tokenem: na później.
+
+**Sprawdzone 3.12.2026, nie wdrożone:**
 
 | Bank | Źródło (odczyt na żywo) | Dlaczego czeka |
 |---|---|---|
-| NBP (PL) | `static.nbp.pl/dane/stopy/stopy_procentowe.xml`, stopa referencyjna 3,75 od 5.03.2026, plik ma `obowiazuje_od` | nie znalazłem warunków ponownej publikacji (strona regulaminu zablokowana detektorem botów); dziś zapas po BIS. Plik daje tylko stan bieżący, więc zmianę 1M liczyłaby tablica z własnej historii |
-| ČNB (CZ) | `cnb.cz/cs/casto-kladene-dotazy/.galleries/vyvoj_repo_historie.txt`, 4,00 od 6.11.2026, pełna historia z datami | wg streszczenia: ze źródłem i bez zmian treści; strony warunków nie otworzyłem |
-| Danmarks Nationalbank (DK) | `api.statbank.dk` tabela DNRENTD, certyfikaty depozytowe 2,10 | wg streszczenia ze źródłem i bez zmian; stopa polityki to moja interpretacja (certyfikaty) |
-| SNB (CH) | `data.snb.ch/api/cube/snbgwdzid`, 0 % | tylko cele niekomercyjne |
 | BoJ (JP) | API `stat-search.boj.or.jp`; plik `cdab0101.csv` to Basic Loan Rate (1,5), a docelowa stopa 1,25 wynika z odjęcia 0,25 | brak bezpośredniej serii stopy docelowej; kopiowanie niekomercyjne |
-| Bank of England (GB) | IADB CSV `IUDBEDR` | DNS nie działał w teście, wartości nie sprawdziłem; OGL v3.0 ze streszczenia. Do ponowienia |
 
 **Zablokowane, bez klucza albo bez warunków:** Banxico (MX, tylko z tokenem, rejestracja), Bank Centralny Chile (API z loginem, strona ładowana skryptem), BCCR (CR, 503 i token), Banco de la República (CO, ochrona antybotowa, nie obchodzę), RBNZ (NZ, 403, nie obchodzę), Bank Izraela (IL: API działa, ale warunki zabraniają publikacji bez zgody), TCMB (TR: tabela HTML bez warunków; EVDS wymaga klucza), Seðlabanki (IS: baner na stronie `cb.is`, warunki nieodczytane). BIS zostaje tam zapasem.
 

@@ -143,3 +143,73 @@ def _arkusz_mnb(plik):
 
 def korea(siec, dzis):
     return ecos(siec, "722Y001", "0101000", dzis - timedelta(days=HISTORIA_DNI), dzis)
+
+
+def szereg_ze_zmian(zmiany, dzis):
+    """Lista zmian (data wejścia w życie, stopa) na szereg ostatnich 100 dni: wartość obowiązująca na początku
+    okna, zmiany w oknie i punkt z dzisiejszą datą (stopa obowiązuje do następnej zmiany)."""
+    zmiany = uporzadkuj((d, v) for d, v in zmiany if d <= dzis)
+    poczatek = dzis - timedelta(days=HISTORIA_DNI)
+    punkty = [(d, v) for d, v in zmiany if d >= poczatek]
+    przed = [(d, v) for d, v in zmiany if d < poczatek]
+    if przed:
+        punkty.append((poczatek, przed[-1][1]))
+    punkty.append((dzis, zmiany[-1][1]))
+    return uporzadkuj(punkty)
+
+
+def czechy(siec, dzis):
+    """Česká národní banka: dwutygodniowa stopa repo, pełna historia zmian (data wejścia w życie|stopa).
+    Źródło: https://www.cnb.cz/cs/casto-kladene-dotazy/.galleries/vyvoj_repo_historie.txt"""
+    zmiany = []
+    for w in tabela_csv(siec.tekst("https://www.cnb.cz/cs/casto-kladene-dotazy/.galleries/vyvoj_repo_historie.txt"),
+                        ["PLATNA_OD", "CNB_REPO_SAZBA_V_%"], separator="|"):
+        tekst = w["PLATNA_OD"].strip()
+        v = liczba(w["CNB_REPO_SAZBA_V_%"])
+        if re.fullmatch(r"\d{8}", tekst) and v is not None:
+            zmiany.append((date(int(tekst[:4]), int(tekst[4:6]), int(tekst[6:])), v))
+    return szereg_ze_zmian(zmiany, dzis)
+
+
+def dania(siec, dzis):
+    """Danmarks Nationalbank (StatBank, tabela DNRENTD): stopa certyfikatów depozytowych, dziennie.
+    Decyzja właściciela 3.12.2026: to jest stopa polityki Danii."""
+    lata = sorted({(dzis - timedelta(days=HISTORIA_DNI)).year, dzis.year})
+    tekst = siec.tekst("https://api.statbank.dk/v1/data/DNRENTD/CSV",
+                       {"lang": "en", "delimiter": "Semicolon", "INSTRUMENT": "OIBNAA", "LAND": "DK", "OPGOER": "E",
+                        "Tid": ",".join(f"{rok}M*" for rok in lata)})
+    punkty = []
+    for w in tabela_csv(tekst, ["TID", "INDHOLD"], separator=";"):
+        m = re.fullmatch(r"(\d{4})M(\d\d)D(\d\d)", w["TID"].strip())
+        v = liczba(w["INDHOLD"])
+        if m and v is not None:
+            punkty.append((date(int(m.group(1)), int(m.group(2)), int(m.group(3))), v))
+    return uporzadkuj((d, v) for d, v in punkty if d <= dzis and d >= dzis - timedelta(days=HISTORIA_DNI))
+
+
+def szwajcaria(siec, dzis):
+    """Szwajcarski Bank Narodowy (portal danych, kostka snbgwdzid, wiersz LZ = stopa polityki SNB).
+    Warunki: użytek niekomercyjny, zgoda właściciela dla projektu domowego (3.12.2026)."""
+    tekst = siec.tekst("https://data.snb.ch/api/cube/snbgwdzid/data/csv/en",
+                       {"fromDate": (dzis - timedelta(days=HISTORIA_DNI)).isoformat()})
+    # Trzy pierwsze wiersze to opis kostki, nagłówek zaczyna się od "Date".
+    tekst = tekst[tekst.index('"Date"'):] if '"Date"' in tekst else tekst
+    punkty = [(data_iso(w["Date"]), liczba(w["Value"])) for w in tabela_csv(tekst, ["Date", "D0", "Value"], separator=";")
+              if w["D0"] == "LZ"]
+    return uporzadkuj((d, v) for d, v in punkty if d and v is not None and d <= dzis)
+
+
+def wielka_brytania(siec, dzis):
+    """Bank of England, baza IADB, seria IUDBEDR (Bank Rate, dziennie). OGL v3.0, ze źródłem."""
+    miesiace = MIESIACE_EN
+    zapis = lambda d: f"{d.day:02d}/{miesiace[d.month - 1]}/{d.year}"
+    tekst = siec.tekst("https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp",
+                       {"csv.x": "yes", "Datefrom": zapis(dzis - timedelta(days=HISTORIA_DNI)), "Dateto": zapis(dzis),
+                        "SeriesCodes": "IUDBEDR", "CSVF": "TN", "UsingCodes": "Y", "VPD": "Y", "VFD": "N"})
+    punkty = []
+    for w in tabela_csv(tekst, ["DATE", "IUDBEDR"]):
+        m = re.fullmatch(r"(\d{1,2}) (\w{3}) (\d{4})", w["DATE"].strip())
+        v = liczba(w["IUDBEDR"])
+        if m and m.group(2) in miesiace and v is not None:
+            punkty.append((date(int(m.group(3)), miesiace.index(m.group(2)) + 1, int(m.group(1))), v))
+    return uporzadkuj(punkty)

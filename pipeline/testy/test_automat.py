@@ -86,7 +86,7 @@ class Automat(unittest.TestCase):
     def test_wartosci_z_nagran(self):
         stopy, y = po_kodzie(self.dane["stopy"]), po_kodzie(self.dane["rentownosci_10y"])
         pasek = po_kodzie(self.dane["pasek"], "nazwa")
-        self.assertEqual((stopy["PL"]["wartosc"], stopy["PL"]["zrodlo"]), (3.75, "bis"))
+        self.assertEqual((stopy["PL"]["wartosc"], stopy["PL"]["zrodlo"]), (3.75, "nbp_stopa"))
         self.assertEqual((stopy["US"]["wartosc"], stopy["US"]["zrodlo"]), (4.0, "nyfed"))  # górna granica
         self.assertEqual(stopy["DE"]["wartosc"], stopy["FR"]["wartosc"])
         self.assertIsNone(stopy["CR"]["wartosc"])
@@ -325,12 +325,57 @@ class ZrodlaZapasowe(unittest.TestCase):
         for kod, bank in (("CA", "boc_stopa"), ("SE", "riksbank_stopa"), ("NO", "norges_stopa"), ("AU", "rba")):
             nazwy = [o.zrodlo.nazwa for o in plan.lancuch_stopy(kod)]
             self.assertEqual(nazwy, [bank, "bis"], kod)
-        # Banki, których warunków nie rozstrzygnięto (docs/03_dane.md), zostają przy BIS.
-        for kod in ("PL", "CZ", "CH", "JP", "DK", "IL"):
+        # Decyzje właściciela 3.12.2026: NBP, ČNB, Dania, SNB i Bank Anglii wprost; BIS zapasem.
+        for kod, bank in (("PL", "nbp_stopa"), ("CZ", "cnb_stopa"), ("DK", "dk_stopa"), ("CH", "snb_stopa"),
+                          ("GB", "boe_stopa")):
+            self.assertEqual([o.zrodlo.nazwa for o in plan.lancuch_stopy(kod)], [bank, "bis"], kod)
+        # Japonia (stopa wyliczana) i Izrael (warunki zabraniają publikacji) zostają przy BIS.
+        for kod in ("JP", "IL"):
             self.assertEqual(plan.lancuch_stopy(kod)[0].zrodlo.nazwa, "bis", kod)
         # Źródła bezpośrednie sprawdzamy co godzinę, BIS co 6 godzin.
         self.assertEqual(plan.EBC_STOPA.co_ile_h, 1)
         self.assertEqual(plan.BIS.co_ile_h, 6)
+
+    def test_stopy_czechy_dania_szwajcaria_wielka_brytania(self):
+        dzis = date(2026, 12, 3)
+        n = chr(10)
+
+        class Czechy:
+            def tekst(self, url, params=None, naglowki=None):
+                return n.join(["PLATNA_OD|CNB_REPO_SAZBA_V_%", "20250509|3,50", "20260619|3,75", "20261106|4,00", ""])
+
+        szereg = stopy.czechy(Czechy(), dzis)
+        self.assertEqual(szereg[-1], (dzis, 4.0))
+        self.assertIn((date(2026, 11, 6), 4.0), szereg)
+        self.assertEqual(zmiana_miesieczna(szereg, False), 0.25)  # 3,75 -> 4,00 w ostatnich 30 dniach
+
+        class Dania:
+            def tekst(self, url, params=None, naglowki=None):
+                self.adres = pelny_adres(url, params)
+                return n.join(["INSTRUMENT;LAND;OPGOER;TID;INDHOLD", "x;DK;y;2026M12D01;2.1000",
+                               "x;DK;y;2026M12D02;2.1000", "x;DK;y;2026M12D04;..", ""])
+
+        siec = Dania()
+        self.assertEqual(stopy.dania(siec, dzis)[-1], (date(2026, 12, 2), 2.1))
+        self.assertIn("INSTRUMENT=OIBNAA", siec.adres)
+        self.assertIn("2026M", siec.adres)
+
+        class Szwajcaria:
+            def tekst(self, url, params=None, naglowki=None):
+                return n.join(['"CubeId";"snbgwdzid"', '"PublishingDate";"2026-11-30 10:00"', "", '"Date";"D0";"Value"',
+                               '"2026-11-26";"LZ";"0"', '"2026-11-26";"SARON";"-0.04"', '"2026-11-27";"LZ";"0"',
+                               '"2026-11-27";"ENG";"0.25"', ""])
+
+        self.assertEqual(stopy.szwajcaria(Szwajcaria(), dzis), [(date(2026, 11, 26), 0.0), (date(2026, 11, 27), 0.0)])
+
+        class Anglia:
+            def tekst(self, url, params=None, naglowki=None):
+                self.adres = pelny_adres(url, params)
+                return n.join(["DATE,IUDBEDR", "01 Dec 2026,3.75", "02 Dec 2026,3.75", ""])
+
+        siec = Anglia()
+        self.assertEqual(stopy.wielka_brytania(siec, dzis)[-1], (date(2026, 12, 2), 3.75))
+        self.assertIn("SeriesCodes=IUDBEDR", siec.adres)
 
     def test_zmiana_stopy_wegier_z_arkusza(self):
         _, d, _, _ = uruchom(Odtwarzanie(NAGRANIA), TERAZ)

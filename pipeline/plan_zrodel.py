@@ -34,7 +34,7 @@ def _kraj(zrodlo, kod=None):
 BIS = Zrodlo("bis", "BIS", s.bis, co_ile_h=6)
 NYFED = Zrodlo("nyfed", "NY FED", s.nyfed_gorna_granica, co_ile_h=6)
 FED = Zrodlo("fed", "FRED", s.fed_gorna_granica, co_ile_h=6)
-NBP_STOPA = Zrodlo("nbp_stopa", "NBP", s.nbp, co_ile_h=6)
+NBP_STOPA = Zrodlo("nbp_stopa", "NBP", s.nbp, co_ile_h=1)
 EBC_STOPA = Zrodlo("ebc_stopa", "EBC", s.ebc_depozytowa, co_ile_h=1)
 # Wprost z banków centralnych tam, gdzie BIS się spóźnia. Izraela tu nie ma: Bank Izraela nie pozwala
 # publikować swoich danych bez pisemnej zgody (docs/08_dzienne_10y.md).
@@ -45,6 +45,12 @@ STOPY_Z_BANKU = {
     "SE": Zrodlo("riksbank_stopa", "RIKSBANK", lambda siec, dzis: r.riksbank(siec, dzis, "SECBREPOEFF"), co_ile_h=1),
     "HU": Zrodlo("mnb", "MNB", s.wegry, co_ile_h=1),
     "KR": Zrodlo("ecos_stopa", "ECOS", s.korea, co_ile_h=1),
+    # Decyzje właściciela 3.12.2026: NBP główne dla PL, ČNB, certyfikaty depozytowe Danii, SNB (użytek niekomercyjny).
+    "PL": NBP_STOPA,
+    "CZ": Zrodlo("cnb_stopa", "CNB", s.czechy, co_ile_h=1),
+    "DK": Zrodlo("dk_stopa", "DANMARKS NATIONALBANK", s.dania, co_ile_h=1),
+    "CH": Zrodlo("snb_stopa", "SNB", s.szwajcaria, co_ile_h=1),
+    "GB": Zrodlo("boe_stopa", "BANK OF ENGLAND", s.wielka_brytania, co_ile_h=1),
 }
 
 
@@ -59,8 +65,6 @@ def lancuch_stopy(kod):
     lancuch = [_kraj(BIS, kod)]
     if kod in STOPY_Z_BANKU:
         lancuch.insert(0, _kraj(STOPY_Z_BANKU[kod]))
-    if kod == "PL":
-        lancuch.append(_kraj(NBP_STOPA))
     return lancuch
 
 
