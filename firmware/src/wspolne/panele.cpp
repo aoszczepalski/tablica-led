@@ -89,7 +89,7 @@ void Panels::present(double brightness, bool before) {
 
 // Z NO_CIE1931 (env tablica) biblioteka tylko skaluje liniowo, więc gamma CIE i dithering 4x4 są tutaj,
 // przed obcięciem do głębi koloru panelu (core/panel_model). Bez tej flagi (program testowy) działa gamma biblioteki.
-void Panels::drawPixel(int16_t px, int16_t py, const Rgb& c, int x, int y, int bits) {
+void Panels::drawPixel(int16_t px, int16_t py, const tablica::Rgb& c, int x, int y, int bits) {
 #ifdef NO_CIE1931
   panel_->drawPixelRGB888(px, py, tablica::codeToPanelValue(tablica::ditheredCode(c.r, bits, x, y), bits),
                           tablica::codeToPanelValue(tablica::ditheredCode(c.g, bits, x, y), bits),

@@ -2,6 +2,7 @@
 // Cztery panele HUB75 przez bibliotekę ESP32-HUB75-MatrixPanel-DMA, z podwójnym buforem.
 #include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
 
+#include "colors.h"
 #include "framebuffer.h"
 #include "uklad_paneli.h"
 
@@ -19,7 +20,7 @@ class Panels {
 
  private:
   void present(double brightness, bool before);
-  void drawPixel(int16_t px, int16_t py, const Rgb& c, int x, int y, int bits);
+  void drawPixel(int16_t px, int16_t py, const tablica::Rgb& c, int x, int y, int bits);
 
   MatrixPanel_I2S_DMA* panel_ = nullptr;
   int brightness_ = 0;
