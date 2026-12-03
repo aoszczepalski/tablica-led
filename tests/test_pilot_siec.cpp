@@ -186,4 +186,8 @@ TEST(pilot_ustawienie_w_formularzu_portalu) {
   CHECK(applyForm(config, "dom_szer=&dom_dlug=&autojasnosc=1").empty() && config.settings.autoBrightness);
   CHECK(applyForm(config, "limit=3").empty() && config.settings.autoBrightness);
   CHECK(applyForm(config, "dom_szer=&dom_dlug=").empty() && !config.settings.autoBrightness);
+  CHECK(applyForm(config, "dom_szer=&dom_dlug=&jasnosc_slonce=1&slonce_dzien=8&slonce_noc=-4").empty());
+  CHECK(config.settings.sunBrightness && config.settings.sunDayAltitude == 8 && config.settings.sunNightAltitude == -4);
+  CHECK(applyForm(config, "limit=3").empty() && config.settings.sunBrightness);  // formularz bez tego pola nie zmienia
+  CHECK(applyForm(config, "dom_szer=&dom_dlug=").empty() && !config.settings.sunBrightness);
 }

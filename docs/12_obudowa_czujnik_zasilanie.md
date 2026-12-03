@@ -1,10 +1,26 @@
 # Obudowa: czujnik światła i zasilanie płytki z zasilacza paneli
 
-Opracowanie z 3.12.2026, bez sprzętu. Nic nie jest kupione. Ceny i dostępność z wyszukiwania sklepów trzeba sprawdzić przy zamówieniu (nie wpisuję cen, których nie widziałem na stronie sklepu). Rzeczy niesprawdzone są oznaczone wprost.
+Opracowanie z 3.12.2026, bez sprzętu. **Decyzje właściciela z 3.12.2026: (1) bez lutowania, czujnik BH1750 odłożony; (2) zamiast czujnika jasność według Słońca (część 1a); (3) zasilanie płytki: rekomendacja TAK/NIE w części 2.** Nic nie jest kupione. Ceny i dostępność z wyszukiwania sklepów trzeba sprawdzić przy zamówieniu (nie wpisuję cen, których nie widziałem na stronie sklepu). Rzeczy niesprawdzone są oznaczone wprost.
 
 Założenia obudowy: drewniana rama (wnętrze 641 x 321 mm), czarna akrylowa płyta LED (ok. 29 % przepuszczalności) albo przydymione pleksi 3 mm położone na diodach, panele na płycie HDF 3-4 mm, elektronika z tyłu. Jasność trzeba podnieść 2-3 razy, żeby przez akryl wyglądała tak jak na symulatorze.
 
-## Część 1. Czujnik światła (jasność automatyczna)
+## Część 1a. Jasność według Słońca (bez sprzętu, domyślnie włączona)
+
+Zamiast czujnika. Jasność przechodzi płynnie między nocną a dzienną zależnie od wysokości Słońca nad miejscem tablicy (domyślnie Warszawa, `settings.latitude/longitude`; wysokość liczy ten sam rdzeń co dla F5: `sunAltitude` w `core/astro`). Funkcja `sunBrightnessPercent` w `core/light.cpp`:
+
+- Słońce na wysokości `sunDayAltitude` (domyślnie +6 st.) i wyżej: pełna jasność dzienna (`brightnessDay`).
+- Poniżej `sunNightAltitude` (domyślnie -6 st.): jasność nocna (`brightnessNight`).
+- Pomiędzy: liniowo względem wysokości Słońca, więc bez skoków (Słońce zmienia się o ok. 0,25 st. na minutę; test sprawdza, że jasność zmienia się o mniej niż 2 punkty procentowe na minutę).
+- **Plan ekranów (godziny dnia i nocy) bez zmian**, zmienia się tylko jasność. Wygaszenie na brzegach odcinków planu działa jak dotąd (mnożnik).
+- Pilot (`brightnessDelta`, wygaszenie) i ogranicznik 3,5 A działają na wierzchu jak dotąd. Czujnik światła (jeśli kiedyś włączony) ma pierwszeństwo przed Słońcem.
+- Ustawienia: `sunBrightness` (domyślnie włączone), `sunDayAltitude`, `sunNightAltitude`; w portalu: "Jasność według Słońca" i dwa progi, w symulatorze to samo (przełącznik i progi, widoczne przy przesuwaniu godziny). Zapis w NVS: `sunj`, `sunjd`, `sunjn`.
+- Domyślnie włączona, bo nie zmienia sprzętu ani planu ekranów, a ogranicznik prądu działa tak samo. Wyłączenie przywraca jasność "według planu" (dzienna od `dzien_od` do `noc_od`).
+- Co to daje w roku (przybliżony wzór astronomiczny policzony osobno, dokładność kilka-kilkanaście minut; rdzeń liczy dokładniej): **21.12** nocna do ok. 7:00, rośnie do pełnej dziennej ok. 8:45, pełna do ok. 14:20, maleje do nocnej ok. 16:10. **21.06** nocna do ok. 3:25, pełna dzienna ok. 5:10 do ok. 20:05, nocna od ok. 21:50. Zimą pełna dzienna trwa więc tylko ok. 5,5 godziny, a przez resztę dnia jasność jest pośrednia lub nocna. Jeśli zimą rano za ciemno, obniż próg dzienny (np. na 0 stopni).
+- Do sprawdzenia na sprzęcie (nie mierzyłem): czy zmiany jasności w czasie zmierzchu są niewidoczne jako skoki (rdzeń zmienia jasność ok. co kilkadziesiąt sekund o ułamek procenta; panele mają jasność w krokach, możliwe drobne stopnie).
+
+## Część 1. Czujnik światła (jasność automatyczna): ODŁOŻONY
+
+**Decyzja właściciela 3.12.2026: bez lutowania, czujnik BH1750 odkładamy. Możliwe później przez przylutowanie w serwisie.** Kod czujnika zostaje w repozytorium, domyślnie wyłączony (`autoBrightness = false`), nie szkodzi i nie jest używany. Poniższy opis zostaje na później.
 
 ### Decyzja właściciela i co jest zrobione w kodzie
 
@@ -98,60 +114,50 @@ Cel: zasilać płytkę ESP32 z tego samego zasilacza 5 V co panele, przez gniazd
 - **Prąd płytki.** ESP32-S3 z WiFi: szczyty nadawania ok. 283-340 mA według not Espressif (nie mierzone u nas). Do tego logika, układy 74HC245 i dioda: łącznie z zapasem 0,4-0,5 A w szczycie. **To jest bezpośrednio na granicy bezpiecznika F1 0,5 A.**
 - **Bezpiecznik F1.** Oznaczenie F-SMD0805-0.5A. Samoresetujący PTC 0805 zwykle ma prąd trzymania 0,5 A i prąd zadziałania ok. dwa razy większy, ale rezystancja do ok. 0,85 Ω przy temperaturze pokojowej. W szczycie 0,4 A to ok. 0,34 V spadku i ok. 0,14 W grzania w elemencie 0805, a w ciepłej obudowie prąd trzymania spada. **Nie wiem, czy F1 to PTC czy zwykły bezpiecznik**, nie sprawdzone. Zostaje ryzyko restartu płytki przy szczycie WiFi, gdy F1 się nagrzeje.
 - **Dioda SS54 (D6).** Maksymalny spadek 0,55 V przy 5 A, przy 0,3-0,5 A zwykle ok. 0,3-0,4 V (to moja ocena, nie pomiar).
-- **Napięcie na pinie 5V płytki w najgorszym razie:** 5,0 V (zasilacz, po spadku na kablach 4,9 V) minus ok. 0,35 V (dioda) minus ok. 0,35 V (PTC) daje ok. 4,2-4,3 V. Dla stabilizatora o małym spadku (LDO) to wystarcza (potrzeba ok. 3,3 V plus spadek stabilizatora, zwykle 0,1-0,3 V). **Dla stabilizatora typu AMS1117 (spadek 1,0-1,3 V) na granicy** (potrzebne 4,3-4,6 V). Jaki stabilizator ma DevKitC-1 v1.1, nie wiem. Jest w schemacie Espressif ([SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf](https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf)). **Nie pobrałem go: pobieranie plików wymaga zgody właściciela.** Czeka na zgodę.
+- **Stabilizator płytki (ze schematu Espressif, pobranego 3.12.2026 za zgodą właściciela):** DevKitC-1 v1.1 ma stabilizator **SGM2212-3.3** (SOT-223, U2). Pin 5V płytki idzie wprost na jego wejście (z USB przez diodę Schottky 1N5819, z pinu 5V bez diody). Spadek napięcia stabilizatora wg dostępnych kart (nie oglądałem aktualnej karty producenta, źródła podają 0,35-0,45 V przy 800 mA; **do potwierdzenia w oficjalnej karcie**): przy naszym prądzie 0,3-0,4 A mniej. Wejście musi mieć więc co najmniej ok. 3,3 V + 0,45 V = **3,75 V**, żeby stabilizator trzymał 3,3 V przy 800 mA, a przy 0,4 A wystarczy mniej.
+- **Napięcie na pinie 5V płytki przy szczycie WiFi (rachunek, nie pomiar):** zasilacz 5,0 V (nie znam rzeczywistego napięcia zasilacza, zaniżam do 4,95 V po przewodach) minus D6 (SS54) ok. 0,35 V minus F1 ok. 0,34 V (0,4 A razy do 0,85 Ω, jeśli F1 to PTC) daje ok. **4,25 V**. Margines względem 3,75 V: ok. **0,5 V**. **Dla samego stabilizatora i procesora to wystarcza.** Słabym punktem są inne rzeczy.
+- **Prawdziwe słabe punkty (dlatego NIE):** (1) F1 0,5 A trzyma prąd szczytu 0,35-0,45 A z zapasem poniżej 20 %, a prąd trzymania PTC maleje z temperaturą (wewnątrz ramy, obok paneli, jest ciepło); nie wiem, czy F1 to PTC czy bezpiecznik jednorazowy (oznaczenie F-SMD0805-0.5A tego nie rozstrzyga), przy bezpieczniku jednorazowym zadziałałby na stałe po jednym szczycie. (2) Szyna 5 V nakładki zasila bufory 74HC245 między płytką (3,3 V) a panelami. Przy 4,25 V wejście bufora wymaga ok. 0,7 razy VCC, czyli ok. 3,0 V, a płytka daje 3,3 V: zapas ok. 0,3 V, mniejszy niż przy zasilaniu z USB (tam ok. 4,6 V). Nie mierzone. (3) Spadki na D6 i F1 są moimi szacunkami. (4) Doniesienie o migotaniu przy takim zasilaniu (poniżej).
 - **Wyjścia VH-4P.** Są na szynie VM-IN. Przy zasilaniu z gniazda DC VM-IN ma napięcie, więc **wyjścia VH-4P też mają 5 V**. Nie szkodzi: panele mają własne zasilanie z Wago, a oba źródła to ten sam zasilacz. Dwa połączenia z jednym zasilaczem są w porządku (jedna masa, jedno napięcie, minimalnie inne spadki w przewodach). Odradzam podłączać VH-4P do paneli, zostają puste (jak dotąd). **Nie zasilać "od tyłu" przez VH-4P**: omija F1 i diodę, ale F2 i F3 (4 A) nie chronią płytki, i trzeba by przekonać się, co robi przełącznik AO4407. Bez potrzeby.
 - **Zakłócenia (migotanie).** Doniesienie z projektu spandox2/matrix-sign (migotanie przy zasilaniu płytki przez listwę nakładki, gdy włączało się WiFi) **nie jest przeze mnie zweryfikowane** (nie widziałem źródła), traktuję jako ostrzeżenie. Mechanizm jest wiarygodny: szczyt prądu WiFi (ok. 300-340 mA w impulsach ok. 1 ms) powoduje spadek napięcia na F1 i diodzie, a szyna 5 V zasila bufory 74HC245. Spadek poniżej ok. 4,5 V zmienia progi logiczne wejść buforów (74HC245 przy zasilaniu 5 V i sygnałach 3,3 V z płytki ma i tak mały margines). Wspólna masa przez taśmę HUB75 jest już dziś, więc zasilacz wspólny niczego nowego nie dodaje. **Co pomaga (tanio):** kondensator 470-1000 uF 10 V (elektrolityczny low-ESR) plus 100 nF ceramiczny blisko pinu 5V płytki (między 5 V a GND, na wtyku Dupont albo na przewodzie); osobne przewody z Wago do gniazda DC (nie z przewodu paneli), grube (min. 0,5 mm2, krótkie); WiFi w trybie ograniczonej mocy nadawania jest dodatkową opcją programową (`WiFi.setTxPower`), niewdrożoną.
 
-### Rekomendacja: TAK, warunkowo
+### Rekomendacja: NIE (zasilanie płytki z gniazda DC nakładki)
 
-**TAK, jeśli** (1) schemat płytki pokaże stabilizator o małym spadku (LDO) i (2) w Etapie 6 pomiar na pinie 5V płytki przy białym ekranie i WiFi nie spadnie poniżej 4,5 V i F1 nie będzie gorący. **NIE, jeśli** pomiar da mniej albo płytka się restartuje. Wtedy: drugi, mały zasilacz USB 5 V 1 A do płytki (drugi kabel), ewentualnie zwarcie F1 przewodem (**to już zmiana sprzętu i wymaga osobnej decyzji**, nie zalecam).
+**NIE.** Napięcie na płytce by wystarczyło (margines ok. 0,5 V przy stabilizatorze SGM2212, rachunek), ale cały łańcuch DC, AO4407, D6, F1 jest zaprojektowany na prąd logiki, a nie na szczyty WiFi. Zapas na F1 jest poniżej 20 % i nic w nim nie jest zmierzone. Jeśli się pomylę, objawem są losowe restarty płytki albo migotanie paneli w zamkniętej ramie, trudne do wytropienia po montażu. Koszt rozwiązania bez ryzyka to jedna mała ładowarka.
 
-### Lista części (nic nie kupione)
+**Wariant bez lutowania i bez zmian sprzętu: mała ładowarka USB 5 V schowana w ramie, zasilana z tego samego przedłużacza co zasilacz paneli (jeden przewód do ściany).**
+
+- Ładowarka sieciowa USB 5 V, min. 1 A (płytka z WiFi ok. 0,3-0,5 A w szczycie, więc 1 A daje ponad dwukrotny zapas), możliwie mała wtyczkowa albo szynowa, od znanego producenta (tania ładowarka to częsta przyczyna zakłóceń).
+- Krótki kabel USB do **gniazda UART płytki** (to gniazdo ma CP2102N, służy też do wgrywania). Gniazdo DC i USB-C nakładki zostają puste, wyjścia VH-4P też.
+- Ładowarka wpięta do tego samego przedłużacza (listwy) co zasilacz paneli, listwa za ramą z jednym przewodem do ściany.
+- Zasilenie płytki z jej USB to dokładnie to, co działa dziś na biurku (test 4 paneli 2.12.2026). Nic nowego do sprawdzenia poza ładowarką.
+- Przy wgrywaniu kablem z komputera: wyjmij kabel ładowarki z płytki, włóż kabel z komputera (nigdy dwa naraz). Aktualizacje przez WiFi (OTA) nie wymagają kabla.
+- Zakłócenia: ładowarka i zasilacz paneli mają wspólną masę przez taśmę HUB75 (jak dziś z komputerem). Nie było tu problemów w teście.
+
+### Lista części (nic nie kupione, czeka na zatwierdzenie)
 
 | Pozycja | Ile | Uwagi |
 |---|---|---|
-| Kondensator elektrolityczny 1000 uF 10 V low-ESR | 1 | blisko płytki |
-| Kondensator ceramiczny 100 nF | 1 | równolegle |
-| Przewód 0,5-0,75 mm2 czerwony i czarny, ok. 30 cm | 2 | z Wago do gniazda DC |
-| Wtyk DC 5,5/2,1 mm (zgodny z DC-044 nakładki) | 1 | **sprawdzić miernikiem, który biegun to plus**, nie założone |
-| Dwa wolne wejścia Wago (lub rozgałęźnik) | wg stanu | |
+| Ładowarka USB 5 V 1 A lub więcej, mała | 1 | od znanego producenta; sprawdzić cenę brutto i wymiary przed zakupem |
+| Kabel USB do gniazda UART płytki, krótki (ok. 0,5 m), z przewodami danych | 1 | taki sam jak dziś używany do komputera, można użyć obecnego |
+| Przedłużacz z dwoma gniazdami (lub listwa), krótki | 1 | jeśli nie ma, jeden wspólny wtyk do ściany |
 
 ### Schemat połączeń
 
 ```
-Zasilacz 5 V ----> Wago (+) ----> panele (przewody grube, jak dotąd)
-                       |
-                       +---- cienki przewod 0,5 mm2 ----> wtyk DC (plus) --> nakladka, gniazdo DC (J1)
-Zasilacz GND ----> Wago (-) ----> panele
-                       |
-                       +---- cienki przewod 0,5 mm2 ----> wtyk DC (minus) --> nakladka, gniazdo DC (J1)
-
-Na nakladce: J1 -> AO4407 -> VM-IN -> D6 (SS54) -> F1 (0,5 A) -> szyna 5V -> pin 5V plytki
-VH-4P (wyjscia 5 V do paneli): zostaja puste, nie podlaczac.
-USB plytki: NIE podlaczac, gdy gniazdo DC jest zasilane.
+Gniazdko ----> przedluzacz/listwa za rama
+                  |-- zasilacz 5 V paneli --> Wago --> panele (jak dotad)
+                  '-- mala ladowarka USB 5 V --> kabel USB --> gniazdo UART plytki ESP32
+Nakladka Seengreat: gniazdo DC, USB-C i wyjscia VH-4P zostaja puste.
 ```
 
-### Wgrywanie programu i dziennik przy zasilaniu z DC
+### Gdyby jednak zasilać z DC (wyłącznie za osobną zgodą, nie rekomendowane)
 
-Nigdy dwa źródła naraz (USB i DC). Czyli:
-
-1. **Aktualizacje przez WiFi (OTA)**: bez kabla, ale nowa wersja potwierdza się dopiero po 5 minutach pracy (`docs/11_odpornosc.md`). Codziennie to wystarczy, kabla nie trzeba.
-2. **Kabel USB do wgrania lub dziennika:** wyłącz zasilacz (albo wyjmij wtyk DC z gniazda), dopiero potem włóż USB do płytki. Po wgraniu odłącz USB i wróć do DC. Zasilacz paneli też wyłączony przy wgrywaniu (panele pokazują wtedy śmieci).
-3. **Kabel bez VBUS** (kabel danych z odciętym czerwonym przewodem, albo adapter): wtedy USB i DC mogą być razem, ale to jest zmiana sprzętu. Niezalecane, zbędne.
-
-### Test w Etapie 6
-
-Do `docs/INSTRUKCJA.md`, rozdział 12 (dodane):
-
-- Bez zasilania USB, płytka z DC, biały ekran 100 % (ogranicznik włączony) i WiFi (pilot albo pobieranie): miernik na pinie 5V płytki względem GND (napięcie przez 5 minut, min. wartość). Zapisz minimalne napięcie.
-- Dotknij palcem F1 po 10 minutach (ostrożnie, szkodliwy nie jest, ale może być gorący); ocena: letni dobrze, gorący źle.
-- Czy panele migoczą przy włączaniu WiFi, pobieraniu i pilocie.
-- Restart płytki (wskazuje Diagnostyka: powód restartu).
+Procedura i test zostają w `docs/INSTRUKCJA.md`, rozdział 12 (oznaczone "nie rekomendowane"). Wymaga pomiaru napięcia na pinie 5V płytki przy białym ekranie z WiFi (min. 4,0 V), sprawdzenia F1 palcem po 10 minutach i obserwacji migotania; do tego kondensator 1000 uF 10 V z 100 nF przy płytce.
 
 ### Otwarte punkty (nie sprawdzone)
 
-1. Jaki stabilizator ma płytka (potrzebna zgoda właściciela na pobranie schematu Espressif).
+1. Dokładny spadek stabilizatora SGM2212 (oficjalna karta producenta, nie oglądana).
 2. Czy F1 to PTC (typ i rezystancja).
-3. Rzeczywisty spadek na D6 i F1 (pomiar w Etapie 6).
+3. Rzeczywisty spadek na D6 i F1 (pomiar, tylko jeśli ktoś będzie próbował wariantu DC).
 4. Doniesienie o migotaniu w spandox2/matrix-sign (źródło nieoglądane).
-5. Biegun wtyku DC (miernik).
+5. Czy 74HC245 na nakładce to rodzina HC (progi 0,7 VCC) czy HCT: nie sprawdzane w tym przeglądzie (z `docs/02_sprzet.md` wynika HC).

@@ -26,6 +26,10 @@ double lightTargetPercent(double lux, const Settings& settings);
 // Ile luksów z odczytu to światło samych paneli: lightSelfLuxFull przy pełnej jasności i białej ramce.
 double estimateSelfLux(const Canvas& frame, double brightnessPercent, const Settings& settings);
 
+// Jasność według Słońca: brightnessNight przy Słońcu poniżej sunNightAltitude, brightnessDay powyżej
+// sunDayAltitude, pomiędzy liniowo względem wysokości Słońca (bez skoków). Bez wygaszenia na brzegach planu.
+double sunBrightnessPercent(int64_t utcMs, const Settings& settings);
+
 class LightController {
  public:
   void reset();

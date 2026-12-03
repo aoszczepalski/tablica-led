@@ -176,22 +176,15 @@ Na sprzęcie niesprawdzone. Czujnik jest opcjonalny: bez niego tablica działa w
 6. W pilocie, w Diagnostyce, wiersz **Światło w pokoju** ma pokazywać luksy. Zasłoń czujnik dłonią: wartość ma spaść w ciągu sekundy. Napis "brak odczytu" oznacza, że czujnik nie odpowiada (sprawdź przewody SDA i SCL, adres 0x23).
 7. Strojenie: wieczorem zapisz luksy i jasność, w dzień też. Napisz mi te liczby, ustawię krzywą (progi 5 lx i 400 lx to punkt startowy). Przy białej ramce i 100 % w zupełnie ciemnym pokoju zapisz też luksy: to światło własne paneli (`lightSelfLuxFull`).
 
-## 12. Zasilanie płytki z zasilacza paneli (próba, jeden kabel do ściany)
+## 12. Zasilanie płytki: jeden kabel do ściany
 
-Na sprzęcie niesprawdzone, wyłącznie po mojej zgodzie. Analiza i rekomendacja ("TAK, warunkowo"): `docs/12_obudowa_czujnik_zasilanie.md`. **Do czasu wyniku testu zostaje obecny sposób** (płytka z USB, nakładka bez zasilania DC).
+Na sprzęcie niesprawdzone. Analiza i decyzja: `docs/12_obudowa_czujnik_zasilanie.md`, część 2. **Rekomendacja: zasilanie płytki z gniazda DC nakładki NIE, zamiast tego mała ładowarka USB 5 V.**
 
-Zasady:
+**Wariant polecany (bez lutowania):**
 
-- **Nigdy USB i gniazdo DC naraz.**
-- Do wgrywania przez kabel: wyłącz zasilacz paneli (panele pokazują wtedy śmieci, to normalne), wyjmij wtyk DC z nakładki, dopiero potem włóż USB.
-- Aktualizacje przez WiFi nie wymagają kabla.
+1. Wszystko odłącz od prądu. Zasilacz paneli zostaje podłączony do paneli przez Wago jak dziś.
+2. Małą ładowarkę USB 5 V (min. 1 A) wetknij do tego samego przedłużacza co zasilacz paneli. Przedłużacz schowaj za ramą, do ściany idzie jeden przewód.
+3. Kabel z ładowarki do **gniazda UART płytki** (to z napisem UART). Gniazdo DC, USB-C i wyjścia VH-4P nakładki zostają puste.
+4. Wgrywanie z komputera: wyjmij kabel z ładowarki z płytki, włóż kabel z komputera (nigdy dwa naraz), zasilacz paneli wyłączony. Po wgraniu wyjmij kabel z komputera i włóż kabel z ładowarki. Aktualizacje przez WiFi nie wymagają kabla.
 
-Podłączenie:
-
-1. Wszystko wyłączone, USB wyjęte.
-2. Sprawdź miernikiem na wtyku DC (5,5/2,1 mm), który kontakt to plus. Nie zakładaj.
-3. Od wejść Wago (plus i minus zasilacza) osobne cienkie przewody (min. 0,5 mm2, krótkie) do wtyku DC. Wtyk do gniazda DC nakładki. Wyjścia VH-4P nakładki zostają puste.
-4. Kondensator 1000 uF 10 V (nóżka z paskiem do minusa) i 100 nF równolegle między plus i minus, tuż przy wtyku.
-5. Włącz zasilacz.
-
-Test (Etap 6): miernik na pinie 5V płytki względem GND (napięcie przy białym ekranie 100 % z ogranicznikiem i WiFi; zapisz najniższą wartość przez 5 minut). Dotknij F1 po 10 minutach pracy: ma być letni. Czy panele migoczą przy pobieraniu i pilocie. Diagnostyka: powód ostatniego restartu ma nie być "zasilanie" ani "brownout". Napisz mi wyniki. Poniżej 4,5 V albo restarty: zostajemy przy USB.
+**Wariant niepolecany (zasilanie z DC nakładki, tylko za moją zgodą):** wtyk DC 5,5/2,1 mm, krótkie przewody min. 0,5 mm2 z Wago, kondensator 1000 uF 10 V i 100 nF przy wtyku. Najpierw miernikiem sprawdź, który kontakt to plus. Test: miernik na pinie 5V płytki względem GND przy białym ekranie 100 % i WiFi przez 5 minut (ma być co najmniej 4,0 V), F1 po 10 minutach letni, brak migotania paneli, Diagnostyka bez restartów z powodu zasilania. Jeśli którekolwiek nie wyjdzie, wróć do USB. Nigdy USB i DC naraz.

@@ -31,7 +31,7 @@ Czas Warszawy, wszystko konfigurowalne w panelu ustawień.
 
 Od 1.12 do 6.01 w dziennych okienkach (:00 i :30, 2 min) zamiast mapy jest **ekran świąteczny F5** (decyzja właściciela, 30.11.2026). Noc bez zmian, bez F5.
 
-Jasność: dzień 100% ustawionego limitu, noc ok. 25% (konfigurowalne). Przejścia między ekranami: krótkie wygaszenie albo zwykłe przełączenie (do decyzji w symulatorze, bez fajerwerków).
+Jasność: dzień 100% ustawionego limitu, noc ok. 25% (konfigurowalne). **Jasność według Słońca (decyzja właściciela 3.12.2026, domyślnie włączona):** jasność przechodzi płynnie między dzienną a nocną zależnie od wysokości Słońca nad Warszawą (`sunBrightnessPercent` w `core/light.cpp`): pełna dzienna od +6 stopni, nocna poniżej -6 stopni, pomiędzy liniowo; progi i przełącznik "Jasność według Słońca" w portalu i w symulatorze; plan ekranów (godziny dnia i nocy) bez zmian, zmienia się tylko jasność; jasność ręczna z pilota i ogranicznik 3,5 A działają jak dotąd. Przybliżone godziny (kilka-kilkanaście minut): 21.12 nocna do ok. 7:00, pełna dzienna ok. 8:45-14:20, nocna od ok. 16:10; 21.06 nocna do ok. 3:25, pełna dzienna ok. 5:10-20:05, nocna od ok. 21:50. Testy: `tests/test_slonce.cpp`. Czujnik światła (`autoBrightness`) odłożony, ma pierwszeństwo, gdyby kiedyś był włączony. Szczegóły i opis: `docs/12_obudowa_czujnik_zasilanie.md`. Przejścia między ekranami: krótkie wygaszenie albo zwykłe przełączenie (do decyzji w symulatorze, bez fajerwerków).
 
 ## F1. Ekran dzienny 7-22 (`F1_Dzien.dc.html`)
 

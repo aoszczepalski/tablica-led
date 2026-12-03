@@ -34,6 +34,8 @@ Remote remote;  // ręczne sterowanie: te same polecenia co pilot z telefonu
 BoardData board;  // ostatnio wczytany dane.json
 LightController lightController;  // automatyczna jasność z suwaka "światło w pokoju"
 bool lightAuto = false;
+bool sunOn = true;  // jasność według Słońca
+double sunDayAlt = 6, sunNightAlt = -6;
 double lightLux = 100;
 double lastShownBrightness = 0;
 bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
@@ -69,10 +71,25 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   // Kalibracja watomierzem (0 = model domyślny).
   s.power = calibratedPower(wattsBlack, wattsGray, s.colorBits);
   s.autoBrightness = lightAuto;
+  s.sunBrightness = sunOn;
+  s.sunDayAltitude = sunDayAlt;
+  s.sunNightAltitude = sunNightAlt;
   settings = sanitized(s);
 }
 
 // Automatyczna jasność: włącznik i odczyt "czujnika" w luksach (suwak na stronie). Wołać po tl_settings.
+// Jasność według Słońca: włącznik i progi wysokości Słońca (stopnie). Wołać po tl_settings.
+TL_EXPORT(tl_sun)
+void tl_sun(int on, double dayAltitude, double nightAltitude) {
+  sunOn = on != 0;
+  sunDayAlt = dayAltitude;
+  sunNightAlt = nightAltitude;
+  settings.sunBrightness = sunOn;
+  settings.sunDayAltitude = dayAltitude;
+  settings.sunNightAltitude = nightAltitude;
+  settings = sanitized(settings);
+}
+
 TL_EXPORT(tl_light)
 void tl_light(int autoOn, double lux) {
   if (autoOn != 0 && !lightAuto) lightController.reset();

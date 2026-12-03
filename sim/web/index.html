@@ -126,6 +126,13 @@
         <input type="range" id="jasnosc-dzien" min="0" max="100" step="1"></label>
       <label class="szeroka">Nocna: <output id="o-noc"></output>
         <input type="range" id="jasnosc-noc" min="0" max="100" step="1"></label>
+      <label class="haczyk"><input type="checkbox" id="jasnosc-slonce"> Jasność według Słońca (płynnie między nocną a dzienną, plan ekranów bez zmian)</label>
+      <div class="wiersz">
+        <label>Pełna dzienna od wysokości Słońca (stopnie)
+          <input type="number" id="slonce-dzien" min="-17" max="40" step="1"></label>
+        <label>Nocna poniżej (stopnie)
+          <input type="number" id="slonce-noc" min="-18" max="39" step="1"></label>
+      </div>
       <label class="haczyk"><input type="checkbox" id="auto-jasnosc"> Automatyczna jasność z czujnika światła (domyślnie wyłączona)</label>
       <label class="szeroka">Światło w pokoju: <output id="o-swiatlo"></output>
         <input type="range" id="swiatlo-pokoju" min="0" max="50" step="1"></label>

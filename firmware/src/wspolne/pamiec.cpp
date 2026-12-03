@@ -40,6 +40,9 @@ void loadConfig(DeviceConfig& config) {
   s.f8Enabled = p.getInt("f8on", 0) != 0;
   s.remoteEnabled = p.getInt("pilot", 0) != 0;
   s.autoBrightness = p.getInt("autoj", 0) != 0;
+  s.sunBrightness = p.getInt("sunj", 1) != 0;
+  s.sunDayAltitude = p.getDouble("sunjd", s.sunDayAltitude);
+  s.sunNightAltitude = p.getDouble("sunjn", s.sunNightAltitude);
   s.homeShown = p.getInt("dom", 0) != 0;
   s.homeLatitude = p.getDouble("domsz", 0);
   s.homeLongitude = p.getDouble("domdl", 0);
@@ -84,6 +87,9 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("f8on", s.f8Enabled ? 1 : 0);
   p.putInt("pilot", s.remoteEnabled ? 1 : 0);
   p.putInt("autoj", s.autoBrightness ? 1 : 0);
+  p.putInt("sunj", s.sunBrightness ? 1 : 0);
+  p.putDouble("sunjd", s.sunDayAltitude);
+  p.putDouble("sunjn", s.sunNightAltitude);
   p.putInt("dom", s.homeShown ? 1 : 0);
   p.putDouble("domsz", s.homeLatitude);
   p.putDouble("domdl", s.homeLongitude);

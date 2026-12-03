@@ -53,6 +53,11 @@ struct Settings {
   double lightHysteresis = 3;    // zmiana jasności zaczyna się dopiero od takiej różnicy (punkty procentowe)
   double lightSlewPerSec = 5;    // najszybsza zmiana jasności (punkty procentowe na sekundę)
   double lightSelfLuxFull = 0;   // lux zmierzone przez czujnik od samych paneli przy pełnej bieli i jasności; 0 = bez korekty
+  // Jasność według Słońca (core/light, docs/01_ekrany.md): płynnie między nocną a dzienną zależnie od wysokości
+  // Słońca w miejscu tablicy. Plan ekranów (godziny dnia i nocy) bez zmian. Czujnik światła ma pierwszeństwo.
+  bool sunBrightness = true;
+  double sunDayAltitude = 6;     // od tej wysokości Słońca (stopnie) pełna jasność dzienna
+  double sunNightAltitude = -6;  // poniżej tej wysokości jasność nocna
   // Miejsce obserwacji nieba (domyślnie Warszawa), stopnie.
   double latitude = 52.23;
   double longitude = 21.01;

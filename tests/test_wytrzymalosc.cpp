@@ -132,7 +132,9 @@ struct Stats {
 
 // Jedno okno czasu o długości `days` dni od północy (czasu warszawskiego) dnia startDay.
 void runWindow(int year, int month, int startDay, int days, Stats& stats, std::size_t* liveAfterWarmup) {
-  const Settings settings = sanitized(Settings());
+  Settings plan;
+  plan.sunBrightness = false;  // ten test sprawdza jasność z planu doby; jasność według Słońca ma tests/test_slonce.cpp
+  const Settings settings = sanitized(plan);
   const std::string good = mockText();
   CHECK(!good.empty());
   BoardData board;

@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "astro.h"
+
 namespace tablica {
 
 namespace {
@@ -69,5 +71,12 @@ AutoLight LightController::state(int64_t nowMs, const Settings& s) const {
 }
 
 double LightController::ambientLux() const { return have_ ? std::pow(10.0, filteredLog_) - 1 : -1; }
+
+double sunBrightnessPercent(int64_t utcMs, const Settings& settings) {
+  const double altitude = sunAltitude(settings.latitude, settings.longitude, utcMs);
+  double t = (altitude - settings.sunNightAltitude) / (settings.sunDayAltitude - settings.sunNightAltitude);
+  t = t < 0 ? 0 : (t > 1 ? 1 : t);
+  return settings.brightnessNight + (settings.brightnessDay - settings.brightnessNight) * t;
+}
 
 }  // namespace tablica

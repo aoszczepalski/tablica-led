@@ -71,6 +71,11 @@ export async function wczytajRdzen(bajty) {
     },
 
     // Automatyczna jasność: włącznik i odczyt czujnika w luksach (suwak "światło w pokoju").
+    // Jasność według Słońca (domyślnie włączona): progi to wysokość Słońca w stopniach.
+    slonce(wlaczone, progDzien, progNoc) {
+      x.tl_sun(wlaczone ? 1 : 0, progDzien, progNoc);
+    },
+
     swiatlo(auto, luksy) {
       x.tl_light(auto ? 1 : 0, luksy);
     },

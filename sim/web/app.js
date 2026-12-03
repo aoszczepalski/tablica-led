@@ -9,7 +9,7 @@ const KLUCZ = 'tablica-led-symulator';
 const DOMYSLNE = {
   poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
   ekran: -1, trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
-  watyCzarny: 0, watySzary: 0, paleta: 0, czasReczny: 0, autoJasnosc: false, swiatloPokoju: 20,
+  watyCzarny: 0, watySzary: 0, paleta: 0, czasReczny: 0, autoJasnosc: false, jasnoscSlonce: true, slonceDzien: 6, slonceNoc: -6, swiatloPokoju: 20,
 };
 
 // Ustawienia widoku pamiętane w przeglądarce; brak pamięci niczego nie psuje.
@@ -198,6 +198,7 @@ function klatka() {
     teraz, naEkranie: performance.now() - startEkranu, ekran: -1,
     trybJasnosci: u.trybJasnosci, wygladPanelu: u.wygladPanelu,
   });
+  rdzen.slonce(u.jasnoscSlonce, u.slonceDzien, u.slonceNoc);
   rdzen.swiatlo(u.autoJasnosc, luksyZSuwaka());
   stan = rdzen.rysuj(opcje());
   const klucz = stan.reczny ? 'reczny ' + stan.pokazany + ' ' + stan.recznyOd : stan.pokazany + ' ' + stan.poczatek;
@@ -379,6 +380,9 @@ function podlaczKontrolki() {
     ['poczatek-dnia', 'poczatekDnia', (e) => naMinuty(e.value), hm],
     ['poczatek-nocy', 'poczatekNocy', (e) => naMinuty(e.value), hm],
     ['ogranicznik', 'ogranicznik', (e) => e.checked],
+    ['jasnosc-slonce', 'jasnoscSlonce', (e) => e.checked],
+    ['slonce-dzien', 'slonceDzien', (e) => Number(e.value)],
+    ['slonce-noc', 'slonceNoc', (e) => Number(e.value)],
     ['auto-jasnosc', 'autoJasnosc', (e) => e.checked],
     ['swiatlo-pokoju', 'swiatloPokoju', (e) => Number(e.value)],
     ['wyglad-panelu', 'wygladPanelu', (e) => e.checked],

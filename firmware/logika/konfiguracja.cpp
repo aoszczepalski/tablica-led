@@ -207,6 +207,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body) {
   if (parseNumber(field("jasnosc_noc"), v)) s.brightnessNight = static_cast<int>(clamped(v, 0, 100));
   // Poniżej bezpiecznika 5 A, z zapasem.
   if (parseNumber(field("limit"), v)) s.powerLimitAmps = clamped(v, 1, 4.5);
+  if (parseNumber(field("slonce_dzien"), v)) s.sunDayAltitude = clamped(v, -17, 40);
+  if (parseNumber(field("slonce_noc"), v)) s.sunNightAltitude = clamped(v, -18, 39);
   if (parseNumber(field("szerokosc"), v)) s.latitude = clamped(v, -89, 89);
   if (parseNumber(field("dlugosc"), v)) s.longitude = clamped(v, -180, 180);
   int minutes = 0;
@@ -265,6 +267,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body) {
     s.remoteEnabled = has;
     field("autojasnosc");
     s.autoBrightness = has;
+    field("jasnosc_slonce");
+    s.sunBrightness = has;
   }
 
   s.power = calibratedPower(next.wattsBlack, next.wattsGray, s.colorBits);
@@ -348,6 +352,9 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
        "<a href=\"https://adsb.fi\">adsb.fi</a>. Trasy: adsbdb.com. Mapa: © OpenStreetMap.</p>";
 
   h += "<h2>Pilot z telefonu</h2>";
+  check("Jasność według Słońca (płynnie między nocną a dzienną, plan ekranów bez zmian)", "jasnosc_slonce", s.sunBrightness);
+  input("Pełna dzienna od wysokości Słońca (stopnie)", "slonce_dzien", number(s.sunDayAltitude, 0), "number", "min=\"-17\" max=\"40\" step=\"1\"");
+  input("Nocna poniżej wysokości Słońca (stopnie)", "slonce_noc", number(s.sunNightAltitude, 0), "number", "min=\"-18\" max=\"39\" step=\"1\"");
   check("Automatyczna jasność z czujnika światła (BH1750 podłączony do tablicy, patrz instrukcja; bez czujnika zostaje plan doby)", "autojasnosc", s.autoBrightness);
   check("Włącz pilota (WiFi działa wtedy cały czas, strona http://tablica.local w sieci domowej)", "pilot", s.remoteEnabled);
   h += "<p class=\"opis\">Parowanie kodem PIN pokazanym na tablicy. Nic nie jest wystawiane do internetu. "

@@ -48,6 +48,11 @@ Settings sanitized(const Settings& in) {
   if (!(s.lightHysteresis >= 0 && s.lightHysteresis <= 50)) s.lightHysteresis = base.lightHysteresis;
   if (!(s.lightSlewPerSec >= 0.1 && s.lightSlewPerSec <= 100)) s.lightSlewPerSec = base.lightSlewPerSec;
   if (!(s.lightSelfLuxFull >= 0 && s.lightSelfLuxFull <= 100000)) s.lightSelfLuxFull = 0;
+  if (!(s.sunDayAltitude >= -17 && s.sunDayAltitude <= 40)) s.sunDayAltitude = base.sunDayAltitude;
+  if (!(s.sunNightAltitude >= -18 && s.sunNightAltitude < s.sunDayAltitude)) {
+    s.sunDayAltitude = base.sunDayAltitude;
+    s.sunNightAltitude = base.sunNightAltitude;
+  }
   if (!(s.latitude >= -89 && s.latitude <= 89)) s.latitude = base.latitude;
   if (!(s.longitude >= -180 && s.longitude <= 180)) s.longitude = base.longitude;
   return s;
