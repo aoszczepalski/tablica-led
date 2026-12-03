@@ -94,7 +94,7 @@ void expireRemote(Remote& remote, int64_t nowMs) {
   if (remote.screenSet && remote.untilMs != kUntilCancelled && nowMs >= remote.untilMs) remote.screenSet = false;
 }
 
-Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings) {
+Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light) {
   const Segment segment = segmentAt(nowMs, settings.schedule);
   Shown shown;
   shown.planned = segment.screen;
@@ -106,6 +106,11 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings) {
   // Z planu jasność ma wygaszenie na brzegach odcinka; nadpisany ekran dostaje jasność pory doby.
   double base = shown.manual ? (segment.night ? settings.brightnessNight : settings.brightnessDay)
                              : brightnessAt(segment, nowMs, settings);
+  if (settings.autoBrightness && light.valid) {
+    const double planBase = segment.night ? settings.brightnessNight : settings.brightnessDay;
+    const double edge = !shown.manual && planBase > 0 ? brightnessAt(segment, nowMs, settings) / planBase : 1;
+    base = light.percent * edge;
+  }
   base += remote.brightnessDelta;
   shown.brightness = base < 0 ? 0 : (base > 100 ? 100 : base);
   shown.blank = remote.blank;

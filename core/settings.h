@@ -42,6 +42,17 @@ struct Settings {
   // Pilot z telefonu: serwer HTTP w sieci domowej, WiFi stale włączone (docs/06_decyzje.md).
   bool remoteEnabled = false;
   double homeLatitude = 0, homeLongitude = 0;
+  // Automatyczna jasność z czujnika światła (core/light, docs/12_obudowa_czujnik_zasilanie.md). Domyślnie
+  // wyłączona. Liczby poniżej to punkt startowy do dostrojenia na sprzęcie (za akrylem trzeba więcej jasności).
+  bool autoBrightness = false;
+  double lightDarkLux = 5;       // poniżej tego światła jasność minimalna
+  double lightBrightLux = 400;   // od tego światła jasność maksymalna
+  int lightMinPercent = 5;
+  int lightMaxPercent = 100;
+  double lightSmoothSec = 10;    // stała czasu wygładzania odczytu (sekundy)
+  double lightHysteresis = 3;    // zmiana jasności zaczyna się dopiero od takiej różnicy (punkty procentowe)
+  double lightSlewPerSec = 5;    // najszybsza zmiana jasności (punkty procentowe na sekundę)
+  double lightSelfLuxFull = 0;   // lux zmierzone przez czujnik od samych paneli przy pełnej bieli i jasności; 0 = bez korekty
   // Miejsce obserwacji nieba (domyślnie Warszawa), stopnie.
   double latitude = 52.23;
   double longitude = 21.01;

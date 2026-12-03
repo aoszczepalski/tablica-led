@@ -14,6 +14,7 @@
 #include "f8_siec.h"
 #include "f8_traffic.h"
 #include "lacze.h"
+#include "light.h"
 #include "portal.h"
 #include "pilot_serwer.h"
 #include "potwierdzenie.h"
@@ -27,6 +28,7 @@
 #include "screens/mandelbrot_screen.h"
 #include "screens/xmas_screen.h"
 #include "siec.h"
+#include "swiatlo.h"
 #include "wspolne/pamiec.h"
 #include "wspolne/panele.h"
 #include "wspolne/przycisk.h"
@@ -254,7 +256,17 @@ void loop() {
   }
   const Remote remote = remoteGet(now);
   const Settings drawing = withRemote(settings, remote);
-  const Shown shown = resolve(remote, now, settings);
+  // Automatyczna jasność (domyślnie wyłączona): odczyt czujnika, wygładzanie i krzywa w rdzeniu.
+  static LightController lightControl;
+  static int64_t lightUpdatedMs = 0;
+  static double lastBrightness = 0;
+  const double lux = lightSensorPoll(settings.autoBrightness);
+  if (lux >= 0 && now - lightUpdatedMs >= 1000) {  // raz na sekundę
+    lightUpdatedMs = now;
+    lightControl.update(now, lux, estimateSelfLux(frame, lastBrightness, settings), settings);
+  }
+  const AutoLight autoLight = lightControl.state(now, settings);
+  const Shown shown = resolve(remote, now, settings, autoLight);
   Screen screen = shown.screen;
   if (screen == Screen::kWarsaw && !ensureF8()) screen = shown.planned;  // bez pamięci F8 nie ruszamy
   const bool showPlanes = screen == Screen::kWarsaw;
@@ -288,6 +300,7 @@ void loop() {
   xSemaphoreGive(boardLock);
 
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
+  lastBrightness = brightness;
   panels.show(frame, config.layout, config.colorOrder, brightness);
 
   // Nowa wersja po aktualizacji: potwierdzenie dopiero po kilku minutach stabilnej pracy (panele, WiFi).
@@ -324,6 +337,8 @@ void loop() {
     status.updatePending = updatePending;
     status.confirmSeconds = updatePending ? fw::secondsToConfirm(millis()) : 0;
     status.rolledBack = rolledBack;
+    status.lux = lux;
+    status.autoPercent = autoLight.valid ? autoLight.percent : -1;
     status.frameMs = frameMsMax;
     frameMsMax = 0;
     status.amps = estimateAmps(frame, settings.colorBits, brightness, settings.power);

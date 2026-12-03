@@ -70,6 +70,11 @@ export async function wczytajRdzen(bajty) {
         u.ogranicznik === false ? 0 : 1, u.watyCzarny ?? 0, u.watySzary ?? 0, u.paleta ?? 0);
     },
 
+    // Automatyczna jasność: włącznik i odczyt czujnika w luksach (suwak "światło w pokoju").
+    swiatlo(auto, luksy) {
+      x.tl_light(auto ? 1 : 0, luksy);
+    },
+
     czasWarszawski(rok, miesiac, dzien, godzina, minuta) {
       return x.tl_local_to_utc(rok, miesiac, dzien, godzina, minuta);
     },
@@ -85,12 +90,13 @@ export async function wczytajRdzen(bajty) {
       x.tl_render(teraz, naEkranie, ekran, trybJasnosci, wygladPanelu ? 1 : 0);
       const [pokazany, wedlugPlanu, noc, poczatek, koniec, jasnosc, ampery, rok, miesiac, dzien, godzina, minuta,
         sekunda, przesuniecie, dzienTygodnia, jasnoscUstawiona, amperyBezLimitu,
-        reczny, recznyOd, recznyDo, wygaszona, jasnoscReczna] = liczby(22);
+        reczny, recznyOd, recznyDo, wygaszona, jasnoscReczna, autoWazna, autoProcent, luksy] = liczby(25);
       return {
         pokazany, wedlugPlanu, noc: noc === 1, poczatek, koniec, jasnosc, ampery,
         rok, miesiac, dzien, godzina, minuta, sekunda, przesuniecie, dzienTygodnia,
         jasnoscUstawiona, amperyBezLimitu,
         reczny: reczny === 1, recznyOd, recznyDo, wygaszona: wygaszona === 1, jasnoscReczna,
+        autoWazna: autoWazna === 1, autoProcent, luksy,
       };
     },
 

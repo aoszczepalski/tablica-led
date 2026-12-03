@@ -7,6 +7,7 @@
 #include "data_model.h"
 #include "f8_data.h"
 #include "framebuffer.h"
+#include "light.h"
 #include "panel_model.h"
 #include "power_estimate.h"
 #include "remote.h"
@@ -31,6 +32,10 @@ Segment segments[kMaxSegments];
 Settings settings;
 Remote remote;  // ręczne sterowanie: te same polecenia co pilot z telefonu
 BoardData board;  // ostatnio wczytany dane.json
+LightController lightController;  // automatyczna jasność z suwaka "światło w pokoju"
+bool lightAuto = false;
+double lightLux = 100;
+double lastShownBrightness = 0;
 bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
 constexpr int kDataCapacity = 1000000;
 char dataText[kDataCapacity];  // tu strona wpisuje treść pliku
@@ -63,7 +68,17 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
   // Kalibracja watomierzem (0 = model domyślny).
   s.power = calibratedPower(wattsBlack, wattsGray, s.colorBits);
+  s.autoBrightness = lightAuto;
   settings = sanitized(s);
+}
+
+// Automatyczna jasność: włącznik i odczyt "czujnika" w luksach (suwak na stronie). Wołać po tl_settings.
+TL_EXPORT(tl_light)
+void tl_light(int autoOn, double lux) {
+  if (autoOn != 0 && !lightAuto) lightController.reset();
+  lightAuto = autoOn != 0;
+  lightLux = lux;
+  settings.autoBrightness = lightAuto;
 }
 
 TL_EXPORT(tl_data_ptr) char* tl_data_ptr() { return dataText; }
@@ -136,7 +151,11 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   expireRemote(remote, now);
   const Segment segment = segmentAt(now, settings.schedule);
   const bool forced = screen >= 0 && screen < kScreenCount;
-  Shown shown = resolve(remote, now, settings);
+  if (settings.autoBrightness) {
+    lightController.update(now, lightLux, estimateSelfLux(frame, lastShownBrightness, settings), settings);
+  }
+  const AutoLight autoLight = lightController.state(now, settings);
+  Shown shown = resolve(remote, now, settings, autoLight);
   if (forced) {  // wymuszenie z testów: jasność pory doby bez wygaszenia na brzegach planu
     shown.screen = static_cast<Screen>(screen);
     double base = segment.night ? settings.brightnessNight : settings.brightnessDay;
@@ -159,6 +178,7 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   if (brightnessMode == 1) brightness = settings.brightnessDay;
   else if (brightnessMode == 2) brightness = settings.brightnessNight;
   const double requested = brightness;
+  lastShownBrightness = brightness;
   if (limitPower) {
     brightness = limitedBrightness(frame, settings.colorBits, requested, settings.powerLimitAmps, settings.power);
   }
@@ -198,7 +218,10 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
                          static_cast<double>(remote.startMs),
                          shown.manual && shown.endMs != kUntilCancelled ? static_cast<double>(shown.endMs) : -1.0,
                          shown.blank ? 1.0 : 0.0,
-                         static_cast<double>(remote.brightnessDelta)};
+                         static_cast<double>(remote.brightnessDelta),
+                         autoLight.valid ? 1.0 : 0.0,
+                         autoLight.percent,
+                         lightController.ambientLux()};
   for (unsigned i = 0; i < sizeof(info) / sizeof(info[0]); ++i) result[i] = info[i];
 }
 

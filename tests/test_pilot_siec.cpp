@@ -149,6 +149,12 @@ TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   const std::string ota = statusJson(status);
   CHECK(contains(ota, "\"slot\":\"app1\"") && contains(ota, "\"aktualizacjaCzeka\":true"));
   CHECK(contains(ota, "\"doPotwierdzeniaS\":123") && contains(ota, "\"powrot\":true"));
+  CHECK(contains(diag, "\"lux\":-1.0") && contains(diag, "\"autoProcent\":-1.0"));
+  status.lux = 123.45;
+  status.autoPercent = 42.0;
+  const std::string light = statusJson(status);
+  CHECK(contains(light, "\"lux\":123.5") || contains(light, "\"lux\":123.4"));
+  CHECK(contains(light, "\"autoProcent\":42.0"));
   CHECK(json.front() == '{' && json.back() == '}');
   CHECK(!contains(json, ",}") && !contains(json, "{,"));
 }
@@ -176,4 +182,8 @@ TEST(pilot_ustawienie_w_formularzu_portalu) {
   CHECK(contains(settingsPage(config, "x", ""), "name=\"pilot\""));
   CHECK(applyForm(config, "limit=3").empty() && config.settings.remoteEnabled);  // formularz bez tego pola nie zmienia
   CHECK(applyForm(config, "dom_szer=&dom_dlug=").empty() && !config.settings.remoteEnabled);  // odznaczony haczyk
+  CHECK(!config.settings.autoBrightness);  // czujnik światła domyślnie wyłączony
+  CHECK(applyForm(config, "dom_szer=&dom_dlug=&autojasnosc=1").empty() && config.settings.autoBrightness);
+  CHECK(applyForm(config, "limit=3").empty() && config.settings.autoBrightness);
+  CHECK(applyForm(config, "dom_szer=&dom_dlug=").empty() && !config.settings.autoBrightness);
 }

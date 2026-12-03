@@ -39,6 +39,7 @@ void loadConfig(DeviceConfig& config) {
   s.mandelbrotPalette = p.getInt("paleta", 0);
   s.f8Enabled = p.getInt("f8on", 0) != 0;
   s.remoteEnabled = p.getInt("pilot", 0) != 0;
+  s.autoBrightness = p.getInt("autoj", 0) != 0;
   s.homeShown = p.getInt("dom", 0) != 0;
   s.homeLatitude = p.getDouble("domsz", 0);
   s.homeLongitude = p.getDouble("domdl", 0);
@@ -82,6 +83,7 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("paleta", s.mandelbrotPalette);
   p.putInt("f8on", s.f8Enabled ? 1 : 0);
   p.putInt("pilot", s.remoteEnabled ? 1 : 0);
+  p.putInt("autoj", s.autoBrightness ? 1 : 0);
   p.putInt("dom", s.homeShown ? 1 : 0);
   p.putDouble("domsz", s.homeLatitude);
   p.putDouble("domdl", s.homeLongitude);

@@ -275,6 +275,10 @@ std::string statusJson(const PilotStatus& s) {
   out += s.updatePending ? "true" : "false";
   putKey(out, "doPotwierdzeniaS");
   put(out, s.confirmSeconds);
+  putKey(out, "lux");
+  putFixed(out, s.lux, 1);
+  putKey(out, "autoProcent");
+  putFixed(out, s.autoPercent, 1);
   putKey(out, "powrot");
   out += s.rolledBack ? "true" : "false";
   out += '}';

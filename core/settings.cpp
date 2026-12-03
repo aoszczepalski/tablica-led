@@ -37,6 +37,17 @@ Settings sanitized(const Settings& in) {
   const PowerModel plain;
   if (!(s.power.idleAmps >= 0.4 && s.power.idleAmps <= 1.6)) s.power.idleAmps = plain.idleAmps;
   if (!(s.power.fullWhiteAmps >= 8 && s.power.fullWhiteAmps <= 24)) s.power.fullWhiteAmps = plain.fullWhiteAmps;
+  if (!(s.lightDarkLux >= 0.1 && s.lightDarkLux <= 10000)) s.lightDarkLux = base.lightDarkLux;
+  if (!(s.lightBrightLux > s.lightDarkLux && s.lightBrightLux <= 100000)) {
+    s.lightDarkLux = base.lightDarkLux;
+    s.lightBrightLux = base.lightBrightLux;
+  }
+  s.lightMinPercent = clampInt(s.lightMinPercent, 0, 100);
+  s.lightMaxPercent = clampInt(s.lightMaxPercent, s.lightMinPercent, 100);
+  if (!(s.lightSmoothSec >= 1 && s.lightSmoothSec <= 600)) s.lightSmoothSec = base.lightSmoothSec;
+  if (!(s.lightHysteresis >= 0 && s.lightHysteresis <= 50)) s.lightHysteresis = base.lightHysteresis;
+  if (!(s.lightSlewPerSec >= 0.1 && s.lightSlewPerSec <= 100)) s.lightSlewPerSec = base.lightSlewPerSec;
+  if (!(s.lightSelfLuxFull >= 0 && s.lightSelfLuxFull <= 100000)) s.lightSelfLuxFull = 0;
   if (!(s.latitude >= -89 && s.latitude <= 89)) s.latitude = base.latitude;
   if (!(s.longitude >= -180 && s.longitude <= 180)) s.longitude = base.longitude;
   return s;

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "light.h"
 #include "scheduler.h"
 #include "settings.h"
 
@@ -67,7 +68,9 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
 // Kończy nadpisanie, którego czas minął. Wołać przed resolve.
 void expireRemote(Remote& remote, int64_t nowMs);
 
-Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings);
+// light: automatyczna jasność z czujnika (core/light); gdy valid i włączona w ustawieniach, zastępuje jasność
+// z planu (wygaszenie na brzegach odcinka zostaje). Jasność ręczna i wygaszenie działają jak dotąd.
+Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light = AutoLight());
 
 // Ustawienia z paletą z pilota.
 Settings withRemote(const Settings& settings, const Remote& remote);

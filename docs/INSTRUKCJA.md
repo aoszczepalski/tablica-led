@@ -40,6 +40,7 @@ Pełny schemat: `02_sprzet.md`. Po kolei:
 2. Otwórz w Chrome albo Edge: https://aoszczepalski.github.io/tablica-led/instalator/
 3. Przy "1. Test paneli" kliknij **Wgraj test paneli**, wybierz port **"Silicon Labs CP210x USB to UART Bridge"** i potwierdź. Przy pierwszym wgraniu możesz zgodzić się na kasowanie pamięci.
 4. Po wgraniu naciśnij na płytce **RESET**.
+5. Dwie rzeczy, o których łatwo zapomnieć (sprawdzone 2.12.2026): **zasilacz paneli ma być wyłączony na czas wgrywania** (włączony daje na panelach śmieci, watomierz ok. 20,6 W), a **po wgraniu zamknij kartę instalatora**, bo trzyma port i płytka nie startuje.
 
 Zasilanie paneli włączaj dopiero, gdy płytka ma już swoje zasilanie.
 
@@ -73,6 +74,8 @@ Zacznij od strony 4, jeśli na stronie 1 w ogóle nic nie widać albo są śmiec
 1. Płytka znów w komputerze (gniazdo UART). Na stronie instalatora kliknij **Wgraj tablicę**.
 2. **Nie zaznaczaj kasowania pamięci** ("Erase device"), inaczej zniknie układ paneli z testu.
 3. Po wgraniu naciśnij RESET, odłącz od komputera i zasil płytkę ładowarką.
+4. **Na czas wgrywania programu wyłącz zasilacz paneli** (wtyczka zasilacza wyjęta). Włączony zasilacz podczas wgrywania daje na panelach śmieci (pobór z watomierza ok. 20,6 W) i niczego nie przyspiesza. Włącz go dopiero po restarcie płytki.
+5. **Po wgraniu zamknij kartę instalatora** w przeglądarce. Otwarta karta dalej trzyma port szeregowy i płytka nie startuje (sprawdzone 2.12.2026: ekran USTAWIENIA pojawił się dopiero po zamknięciu karty). Wgrywasz drugi raz: otwórz instalator od nowa.
 
 ## 6. WiFi i token (portal na telefonie)
 
@@ -160,3 +163,35 @@ Pilot działa tylko w sieci domowej: z internetu się do niego nie dostaniesz i 
 | Płytka restartuje się w kółko | ładowarka za słaba (min. 1 A), inny kabel; napisz, co pokazuje port szeregowy |
 
 Dziennik płytki (115200 bodów) można obejrzeć w instalatorze po połączeniu z płytką ("Logs & console"). Nie ma w nim tokenu ani hasła WiFi. Hasło sieci ustawień jest w nim wypisane.
+
+## 11. Czujnik światła (automatyczna jasność, opcjonalnie)
+
+Na sprzęcie niesprawdzone. Czujnik jest opcjonalny: bez niego tablica działa według planu doby. Opis, wybór czujnika i liczby: `docs/12_obudowa_czujnik_zasilanie.md`. **Nic nie kupuj przed moją zgodą.** Do podłączenia potrzebne jest minimalne lutowanie czterech przewodów do płytki ESP32 (nakładka Seengreat nie wyprowadza wolnych pinów), więc najpierw zdecyduj, czy to akceptujesz.
+
+1. Wyłącz zasilanie tablicy i wyciągnij USB.
+2. Wyjmij płytkę ESP32 z nakładki. Do jej czterech pól przylutuj przewody od czujnika BH1750: **3V3** do VCC, **GND** do GND, **GPIO13** do SDA, **GPIO14** do SCL. Przy pinach płytki są podpisy GPIO13 i GPIO14, przylutuj do pól od strony góry płytki. Lutowanie krótko (2-3 s na pole), bez zwarć między sąsiednimi polami.
+3. Na czujnik nałóż czarną koszulkę termokurczliwą, odsłoń tylko okienko od strony pokoju. Czujnik w ramie, w górnej listwie, okienkiem do przodu (otwór 3-4 mm w ramie), okienko nie może widzieć paneli.
+4. Włóż płytkę z powrotem. Włącz zasilanie.
+5. Telefon: portal ustawień (BOOT 3 s), zaznacz **Automatyczna jasność z czujnika światła**, zapisz.
+6. W pilocie, w Diagnostyce, wiersz **Światło w pokoju** ma pokazywać luksy. Zasłoń czujnik dłonią: wartość ma spaść w ciągu sekundy. Napis "brak odczytu" oznacza, że czujnik nie odpowiada (sprawdź przewody SDA i SCL, adres 0x23).
+7. Strojenie: wieczorem zapisz luksy i jasność, w dzień też. Napisz mi te liczby, ustawię krzywą (progi 5 lx i 400 lx to punkt startowy). Przy białej ramce i 100 % w zupełnie ciemnym pokoju zapisz też luksy: to światło własne paneli (`lightSelfLuxFull`).
+
+## 12. Zasilanie płytki z zasilacza paneli (próba, jeden kabel do ściany)
+
+Na sprzęcie niesprawdzone, wyłącznie po mojej zgodzie. Analiza i rekomendacja ("TAK, warunkowo"): `docs/12_obudowa_czujnik_zasilanie.md`. **Do czasu wyniku testu zostaje obecny sposób** (płytka z USB, nakładka bez zasilania DC).
+
+Zasady:
+
+- **Nigdy USB i gniazdo DC naraz.**
+- Do wgrywania przez kabel: wyłącz zasilacz paneli (panele pokazują wtedy śmieci, to normalne), wyjmij wtyk DC z nakładki, dopiero potem włóż USB.
+- Aktualizacje przez WiFi nie wymagają kabla.
+
+Podłączenie:
+
+1. Wszystko wyłączone, USB wyjęte.
+2. Sprawdź miernikiem na wtyku DC (5,5/2,1 mm), który kontakt to plus. Nie zakładaj.
+3. Od wejść Wago (plus i minus zasilacza) osobne cienkie przewody (min. 0,5 mm2, krótkie) do wtyku DC. Wtyk do gniazda DC nakładki. Wyjścia VH-4P nakładki zostają puste.
+4. Kondensator 1000 uF 10 V (nóżka z paskiem do minusa) i 100 nF równolegle między plus i minus, tuż przy wtyku.
+5. Włącz zasilacz.
+
+Test (Etap 6): miernik na pinie 5V płytki względem GND (napięcie przy białym ekranie 100 % z ogranicznikiem i WiFi; zapisz najniższą wartość przez 5 minut). Dotknij F1 po 10 minutach pracy: ma być letni. Czy panele migoczą przy pobieraniu i pilocie. Diagnostyka: powód ostatniego restartu ma nie być "zasilanie" ani "brownout". Napisz mi wyniki. Poniżej 4,5 V albo restarty: zostajemy przy USB.

@@ -9,7 +9,7 @@ const KLUCZ = 'tablica-led-symulator';
 const DOMYSLNE = {
   poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
   ekran: -1, trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
-  watyCzarny: 0, watySzary: 0, paleta: 0, czasReczny: 0,
+  watyCzarny: 0, watySzary: 0, paleta: 0, czasReczny: 0, autoJasnosc: false, swiatloPokoju: 20,
 };
 
 // Ustawienia widoku pamiętane w przeglądarce; brak pamięci niczego nie psuje.
@@ -186,6 +186,11 @@ async function pokazF8() {
   }
 }
 
+// Suwak jest logarytmiczny: 0 = 1 lx, 20 = 100 lx, 50 = 100000 lx.
+function luksyZSuwaka() {
+  return Math.round(10 ** (u.swiatloPokoju / 10));
+}
+
 function klatka() {
   if (!rdzen || !skala) return;
   const teraz = czasSymulacji();
@@ -193,6 +198,7 @@ function klatka() {
     teraz, naEkranie: performance.now() - startEkranu, ekran: -1,
     trybJasnosci: u.trybJasnosci, wygladPanelu: u.wygladPanelu,
   });
+  rdzen.swiatlo(u.autoJasnosc, luksyZSuwaka());
   stan = rdzen.rysuj(opcje());
   const klucz = stan.reczny ? 'reczny ' + stan.pokazany + ' ' + stan.recznyOd : stan.pokazany + ' ' + stan.poczatek;
   if (klucz !== kluczEkranu) {
@@ -251,6 +257,9 @@ function opisz(teraz) {
   $('s-jasnosc').textContent = `${Math.round(stan.jasnosc)}% (${pora})` +
     (przyciemnione ? `, przyciemnione z ${Math.round(stan.jasnoscUstawiona)}%: bez tego ` +
       `${liczba(stan.amperyBezLimitu, 2)} A` : '');
+  if (stan.autoWazna) {
+    $('s-jasnosc').textContent += `, automatyczna: ${Math.round(stan.autoProcent)}% przy ${Math.round(stan.luksy)} lx`;
+  }
   $('s-prad').textContent = `${liczba(stan.ampery, 2)} A (${liczba(stan.ampery * 5, 1)} W)`;
   const zaDuzo = stan.ampery > rdzen.progOstrzezenia;
   $('s-prad-pole').classList.toggle('za-duzo', zaDuzo);
@@ -310,6 +319,7 @@ function zastosujUstawienia() {
   pokazF8();
   $('o-dzien').textContent = u.jasnoscDzien + '%';
   $('o-noc').textContent = u.jasnoscNoc + '%';
+  $('o-swiatlo').textContent = luksyZSuwaka() + ' lx';
   $('blad-planu').hidden = u.poczatekDnia < u.poczatekNocy;
   dzienOsi = '';
   zapiszUstawienia();
@@ -369,6 +379,8 @@ function podlaczKontrolki() {
     ['poczatek-dnia', 'poczatekDnia', (e) => naMinuty(e.value), hm],
     ['poczatek-nocy', 'poczatekNocy', (e) => naMinuty(e.value), hm],
     ['ogranicznik', 'ogranicznik', (e) => e.checked],
+    ['auto-jasnosc', 'autoJasnosc', (e) => e.checked],
+    ['swiatlo-pokoju', 'swiatloPokoju', (e) => Number(e.value)],
     ['wyglad-panelu', 'wygladPanelu', (e) => e.checked],
     ['kropki', 'kropki', (e) => e.checked],
     ['poswiata', 'poswiata', (e) => e.checked],

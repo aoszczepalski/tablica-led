@@ -263,6 +263,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body) {
     s.f8Enabled = has;
     field("pilot");
     s.remoteEnabled = has;
+    field("autojasnosc");
+    s.autoBrightness = has;
   }
 
   s.power = calibratedPower(next.wattsBlack, next.wattsGray, s.colorBits);
@@ -346,6 +348,7 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
        "<a href=\"https://adsb.fi\">adsb.fi</a>. Trasy: adsbdb.com. Mapa: © OpenStreetMap.</p>";
 
   h += "<h2>Pilot z telefonu</h2>";
+  check("Automatyczna jasność z czujnika światła (BH1750 podłączony do tablicy, patrz instrukcja; bez czujnika zostaje plan doby)", "autojasnosc", s.autoBrightness);
   check("Włącz pilota (WiFi działa wtedy cały czas, strona http://tablica.local w sieci domowej)", "pilot", s.remoteEnabled);
   h += "<p class=\"opis\">Parowanie kodem PIN pokazanym na tablicy. Nic nie jest wystawiane do internetu. "
        "To próba (docs/06_decyzje.md): sprawdź, czy panele nie migają.</p>";

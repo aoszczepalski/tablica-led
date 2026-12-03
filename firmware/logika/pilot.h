@@ -99,6 +99,8 @@ struct PilotStatus {
   std::string slot;              // partycja programu, z ktorej dziala tablica (app0 albo app1)
   bool updatePending = false;    // nowa wersja czeka na potwierdzenie (restart przywroci poprzednia)
   int confirmSeconds = 0;        // ile jeszcze minimum sekund pracy do potwierdzenia
+  double lux = -1;               // odczyt czujnika swiatla w luksach, -1: brak czujnika albo wylaczony
+  double autoPercent = -1;       // jasnosc z automatyki (przed pilotem i ogranicznikiem), -1: nieaktywna
   bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
 };
 
