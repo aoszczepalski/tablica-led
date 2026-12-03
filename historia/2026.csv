@@ -287,3 +287,5 @@ data,klucz,wartosc,zrodlo
 2026-12-03,pasek_MDAX,30435.73,yahoo_^MDAXI
 2026-12-03,pasek_ETH,1594.96,coingecko_eth
 2026-12-03,pasek_GBPPLN,5.3195,nbp_gbp
+2026-11-30,10y_CR,6.194,oecd_10y
+2026-11-30,10y_NZ,4.78,oecd_10y
