@@ -330,3 +330,5 @@ Lewy dolny róg, tło #050505 w kształcie schodka: wyżej data z dniem tygodnia
 ### Rzut mapy (decyzja właściciela 3.12.2026)
 
 Rzut jak przed zmianami: liniowy, długość 0 pośrodku, pełny prostokąt 128x64, bez wag kolumn, zwężeń i rozciągania. Próby z wagami kolumn na północy (K = 4 i 6) i warianty A, B, C odrzucone: rzut z wagami przesuwał Europę i zachód USA. Zostały dodatki: wyspy i archipelagi, Gibraltar jako woda, lodowce całoroczne, ciemniejszy lód morski niż śnieg na lądzie, nowy układ zegara i 18 miast. Testy: `mapa_znane_miasta_leza_na_ladzie` (20 miast), `mapa_zegar_nie_zaslania_ziemi_ognistej`. Podgląd: `docs/img/mapa_zegar_uklad.png`.
+
+Szerokość geograficzna po wierszach jest nieliniowa (3.12.2026, decyzja właściciela), długość bez zmian: góra mapy to 84 N (wyżej tylko lód morski; Ellesmere i północna Grenlandia mieszczą się), 84 N do 56 S liniowo (2,8125 stopnia na wiersz), 56 S do 66 S (Ocean Południowy) w 1,5 wiersza, 66 S do 90 S w pozostałych wierszach. Antarktyda jest dzięki temu wyżej, nad zegarem i miastami. Jedna tabela węzłów w `tools/mapy/rzut.py` i `core/map_projection.cpp`, z niej korzystają ląd, biomy, lód, noc, Słońce, ISS i miasta.

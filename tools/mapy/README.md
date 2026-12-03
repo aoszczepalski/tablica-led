@@ -32,7 +32,7 @@ python tools/mapy/mapa_v2.py KATALOG_Z_DANYMI           # assets/mapy/128x64/*.p
 python tools/zasoby/mapy.py                             # core/assets/maps_gen.* (mapy)
 ```
 
-Rzut (liniowy, pelny prostokat) jest w `rzut.py` i `core/map_projection.cpp`, te same wzory.
+Rzut (dlugosc liniowo, szerokosc nieliniowo po wierszach: gora 84 N, Ocean Poludniowy scisniety) jest w `rzut.py` i `core/map_projection.cpp`, te same wezly.
 Zasady: 24x24 probki na diode, wyspy (udzial lądu > 0,4 albo > 0,18 przy mniej niz dwoch ladowych sasiadach),
 grupy wysp >= 800 km2 dostaja diode, Gibraltar to woda, całoroczny śnieg tylko na lodowcach (>= 15% probek albo
 diody reczne `RECZNE_LODOWCE`), lod morski ciemniejszy od sniegu na ladzie. Zegar i miasta maja stale miejsce
