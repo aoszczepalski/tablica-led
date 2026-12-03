@@ -80,13 +80,14 @@ TEST(ekrany_zgodne_z_wzorcami) {
       renderScreen(frame, static_cast<Screen>(screen), now, onScreen, data, settings);
     }
 
+    // Obraz z rdzenia zapisujemy zawsze, także gdy brakuje wzorca: z niego powstają migawki (tools/golden/migawki.py).
+    savePpm(testing::outputDir() + "/ekran_" + name + ".ppm", reinterpret_cast<const unsigned char*>(frame.data()));
     const std::string expected = readFile(dir + name + ".rgb");
     if (!testing::check(expected.size() == static_cast<std::size_t>(kBytes), name.c_str(), __FILE__, __LINE__)) {
       continue;
     }
     ++compared;
     const auto* got = reinterpret_cast<const unsigned char*>(frame.data());
-    savePpm(testing::outputDir() + "/ekran_" + name + ".ppm", got);
     int different = 0, largest = 0, minX = kWidth, minY = kHeight, maxX = -1, maxY = -1;
     for (int i = 0; i < kWidth * kHeight; ++i) {
       int worst = 0;
@@ -111,5 +112,5 @@ TEST(ekrany_zgodne_z_wzorcami) {
     testing::check(false, name.c_str(), __FILE__, __LINE__);
   }
   std::printf("      %d ekranow porownanych, identycznych co do diody: %d\n", compared, identical);
-  CHECK(compared == 78);
+  CHECK(compared == 84);
 }

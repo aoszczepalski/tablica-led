@@ -191,3 +191,10 @@ Zasady:
 - Odrzucać wartości spoza zakresów (rentowność < -2% albo > 40% dla TR, skok dzienny indeksu > 15%, temperatura poza -40..45) i dopisywać ostrzeżenie zamiast publikować bzdury.
 - Źródło padło: zapasowe, a gdy i to padło, ostatnia dobra wartość z datą i ostrzeżeniem `awaria`.
 - Test w CI: walidacja JSON Schema przed publikacją.
+
+## Zmiany formatu z 3.12.2026
+
+- Rentowności i stopy: `zmiana_1m` liczona od daty wartości (kalendarzowy miesiąc wstecz). Nowe pole `nowe_od_utc` (chwila, w której nowa data wartości pierwszy raz dotarła do pliku; brak przy pierwszym uruchomieniu i gdy wartość się nie zmieniła) służy rotacji krajów.
+- Pasek (`pasek`): 20 pozycji w stałej kolejności, nowe pola `zmiana_proc_1m` i `zmiana_proc_1w` (M i W). Nowe pozycje: KOSPI (Yahoo `^KS11`), MDAX (Yahoo `^MDAXI`), WIG20, MWIG40, SWIG80 (GPW Benchmark, ISIN w `ISIN_GPW`), ETH (CoinGecko, zapas FRED `CBETHUSD`), GBPPLN (NBP, zapas EBC). ATH liczony dla wszystkich poza walutami (`od_szczytu_proc`, `ath`, `ath_data`).
+- Nagrania testowe nowych źródeł: `python -m pipeline --nagraj KATALOG --teraz <chwila>`; przy chwili z przeszłości nagranie jest obcinane do tej chwili (`obetnij_do` w `pipeline/przycinanie.py`), bo żywe źródła zwracają nowsze dane, a automat odrzuca daty z przyszłości.
+

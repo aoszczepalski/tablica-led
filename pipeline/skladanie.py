@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from . import plan_zrodel as plan
 from .pobieracz import CZAS, Pobieracz, Zrodlo
-from .serie import data_iso, wartosc_przed, zmiana_miesieczna
+from .serie import data_iso, miesiac_wstecz, wartosc_przed, zmiana_miesieczna, zmiana_proc_od
 from .siec import BladZrodla
 from .zrodla import niebo
 from .zrodla.kalendarze import kalendarz, ostatnia_sesja
@@ -69,11 +69,18 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
         podmiana = z.miesieczne and not lancuch[0].zrodlo.miesieczne and ostatnia and ostatnia["data"] > szereg[-1][0]
         if not podmiana:
             d, v = szereg[-1]
-            zmiana = zmiana_miesieczna(szereg, z.miesieczne)
+            zmiana = zmiana_miesieczna(szereg, z.miesieczne, rodzaj == "stopa")
             if zmiana is None:
-                dawna = wartosc_przed(pob.stan.dane["historia"].get(klucz, []), d - timedelta(days=30))
+                dawna = wartosc_przed(pob.stan.dane["historia"].get(klucz, []), miesiac_wstecz(d))
                 zmiana = v - dawna if dawna is not None else (ostatnia or {}).get("zmiana_1m", 0)
             wpis = {"wartosc": round(v, 3), "zmiana_1m": round(zmiana, 3) + 0.0, "data": d, "zrodlo": z.nazwa}
+            # Kiedy ta wartość (data) pierwszy raz dotarła do pliku: rotacja krajów na tablicy daje takim krajom
+            # krótki boost. Przy pierwszym uruchomieniu (brak poprzedniego wpisu) nieznane.
+            if ostatnia and ostatnia["data"] == d:
+                if ostatnia.get("nowe_od"):
+                    wpis["nowe_od"] = ostatnia["nowe_od"]
+            elif ostatnia:
+                wpis["nowe_od"] = pob.teraz.strftime("%Y-%m-%dT%H:%M:%SZ")
             pob.stan.zapamietaj(klucz, wpis)
             if z is not lancuch[0].zrodlo:
                 wynik.uwagi.append(f"{klucz}: użyte źródło zapasowe {z.nazwa}")
@@ -92,8 +99,11 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
 def _json_wartosci(kod, wpis):
     if wpis is None:
         return {"kod": kod, "wartosc": None}
-    return {"kod": kod, "wartosc": wpis["wartosc"], "zmiana_1m": wpis["zmiana_1m"],
-            "data": wpis["data"].isoformat(), "zrodlo": wpis["zrodlo"]}
+    pozycja = {"kod": kod, "wartosc": wpis["wartosc"], "zmiana_1m": wpis["zmiana_1m"],
+               "data": wpis["data"].isoformat(), "zrodlo": wpis["zrodlo"]}
+    if wpis.get("nowe_od"):
+        pozycja["nowe_od_utc"] = wpis["nowe_od"]
+    return pozycja
 
 
 def stopy(pob, wynik, reczne):
@@ -160,6 +170,11 @@ def pasek(pob, wynik):
                 wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
                 continue
             wpis = {"wartosc": round(v, 4), "zmiana_proc_1d": round(zmiana, 2) + 0.0, "data": d, "zrodlo": z.nazwa}
+            # M: od zamknięcia sprzed miesiąca kalendarzowego (od daty notowania), W: sprzed 7 dni kalendarzowych.
+            for pole, granica in (("zmiana_proc_1m", miesiac_wstecz(d)), ("zmiana_proc_1w", d - timedelta(days=7))):
+                pct = zmiana_proc_od(szereg, granica)
+                if pct is not None:
+                    wpis[pole] = round(pct, 2) + 0.0
             pob.stan.zapamietaj(klucz, wpis)
             break
         if wpis is None:
@@ -172,6 +187,9 @@ def pasek(pob, wynik):
         if wpis:
             pozycja.update(wartosc=wpis["wartosc"], zmiana_proc_1d=wpis["zmiana_proc_1d"],
                            data=wpis["data"].isoformat(), zrodlo=wpis["zrodlo"])
+            for pole in ("zmiana_proc_1m", "zmiana_proc_1w"):
+                if pole in wpis:
+                    pozycja[pole] = wpis[pole]
             if opozniony(instrument, wpis["data"], pob.teraz, wynik):
                 pozycja["opozniony"] = True
         szczyt = _szczyt(pob, wynik, instrument, wpis["wartosc"] if wpis else None,

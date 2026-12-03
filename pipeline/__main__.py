@@ -15,9 +15,9 @@ from pathlib import Path
 
 import jsonschema
 
-from .plan_zrodel import wszystkie_zrodla
+from .plan_zrodel import PASEK, wszystkie_zrodla
 from .pobieracz import CZAS, Pobieracz
-from .przycinanie import przytnij
+from .przycinanie import obetnij_do, przytnij
 from .siec import Nagrywanie, Odtwarzanie, Siec
 from .skladanie import KATALOG, na_tekst, zloz, zrodla_orbity
 from .stan import Stan
@@ -36,7 +36,7 @@ def raport(dane, wynik, pob, rozmiar):
     linie = [f"## Dane tablicy {dane['wygenerowano_utc']}", ""]
     ile = lambda lista: sum(e["wartosc"] is not None for e in lista)
     linie.append(f"Stopy {ile(dane['stopy'])}/38, 10Y {ile(dane['rentownosci_10y'])}/38, pasek "
-                 f"{ile(dane['pasek'])}/13, giełdy {len(dane['gieldy'])}/38, prognoza {len(dane['pogoda']['noc'])} h, "
+                 f"{ile(dane['pasek'])}/{len(PASEK)}, giełdy {len(dane['gieldy'])}/38, prognoza {len(dane['pogoda']['noc'])} h, "
                  f"ISS {'tak' if 'iss_tle' in dane else 'nie'}, Voyager {'tak' if 'voyager1' in dane else 'nie'}. "
                  f"Rozmiar {rozmiar} B" + ("" if rozmiar <= CEL_ROZMIARU else f" (ponad cel {CEL_ROZMIARU} B)") + ".")
     teksty = [o["tekst"] for o in dane["ostrzezenia"]]
@@ -83,7 +83,8 @@ def main():
     if a.odtworz:
         siec = Odtwarzanie(a.odtworz)
     elif a.nagraj:
-        siec = Nagrywanie(a.nagraj, przytnij)
+        siec = Nagrywanie(a.nagraj, (lambda adres, tekst: przytnij(adres, obetnij_do(adres, tekst, teraz)))
+                           if a.teraz else przytnij)
     else:
         siec = Siec()
     kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport)

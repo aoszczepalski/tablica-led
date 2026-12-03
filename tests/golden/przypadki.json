@@ -243,6 +243,72 @@
   "czas_ekranu_utc": "2026-12-02T20:15:00.000Z"
  },
  {
+  "nazwa": "dzien_pasek_09s",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:42",
+   "stan_danych": "ok",
+   "na_ekranie_ms": 9000
+  },
+  "czas_makiety_utc": "2026-12-01T14:42:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:42:00.000Z"
+ },
+ {
+  "nazwa": "dzien_pasek_24s",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:42",
+   "stan_danych": "ok",
+   "na_ekranie_ms": 24000
+  },
+  "czas_makiety_utc": "2026-12-01T14:42:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:42:00.000Z"
+ },
+ {
+  "nazwa": "dzien_pasek_44s",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:42",
+   "stan_danych": "ok",
+   "na_ekranie_ms": 44000
+  },
+  "czas_makiety_utc": "2026-12-01T14:42:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:42:00.000Z"
+ },
+ {
+  "nazwa": "dzien_pasek_46s",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:42",
+   "stan_danych": "ok",
+   "na_ekranie_ms": 46000
+  },
+  "czas_makiety_utc": "2026-12-01T14:42:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:42:00.000Z"
+ },
+ {
+  "nazwa": "dzien_pasek_51s",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:42",
+   "stan_danych": "ok",
+   "na_ekranie_ms": 51000
+  },
+  "czas_makiety_utc": "2026-12-01T14:42:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:42:00.000Z"
+ },
+ {
+  "nazwa": "dzien_pasek_56s",
+  "makieta": "F1_Dzien",
+  "przelaczniki": {
+   "godzina": "15:42",
+   "stan_danych": "ok",
+   "na_ekranie_ms": 56000
+  },
+  "czas_makiety_utc": "2026-12-01T14:42:00.000Z",
+  "czas_ekranu_utc": "2026-12-01T14:42:00.000Z"
+ },
+ {
   "nazwa": "dzien_sekundnik",
   "makieta": "F1_Dzien",
   "przelaczniki": {

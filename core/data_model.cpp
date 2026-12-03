@@ -79,12 +79,14 @@ bool readValues(JsonReader& r, BoardData& data, bool yields) {
     double value = kNoValue, change = 0;
     DataDate date;
     bool noBenchmark = false;
+    int64_t arrivedMs = kNoTime;
     r.object([&](std::string_view key) {
       if (key == "kod") readText(r, code);
       else if (key == "wartosc") readNumber(r, value, -20, 200);
       else if (key == "zmiana_1m") readNumber(r, change, -200, 200);
       else if (key == "data") readDate(r, date);
       else if (key == "bez_benchmarku") r.boolean(noBenchmark);
+      else if (key == "nowe_od_utc") readTime(r, arrivedMs);
     });
     CountryData* c = countryFor(data, code);
     if (c == nullptr) return;
@@ -92,6 +94,7 @@ bool readValues(JsonReader& r, BoardData& data, bool yields) {
       c->yield = value;
       c->yieldChange = change;
       c->yieldDate = date;
+      c->yieldNewMs = arrivedMs;
       c->noBenchmark = noBenchmark;
     } else {
       c->rate = value;
@@ -109,6 +112,8 @@ void readTicker(JsonReader& r, BoardData& data) {
       if (key == "nazwa") readText(r, item.name);
       else if (key == "wartosc") readNumber(r, item.value, 0, 1e9);
       else if (key == "zmiana_proc_1d") readNumber(r, item.changePct, -100, 1000);
+      else if (key == "zmiana_proc_1m") readNumber(r, item.changePct1m, -100, 1000);
+      else if (key == "zmiana_proc_1w") readNumber(r, item.changePct1w, -100, 1000);
       else if (key == "ath") readNumber(r, item.ath, 0, 1e9);
       else if (key == "od_szczytu_proc") readNumber(r, item.fromAthPct, -100, 1000);
       else if (key == "miejsca") readNumber(r, decimals, 0, 6);

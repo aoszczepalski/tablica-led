@@ -22,7 +22,7 @@ def najwyzsza(szereg):
 
 # ---------- FRED ----------
 def fred_biezace(seria):
-    return lambda siec, dzis: _dni(fred(siec, seria, dzis - timedelta(days=30)))
+    return lambda siec, dzis: _dni(fred(siec, seria, dzis - timedelta(days=50)))
 
 
 def fred_szczyt(seria):
@@ -50,7 +50,7 @@ def _yahoo(siec, symbol, params):
 
 
 def yahoo_biezace(symbol):
-    return lambda siec, dzis: _yahoo(siec, symbol, {"range": "1mo", "interval": "1d"})
+    return lambda siec, dzis: _yahoo(siec, symbol, {"range": "3mo", "interval": "1d"})
 
 
 def yahoo_szczyt(symbol):
@@ -60,9 +60,13 @@ def yahoo_szczyt(symbol):
     return czytaj
 
 
-# ---------- GPW Benchmark: WIG ----------
-def _wig(siec, od, do):
-    zapytanie = json.dumps([{"isin": "PL9999999995", "mode": "RANGE", "from": od.isoformat(), "to": do.isoformat()}],
+# ---------- GPW Benchmark: WIG, WIG20, mWIG40, sWIG80 ----------
+# Numery ISIN indeksów (sprawdzone na stronie głównej gpwbenchmark.pl 3.12.2026).
+ISIN_GPW = {"WIG": "PL9999999995", "WIG20": "PL9999999987", "MWIG40": "PL9999999912", "SWIG80": "PL9999999979"}
+
+
+def _gpw(siec, isin, od, do):
+    zapytanie = json.dumps([{"isin": isin, "mode": "RANGE", "from": od.isoformat(), "to": do.isoformat()}],
                            separators=(",", ":"))
     tekst = siec.tekst("https://gpwbenchmark.pl/chart-json.php", {"req": zapytanie})
     try:
@@ -73,30 +77,50 @@ def _wig(siec, od, do):
     return uporzadkuj(punkty)
 
 
-def wig_biezace(siec, dzis):
-    return _dni(_wig(siec, dzis - timedelta(days=30), dzis))
+def gpw_biezace(isin):
+    return lambda siec, dzis: _dni(_gpw(siec, isin, dzis - timedelta(days=50), dzis))
 
 
-def wig_szczyt(siec, dzis):
-    return najwyzsza(_wig(siec, date(1991, 1, 1), dzis))
+def gpw_szczyt(isin):
+    return lambda siec, dzis: najwyzsza(_gpw(siec, isin, date(1991, 1, 1), dzis))
 
 
-# ---------- bitcoin ----------
-def coingecko(siec, dzis):
-    tekst = siec.tekst("https://api.coingecko.com/api/v3/simple/price",
-                       {"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true",
-                        "include_last_updated_at": "true"})
-    try:
-        b = json.loads(tekst)["bitcoin"]
-        d = datetime.fromtimestamp(b["last_updated_at"], timezone.utc).date()
-        return [(d, float(b["usd"]))], float(b["usd_24h_change"])
-    except (ValueError, KeyError, TypeError) as e:
-        raise BladZrodla("CoinGecko: zła odpowiedź") from e
+wig_biezace = gpw_biezace(ISIN_GPW["WIG"])
+wig_szczyt = gpw_szczyt(ISIN_GPW["WIG"])
+
+
+# ---------- kryptowaluty (CoinGecko) ----------
+def coingecko_moneta(moneta):
+    """Bieżący kurs i zmiana 24 h z simple/price, szereg dzienny (35 dni) z market_chart: ostatni punkt to kurs bieżący."""
+    def czytaj(siec, dzis):
+        tekst = siec.tekst("https://api.coingecko.com/api/v3/simple/price",
+                           {"ids": moneta, "vs_currencies": "usd", "include_24hr_change": "true",
+                            "include_last_updated_at": "true"})
+        try:
+            b = json.loads(tekst)[moneta]
+            d = datetime.fromtimestamp(b["last_updated_at"], timezone.utc).date()
+            teraz, zmiana = float(b["usd"]), float(b["usd_24h_change"])
+        except (ValueError, KeyError, TypeError) as e:
+            raise BladZrodla("CoinGecko: zła odpowiedź") from e
+        szereg = [(d, teraz)]
+        try:  # historia jest dodatkiem (zmiany 1M i 1W); jej brak nie psuje kursu
+            historia = json.loads(siec.tekst(f"https://api.coingecko.com/api/v3/coins/{moneta}/market_chart",
+                                             {"vs_currency": "usd", "days": "35", "interval": "daily"}))["prices"]
+            punkty = [(datetime.fromtimestamp(ms / 1000, timezone.utc).date(), float(c)) for ms, c in historia
+                      if datetime.fromtimestamp(ms / 1000, timezone.utc).date() < d]
+            szereg = uporzadkuj(punkty + [(d, teraz)])
+        except (BladZrodla, ValueError, KeyError, TypeError, IndexError):
+            pass
+        return szereg, zmiana
+    return czytaj
+
+
+coingecko = coingecko_moneta("bitcoin")
 
 
 # ---------- waluty ----------
 def _nbp(siec, waluta):
-    tekst = siec.tekst(f"https://api.nbp.pl/api/exchangerates/rates/A/{waluta}/last/20/", {"format": "json"})
+    tekst = siec.tekst(f"https://api.nbp.pl/api/exchangerates/rates/A/{waluta}/last/40/", {"format": "json"})
     try:
         punkty = [(data_iso(r["effectiveDate"]), float(r["mid"])) for r in json.loads(tekst)["rates"]]
     except (ValueError, KeyError, TypeError) as e:
@@ -109,7 +133,7 @@ def nbp_waluta(waluta):
 
 
 def _ebc_waluta(siec, waluta):
-    wiersze = ecb(siec, f"EXR/D.{waluta}.EUR.SP00.A", {"lastNObservations": 20})
+    wiersze = ecb(siec, f"EXR/D.{waluta}.EUR.SP00.A", {"lastNObservations": 40})
     punkty = [(data_iso(w["TIME_PERIOD"]), liczba(w["OBS_VALUE"])) for w in wiersze]
     return uporzadkuj((d, v) for d, v in punkty if d and v)
 
@@ -129,6 +153,14 @@ def nbp_eurusd(siec, dzis):
 
 def ebc_eurpln(siec, dzis):
     return _dni(_ebc_waluta(siec, "PLN"))
+
+
+def nbp_gbppln(siec, dzis):
+    return _dni(_nbp(siec, "GBP"))
+
+
+def ebc_gbppln(siec, dzis):
+    return _dni(_iloraz(_ebc_waluta(siec, "PLN"), _ebc_waluta(siec, "GBP")))
 
 
 def ebc_usdpln(siec, dzis):

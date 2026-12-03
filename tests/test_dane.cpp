@@ -1,7 +1,10 @@
 // Czytanie dane.json, stan danych (ostrzeżenia) i kalendarze giełd.
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <string>
 
 #include "civil_time.h"
@@ -93,7 +96,7 @@ TEST(mock_wczytuje_sie_w_calosci) {
   CHECK(parseBoardData(mockText(), data) == ParseStatus::kOk);
   CHECK(data.loaded && data.mock);
   CHECK(data.countries.size() == 38);
-  CHECK(data.ticker.size() == 13);
+  CHECK(data.ticker.size() == 20);
   CHECK(data.gpwPhases.size() == 8);
   CHECK(data.weather.night.size() == 14);
   CHECK(data.weather.temp == -3 && data.weather.icon == "part");
@@ -118,7 +121,7 @@ TEST(uszkodzony_plik_nie_psuje_dobrych_danych) {
   CHECK(parseBoardData("{\"wersja\":1,\"stopy\":[]}", data) == ParseStatus::kNotData);
   CHECK(parseBoardData("{\"wersja\":2}", data) == ParseStatus::kNotData);
   CHECK(parseBoardData("[1,2,3]", data) == ParseStatus::kNotData);
-  CHECK(data.countries.size() == 38 && data.ticker.size() == 13);
+  CHECK(data.countries.size() == 38 && data.ticker.size() == 20);
 }
 
 TEST(losowo_popsute_bajty_nie_wywracaja_programu) {
@@ -250,31 +253,12 @@ TEST(fazy_gpw_i_sesje_z_danych) {
   CHECK(marketStateAt(&noCalendar, 0) == MarketState::kUnknown);
 }
 
-TEST(rotacja_krajow_co_godzine) {
-  for (const int pairs : {18, 31, 54}) {
-    CHECK(countryPairIndex(335, 7, pairs) == (335 * 15) % pairs);
-    // Każdy dzień zaczyna tam, gdzie skończył poprzedni (ostatnia godzina dnia to 21).
-    for (int day = 1; day < 365; ++day) {
-      if (!CHECK(countryPairIndex(day + 1, 7, pairs) == (countryPairIndex(day, 21, pairs) + 1) % pairs)) break;
-    }
-    for (int hour = 0; hour < 24; ++hour) {
-      const int index = countryPairIndex(1, hour, pairs);
-      CHECK(index >= 0 && index < pairs);
-    }
-  }
-}
-
 namespace {
-std::string yieldEntry(const char* code, const char* date, const char* extra = "") {
+std::string yieldEntry(const char* code, const char* date, const std::string& extra = "") {
   return std::string("{\"kod\":\"") + code + "\",\"wartosc\":3.5,\"zmiana_1m\":0.1,\"data\":\"" + date + "\"" +
          extra + "}";
 }
 
-int timesIn(const std::vector<const char*>& order, const std::string& code) {
-  int n = 0;
-  for (const char* c : order) n += code == c ? 1 : 0;
-  return n;
-}
 }  // namespace
 
 TEST(swiezosc_rentownosci_liczona_w_dniach) {
@@ -303,23 +287,99 @@ TEST(swiezosc_rentownosci_liczona_w_dniach) {
   CHECK(!yieldIsOutdated(data, de, warsaw(20, 12, 0)));
 }
 
-TEST(rotacja_wazona_pokazuje_swieze_czesciej) {
-  const int64_t now = warsaw(1, 12, 0);
-  BoardData empty;
-  const auto plain = countryRotation(empty, now);
-  CHECK(plain.size() == static_cast<std::size_t>(kRotationCountries));
-  CHECK(std::string(plain[0]) == "DE" && std::string(plain[1]) == "GB" && std::string(plain.back()) == "IS");
+namespace {
+std::string isoUtc(int64_t ms) {
+  int y = 0, m = 0, d = 0;
+  const int64_t days = ms / 86400000;
+  civilFromDays(days, y, m, d);
+  const int64_t rest = ms - days * 86400000;
+  char text[32];
+  snprintf(text, sizeof text, "%04d-%02d-%02dT%02d:%02d:%02dZ", y, m, d, static_cast<int>(rest / 3600000),
+           static_cast<int>(rest / 60000 % 60), static_cast<int>(rest / 1000 % 60));
+  return text;
+}
 
+std::string countryOf(const char* c) { return c == nullptr ? std::string() : std::string(c); }
+
+// Ile razy kraj jest na ekranie w kolejnych godzinach [from, from + count).
+int appearances(const BoardData& data, const std::string& code, int64_t fromSlot, int count) {
+  int n = 0;
+  for (int i = 0; i < count; ++i) {
+    const RotationPair p = rotationPair(data, (fromSlot + i) * kRotationSlotMs);
+    n += countryOf(p.first) == code || countryOf(p.second) == code ? 1 : 0;
+  }
+  return n;
+}
+}  // namespace
+
+TEST(rotacja_losowa_zasady_i_powtarzalnosc) {
+  BoardData empty;
+  const int64_t base = warsaw(1, 12, 0) / kRotationSlotMs;
+  RotationPair previous;
+  std::set<std::string> seen;
+  for (int i = 0; i < 500; ++i) {
+    const int64_t now = (base + i) * kRotationSlotMs + 1234;  // chwila wewnątrz godziny nic nie zmienia
+    const RotationPair p = rotationPair(empty, now);
+    CHECK(p.first != nullptr && p.second != nullptr);
+    CHECK(countryOf(p.first) != countryOf(p.second));                           // nigdy ten sam naraz
+    CHECK(countryOf(p.first) != "PL" && countryOf(p.first) != "US" && countryOf(p.second) != "PL" &&
+          countryOf(p.second) != "US");
+    if (previous.first != nullptr) {  // ani dwa razy pod rząd
+      CHECK(countryOf(p.first) != countryOf(previous.first) && countryOf(p.first) != countryOf(previous.second));
+      CHECK(countryOf(p.second) != countryOf(previous.first) && countryOf(p.second) != countryOf(previous.second));
+    }
+    const RotationPair again = rotationPair(empty, (base + i) * kRotationSlotMs + 3599000);
+    CHECK(std::string(again.first) == p.first && std::string(again.second) == p.second);  // ziarno z czasu
+    seen.insert(p.first);
+    seen.insert(p.second);
+    previous = p;
+  }
+  CHECK(seen.size() == static_cast<std::size_t>(kRotationCountries));  // z czasem każdy kraj się pojawia
+}
+
+TEST(rotacja_losowa_swieze_dane_maja_wieksza_wage_a_dawno_niewidziane_wracaja) {
+  const int64_t now = warsaw(1, 12, 0);
   BoardData data;
   CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("DE", "2026-11-30") + "," +
                             yieldEntry("FR", "2026-11-30") + "," + yieldEntry("IT", "2026-10-31") + "]"),
                        data) == ParseStatus::kOk);
-  const auto order = countryRotation(data, now);
-  CHECK(order.size() == static_cast<std::size_t>(kRotationCountries + 2 * (kFreshRotationWeight - 1)));
-  CHECK(timesIn(order, "DE") == kFreshRotationWeight && timesIn(order, "FR") == kFreshRotationWeight);
-  CHECK(timesIn(order, "IT") == 1 && timesIn(order, "IS") == 1 && timesIn(order, "PL") == 0);
-  // Powtórki są rozłożone: ten sam kraj nie występuje dwa razy z rzędu.
-  for (std::size_t i = 1; i < order.size(); ++i) CHECK(order[i] != order[i - 1]);
+  // Dane przykładowe nie starzeją się (liczone od chwili wygenerowania), inaczej po 3 dniach z 2000 godzin
+  // każdy kraj byłby opóźniony.
+  data.mock = true, data.generatedMs = now;
+  const int64_t base = now / kRotationSlotMs;
+  const int de = appearances(data, "DE", base, 2000), it = appearances(data, "IT", base, 2000);
+  const int pl = appearances(data, "IS", base, 2000);
+  // Waga rośnie z czasem nieobecności, więc w długim biegu przewaga wagi 3x daje ok. pierwiastek z 3 (1,7x).
+  std::printf("      rotacja 2000 godzin: swiezy DE %d, opozniony IT %d, bez danych IS %d\n", de, it, pl);
+  CHECK(de * 10 > it * 14 && de * 10 > pl * 14);
+  CHECK(it > 0 && pl > 0);
+  // Brak czasu od ostatniego pokazania podnosi wagę, więc nawet opóźniony kraj nie znika na długo.
+  int longestGap = 0, gap = 0;
+  for (int i = 0; i < 2000; ++i) {
+    const RotationPair p = rotationPair(data, (base + i) * kRotationSlotMs);
+    if (countryOf(p.first) == "IT" || countryOf(p.second) == "IT") gap = 0;
+    else longestGap = std::max(longestGap, ++gap);
+  }
+  CHECK(longestGap < 60);
+}
+
+TEST(rotacja_losowa_nowe_dane_dawno_niewidzianego_kraju_dostaja_boost) {
+  // Dla wielu chwil dotarcia nowych danych NZ liczymy pojawienia w ciągu 2 godzin po dotarciu z polem
+  // "nowe_od_utc" i bez niego: boost ma je wyraźnie zwiększyć.
+  int withBoost = 0, without = 0;
+  const int64_t base = warsaw(1, 12, 0) / kRotationSlotMs;
+  for (int k = 0; k < 400; ++k) {
+    const int64_t arrivalSlot = base + 100 + k * 7;
+    const int64_t arrivalMs = arrivalSlot * kRotationSlotMs;
+    BoardData plain, boosted;
+    CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("NZ", "2026-11-30") + "]"), plain) == ParseStatus::kOk);
+    CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("NZ", "2026-11-30", ",\"nowe_od_utc\":\"" + isoUtc(arrivalMs) + "\"") + "]"),
+                         boosted) == ParseStatus::kOk);
+    CHECK(boosted.country("NZ") != nullptr && boosted.country("NZ")->yieldNewMs == arrivalMs);
+    withBoost += appearances(boosted, "NZ", arrivalSlot, 2);
+    without += appearances(plain, "NZ", arrivalSlot, 2);
+  }
+  CHECK(withBoost > without * 12 / 10);
 }
 
 TEST(rekord_w_pasku_od_razu_po_przebiciu_szczytu) {

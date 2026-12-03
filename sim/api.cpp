@@ -207,9 +207,16 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   }
   const Rgb* p = frame.data();
   for (int i = 0; i < kPixels; ++i) {
-    preview[i * 4] = lookup[p[i].r];
-    preview[i * 4 + 1] = lookup[p[i].g];
-    preview[i * 4 + 2] = lookup[p[i].b];
+    if (panelLook && settings.colorBits < 8) {  // jak tablica: dithering 4x4 przy mniejszej głębi koloru
+      const int x = i % kWidth, y = i / kWidth;
+      preview[i * 4] = previewChannelDithered(p[i].r, settings.colorBits, brightness, x, y);
+      preview[i * 4 + 1] = previewChannelDithered(p[i].g, settings.colorBits, brightness, x, y);
+      preview[i * 4 + 2] = previewChannelDithered(p[i].b, settings.colorBits, brightness, x, y);
+    } else {
+      preview[i * 4] = lookup[p[i].r];
+      preview[i * 4 + 1] = lookup[p[i].g];
+      preview[i * 4 + 2] = lookup[p[i].b];
+    }
     preview[i * 4 + 3] = 255;
   }
 

@@ -2,14 +2,32 @@
  "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=52.23&longitude=21.01&timezone=UTC&forecast_days=3&past_days=1&hourly=aerosol_optical_depth": {
   "plik": "9fc03acbfa2b3b30.txt"
  },
+ "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=35&interval=daily": {
+  "plik": "17d1c9464e7e483c.txt"
+ },
+ "https://api.coingecko.com/api/v3/coins/ethereum/market_chart?vs_currency=usd&days=35&interval=daily": {
+  "plik": "c1891bc01d6367f6.txt"
+ },
  "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true": {
   "plik": "fa91ad91432f1cbf.txt"
+ },
+ "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true": {
+  "plik": "3e50be3c402e9fc2.txt"
  },
  "https://api.nbp.pl/api/exchangerates/rates/A/EUR/last/20/?format=json": {
   "plik": "27d622dbd24d2ab9.txt"
  },
+ "https://api.nbp.pl/api/exchangerates/rates/A/EUR/last/40/?format=json": {
+  "plik": "e64185a4fe6c80c9.txt"
+ },
+ "https://api.nbp.pl/api/exchangerates/rates/A/GBP/last/40/?format=json": {
+  "plik": "c5baa2db79816ef3.txt"
+ },
  "https://api.nbp.pl/api/exchangerates/rates/A/USD/last/20/?format=json": {
   "plik": "ce930bff1f681a9a.txt"
+ },
+ "https://api.nbp.pl/api/exchangerates/rates/A/USD/last/40/?format=json": {
+  "plik": "5920aaba709b7689.txt"
  },
  "https://api.open-meteo.com/v1/forecast?latitude=52.23&longitude=21.01&timezone=UTC&forecast_days=3&past_days=1&hourly=temperature_2m%2Cdew_point_2m%2Crelative_humidity_2m%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cwind_speed_10m%2Cwind_gusts_10m%2Cwind_speed_250hPa%2Cprecipitation%2Cweather_code&current=temperature_2m%2Cweather_code%2Cis_day&wind_speed_unit=ms": {
   "plik": "66c09652c95309a6.txt"
@@ -29,8 +47,14 @@
  "https://api.riksbank.se/swea/v1/Observations/NLGVB10Y/2026-09-30/2026-11-29": {
   "plik": "0d6fdc1604eb712c.txt"
  },
+ "https://api.riksbank.se/swea/v1/Observations/SECBREPOEFF/2026-09-30/2026-11-29": {
+  "plik": "ece39c7dc8031380.txt"
+ },
  "https://api.riksbank.se/swea/v1/Observations/SEGVB10YC/2026-09-30/2026-11-29": {
   "plik": "7e447ab4fce6f549.txt"
+ },
+ "https://api.statbank.dk/v1/data/DNRENTD/CSV?lang=en&delimiter=Semicolon&INSTRUMENT=OIBNAA&LAND=DK&OPGOER=E&Tid=2026M%2A": {
+  "plik": "305d5f7338bc02dd.txt"
  },
  "https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A?startPeriod=2026-09-30&format=sdmx_csv&detail=dataonly": {
   "plik": "0483bf42acc70428.txt"
@@ -44,8 +68,14 @@
  "https://data-api.ecb.europa.eu/service/data/EXR/D.PLN.EUR.SP00.A?lastNObservations=20&format=csvdata": {
   "plik": "a664138c17582545.txt"
  },
+ "https://data-api.ecb.europa.eu/service/data/EXR/D.PLN.EUR.SP00.A?lastNObservations=40&format=csvdata": {
+  "plik": "f9597ae27b32c7c1.txt"
+ },
  "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=20&format=csvdata": {
   "plik": "558a9c633db31015.txt"
+ },
+ "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=40&format=csvdata": {
+  "plik": "03138adaa6e1713b.txt"
  },
  "https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?startPeriod=2026-08-21&format=csvdata": {
   "plik": "7e0f8c5f8d562b5f.txt"
@@ -59,11 +89,26 @@
  "https://data.norges-bank.no/api/data/IR/B.KPRA.SD.R?format=csv&startPeriod=2026-08-21": {
   "plik": "489dd60e9356efc9.txt"
  },
+ "https://data.snb.ch/api/cube/snbgwdzid/data/csv/en?fromDate=2026-08-21": {
+  "plik": "a69c7c20c621411b.txt"
+ },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD": {
   "plik": "a32dfd78fae5f6a7.txt"
  },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD&cosd=2026-10-10": {
+  "plik": "000cf602413f1652.txt"
+ },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD&cosd=2026-10-30": {
   "plik": "2031c6d6ec8ae550.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBETHUSD": {
+  "plik": "ac03c45b594fbd93.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBETHUSD&cosd=2026-10-10": {
+  "plik": "bb7b1844b8dddc6d.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2026-10-10": {
+  "plik": "02f745058c7227f9.txt"
  },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2026-10-30": {
   "plik": "151bac80afc19759.txt"
@@ -167,20 +212,50 @@
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100": {
   "plik": "20bf276fe35f280c.txt"
  },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=2026-10-10": {
+  "plik": "134dac57227f1f20.txt"
+ },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=2026-10-30": {
   "plik": "e41dd2bb1a8055dc.txt"
  },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225": {
   "plik": "fdfcd817b06e43ab.txt"
  },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225&cosd=2026-10-10": {
+  "plik": "338fa04e0a2207e8.txt"
+ },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225&cosd=2026-10-30": {
   "plik": "240fde9aef043d41.txt"
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=2026-10-10": {
+  "plik": "62d7b9eca46f2b9a.txt"
  },
  "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=2026-10-30": {
   "plik": "5c210f71b3879e3d.txt"
  },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999912%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%221991-01-01%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "87846a8655f1e405.txt"
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999912%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%222026-10-10%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "66821b727249121b.txt"
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999979%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%221991-01-01%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "1ca19e0f8a418b27.txt"
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999979%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%222026-10-10%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "c747991a7a93cc9b.txt"
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999987%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%221991-01-01%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "ca7240504983988a.txt"
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999987%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%222026-10-10%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "69b8a0a1288747df.txt"
+ },
  "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999995%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%221991-01-01%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
   "plik": "9e124281b590fa87.txt"
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999995%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%222026-10-10%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
+  "plik": "9511bc95fe75e7fe.txt"
  },
  "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999995%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%222026-10-30%22%2C%22to%22%3A%222026-11-29%22%7D%5D": {
   "plik": "984cf0a3b2dd217c.txt"
@@ -200,11 +275,17 @@
  "https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=1mo&interval=1d": {
   "plik": "69a54102b91b198d.txt"
  },
+ "https://query1.finance.yahoo.com/v8/finance/chart/BZ=F?range=3mo&interval=1d": {
+  "plik": "61aafe00eeafa4f5.txt"
+ },
  "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?period1=0&period2=1795996800&interval=1d": {
   "plik": "abba8ccbf7e4c15e.txt"
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=1mo&interval=1d": {
   "plik": "96db4a3c857e37ab.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=3mo&interval=1d": {
+  "plik": "c6af60f12e555e1a.txt"
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/SI=F?period1=0&period2=1795996800&interval=1d": {
   "plik": "d2a6f5faabf7a267.txt"
@@ -212,11 +293,17 @@
  "https://query1.finance.yahoo.com/v8/finance/chart/SI=F?range=1mo&interval=1d": {
   "plik": "348ee71b3c6f6513.txt"
  },
+ "https://query1.finance.yahoo.com/v8/finance/chart/SI=F?range=3mo&interval=1d": {
+  "plik": "89d322e47a809918.txt"
+ },
  "https://query1.finance.yahoo.com/v8/finance/chart/^GDAXI?period1=0&period2=1795996800&interval=1d": {
   "plik": "8c799b1e2fc5e8eb.txt"
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/^GDAXI?range=1mo&interval=1d": {
   "plik": "918df317be7f8249.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^GDAXI?range=3mo&interval=1d": {
+  "plik": "2a6bc653efc3d1da.txt"
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/^GSPC?period1=0&period2=1795996800&interval=1d": {
   "plik": "c1137edffecce03e.txt"
@@ -224,11 +311,29 @@
  "https://query1.finance.yahoo.com/v8/finance/chart/^GSPC?range=1mo&interval=1d": {
   "plik": "795ee9a3a2914e5d.txt"
  },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^GSPC?range=3mo&interval=1d": {
+  "plik": "89d0d9a2dd2bf8de.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^KS11?period1=0&period2=1795996800&interval=1d": {
+  "plik": "ad9822592afe9bda.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^KS11?range=3mo&interval=1d": {
+  "plik": "e2d4f9dfc693583e.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^MDAXI?period1=0&period2=1795996800&interval=1d": {
+  "plik": "64441761d38940a5.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^MDAXI?range=3mo&interval=1d": {
+  "plik": "14a96c8b22cf33c7.txt"
+ },
  "https://query1.finance.yahoo.com/v8/finance/chart/^STOXX?period1=0&period2=1795996800&interval=1d": {
   "plik": "f33c5e82cd083694.txt"
  },
  "https://query1.finance.yahoo.com/v8/finance/chart/^STOXX?range=1mo&interval=1d": {
   "plik": "4517bd526591b809.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^STOXX?range=3mo&interval=1d": {
+  "plik": "5177585252b5095d.txt"
  },
  "https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/GBR+CHE+NOR+MEX+CHL+COL+CRI+AUS+NZL+KOR+ISR+CAN+JPN+USA.M.IRLT......?startPeriod=2026-05&format=csvfile": {
   "plik": "39a2b3f5bbe295f7.txt"
@@ -251,6 +356,12 @@
  "https://www.bankofcanada.ca/valet/observations/BD.CDN.10YR.DQ.YLD/json?start_date=2026-09-30": {
   "plik": "cf0c3cbacdc07921.txt"
  },
+ "https://www.bankofcanada.ca/valet/observations/V39079/json?start_date=2026-08-21": {
+  "blad": "HTTP 403: https://www.bankofcanada.ca/valet/observations/V39079/json"
+ },
+ "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=21%2FAug%2F2026&Dateto=29%2FNov%2F2026&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N": {
+  "blad": "ConnectionError: https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp"
+ },
  "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=30%2FSep%2F2026&Dateto=29%2FNov%2F2026&SeriesCodes=IUDMNPY&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N": {
   "blad": "ConnectionError: https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp"
  },
@@ -263,6 +374,9 @@
  "https://www.bondspot.pl/fixing_obligacji?date=20261127&month=11&year=2026": {
   "plik": "cb6996aece6855ba.txt"
  },
+ "https://www.cnb.cz/cs/casto-kladene-dotazy/.galleries/vyvoj_repo_historie.txt": {
+  "plik": "e42a8ca060258477.txt"
+ },
  "https://www.mnb.hu/root/BaseRate/BaseRateExcel/alapkamat.xlsx": {
   "plik": "f6c1f73e1b16555e.txt"
  },
@@ -274,5 +388,8 @@
  },
  "https://www.rba.gov.au/statistics/tables/csv/f1-data.csv": {
   "blad": "HTTP 403: https://www.rba.gov.au/statistics/tables/csv/f1-data.csv"
+ },
+ "https://www.rba.gov.au/statistics/tables/csv/f2-data.csv": {
+  "blad": "HTTP 403: https://www.rba.gov.au/statistics/tables/csv/f2-data.csv"
  }
 }

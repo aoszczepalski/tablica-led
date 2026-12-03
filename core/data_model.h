@@ -35,6 +35,7 @@ struct CountryData {
   double yield = kNoValue;  // rentowność 10-letnia
   double yieldChange = 0;
   DataDate yieldDate;
+  int64_t yieldNewMs = kNoTime;  // kiedy ta wartość dotarła do pliku (UTC), kNoTime: nieznane
   bool noBenchmark = false;  // kraj bez dziennego benchmarku 10Y: wartość jest miesięczna
   bool hasCalendar = false;  // czy plik zawiera sesje tej giełdy
   std::vector<Interval> sessions;
@@ -43,7 +44,9 @@ struct CountryData {
 struct TickerItem {
   std::string name;
   double value = kNoValue;
-  double changePct = kNoValue;  // zmiana dzienna w procentach
+  double changePct = kNoValue;  // zmiana dzienna (D) w procentach
+  double changePct1m = kNoValue;  // od zamknięcia sprzed miesiąca kalendarzowego (M)
+  double changePct1w = kNoValue;  // od zamknięcia sprzed 7 dni kalendarzowych (W)
   double ath = kNoValue;        // najwyższe zamknięcie w historii
   double fromAthPct = kNoValue;
   int decimals = -1;  // -1 = według nazwy

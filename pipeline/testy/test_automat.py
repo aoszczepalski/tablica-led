@@ -74,7 +74,7 @@ class Automat(unittest.TestCase):
         self.assertFalse(d["mock"])
         self.assertEqual(sum(e["wartosc"] is not None for e in d["stopy"]), 37)  # bez Kostaryki
         self.assertEqual(sum(e["wartosc"] is not None for e in d["rentownosci_10y"]), 37)  # bez Turcji
-        self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 13)
+        self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 20)
         self.assertEqual(len(d["gieldy"]), 37)
         self.assertEqual(len(d["pogoda"]["noc"]), 14)
         # Chmury i opad bieżącej godziny dla ekranu świątecznego.
@@ -97,7 +97,7 @@ class Automat(unittest.TestCase):
         self.assertIsNone(y["TR"]["wartosc"])
         self.assertEqual(pasek["WIG"]["wartosc"], 154629.67)
         self.assertEqual(pasek["WIG"]["ath_data"], "2026-11-16")
-        self.assertEqual(pasek["ZLOTO"]["zmiana_proc_1d"], 2.92)  # zmiana według Yahoo, nie z dziurawych świec
+        self.assertEqual(pasek["ZLOTO"]["zmiana_proc_1d"], 2.94)  # zmiana z nagrania Yahoo przyciętego do chwili testu
         self.assertNotIn("ath", pasek["EURPLN"])
         for p in pasek.values():
             if "ath" in p:
@@ -111,11 +111,17 @@ class Automat(unittest.TestCase):
         self.assertFalse([p["nazwa"] for p in self.dane["pasek"] if p.get("opozniony")])
 
     def test_zapas_z_fred_jest_oznaczony_jako_opozniony(self):
-        # Bez Yahoo dla tych dwóch: FRED kończy się na 25.11 i 24.11, a giełdy miały sesję 27.11.
+        # Bez Yahoo dla tych dwóch: zapas z FRED. Oznaczenie "opozniony" ma dokładnie to, co jest starsze
+        # niż ostatnia sesja giełdy (w obecnych nagraniach FRED sięga 27.11, więc nic).
         _, d, _, _ = uruchom(Podmiana(awarie=("^GSPC", "BZ=F")), TERAZ)
         pasek = po_kodzie(d["pasek"], "nazwa")
         self.assertEqual(pasek["SPX"]["zrodlo"], "fred_SP500")
-        self.assertEqual({p["nazwa"] for p in d["pasek"] if p.get("opozniony")}, {"SPX", "ROPA"})
+        self.assertEqual(pasek["ROPA"]["zrodlo"], "fred_DCOILBRENTEU")
+        for p in d["pasek"]:
+            if p["nazwa"] in ("SPX", "ROPA"):
+                gielda = "XNYS" if p["nazwa"] == "SPX" else "XLON"
+                starsze = p["data"] < ostatnia_sesja(gielda, TERAZ).isoformat()
+                self.assertEqual(bool(p.get("opozniony")), starsze)
 
     def test_plik_jest_maly_i_zgodny_ze_schematem(self):
         tekst = (self.katalog / "dane.json").read_text(encoding="utf-8")
@@ -347,7 +353,7 @@ class ZrodlaZapasowe(unittest.TestCase):
         szereg = stopy.czechy(Czechy(), dzis)
         self.assertEqual(szereg[-1], (dzis, 4.0))
         self.assertIn((date(2026, 11, 6), 4.0), szereg)
-        self.assertEqual(zmiana_miesieczna(szereg, False), 0.25)  # 3,75 -> 4,00 w ostatnich 30 dniach
+        self.assertEqual(zmiana_miesieczna(szereg, False, True), 0.25)  # 3,75 -> 4,00 w ostatnich 30 dniach
 
         class Dania:
             def tekst(self, url, params=None, naglowki=None):
@@ -382,7 +388,7 @@ class ZrodlaZapasowe(unittest.TestCase):
         siec = Odtwarzanie(NAGRANIA)
         szereg = stopy.wegry(siec, date(2026, 9, 10))  # dwa tygodnie po zmianie z 26.08
         self.assertEqual(szereg[-1], (date(2026, 9, 10), 5.5))
-        self.assertAlmostEqual(zmiana_miesieczna(szereg, False), 5.5 - szereg[-3][1])
+        self.assertAlmostEqual(zmiana_miesieczna(szereg, False, True), 5.5 - szereg[-3][1])
 
     def test_fred_z_kluczem_uzywa_api_i_nie_zdradza_klucza(self):
         class Udawana:
@@ -407,9 +413,50 @@ class Czesci(unittest.TestCase):
 
     def test_zmiana_miesieczna(self):
         dzienne = [(date(2026, 10, 27), 5.0), (date(2026, 10, 29), 5.1), (date(2026, 11, 27), 5.5)]
-        self.assertAlmostEqual(zmiana_miesieczna(dzienne, False), 0.5)  # sesja sprzed co najmniej 30 dni
-        self.assertAlmostEqual(zmiana_miesieczna(dzienne, True), 0.4)
+        self.assertAlmostEqual(zmiana_miesieczna(dzienne, False), 0.5)  # sesja z 27.10, miesiąc przed 27.11
         self.assertIsNone(zmiana_miesieczna(dzienne[-1:], False))
+
+    def test_zmiana_liczona_od_daty_wartosci_a_nie_od_dzisiaj(self):
+        from pipeline.serie import miesiac_wstecz
+        self.assertEqual(miesiac_wstecz(date(2026, 10, 31)), date(2026, 9, 30))  # koniec miesiąca na koniec miesiąca
+        self.assertEqual(miesiac_wstecz(date(2026, 3, 31)), date(2026, 2, 28))
+        self.assertEqual(miesiac_wstecz(date(2026, 3, 30)), date(2026, 2, 28))
+        self.assertEqual(miesiac_wstecz(date(2026, 1, 15)), date(2025, 12, 15))
+        # Opóźniona rentowność miesięczna (Austria): październik minus wrzesień, bez względu na dzisiejszą datę.
+        austria = [(date(2026, 8, 31), 3.4125), (date(2026, 9, 30), 3.6867), (date(2026, 10, 31), 3.6898)]
+        self.assertAlmostEqual(zmiana_miesieczna(austria, True), 3.6898 - 3.6867)
+        # Brakujący wrzesień: nie wolno podać zmiany dwumiesięcznej jako 1M.
+        self.assertIsNone(zmiana_miesieczna([(date(2026, 8, 31), 3.4), (date(2026, 10, 31), 3.7)], True))
+        # Opóźnione dane dzienne (ostatnia sesja 25.11, dziś 3.12): odniesienie to 25.10, nie 3.11.
+        opoznione = [(date(2026, 10, 23), 4.0), (date(2026, 10, 26), 4.1), (date(2026, 11, 3), 4.9), (date(2026, 11, 25), 4.8)]
+        self.assertAlmostEqual(zmiana_miesieczna(opoznione, False), 4.8 - 4.0)
+        # Odniesienie sprzed ponad 10 dni przed granicą (dziura w danych) jest odrzucone.
+        self.assertIsNone(zmiana_miesieczna([(date(2026, 9, 1), 4.0), (date(2026, 11, 25), 4.8)], False))
+        # Okno danych kończy się dzień po granicy (BondSpot): najbliższa sesja po granicy, ale nie dalej niż 3 dni.
+        self.assertAlmostEqual(zmiana_miesieczna([(date(2026, 10, 28), 6.42), (date(2026, 11, 27), 6.05)], False), -0.37)
+        self.assertIsNone(zmiana_miesieczna([(date(2026, 11, 5), 6.42), (date(2026, 11, 27), 6.05)], False))
+        # Seria schodkowa (stopy) nie ma limitu starości odniesienia.
+        self.assertAlmostEqual(zmiana_miesieczna([(date(2026, 6, 19), 3.75), (date(2026, 12, 3), 4.0)], False, True), 0.25)
+
+    def test_moment_dotarcia_wartosci_dla_rotacji_krajow(self):
+        from pipeline.plan_zrodel import Ogniwo
+        from pipeline.pobieracz import Pobieracz, Zrodlo
+        from pipeline.skladanie import Wynik, _json_wartosci, _wartosc
+        stan = Stan()
+
+        def uruchom_raz(teraz, szereg):
+            pob = Pobieracz(None, stan, teraz)
+            z = Zrodlo("test_10y", "TEST", lambda siec, dzis: szereg, co_ile_h=0)
+            return _json_wartosci("XX", _wartosc(pob, Wynik(), "10y_XX", [Ogniwo(z)], "10y"))
+
+        t1 = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        pierwsze = uruchom_raz(t1, [(date(2026, 11, 27), 4.0), (date(2026, 11, 30), 4.1)])
+        self.assertNotIn("nowe_od_utc", pierwsze)  # pierwsze uruchomienie: nieznane
+        t2 = t1 + timedelta(hours=1)
+        nowe = uruchom_raz(t2, [(date(2026, 11, 27), 4.0), (date(2026, 11, 30), 4.1), (date(2026, 12, 1), 4.2)])
+        self.assertEqual(nowe["nowe_od_utc"], "2026-12-01T13:00:00Z")
+        pozniej = uruchom_raz(t2 + timedelta(hours=3), [(date(2026, 11, 27), 4.0), (date(2026, 12, 1), 4.2)])
+        self.assertEqual(pozniej["nowe_od_utc"], "2026-12-01T13:00:00Z")  # ta sama data: moment dotarcia zostaje
 
     def test_noc_prognozy(self):
         godziny = [{"czas_utc": (datetime(2026, 11, 28) + timedelta(hours=i)).strftime("%Y-%m-%dT%H:00:00Z"),

@@ -10,7 +10,7 @@
   "wygenerowano_utc": {"$ref": "#/$defs/czas"},
   "stopy": {"type": "array", "minItems": 38, "maxItems": 38, "items": {"$ref": "#/$defs/stopa"}},
   "rentownosci_10y": {"type": "array", "minItems": 38, "maxItems": 38, "items": {"$ref": "#/$defs/rentownosc"}},
-  "pasek": {"type": "array", "minItems": 13, "maxItems": 13, "items": {"$ref": "#/$defs/notowanie"}},
+  "pasek": {"type": "array", "minItems": 20, "maxItems": 20, "items": {"$ref": "#/$defs/notowanie"}},
   "gieldy": {"type": "array", "maxItems": 64, "items": {
    "type": "object", "required": ["kod", "sesje_utc"], "additionalProperties": false,
    "properties": {"kod": {"$ref": "#/$defs/kraj"}, "sesje_utc": {"type": "array", "maxItems": 16, "items": {
@@ -44,7 +44,7 @@
     "kody": {"type": "array", "maxItems": 40, "items": {"type": "string", "maxLength": 24}}}}}
  },
  "$defs": {
-  "czas": {"type": "string", "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"},
+  "czas": {"type": "string"},
   "data": {"type": "string", "pattern": "^20\\d\\d-\\d\\d-\\d\\d$"},
   "historyczna_data": {"type": "string", "pattern": "^(19|20)\\d\\d-\\d\\d-\\d\\d$"},
   "kraj": {"type": "string", "pattern": "^[A-Z]{2}$"},
@@ -52,14 +52,14 @@
   "temperatura": {"type": "number", "minimum": -40, "maximum": 45},
   "stopa": {"type": "object", "required": ["kod", "wartosc"], "additionalProperties": false, "properties": {
    "kod": {"$ref": "#/$defs/kraj"}, "wartosc": {"type": ["number", "null"], "minimum": -2, "maximum": 60},
-   "zmiana_1m": {"type": "number", "minimum": -60, "maximum": 60}, "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"}}},
+   "zmiana_1m": {"type": "number", "minimum": -60, "maximum": 60}, "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"}, "nowe_od_utc": {"type": "string"}}},
   "rentownosc": {"type": "object", "required": ["kod", "wartosc"], "additionalProperties": false, "properties": {
    "kod": {"$ref": "#/$defs/kraj"}, "wartosc": {"type": ["number", "null"], "minimum": -2, "maximum": 40},
    "zmiana_1m": {"type": "number", "minimum": -40, "maximum": 40}, "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"},
-   "bez_benchmarku": {"type": "boolean"}}},
+   "bez_benchmarku": {"type": "boolean"}, "nowe_od_utc": {"type": "string"}}},
   "notowanie": {"type": "object", "required": ["nazwa", "wartosc"], "additionalProperties": false, "properties": {
-   "nazwa": {"enum": ["SPX", "NASDAQ", "BTC", "WIG", "DAX", "STOXX600", "NIKKEI", "EURUSD", "EURPLN", "USDPLN", "ZLOTO", "SREBRO", "ROPA"]},
-   "wartosc": {"type": ["number", "null"], "exclusiveMinimum": 0}, "zmiana_proc_1d": {"type": "number", "minimum": -100, "maximum": 1000},
+   "nazwa": {"enum": ["SPX", "NASDAQ", "STOXX600", "NIKKEI", "KOSPI", "WIG", "WIG20", "MWIG40", "SWIG80", "DAX", "MDAX", "BTC", "ETH", "EURUSD", "EURPLN", "USDPLN", "GBPPLN", "ZLOTO", "SREBRO", "ROPA"]},
+   "wartosc": {"type": ["number", "null"], "exclusiveMinimum": 0}, "zmiana_proc_1d": {"type": "number", "minimum": -100, "maximum": 1000}, "zmiana_proc_1m": {"type": "number", "minimum": -100, "maximum": 1000}, "zmiana_proc_1w": {"type": "number", "minimum": -100, "maximum": 1000},
    "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"}, "opozniony": {"type": "boolean"},
    "ath": {"type": "number", "exclusiveMinimum": 0}, "ath_data": {"$ref": "#/$defs/historyczna_data"},
    "od_szczytu_proc": {"type": "number", "minimum": -100, "maximum": 0}}}

@@ -139,22 +139,40 @@ def _yahoo(nazwa, symbol, gielda, indeks, zapas_fred=None):
                       indeks, gielda)
 
 
+def _gpw(nazwa, isin_klucz, indeks=True):
+    isin = m.ISIN_GPW[isin_klucz]
+    wielkosc = isin_klucz.lower()
+    return Instrument(nazwa, [Zrodlo("gpw" if isin_klucz == "WIG" else "gpw_" + wielkosc, "GPW BENCHMARK",
+                                     m.gpw_biezace(isin), co_ile_h=0.4)],
+                      Zrodlo("szczyt_" + wielkosc, "GPW BENCHMARK", m.gpw_szczyt(isin), co_ile_h=20), indeks, "XWAR")
+
+
+# Kolejność na pasku (decyzja właściciela 3.12.2026). Waluty bez rekordu ATH (brak `szczyt`).
 PASEK = [
     _yahoo("SPX", "^GSPC", "XNYS", True, "SP500"),
     _fred("NASDAQ", "NASDAQ100", "XNYS"),
+    _yahoo("STOXX600", "^STOXX", "XETR", True),
+    _fred("NIKKEI", "NIKKEI225", "XTKS"),
+    _yahoo("KOSPI", "^KS11", "XKRX", True),
+    _gpw("WIG", "WIG"),
+    _gpw("WIG20", "WIG20"),
+    _gpw("MWIG40", "MWIG40"),
+    _gpw("SWIG80", "SWIG80"),
+    _yahoo("DAX", "^GDAXI", "XETR", True),
+    _yahoo("MDAX", "^MDAXI", "XETR", True),
     Instrument("BTC", [Zrodlo("coingecko", "COINGECKO", m.coingecko, co_ile_h=0.4),
                        Zrodlo("fred_CBBTCUSD", "FRED", m.fred_biezace("CBBTCUSD"))],
                Zrodlo("szczyt_CBBTCUSD", "FRED", m.fred_szczyt("CBBTCUSD"), co_ile_h=20)),
-    Instrument("WIG", [Zrodlo("gpw", "GPW BENCHMARK", m.wig_biezace, co_ile_h=0.4)],
-               Zrodlo("szczyt_wig", "GPW BENCHMARK", m.wig_szczyt, co_ile_h=20), True, "XWAR"),
-    _yahoo("DAX", "^GDAXI", "XETR", True),
-    _yahoo("STOXX600", "^STOXX", "XETR", True),
-    _fred("NIKKEI", "NIKKEI225", "XTKS"),
+    Instrument("ETH", [Zrodlo("coingecko_eth", "COINGECKO", m.coingecko_moneta("ethereum"), co_ile_h=0.4),
+                       Zrodlo("fred_CBETHUSD", "FRED", m.fred_biezace("CBETHUSD"))],
+               Zrodlo("szczyt_CBETHUSD", "FRED", m.fred_szczyt("CBETHUSD"), co_ile_h=20)),
     Instrument("EURUSD", [Zrodlo("ebc_eurusd", "EBC", m.ebc_eurusd), Zrodlo("nbp_eurusd", "NBP", m.nbp_eurusd)],
                gielda="XETR"),
     Instrument("EURPLN", [Zrodlo("nbp_eur", "NBP", m.nbp_waluta("EUR")), Zrodlo("ebc_eurpln", "EBC", m.ebc_eurpln)],
                gielda="XWAR"),
     Instrument("USDPLN", [Zrodlo("nbp_usd", "NBP", m.nbp_waluta("USD")), Zrodlo("ebc_usdpln", "EBC", m.ebc_usdpln)],
+               gielda="XWAR"),
+    Instrument("GBPPLN", [Zrodlo("nbp_gbp", "NBP", m.nbp_gbppln), Zrodlo("ebc_gbppln", "EBC", m.ebc_gbppln)],
                gielda="XWAR"),
     _yahoo("ZLOTO", "GC=F", "XNYS", False),
     _yahoo("SREBRO", "SI=F", "XNYS", False),

@@ -1,5 +1,5 @@
 // Dane przykładowe wyjęte z kodu makiet (design/finalna/zrodla_js/), w formacie dane.json.
-// Korzystają z nich mock/dane.json i testy zgodności ekranów. Żadnych liczb spoza makiet.
+// Korzystają z nich mock/dane.json i testy zgodności ekranów. Liczby z makiet; wyjątek: nowe pozycje paska i zmiany M/W (patrz pasekPrzykladowy).
 const fs = require('fs');
 const path = require('path');
 
@@ -95,6 +95,34 @@ function tlePrzykladowe() {
 const DATA = SW.DATA_SWIEZA;
 const data10y = (k) => (SW.OPOZNIONE.includes(k) || SW.BEZ_BENCHMARKU.includes(k) ? SW.DATA_STARA : DATA);
 
+// Pasek notowań od 3.12.2026 (20 pozycji, decyzja właściciela). Trzynaście pierwszych liczb to liczby z makiety
+// (T w dzien.js), siedem nowych pozycji i wszystkie zmiany M (miesiąc) oraz W (tydzień) to PRZYKŁADOWE liczby
+// wyłącznie dla mocka i wzorców (w makiecie ich nie ma); prawdziwe liczy automat. ATH: "od szczytu" 0 to rekord.
+const NOWE_POZYCJE = [
+  // nazwa, wartość, zmiana D, od szczytu
+  ['KOSPI', '4150', 0.48, -2.6], ['WIG20', '4202', 0.35, -1.1], ['MWIG40', '10878', 0.21, 0], ['SWIG80', '28923', 0.09, -0.4],
+  ['MDAX', '31250', -0.31, -3.8], ['ETH', '3180', -1.65, -35.2], ['GBPPLN', '4.8300', 0.06, null],
+];
+const MW = { // nazwa: [zmiana M, zmiana W]
+  SPX: [2.84, 0.91], NASDAQ: [3.51, 1.22], BTC: [-6.80, -2.35], WIG: [4.12, 1.05], DAX: [1.43, -0.60],
+  STOXX600: [0.92, 0.38], NIKKEI: [-1.74, 0.55], EURUSD: [0.62, -0.18], EURPLN: [-0.41, 0.07], USDPLN: [-1.02, 0.25],
+  ZLOTO: [3.30, 1.45], SREBRO: [8.90, 3.10], ROPA: [-4.60, 2.20], KOSPI: [5.20, 1.60], WIG20: [3.05, 0.88],
+  MWIG40: [4.75, 1.31], SWIG80: [2.10, 0.42], MDAX: [0.55, -0.90], ETH: [-9.40, -3.70], GBPPLN: [-0.77, 0.12],
+};
+const KOLEJNOSC_PASKA = ['SPX', 'NASDAQ', 'STOXX600', 'NIKKEI', 'KOSPI', 'WIG', 'WIG20', 'MWIG40', 'SWIG80', 'DAX', 'MDAX',
+  'BTC', 'ETH', 'EURUSD', 'EURPLN', 'USDPLN', 'GBPPLN', 'ZLOTO', 'SREBRO', 'ROPA'];
+function pasekPrzykladowy(wygenerowano) {
+  const wszystkie = [...T, ...NOWE_POZYCJE];
+  return KOLEJNOSC_PASKA.map((nazwa) => {
+    const [, wartosc, zmiana, odSzczytu] = wszystkie.find((t) => t[0] === nazwa);
+    return {
+      nazwa, wartosc: Number(wartosc), zmiana_proc_1d: zmiana, zmiana_proc_1m: MW[nazwa][0], zmiana_proc_1w: MW[nazwa][1],
+      ...(odSzczytu === null ? {} : { od_szczytu_proc: odSzczytu }),
+      czas_utc: iso(wygenerowano),
+    };
+  });
+}
+
 // Dane z makiet jako obiekt dane.json. Sesje i fazy na dni podane jako północe UTC.
 function daneMakiet({ dni, wygenerowano, noc, mock = true }) {
   wymagaj(dzien, "const temp = '-3°'");
@@ -109,11 +137,7 @@ function daneMakiet({ dni, wygenerowano, noc, mock = true }) {
       ...(D[k][2] === null ? { wartosc: null } : { wartosc: D[k][2], zmiana_1m: D[k][3], data: data10y(k), zrodlo: 'mock' }),
       ...(SW.BEZ_BENCHMARKU.includes(k) ? { bez_benchmarku: true } : {}),
     })),
-    pasek: T.map(([nazwa, wartosc, zmiana, odSzczytu]) => ({
-      nazwa, wartosc: Number(wartosc), zmiana_proc_1d: zmiana,
-      ...(odSzczytu === null ? {} : { od_szczytu_proc: odSzczytu }),
-      czas_utc: iso(wygenerowano),
-    })),
+    pasek: pasekPrzykladowy(wygenerowano),
     gieldy: KODY.map((k) => ({ kod: k, sesje_utc: dni.flatMap((d) => sesje(k, d)) })),
     gpw_fazy_utc: dni.flatMap(fazyGpw),
     // Temperatura i ikona z ekranu dziennego.

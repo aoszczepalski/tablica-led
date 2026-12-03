@@ -1,0 +1,1 @@
+{"ethereum":{"usd":1618.19,"usd_24h_change":-3.0945168171540383,"last_updated_at":1795977600}}

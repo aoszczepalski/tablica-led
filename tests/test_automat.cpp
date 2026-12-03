@@ -26,7 +26,7 @@ TEST(rdzen_czyta_plik_automatu) {
   CHECK(parseBoardData(text, data) == ParseStatus::kOk);
   CHECK(data.loaded && !data.mock);
   CHECK(data.countries.size() == 38);
-  CHECK(data.ticker.size() == 13);
+  CHECK(data.ticker.size() == 20);
   CHECK(data.warnings.empty());
 
   const CountryData* poland = data.country("PL");

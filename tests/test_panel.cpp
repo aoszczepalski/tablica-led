@@ -63,6 +63,49 @@ TEST(prad_czerni_i_bieli) {
   CHECK(near(estimateAmps(fb, 8, 100), 0.8 + 16.0 / 12.0, 1e-6));
 }
 
+TEST(dithering_4x4_zachowuje_srednia_i_czyste_kolory) {
+  for (const int bits : {6, 8}) {
+    const int max = (1 << bits) - 1;
+    for (int v = 0; v < 256; ++v) {
+      double sum = 0;
+      int prev = -1;
+      for (int y = 0; y < 4; ++y) {
+        for (int x = 0; x < 4; ++x) {
+          const int code = ditheredCode(static_cast<uint8_t>(v), bits, x, y);
+          CHECK(code >= 0 && code <= max);
+          sum += code;
+          // Kod nie rozjeżdża się o więcej niż 1 w obrębie bloku.
+          if (prev >= 0) CHECK(std::abs(code - prev) <= 1);
+          prev = code;
+        }
+      }
+      // Średnia z bloku 4x4 to gamma przed obcięciem (z dokładnością do 1/16 kodu).
+      const double lightness = v * 100.0 / 255.0;
+      const double linear = lightness <= 8.0 ? lightness / 903.3 : std::pow((lightness + 16.0) / 116.0, 3.0);
+      CHECK(near(sum / 16.0, linear * max, 1.0 / 16.0 + 1e-9) || sum / 16.0 >= max - 1.0 / 16.0);
+    }
+    for (int y = 0; y < 4; ++y) {
+      for (int x = 0; x < 4; ++x) {
+        CHECK(ditheredCode(0, bits, x, y) == 0 && ditheredCode(255, bits, x, y) == max);
+        int last = 0;
+        for (int v = 0; v < 256; ++v) {
+          const int code = ditheredCode(static_cast<uint8_t>(v), bits, x, y);
+          CHECK(code >= last);
+          last = code;
+        }
+      }
+    }
+    // Biblioteka z NO_CIE1931 liczy (w*256 + 2^(shift-1) - 1) >> shift: po obcięciu wraca dokładnie ten kod.
+    const int shift = 16 - bits;
+    for (int code = 0; code <= max; ++code) {
+      const int w = codeToPanelValue(code, bits);
+      CHECK(((w * 256 + (1 << (shift - 1)) - 1) >> shift) == code);
+    }
+  }
+  // Podgląd z ditheringiem: jedna wartość daje co najwyżej dwa sąsiednie poziomy, pełna biel i czerń bez szumu.
+  CHECK(previewChannelDithered(255, 6, 100, 1, 2) == 255 && previewChannelDithered(0, 6, 100, 3, 3) == 0);
+}
+
 TEST(prad_i_ogranicznik_przy_6_bitach) {
   static FrameBuffer fb;
   // Gradient szarości (jak niebo i mapa): 6 bitów zmienia szacunek o ułamek procenta.

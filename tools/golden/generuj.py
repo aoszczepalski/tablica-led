@@ -116,6 +116,12 @@ def przypadki():
         lista.append(przypadek(f"dzien_{nazwa}", "F1_Dzien", {"godzina": f"{h:02d}:15", "stan_danych": "token"},
                                utc(2026, 12, dzien, h - 1, 15)))
 
+    # Pasek notowań w ruchu (migawki rdzenia): przesunięcie wynika z czasu na ekranie, 28 px/s.
+    for ms in (9000, 24000, 44000, 46000, 51000, 56000):
+        lista.append(przypadek(f"dzien_pasek_{ms // 1000:02d}s", "F1_Dzien",
+                               {"godzina": "15:42", "stan_danych": "ok", "na_ekranie_ms": ms},
+                               utc(2026, 12, 1, 14, 42)))
+
     # Sekundnik z paskiem minuty (tylko NOTOWANIA): chwila z opisu i koniec minuty.
     for nazwa, sekunda in (("sekundnik", 27.4), ("pasek_koniec", 59.9)):
         lista.append(przypadek(f"dzien_{nazwa}", "F1_Dzien", {"godzina": "15:42", "stan_danych": "ok"},
@@ -263,6 +269,15 @@ def przypadki():
     return lista
 
 
+# Rodziny, których wzorcem jest migawka rdzenia C++ (tools/golden/migawki.py), a nie makieta:
+# makiety Dzień i Mapa nie mają paska z 20 pozycjami, losowej rotacji ani nowej mapy (3.12.2026).
+MIGAWKI = ("dzien_", "mapa_")
+
+
+def z_makiety(p):
+    return not p["nazwa"].startswith(MIGAWKI)
+
+
 def renderuj(p, cel, bez_odstepstw=False):
     plik = p["makieta"] + (".html" if p["makieta"] == "F5_niebo_geochron" else ".dc.html")
     polecenie = [sys.executable, str(RENDER), str(MAKIETY / plik), json.dumps(p["przelaczniki"]),
@@ -294,7 +309,7 @@ def main():
         cel = Path(tymczasowy) if args.sprawdz else EKRANY
         cel.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(max_workers=8) as pula:
-            list(pula.map(lambda p: renderuj(p, cel / (p["nazwa"] + ".png")), lista))
+            list(pula.map(lambda p: renderuj(p, cel / (p["nazwa"] + ".png")), filter(z_makiety, lista)))
 
         if not args.sprawdz:
             for stary in EKRANY.glob("*.png"):
@@ -302,6 +317,7 @@ def main():
                     stary.unlink()
                     print("usuniety nieuzywany wzorzec:", stary.name)
             MANIFEST.write_text(tresc_manifestu(lista), encoding="utf-8", newline="\n")
+            print(f"zapisane wzorce z makiet: {sum(map(z_makiety, lista))} (migawki: tools/golden/migawki.py)")
             print(f"zapisane wzorce: {len(lista)} w {EKRANY.relative_to(KORZEN)}")
             return
 
@@ -310,7 +326,7 @@ def main():
         if jest != tresc_manifestu(lista):
             bledy.append("przypadki.json nieaktualny")
         bledy += [f"zbedny plik: {p.name}" for p in sorted(EKRANY.glob("*.png")) if p.name not in nazwy]
-        for nazwa in nazwy:
+        for nazwa in [p["nazwa"] + ".png" for p in lista if z_makiety(p)]:
             if not (EKRANY / nazwa).exists():
                 bledy.append(f"brak wzorca: {nazwa}")
             elif not te_same_diody(EKRANY / nazwa, cel / nazwa):

@@ -41,7 +41,8 @@ console.log('wektory czasu: ' + linie.length + ' chwil');
 
 // Przesunięcia od UTC w miastach z mapy, z tej samej bazy stref. Kolejność jak w core/world_time.cpp.
 const STREFY = ['Pacific/Honolulu', 'America/Los_Angeles', 'America/New_York', 'America/Sao_Paulo', 'Europe/London',
-  'Asia/Dubai', 'Indian/Maldives', 'Asia/Bangkok', 'Asia/Hong_Kong', 'Asia/Seoul', 'Asia/Tokyo', 'Australia/Melbourne'];
+  'Asia/Dubai', 'Indian/Maldives', 'Asia/Bangkok', 'Asia/Hong_Kong', 'Asia/Seoul', 'Asia/Tokyo', 'Australia/Melbourne', 'Africa/Johannesburg', 'Africa/Cairo', 'Pacific/Auckland',
+  'America/Argentina/Buenos_Aires', 'Europe/Moscow', 'Asia/Kolkata'];
 const miasta = [];
 STREFY.forEach((strefa, numer) => {
   const format = new Intl.DateTimeFormat('en-US', { timeZone: strefa, hourCycle: 'h23', year: 'numeric',

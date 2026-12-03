@@ -112,6 +112,8 @@ def arkusz_ekranow(katalog):
         y = (i // kolumny) * (h + opis + odstep)
         rysik.text((x, y + 1), nazwa + "   (makieta | rdzeń)", fill=(255, 255, 255))
         for n, zrodlo in enumerate((KORZEN / "tests" / "golden" / "ekrany" / (nazwa + ".png"), plik)):
+            if not zrodlo.exists():  # nowa migawka, której jeszcze nie zatwierdzono
+                continue
             with Image.open(zrodlo) as obraz:
                 arkusz.paste(obraz.resize((w, h), Image.NEAREST), (x + n * (w + odstep), y + opis))
     cel = BUILD / "ekrany.png"

@@ -89,7 +89,7 @@ const opcjeDnia = { teraz: czas(15, 42), ekran: 0 };
 r.bezDanych();
 const bez = klatkaDla(opcjeDnia);
 const opis = r.wczytajDane(mock);
-assert.deepEqual([opis.mock, opis.krajow, opis.notowan], [true, 38, 13]);
+assert.deepEqual([opis.mock, opis.krajow, opis.notowan], [true, 38, 20]);
 const zDanymi = klatkaDla(opcjeDnia);
 assert.ok(!zDanymi.equals(bez), 'dane nie zmieniły ekranu dziennego');
 
@@ -110,8 +110,8 @@ assert.ok(klatkaDla(opcjeDnia).equals(zDanymi));
 assert.ok(!klatkaDla({ ...opcjeDnia, naEkranie: 1000 }).equals(zDanymi));
 const mapa = { teraz: czas(12, 0), ekran: 1, naEkranie: 10000 };
 assert.ok(!klatkaDla({ ...mapa, naEkranie: 14000 }).equals(klatkaDla(mapa)));
-// Bez animacji startowej: pierwsza klatka jest taka sama jak po pełnym obiegu par miast (24 s).
-assert.ok(klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla({ ...mapa, naEkranie: 24000 })),
+// Bez animacji startowej: pierwsza klatka jest taka sama jak po pełnym obiegu par miast (36 s).
+assert.ok(klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla({ ...mapa, naEkranie: 36000 })),
   'mapa nie może mieć animacji startowej');
 // Mapa, niebo i Układ mają sekundy: klatka sekundę później jest inna (strona rysuje ją na bieżąco).
 for (const ekran of [1, 2, 3]) {

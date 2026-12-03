@@ -17,8 +17,9 @@ constexpr Zone unitedStates(const char* posix, int standard) {
 int64_t transitionMs(int year, const Transition& t, int offsetMin) {
   const int64_t first = daysFromCivil(year, t.month, 1);
   // 1.01.1970 był czwartkiem: (dzień + 4) % 7 == 0 oznacza niedzielę.
-  const int toSunday = static_cast<int>((7 - (first + 4) % 7) % 7);
-  int64_t day = first + toSunday + (t.week - 1) * 7;
+  const int weekdayOfFirst = static_cast<int>((first + 4) % 7);
+  const int toWeekday = (t.weekday - weekdayOfFirst + 7) % 7;
+  int64_t day = first + toWeekday + (t.week - 1) * 7;
   const int64_t nextMonth = daysFromCivil(t.month == 12 ? year + 1 : year, t.month == 12 ? 1 : t.month + 1, 1);
   while (day >= nextMonth) day -= 7;
   return day * kDayMs + (t.minute - offsetMin) * kMinuteMs;
@@ -39,6 +40,14 @@ const City kCities[kCityCount] = {
     {"SEUL", 127, 37.6, fixed("KST-9", 540)},
     {"TOK", 139.7, 35.7, fixed("JST-9", 540)},
     {"MELB", 145, -37.8, {"AEST-10AEDT,M10.1.0,M4.1.0/3", 600, 660, {10, 1, 120}, {4, 1, 180}}},
+    // Dodane 3.12.2026 (decyzja właściciela). Egipt ma od 2023 znów czas letni: od ostatniego piątku kwietnia
+    // do ostatniego czwartku października (przejście o północy).
+    {"KAP", 18.4, -33.9, fixed("SAST-2", 120)},
+    {"M.AL", 34.9, 25.1, {"EET-2EEST,M4.5.5/0,M10.5.4/24", 120, 180, {4, 5, 0, 5}, {10, 5, 24 * 60, 4}}},
+    {"AUCK", 174.8, -36.9, {"NZST-12NZDT,M9.5.0,M4.1.0/3", 720, 780, {9, 5, 120}, {4, 1, 180}}},
+    {"B.AIR", -58.4, -34.6, fixed("<-03>3", -180)},
+    {"MOSK", 37.6, 55.8, fixed("MSK-3", 180)},
+    {"DELH", 77.2, 28.6, fixed("IST-5:30", 330)},
 };
 
 int utcOffsetMinutes(const Zone& zone, int64_t utcMs) {

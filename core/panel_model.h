@@ -11,4 +11,14 @@ double panelDuty(uint8_t value, int bits);
 // Wartość kanału do pokazania na monitorze (sRGB), która oddaje jasność diody.
 uint8_t previewChannel(uint8_t value, int bits, double brightnessPercent);
 
+// Kod kanału (0..2^bits-1) dla diody (x, y): gamma CIE liczona w ułamkach PRZED obcięciem do `bits` bitów,
+// potem porządkowy dithering 4x4 (macierz Bayera), żeby gładkie gradienty nie miały schodków przy 6 bitach.
+// Średnia z bloku 4x4 odpowiada nieobciętej wartości. Czysty kolor (0 i pełna wartość) zostaje bez szumu.
+int ditheredCode(uint8_t value, int bits, int x, int y);
+// Wartość 0..255 do przekazania bibliotece paneli skompilowanej z NO_CIE1931 tak, żeby po jej obcięciu
+// do `bits` bitów wyszedł dokładnie ten kod.
+uint8_t codeToPanelValue(int code, int bits);
+// Jak previewChannel, ale z ditheringiem dla diody (x, y).
+uint8_t previewChannelDithered(uint8_t value, int bits, double brightnessPercent, int x, int y);
+
 }  // namespace tablica

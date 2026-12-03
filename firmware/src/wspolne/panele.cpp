@@ -4,6 +4,7 @@
 #include <esp_heap_caps.h>
 
 #include "konfiguracja.h"
+#include "panel_model.h"
 
 using tablica::Canvas;
 using tablica::Rgb;
@@ -86,14 +87,30 @@ void Panels::present(double brightness, bool before) {
   }
 }
 
+// Z NO_CIE1931 (env tablica) biblioteka tylko skaluje liniowo, więc gamma CIE i dithering 4x4 są tutaj,
+// przed obcięciem do głębi koloru panelu (core/panel_model). Bez tej flagi (program testowy) działa gamma biblioteki.
+void Panels::drawPixel(int16_t px, int16_t py, const Rgb& c, int x, int y, int bits) {
+#ifdef NO_CIE1931
+  panel_->drawPixelRGB888(px, py, tablica::codeToPanelValue(tablica::ditheredCode(c.r, bits, x, y), bits),
+                          tablica::codeToPanelValue(tablica::ditheredCode(c.g, bits, x, y), bits),
+                          tablica::codeToPanelValue(tablica::ditheredCode(c.b, bits, x, y), bits));
+#else
+  (void)x;
+  (void)y;
+  (void)bits;
+  panel_->drawPixelRGB888(px, py, c.r, c.g, c.b);
+#endif
+}
+
 void Panels::show(const Canvas& frame, const fw::PanelLayout& layout, int colorOrder, double brightness) {
   if (panel_ == nullptr) return;
   present(brightness, true);
+  const int bits = colorBits();
   for (int y = 0; y < tablica::kHeight; ++y) {
     for (int x = 0; x < tablica::kWidth; ++x) {
       const Rgb c = fw::reorder(frame.get(x, y), colorOrder);
       const fw::ChainPos p = fw::chainPosition(layout, x, y);
-      panel_->drawPixelRGB888(static_cast<int16_t>(p.x), static_cast<int16_t>(p.y), c.r, c.g, c.b);
+      drawPixel(static_cast<int16_t>(p.x), static_cast<int16_t>(p.y), c, x, y, bits);
     }
   }
   panel_->flipDMABuffer();
@@ -103,10 +120,11 @@ void Panels::show(const Canvas& frame, const fw::PanelLayout& layout, int colorO
 void Panels::showChain(const Canvas& chain, int colorOrder, double brightness) {
   if (panel_ == nullptr) return;
   present(brightness, true);
+  const int bits = colorBits();
   for (int y = 0; y < fw::kPanelHeight; ++y) {
     for (int x = 0; x < fw::kChainWidth; ++x) {
       const Rgb c = fw::reorder(chain.get(x, y), colorOrder);
-      panel_->drawPixelRGB888(static_cast<int16_t>(x), static_cast<int16_t>(y), c.r, c.g, c.b);
+      drawPixel(static_cast<int16_t>(x), static_cast<int16_t>(y), c, x, y, bits);
     }
   }
   panel_->flipDMABuffer();

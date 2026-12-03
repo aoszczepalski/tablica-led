@@ -308,3 +308,10 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 | Brak prognozy na tę noc | w prawej kolumnie `--` i `BRAK DANYCH`, bez temperatury; Księżyc i Słońce liczone dalej |
 | Po północy | do południa obowiązuje noc z poprzedniego wieczoru (`07_rozpoznanie.md` M5) |
 | Układ Słoneczny | planety na 21:00 UTC tego wieczoru; Voyager z danych JPL, gdy nie starsze niż 7 dni, inaczej model z makiety |
+
+## Zmiany z 3.12.2026 (Dzień i Mapa)
+
+- Dzień: dwa dolne wiersze rotują losowo (reguły i uwaga o częstości w `docs/06_decyzje.md`), bez licznika n/N. Pasek 20 pozycji, układ A, 28 px/s, ATH z płomieniem (`drawFlamingAth` w `core/screens/day_screen.cpp`). Podgląd: `docs/img/pasek_20_pozycji.png`.
+- Mapa: 18 zegarów, 9 par po 4 s (obieg 36 s). Reszta zmian mapy (wyspy, Arktyka, projekcja, Gibraltar, lodowce) czeka na zgodę na pobrania.
+- Głębia koloru: tryb 6-bitowy z ditheringiem jest domyślny.
+

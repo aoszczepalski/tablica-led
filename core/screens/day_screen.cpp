@@ -54,7 +54,7 @@ const char* const kRotation[kRotationCountries] = {
 // Liczba miejsc po przecinku w pasku, gdy dane nie mówią inaczej.
 int decimalsFor(const TickerItem& item) {
   if (item.decimals >= 0) return item.decimals;
-  if (item.name == "EURUSD" || item.name == "EURPLN" || item.name == "USDPLN") return 4;
+  if (item.name == "EURUSD" || item.name == "EURPLN" || item.name == "USDPLN" || item.name == "GBPPLN") return 4;
   if (item.name == "STOXX600") return 1;
   if (item.name == "SREBRO" || item.name == "ROPA") return 2;
   return std::fabs(item.value) >= 1000 ? 0 : 2;
@@ -152,20 +152,94 @@ void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardD
   }
 }
 
+uint32_t hash3(uint32_t a, uint32_t b, uint32_t c) {
+  uint32_t h = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u) * 0x85EBCA6Bu ^ (c + 0x165667B1u) * 0xC2B2AE35u;
+  h ^= h >> 15;
+  h *= 0x2C1B3C6Du;
+  h ^= h >> 12;
+  h *= 0x297A2D39u;
+  h ^= h >> 15;
+  return h;
+}
+
+Rgb lerp(const Rgb& a, const Rgb& b, int part256) {
+  const auto mix = [part256](int x, int y) { return static_cast<uint8_t>((x * (256 - part256) + y * part256) / 256); };
+  return Rgb{mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
+}
+
+// Płonący napis ATH (rekord): każda dioda liter zmienia kolor losowo co 80-120 ms w palecie płomienia,
+// nad literami (wiersze 53-54) pojawiają się i gasną iskry. Wszystko liczone z czasu ekranu i numeru pozycji
+// paska, więc jest powtarzalne (testy, symulator), a płomień trzyma się liter, gdy pasek się przesuwa.
+constexpr Rgb kFlameGold = rgb(0xffd23f);
+constexpr Rgb kFlameOrange = rgb(0xff8a1a);
+constexpr Rgb kFlameWhite = rgb(0xfff3b0);
+constexpr Rgb kFlameDeep = rgb(0xe05a00);
+
+Rgb flameColor(uint32_t item, int dx, int dy, int64_t ms) {
+  const uint32_t id = static_cast<uint32_t>(dy * 64 + dx);
+  const int64_t period = 80 + hash3(item, id, 1) % 41;  // 80-120 ms osobno dla każdej diody
+  const int64_t phase = hash3(item, id, 2) % static_cast<uint32_t>(period);
+  const uint32_t bucket = static_cast<uint32_t>((ms + phase) / period);
+  const uint32_t roll = hash3(item * 31 + id, bucket, 3) % 100;
+  if (roll < 38) return kFlameGold;
+  if (roll < 74) return kFlameOrange;
+  if (roll < 96) return kFlameWhite;
+  return kFlameDeep;  // rzadko
+}
+
+void drawFlamingAth(Canvas& frame, int x, int y, int width, uint32_t item, int64_t ms) {
+  for (int dy = 0; dy < 5; ++dy) {
+    for (int dx = 0; dx < width; ++dx) {
+      const int px = x + dx, py = y + dy;
+      if (px < 0 || px >= kWidth) continue;
+      if (frame.get(px, py) == color::kGold) frame.set(px, py, flameColor(item, dx, dy, ms));
+    }
+  }
+  // Iskry: trzy niezależne tory, każdy żyje 600 ms w cyklu 900 ms; unoszą się z wiersza 54 do 53 i gasną.
+  for (int channel = 0; channel < 3; ++channel) {
+    const int64_t shifted = ms + channel * 300;
+    const int64_t cycle = shifted / 900;
+    const int64_t age = shifted % 900;
+    const uint32_t h = hash3(static_cast<uint32_t>(item) * 7u + static_cast<uint32_t>(channel), static_cast<uint32_t>(cycle), 11u);
+    if (h % 100 >= 65 || age >= 600) continue;
+    const int px = x + static_cast<int>((h >> 8) % static_cast<uint32_t>(width > 0 ? width : 1));
+    const int row = age < 300 ? 54 : 53;
+    const int fade = static_cast<int>(age * 256 / 600);
+    const Rgb spark = lerp(kFlameWhite, kFlameDeep, fade);
+    const Rgb dim = lerp(spark, Rgb{0, 0, 0}, fade / 2);
+    if (px >= 0 && px < kWidth) frame.set(px, row, dim);
+    if ((h >> 16) % 3 == 0 && px + 1 < kWidth) frame.set(px + 1, row, lerp(dim, Rgb{0, 0, 0}, 90));  // druga dioda
+  }
+}
+
+struct ChangeColumn {
+  char letter;
+  double TickerItem::*value;
+};
+
 // Rysuje cały pasek od kolumny `origin` (może być poza ekranem). Zwraca jego długość.
-int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, const BoardData& data) {
+int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, const BoardData& data,
+              int64_t screenMs) {
   int x = origin + 2;
   for (const Warning& w : warnings) {
     x += drawText(frame, x, kTickerY, "! " + w.text, kF5, w.failure ? color::kRed : color::kYellow) + 10;
   }
+  uint32_t index = 0;
   for (const TickerItem& item : data.ticker) {
+    ++index;
     x += drawText(frame, x, kTickerY, item.name, kF5, color::kBlue) + 4;
     const std::string value = std::isnan(item.value) ? "B/D" : toFixed(item.value, decimalsFor(item));
     x += drawText(frame, x, kTickerY, value, kF5,
                   data.accessDenied || hasFailure(data, "PASEK_", item.name) ? color::kYellow : color::kWhite) +
          4;
-    if (!std::isnan(item.changePct)) {
-      const double pct = item.changePct;
+    // Wariant A: trzy zmiany w kolejności M, W, D: litera (mała, szara), 2 diody odstępu, zmiana ze znakiem i %.
+    static const ChangeColumn columns[3] = {
+        {'M', &TickerItem::changePct1m}, {'W', &TickerItem::changePct1w}, {'D', &TickerItem::changePct}};
+    for (const ChangeColumn& column : columns) {
+      const double pct = item.*(column.value);
+      if (std::isnan(pct)) continue;
+      const char letter[2] = {column.letter, 0};
+      x += drawText(frame, x, kTickerY + 2, letter, kF3, color::kGray) + 2;
       const Rgb c = pct > 0 ? color::kGreen : pct < 0 ? color::kRed : color::kGray;
       x += drawText(frame, x, kTickerY, fmtSigned(pct) + "%", kF5, c) + 4;
     }
@@ -177,11 +251,16 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
     const bool record = (!std::isnan(item.ath) && item.value >= item.ath) ||
                         (!std::isnan(item.fromAthPct) && item.fromAthPct >= 0);
     if (record) {
-      frame.set(x + 1, kTickerY + 2, color::kGold);
-      frame.rect(x, kTickerY + 3, 3, 1, color::kGold);
-      frame.set(x + 1, kTickerY + 4, color::kGold);
+      // Gwiazdka pulsuje między złotem a gorącą bielą (okres 1,2 s).
+      const int pulse = static_cast<int>(128 + 127 * std::sin(static_cast<double>(screenMs) * 2 * 3.14159265358979323846 / 1200.0));
+      const Rgb star = lerp(color::kGold, kFlameWhite, pulse);
+      frame.set(x + 1, kTickerY + 2, star);
+      frame.rect(x, kTickerY + 3, 3, 1, star);
+      frame.set(x + 1, kTickerY + 4, star);
       x += 5;
-      x += drawText(frame, x, kTickerY + 2, "ATH", kF3, color::kGold) + 4;
+      const int width = drawText(frame, x, kTickerY + 2, "ATH", kF3, color::kGold);
+      drawFlamingAth(frame, x, kTickerY + 2, width, index, screenMs);
+      x += width + 4;
     } else if (!std::isnan(item.fromAthPct)) {
       x += drawText(frame, x, kTickerY + 2, "ATH " + fmtSigned(item.fromAthPct, 1) + "%", kF3, color::kGray) + 4;
     }
@@ -194,11 +273,11 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
 void drawTicker(Canvas& frame, int64_t screenMs, const std::vector<Warning>& warnings, const BoardData& data) {
   // Długość paska: próbny przebieg daleko poza ekranem, gdzie nic się nie rysuje.
   constexpr int kOffScreen = 100000;
-  const int length = drawStrip(frame, kOffScreen, warnings, data);
+  const int length = drawStrip(frame, kOffScreen, warnings, data, 0);
   if (length <= 2) return;
   const int64_t elapsed = screenMs > 0 ? screenMs : 0;
   const int offset = static_cast<int>(elapsed % (static_cast<int64_t>(length) * 1000) * kTickerSpeed / 1000 % length);
-  for (int origin = -offset; origin < kWidth; origin += length) drawStrip(frame, origin, warnings, data);
+  for (int origin = -offset; origin < kWidth; origin += length) drawStrip(frame, origin, warnings, data, elapsed);
 }
 
 }  // namespace
@@ -216,39 +295,102 @@ bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t now
          !yieldIsOutdated(data, *country, nowMs);
 }
 
-std::vector<const char*> countryRotation(const BoardData& data, int64_t nowMs) {
-  int weight[kRotationCountries];
-  int fresh = 0;
-  for (int i = 0; i < kRotationCountries; ++i) {
-    const bool is = yieldIsFresh(data, data.country(kRotation[i]), nowMs);
-    weight[i] = is ? kFreshRotationWeight : 1;
-    fresh += is ? 1 : 0;
-  }
-  int total = 0;
-  for (int& w : weight) {
-    if (fresh == 0 || fresh == kRotationCountries) w = 1;
-    total += w;
-  }
-  // Płynna rotacja ważona: w każdym kroku wygrywa kraj z największym "długiem", przy remisie wcześniejszy
-  // na liście. Przy równych wagach wychodzi po prostu kolejność z listy.
-  int credit[kRotationCountries] = {};
-  std::vector<const char*> order;
-  order.reserve(static_cast<std::size_t>(total));
-  for (int n = 0; n < total; ++n) {
-    int best = 0;
-    for (int i = 0; i < kRotationCountries; ++i) {
-      credit[i] += weight[i];
-      if (credit[i] > credit[best]) best = i;
-    }
-    credit[best] -= total;
-    order.push_back(kRotation[best]);
-  }
-  return order;
+namespace {
+// Prosty, przenośny generator (splitmix64): to samo ziarno daje ten sam wynik na tablicy i w symulatorze.
+uint64_t splitmix(uint64_t& state) {
+  state += 0x9E3779B97F4A7C15ull;
+  uint64_t z = state;
+  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+  z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+  return z ^ (z >> 31);
 }
 
-int countryPairIndex(int dayOfYear, int hour, int pairs) {
-  const int index = (dayOfYear * 15 + (hour - 7)) % pairs;
-  return index < 0 ? index + pairs : index;
+// Losuje indeks z wagami, pomijając kraje z listy wykluczonych (-1 pomijane jako puste miejsce).
+int pickWeighted(const int64_t (&weight)[kRotationCountries], uint64_t& rng, const int (&skip)[6]) {
+  const auto skipped = [&](int i) {
+    for (int s : skip) {
+      if (s == i) return true;
+    }
+    return false;
+  };
+  int64_t total = 0;
+  for (int i = 0; i < kRotationCountries; ++i) total += skipped(i) ? 0 : weight[i];
+  int64_t r = static_cast<int64_t>(splitmix(rng) % static_cast<uint64_t>(total));
+  for (int i = 0; i < kRotationCountries; ++i) {
+    if (skipped(i)) continue;
+    if (r < weight[i]) return i;
+    r -= weight[i];
+  }
+  return 0;
+}
+
+struct RotationState {
+  const BoardData* data;
+  bool fresh[kRotationCountries];
+  int64_t lastShown[kRotationCountries];
+};
+
+void weightsAt(const RotationState& st, int64_t t, int64_t (&weight)[kRotationCountries]) {
+  const int64_t slotMs = t * kRotationSlotMs;
+  for (int i = 0; i < kRotationCountries; ++i) {
+    int64_t w = 1 + (t - st.lastShown[i]);
+    if (st.fresh[i]) w *= kFreshRotationWeight;
+    const CountryData* c = st.data->country(kRotation[i]);
+    const bool arrived = c != nullptr && c->yieldNewMs != kNoTime && slotMs >= c->yieldNewMs &&
+                         slotMs - c->yieldNewMs < kNewDataBoostMs;
+    if (arrived && t - st.lastShown[i] >= kBoostAbsentSlots) w *= kNewDataBoost;
+    weight[i] = w;
+  }
+}
+
+// Wybór pary na godzinę t: pierwszy nie powtarza poprzedniej zmiany, drugi nie powtarza ani pierwszego, ani jej.
+// `avoid` to dodatkowe wykluczenia (para następnej epoki, patrz niżej).
+void pickPair(const RotationState& st, int64_t t, const int (&prev)[2], const int (&avoid)[2], int (&out)[2]) {
+  int64_t weight[kRotationCountries];
+  weightsAt(st, t, weight);
+  uint64_t rng = static_cast<uint64_t>(t) * 0x2545F4914F6CDD1Dull + 12345;
+  const int firstSkip[6] = {prev[0], prev[1], avoid[0], avoid[1], -1, -1};
+  out[0] = pickWeighted(weight, rng, firstSkip);
+  const int secondSkip[6] = {out[0], prev[0], prev[1], avoid[0], avoid[1], -1};
+  out[1] = pickWeighted(weight, rng, secondSkip);
+}
+}  // namespace
+
+// Rotacja liczona bez zapamiętanego stanu, ale spójnie z godziny na godzinę: czas dzieli się na epoki po
+// kRotationReplaySlots godzin. Każda epoka zaczyna od równych wag i odtwarza swój przebieg od początku do
+// bieżącej godziny. Żeby na styku epok nie powtórzyć kraju, ostatnia godzina epoki omija parę, która
+// otwiera następną epokę (tę da się policzyć niezależnie, bo następna epoka zaczyna od równych wag).
+RotationPair rotationPair(const BoardData& data, int64_t nowMs) {
+  const int64_t slot = nowMs / kRotationSlotMs;
+  const int64_t epochStart = slot - slot % kRotationReplaySlots;
+  const int64_t epochLast = epochStart + kRotationReplaySlots - 1;
+  RotationState st;
+  st.data = &data;
+  for (int i = 0; i < kRotationCountries; ++i) st.fresh[i] = yieldIsFresh(data, data.country(kRotation[i]), nowMs);
+
+  const auto reset = [&](int64_t start) {
+    for (int64_t& l : st.lastShown) l = start - kRotationReplaySlots;
+  };
+  const int none[2] = {-1, -1};
+  int nextOpening[2] = {-1, -1};
+  if (slot == epochLast) {
+    reset(epochLast + 1);
+    pickPair(st, epochLast + 1, none, none, nextOpening);
+  }
+  reset(epochStart);
+  int prev[2] = {-1, -1};
+  int cur[2] = {0, 1};
+  for (int64_t t = epochStart; t <= slot; ++t) {
+    pickPair(st, t, prev, t == epochLast ? nextOpening : none, cur);
+    st.lastShown[cur[0]] = t;
+    st.lastShown[cur[1]] = t;
+    prev[0] = cur[0];
+    prev[1] = cur[1];
+  }
+  RotationPair pair;
+  pair.first = kRotation[cur[0]];
+  pair.second = kRotation[cur[1]];
+  return pair;
 }
 
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data) {
@@ -260,20 +402,12 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   if (isLive(data, nowMs)) drawMinuteBar(frame, nowMs);
   else frame.rect(0, 8, 128, 1, color::kSep);
 
-  const std::vector<const char*> order = countryRotation(data, nowMs);
-  const int count = static_cast<int>(order.size());
-  const int pairs = (count + 1) / 2;
-  const int pair = countryPairIndex(t.dayOfYear, t.hour, pairs);
-  const char* first = order[static_cast<std::size_t>(2 * pair)];
-  // Nieparzysta liczba miejsc: ostatnia para domyka się początkiem. Ten sam kraj nie stoi w obu wierszach.
-  const char* second = order[static_cast<std::size_t>((2 * pair + 1) % count)];
-  if (second == first) second = order[static_cast<std::size_t>((2 * pair + 2) % count)];
+  const RotationPair pair = rotationPair(data, nowMs);
   drawTextRight(frame, 53, 10, "STOPA", kF3, color::kGray);
   drawTextRight(frame, 87, 10, "10Y", kF3, color::kGray);
   drawTextRight(frame, 127, 10, "ZM. 1M", kF3, color::kGray);
-  drawText(frame, 0, 10, std::to_string(pair + 1) + "/" + std::to_string(pairs), kF3, kFaint);
 
-  const char* rows[4] = {"PL", "US", first, second};
+  const char* rows[4] = {"PL", "US", pair.first, pair.second};
   for (int i = 0; i < 4; ++i) drawRow(frame, 17 + i * 9, rows[i], nowMs, data);
 
   frame.rect(0, 52, 128, 1, color::kSep);

@@ -9,17 +9,27 @@
 namespace tablica {
 
 // Prędkość paska w diodach na sekundę.
-constexpr int kTickerSpeed = 22;
+constexpr int kTickerSpeed = 28;
 
 // PRÓG ŚWIEŻOŚCI (do zmiany tutaj): rentowność jest bieżąca (biała), gdy ma najwyżej tyle dni
 // roboczych (poniedziałek-piątek, bez świąt), licząc dni po dacie wartości aż do dzisiaj włącznie.
 // Przy 2: dane z czwartku są białe do poniedziałku, z piątku do wtorku.
 constexpr int kFreshYieldMaxBusinessDays = 2;
 
-// PROPORCJA ROTACJI (do zmiany tutaj): ile razy w jednym obiegu pojawia się kraj z bieżącą dzienną
-// rentownością na każde jedno pojawienie się kraju opóźnionego, miesięcznego albo bez danych.
-// 1 = wszystkie tak samo często.
+// LOSOWA ROTACJA KRAJÓW (do zmiany tutaj; decyzja właściciela 3.12.2026). PL i USA stoją na stałe, dwa pozostałe
+// miejsca losujemy z wagami co kRotationSlotMs (jak dotąd: co godzinę):
+//   waga = (1 + godziny od ostatniego pokazania kraju) x kFreshRotationWeight, gdy ma świeżą dzienną rentowność
+//          x kNewDataBoost, gdy kraj nie był na ekranie od >= kBoostAbsentSlots i jego wartość dotarła do pliku
+//          nie dalej niż kNewDataBoostMs temu (pole "nowe_od_utc").
+// Ten sam kraj nigdy w obu wierszach naraz ani w dwóch kolejnych zmianach. Losowanie jest deterministyczne:
+// ziarno z numeru godziny, a "ostatnie pokazanie" odtwarza się od początku epoki długiej na kRotationReplaySlots godzin
+// (epoki mają stałe granice, ostatnia godzina epoki omija parę otwierającą następną).
 constexpr int kFreshRotationWeight = 3;
+constexpr int kNewDataBoost = 3;
+constexpr int64_t kNewDataBoostMs = 2 * 3600 * 1000;
+constexpr int kBoostAbsentSlots = 12;
+constexpr int64_t kRotationSlotMs = 3600 * 1000;
+constexpr int kRotationReplaySlots = 240;
 
 // Kraje w rotacji (bez PL i USA, które są zawsze na ekranie).
 constexpr int kRotationCountries = 36;
@@ -31,12 +41,12 @@ bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t 
 // Kraj z bieżącą, dzienną rentownością (częściej pokazywany w rotacji).
 bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t nowMs);
 
-// Kolejność jednego obiegu rotacji: kraje świeże powtarzają się kFreshRotationWeight razy, rozłożone
-// równomiernie. Gdy wszystkie są świeże albo wszystkie opóźnione, każdy występuje raz.
-std::vector<const char*> countryRotation(const BoardData& data, int64_t nowMs);
-
-// Numer pary krajów (od 0, z `pairs`) pokazywanej o danej godzinie; zmienia się co godzinę.
-int countryPairIndex(int dayOfYear, int hour, int pairs);
+// Dwa kraje z rotacji pokazywane o danej chwili (zmieniają się co kRotationSlotMs).
+struct RotationPair {
+  const char* first = nullptr;
+  const char* second = nullptr;
+};
+RotationPair rotationPair(const BoardData& data, int64_t nowMs);
 
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data);
 

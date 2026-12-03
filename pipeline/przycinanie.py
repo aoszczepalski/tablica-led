@@ -91,3 +91,46 @@ def przytnij(adres, tekst):
             return "<p>Fixing obligacji</p>\n" + tekst[srodek:srodek + 16000]
         return tekst[max(0, start - 200): koniec if koniec > 0 else start + 8000]
     return tekst
+
+
+def obetnij_do(adres, tekst, teraz):
+    """Nagranie robione po fakcie dla chwili z przeszłości (--nagraj z --teraz): odpowiedzi żywych źródeł
+    zawierają nowsze dane, a automat odrzuca daty z przyszłości. Usuwa to, czego w chwili `teraz` jeszcze
+    nie było (daty i znaczniki czasu późniejsze niż teraz). Tylko do wytwarzania nagrań testowych."""
+    dzien = teraz.strftime("%Y-%m-%d")
+    ms = int(teraz.timestamp() * 1000)
+    if "fredgraph.csv" in adres or "data-api.ecb.europa.eu" in adres:
+        linie = tekst.replace("\r", "").strip("\n").split("\n")
+        return "\n".join(l for i, l in enumerate(linie) if i == 0 or l[:10] <= dzien) + "\n"
+    if "api.nbp.pl" in adres:
+        d = json.loads(tekst)
+        if isinstance(d, dict) and "rates" in d:
+            d["rates"] = [r for r in d["rates"] if r.get("effectiveDate", "") <= dzien]
+        return json.dumps(d, ensure_ascii=False, separators=(",", ":"))
+    if "coingecko.com" in adres:
+        d = json.loads(tekst)
+        if "prices" in d:
+            d["prices"] = [p for p in d["prices"] if p[0] <= ms]
+        for wpis in d.values():
+            if isinstance(wpis, dict) and wpis.get("last_updated_at", 0) * 1000 > ms:
+                # Cena spot z chwili po `teraz`: nie ma jej skąd wziąć, więc nie podajemy nowszej niż teraz.
+                wpis["last_updated_at"] = int(teraz.timestamp())
+        return json.dumps(d, separators=(",", ":"))
+    if "finance.yahoo.com" in adres:
+        d = json.loads(tekst)
+        wynik = d["chart"]["result"][0]
+        ts = wynik["timestamp"]
+        zostaja = [i for i, t in enumerate(ts) if t * 1000 <= ms]
+        wynik["timestamp"] = [ts[i] for i in zostaja]
+        for seria in wynik["indicators"]["quote"]:
+            for klucz, wartosci in list(seria.items()):
+                seria[klucz] = [wartosci[i] for i in zostaja]
+        zamkniecia = wynik["indicators"]["quote"][0].get("close") or []
+        ostatnie = [c for c in zamkniecia if c is not None]
+        if ostatnie and wynik["meta"].get("regularMarketTime", 0) * 1000 > ms:
+            wynik["meta"]["regularMarketTime"] = wynik["timestamp"][-1]
+            wynik["meta"]["regularMarketPrice"] = ostatnie[-1]
+            if len(ostatnie) > 1:
+                wynik["meta"]["regularMarketChangePercent"] = round((ostatnie[-1] / ostatnie[-2] - 1) * 100, 3)
+        return json.dumps(d, separators=(",", ":"))
+    return tekst
