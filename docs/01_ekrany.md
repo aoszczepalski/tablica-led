@@ -85,7 +85,7 @@ Tabela (separator `SEP` w y8 i y52; w y8 w fazie `NOTOWANIA` pasek minuty):
   - rentowność 10Y F5 WHITE, prawa krawędź 87, strzałka zmiany 1M w (89, y+2),
   - zmiana 1M F5 ze znakiem, prawa krawędź 127, zielona gdy > 0, czerwona gdy < 0, szara gdy 0.
 - **Rentowność opóźniona** (ma więcej niż 2 dni robocze: liczone są dni od poniedziałku do piątku po dacie wartości aż do dzisiaj włącznie, czas Warszawy, świąt tablica nie zna; więc dane z czwartku są białe jeszcze w poniedziałek, z piątku we wtorek; próg ustawia `kFreshYieldMaxBusinessDays` w `core/screens/day_screen.h`, po zmianie `python tools/golden/generuj.py`): wartość 10Y na żółto, w miejscu strzałki data odczytu `dd.mm` F3 na żółto od x90, zmiana 1M małą czcionką F3 przy prawej 127 w zwykłych kolorach. Dotyczy też PL i US.
-- **Kraje bez dziennego benchmarku** (EE, LV, LT, LU, CR; w danych `bez_benchmarku`): wartość miesięczna na żółto, data F3 od x90, w kolumnie zmiany `MIES.` F3 na żółto (zamiast zmiany).
+- **Kraje bez dziennego benchmarku** (EE, LV, LT, LU, CR; w danych `bez_benchmarku`): wartość miesięczna na żółto, data F3 od x90, w kolumnie zmiany zmiana za ostatni miesiąc (ostatnia wartość miesięczna minus poprzednia) F3 w zwykłych kolorach zmian (od 3.12.2026 zamiast napisu `MIES.`).
 - Stopy banków centralnych nie mają oznaczenia opóźnienia.
   - Strzałki: w górę zielona, w dół czerwona, płasko szara kreska `#4a4a4a` (próg 0,004).
 - Brak 10Y dla kraju (np. Estonia nie ma benchmarku): `B/D` F3 GRAY przy prawej 87 i `BRAK 10Y` F3 `#4a4a4a` przy prawej 127.
@@ -319,3 +319,10 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 ### Zegar na mapie (układ właściciela, 3.12.2026)
 
 Lewy dolny róg, tło #050505 w kształcie schodka: wyżej data z dniem tygodnia (F3 #6a6a6a, tło od (0,50), szerokość daty + 3, wysokość 6), niżej zegar Warszawy (F5 BLUE w (1,57)) i sekundnik :SS (F3, 2 diody za godziną, y59), tło od (0,56), wysokość 8. Prawy dolny róg: dwa miasta obok siebie w wierszach 57-63 (nazwa AMBER, 2 diody, godzina WHITE, 5 diod przerwy), wyrównane do prawej. Ziemia Ognista (rzut A: kolumny 41-44, wiersze 50-51) nie jest zasłaniana (test `mapa_zegar_nie_zaslania_ziemi_ognistej`). Podgląd: `docs/img/mapa_zegar_uklad.png`.
+
+### Ekran dzienny, zmiany z 3.12.2026 (drugi pakiet)
+
+- Data z dniem tygodnia w (0,10) zawsze, także poza sesją GPW i w weekend (test `dzien_data_sekundnik_i_pasek_zawsze`).
+- Sekundnik :SS i pasek minuty w y8 zawsze, nie tylko w NOTOWANIA; napis "GPW" usunięty, faza stoi w tym samym miejscu. Poza notowaniami kolory jak w NOTOWANIA (`setOffSessionDim(1.0)`, domyślnie); wersja przygaszona o 30 % to `setOffSessionDim(0.7)`. Podgląd obu: `docs/img/poza_sesja.png` (góra pełne, dół przygaszone).
+- ATH jako ogień: litery to żar (złoto, pomarańcz, biel w środku, zmiana co 60-90 ms), nad nimi języki ognia w wierszach 52-56 z bezstanowej symulacji (kroki 70 ms), wyżej iskry; gwiazdka pulsuje. Klatki: `docs/img/ogien_ath.png`, animacja `docs/img/ogien_ath.gif`.
+- Kraje miesięczne (EE LV LT LU CR): zmiana za ostatni miesiąc w F3 w kolorach zmian zamiast `MIES.`; data na żółto zostaje.

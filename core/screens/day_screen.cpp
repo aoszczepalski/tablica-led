@@ -26,7 +26,7 @@ Rgb dimmed(Rgb c, double k) {
 }
 
 // Linia w y8 jako pasek minuty: 128 diod to 60 sekund, jasna główka płynie dzięki milisekundom.
-void drawMinuteBar(Canvas& frame, int64_t nowMs) {
+void drawMinuteBar(Canvas& frame, int64_t nowMs, double dim) {
   const int64_t inMinute = ((nowMs % kMinuteMs) + kMinuteMs) % kMinuteMs;
   const double position = static_cast<double>(inMinute / 1000) / 60 * kWidth +
                           static_cast<double>(inMinute % 1000) / 1000 / 60 * kWidth;
@@ -37,11 +37,14 @@ void drawMinuteBar(Canvas& frame, int64_t nowMs) {
     if (x == head) c = dimmed(kBarHead, 1 - fraction * 0.35);
     else if (x == head + 1) c = dimmed(kBarHead, fraction * 0.65);
     else if (x == head - 1) c = dimmed(kBarHead, 0.45);
-    frame.set(x, 8, c);
+    frame.set(x, 8, dim < 1 ? dimmed(c, dim) : c);
   }
 }
 
-// Sekundnik widać tylko w fazie notowań ciągłych.
+// Jasność sekundnika i paska minuty poza notowaniami ciągłymi (1 = jak w NOTOWANIA, 0,7 = przygaszone o 30 %).
+double gOffSessionDim = 1.0;
+
+// Faza notowań ciągłych (sekundnik i pasek wyglądają wtedy w pełnych kolorach).
 bool isLive(const BoardData& data, int64_t nowMs) {
   return data.loaded && gpwPhaseAt(data, nowMs) == GpwPhase::kTrading;
 }
@@ -85,18 +88,13 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
   }
   // Przed pierwszym pobraniem nie wiadomo, czy giełda działa.
   if (!data.loaded) phase = "--", phaseColor = color::kGray;
-  if (isLive(data, nowMs)) {
-    // Bez napisu "GPW": za zegarem sekundy, potem kropka i nazwa fazy.
-    const int secondsX = clock + 1;
-    drawText(frame, secondsX, 2, fmtSeconds(t.second), kF3, dimmed(color::kBlue, 0.62));
-    const int dotX = secondsX + textWidth(":00", kF3) + 5;
-    frame.rect(dotX, 2, 3, 3, phaseColor);
-    drawText(frame, dotX + 5, 1, phase, kF3, phaseColor);
-  } else {
-    drawText(frame, 33, 1, "GPW", kF3, color::kGray);
-    frame.rect(47, 2, 3, 3, phaseColor);
-    drawText(frame, 52, 1, phase, kF3, phaseColor);
-  }
+  // Sekundnik i faza zawsze w tym samym miejscu (bez napisu "GPW"): za zegarem sekundy, potem kropka i nazwa fazy.
+  const double dim = isLive(data, nowMs) ? 1.0 : gOffSessionDim;
+  const int secondsX = clock + 1;
+  drawText(frame, secondsX, 2, fmtSeconds(t.second), kF3, dimmed(color::kBlue, 0.62 * dim));
+  const int dotX = secondsX + textWidth(":00", kF3) + 5;
+  frame.rect(dotX, 2, 3, 3, phaseColor);
+  drawText(frame, dotX + 5, 1, phase, kF3, phaseColor);
 
   if (!std::isnan(data.weather.temp)) {
     const std::string temp = toFixed(roundHalfUp(data.weather.temp), 0) + "°";
@@ -134,11 +132,8 @@ void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardD
   if (c->noBenchmark || outdated) {
     drawTextRight(frame, 87, y, fmt2(c->yield), kF5, color::kYellow);
     drawText(frame, 90, y + 2, shortDate(c->yieldDate), kF3, color::kYellow);
-    if (c->noBenchmark) {
-      drawTextRight(frame, 127, y + 2, "MIES.", kF3, color::kYellow);
-    } else {
-      drawTextRight(frame, 127, y + 2, fmtSigned(c->yieldChange), kF3, changeColor(c->yieldChange));
-    }
+    // Kraje miesięczne (bez dziennego benchmarku) pokazują zmianę za ostatni miesiąc, jak opóźnione.
+    drawTextRight(frame, 127, y + 2, fmtSigned(c->yieldChange), kF3, changeColor(c->yieldChange));
     return;
   }
   // Bez dostępu do nowego pliku każda wartość wygląda jak przy awarii źródła: żółta, z datą.
@@ -167,48 +162,113 @@ Rgb lerp(const Rgb& a, const Rgb& b, int part256) {
   return Rgb{mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
 }
 
-// Płonący napis ATH (rekord): każda dioda liter zmienia kolor losowo co 80-120 ms w palecie płomienia,
-// nad literami (wiersze 53-54) pojawiają się i gasną iskry. Wszystko liczone z czasu ekranu i numeru pozycji
-// paska, więc jest powtarzalne (testy, symulator), a płomień trzyma się liter, gdy pasek się przesuwa.
+// Płonący napis ATH (rekord). Litery to żar: każda dioda zmienia kolor losowo co 60-90 ms (złoto, pomarańcz,
+// biel w środku liter). Nad literami (wiersze 52-56, nachodzą na linię SEP) płoną języki ognia z prostej
+// symulacji: wiersz źródłowy pod literami, ciepło idzie w górę, losowo gaśnie i przesuwa się w bok. Wyżej
+// lecą iskry. Rysunek jest bezstanowy: symulacja z kilku ostatnich kroków (70 ms) liczy się od zera z
+// hashów czasu ekranu i numeru pozycji paska, więc jest powtarzalna (testy, symulator, tablica) i trzyma
+// się liter, gdy pasek się przesuwa.
 constexpr Rgb kFlameGold = rgb(0xffd23f);
 constexpr Rgb kFlameOrange = rgb(0xff8a1a);
 constexpr Rgb kFlameWhite = rgb(0xfff3b0);
 constexpr Rgb kFlameDeep = rgb(0xe05a00);
 
-Rgb flameColor(uint32_t item, int dx, int dy, int64_t ms) {
+constexpr int kFlameRows = 5;        // wiersze y56 (r=0) do y52 (r=4)
+constexpr int kFlameStepMs = 70;
+constexpr int kFlameHistory = 7;     // tyle kroków wstecz wystarcza, by ciepło dotarło na szczyt
+constexpr int kFlameMaxCols = 24;
+
+// Kolor ognia dla ciepła 0-255: białożółty, złoto, pomarańcz, ciemna czerwień, zgaśnięcie (nie rysuje).
+bool flameHeatColor(int heat, Rgb& out) {
+  if (heat < 28) return false;
+  if (heat < 70) out = rgb(0x5a0c00);
+  else if (heat < 110) out = rgb(0xa51e00);
+  else if (heat < 150) out = rgb(0xe05a00);
+  else if (heat < 190) out = rgb(0xff8a1a);
+  else if (heat < 225) out = rgb(0xffd23f);
+  else out = rgb(0xfff3b0);
+  return true;
+}
+
+Rgb emberColor(uint32_t item, int dx, int dy, int64_t ms) {
   const uint32_t id = static_cast<uint32_t>(dy * 64 + dx);
-  const int64_t period = 80 + hash3(item, id, 1) % 41;  // 80-120 ms osobno dla każdej diody
+  const int64_t period = 60 + hash3(item, id, 1) % 31;  // 60-90 ms osobno dla każdej diody
   const int64_t phase = hash3(item, id, 2) % static_cast<uint32_t>(period);
   const uint32_t bucket = static_cast<uint32_t>((ms + phase) / period);
   const uint32_t roll = hash3(item * 31 + id, bucket, 3) % 100;
-  if (roll < 38) return kFlameGold;
-  if (roll < 74) return kFlameOrange;
-  if (roll < 96) return kFlameWhite;
-  return kFlameDeep;  // rzadko
+  const int whiteChance = dy >= 1 && dy <= 3 ? 34 : 12;  // biel w środku liter
+  if (roll < static_cast<uint32_t>(whiteChance)) return kFlameWhite;
+  if (roll < static_cast<uint32_t>(whiteChance + 34)) return kFlameGold;
+  if (roll < 92) return kFlameOrange;
+  return kFlameDeep;
 }
 
+bool isBackground(const Rgb& c) { return c == Rgb{0, 0, 0} || c == color::kSep; }
+
 void drawFlamingAth(Canvas& frame, int x, int y, int width, uint32_t item, int64_t ms) {
+  // Które kolumny mają literę (maska przed zamianą na żar): źródło ognia.
+  bool letter[kFlameMaxCols] = {};
+  const int cols = width + 2 < kFlameMaxCols ? width + 2 : kFlameMaxCols;  // jedna dioda zapasu z każdej strony
   for (int dy = 0; dy < 5; ++dy) {
     for (int dx = 0; dx < width; ++dx) {
       const int px = x + dx, py = y + dy;
       if (px < 0 || px >= kWidth) continue;
-      if (frame.get(px, py) == color::kGold) frame.set(px, py, flameColor(item, dx, dy, ms));
+      if (frame.get(px, py) == color::kGold) {
+        frame.set(px, py, emberColor(item, dx, dy, ms));
+        if (dx + 1 < kFlameMaxCols) letter[dx + 1] = true;
+      }
     }
   }
-  // Iskry: trzy niezależne tory, każdy żyje 600 ms w cyklu 900 ms; unoszą się z wiersza 54 do 53 i gasną.
+
+  // Symulacja ognia: wiersz źródłowy (pod r=0) to litery; w każdym kroku ciepło z wiersza niżej przesuwa się
+  // o -1, 0 albo +1 w bok i traci 15-45 %.
+  int heat[kFlameRows][kFlameMaxCols] = {};
+  const int64_t last = ms / kFlameStepMs;
+  for (int64_t step = last - kFlameHistory + 1; step <= last; ++step) {
+    const uint32_t s = static_cast<uint32_t>(step);
+    int next[kFlameRows][kFlameMaxCols] = {};
+    for (int c = 0; c < cols; ++c) {
+      for (int r = 0; r < kFlameRows; ++r) {
+        const uint32_t h = hash3(item * 977u + static_cast<uint32_t>(c), s * 8u + static_cast<uint32_t>(r), 21u);
+        int below;
+        if (r == 0) {
+          below = letter[c] ? 215 + static_cast<int>(h % 41) : (c > 0 && letter[c - 1]) || (c + 1 < cols && letter[c + 1]) ? 90 : 0;
+        } else {
+          const int from = c + static_cast<int>((h >> 4) % 3) - 1;
+          below = from >= 0 && from < cols ? heat[r - 1][from] : 0;
+        }
+        const int decay = 15 + static_cast<int>((h >> 8) % 31);  // procent
+        next[r][c] = below * (100 - decay) / 100;
+        if (r > 0 && (h >> 16) % 11 == 0) next[r][c] = 0;      // losowe zgaśnięcie języka
+      }
+    }
+    for (int r = 0; r < kFlameRows; ++r) {
+      for (int c = 0; c < cols; ++c) heat[r][c] = next[r][c];
+    }
+  }
+  for (int r = 0; r < kFlameRows; ++r) {
+    for (int c = 0; c < cols; ++c) {
+      Rgb out;
+      const int px = x + c - 1, py = 56 - r;
+      if (px < 0 || px >= kWidth || !flameHeatColor(heat[r][c], out)) continue;
+      if (isBackground(frame.get(px, py))) frame.set(px, py, out);
+    }
+  }
+
+  // Iskry: trzy niezależne tory, każdy w cyklu 1500 ms; iskra rusza z wiersza 56, wznosi się co 110 ms o wiersz
+  // (do y47), mruga na boki i gaśnie. Rysowana tylko na pustym tle, żeby nie psuć napisów.
   for (int channel = 0; channel < 3; ++channel) {
-    const int64_t shifted = ms + channel * 300;
-    const int64_t cycle = shifted / 900;
-    const int64_t age = shifted % 900;
-    const uint32_t h = hash3(static_cast<uint32_t>(item) * 7u + static_cast<uint32_t>(channel), static_cast<uint32_t>(cycle), 11u);
-    if (h % 100 >= 65 || age >= 600) continue;
-    const int px = x + static_cast<int>((h >> 8) % static_cast<uint32_t>(width > 0 ? width : 1));
-    const int row = age < 300 ? 54 : 53;
-    const int fade = static_cast<int>(age * 256 / 600);
-    const Rgb spark = lerp(kFlameWhite, kFlameDeep, fade);
-    const Rgb dim = lerp(spark, Rgb{0, 0, 0}, fade / 2);
-    if (px >= 0 && px < kWidth) frame.set(px, row, dim);
-    if ((h >> 16) % 3 == 0 && px + 1 < kWidth) frame.set(px + 1, row, lerp(dim, Rgb{0, 0, 0}, 90));  // druga dioda
+    const int64_t shifted = ms + channel * 500;
+    const int64_t cycle = shifted / 1500;
+    const int64_t age = shifted % 1500;
+    const uint32_t h = hash3(item * 7u + static_cast<uint32_t>(channel), static_cast<uint32_t>(cycle), 11u);
+    if (h % 100 >= 55 || age >= 1100) continue;
+    const int life = static_cast<int>(age * 256 / 1100);
+    const int px = x + static_cast<int>((h >> 8) % static_cast<uint32_t>(width > 0 ? width : 1)) +
+                   static_cast<int>(age / 330 % 2) * (static_cast<int>((h >> 20) % 3) - 1);
+    const int py = 56 - static_cast<int>(age / 110);
+    const Rgb spark = lerp(kFlameWhite, Rgb{0x90, 0x20, 0x00}, life);
+    if (px >= 0 && px < kWidth && py >= 47 && isBackground(frame.get(px, py))) frame.set(px, py, spark);
   }
 }
 
@@ -400,8 +460,7 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
 
   drawHeader(frame, nowMs, t, data);
   if (!warnings.empty()) frame.rect(126, 0, 2, 2, warnings.front().failure ? color::kRed : color::kYellow);
-  if (isLive(data, nowMs)) drawMinuteBar(frame, nowMs);
-  else frame.rect(0, 8, 128, 1, color::kSep);
+  drawMinuteBar(frame, nowMs, isLive(data, nowMs) ? 1.0 : gOffSessionDim);
 
   const RotationPair pair = rotationPair(data, nowMs);
   drawTextRight(frame, 53, 10, "STOPA", kF3, color::kGray);
@@ -423,5 +482,8 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   frame.rect(0, 52, 128, 1, color::kSep);
   drawTicker(frame, screenMs, warnings, data);
 }
+
+// Tylko do podgladu wariantow (docs/01_ekrany.md): jasnosc sekundnika i paska poza notowaniami.
+void setOffSessionDim(double dim) { gOffSessionDim = dim; }
 
 }  // namespace tablica

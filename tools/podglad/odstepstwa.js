@@ -45,8 +45,7 @@ const DZIEN = [
   ["L.textR(fb, 87, y, L.fmt2(d[2]), L.F5, broken ? YEL : WHITE);", `if (miesieczne.has(c) || stare.has(c)) {
         L.textR(fb, 87, y, L.fmt2(d[2]), L.F5, YEL);
         L.text(fb, 90, y + 2, dataWartosci(c).slice(8) + '.' + dataWartosci(c).slice(5, 7), L.F3, YEL);
-        if (miesieczne.has(c)) L.textR(fb, 127, y + 2, 'MIES.', L.F3, YEL);
-        else L.textR(fb, 127, y + 2, L.sgn(d[3]), L.F3, d[3] > 0.004 ? GREEN : d[3] < -0.004 ? RED : GRAY);
+        L.textR(fb, 127, y + 2, L.sgn(d[3]), L.F3, d[3] > 0.004 ? GREEN : d[3] < -0.004 ? RED : GRAY);
         return;
       }
       L.textR(fb, 87, y, L.fmt2(d[2]), L.F5, broken ? YEL : WHITE);`],

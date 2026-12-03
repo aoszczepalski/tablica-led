@@ -10,6 +10,7 @@
 #include "render.h"
 #include "assets/maps_gen.h"
 #include "map_projection.h"
+#include "screens/day_screen.h"
 #include "testing.h"
 
 using namespace tablica;
@@ -36,6 +37,12 @@ bool has(const FrameBuffer& frame, int x0, int y0, int x1, int y1, Rgb c) {
     }
   }
   return false;
+}
+
+void savePpm(const std::string& path, const FrameBuffer& frame) {
+  std::ofstream out(path, std::ios::binary);
+  out << "P6\n" << kWidth << ' ' << kHeight << "\n255\n";
+  out.write(reinterpret_cast<const char*>(frame.data()), kWidth * kHeight * 3);
 }
 
 }  // namespace
@@ -168,4 +175,62 @@ TEST(uklad_zegar_ustepuje_liscie_planet) {
   }
   CHECK(withSeconds > 0);
   std::printf("      zegar z sekundami: %d dni, bez sekund: %d\n", withSeconds, without);
+}
+
+TEST(dzien_data_sekundnik_i_pasek_zawsze) {
+  const BoardData data = mockData();
+  static FrameBuffer a, b;
+  // Sobota w południe i środa po zamknięciu giełdy: poza notowaniami ciągłymi.
+  const int64_t moments[2] = {fromWarsaw(2026, 12, 5, 12, 0), fromWarsaw(2026, 12, 2, 20, 30)};
+  for (const int64_t now : moments) {
+    renderScreen(a, Screen::kDay, now + 11000, 0, data, Settings{}), renderScreen(b, Screen::kDay, now + 12000, 0, data, Settings{});
+    CHECK(has(a, 0, 10, 31, 14, color::kGray));                         // data z dniem tygodnia w (0,10)
+    CHECK(has(a, 30, 2, 45, 6, rgb(0x38709e)));                          // sekundnik :SS
+    bool differ = false;
+    for (int x = 30; x < 46; ++x) {
+      for (int y = 2; y <= 6; ++y) differ = differ || a.get(x, y) != b.get(x, y);
+    }
+    CHECK(differ);
+    int bar = 0;
+    for (int x = 0; x < kWidth; ++x) bar += a.get(x, 8) != color::kSep ? 1 : 0;
+    CHECK(bar > 10);                                                    // pasek minuty, nie sama linia
+  }
+}
+
+// Podglad (build/wyniki): ogien ATH w kolejnych krokach, poza sesja pelna i przygaszona.
+TEST(dzien_ogien_i_poza_sesja_podglad) {
+  const BoardData data = mockData();
+  static FrameBuffer f;
+  const int64_t now = fromWarsaw(2026, 12, 2, 12, 0);
+  int64_t found = -1;
+  for (int64_t ms = 0; ms < 120000 && found < 0; ms += 500) {
+    renderScreen(f, Screen::kDay, now, ms, data, Settings{});
+    for (int x = 0; x < kWidth && found < 0; ++x) {
+      if (f.get(x, 58) == rgb(0xfff3b0)) found = ms;  // biel żaru liter ATH
+    }
+  }
+  CHECK(found >= 0);
+  if (found < 0) return;
+  int flameDiodes = 0;
+  for (int i = 0; i < 12; ++i) {
+    renderScreen(f, Screen::kDay, now, found + i * 70, data, Settings{});
+    for (int y = 52; y <= 56; ++y) {
+      for (int x = 0; x < kWidth; ++x) {
+        const Rgb c = f.get(x, y);
+        if (c == rgb(0xff8a1a) || c == rgb(0xe05a00) || c == rgb(0xfff3b0) || c == rgb(0xffd23f)) ++flameDiodes;
+      }
+    }
+    char name[48];
+    std::snprintf(name, sizeof name, "/ogien_%02d.ppm", i);
+    savePpm(testing::outputDir() + name, f);
+  }
+  CHECK(flameDiodes > 12);
+  const int64_t offHours = fromWarsaw(2026, 12, 5, 12, 0);
+  setOffSessionDim(1.0);
+  renderScreen(f, Screen::kDay, offHours + 41000, 0, data, Settings{});
+  savePpm(testing::outputDir() + "/poza_sesja_pelna.ppm", f);
+  setOffSessionDim(0.7);
+  renderScreen(f, Screen::kDay, offHours + 41000, 0, data, Settings{});
+  savePpm(testing::outputDir() + "/poza_sesja_przygaszona.ppm", f);
+  setOffSessionDim(1.0);
 }

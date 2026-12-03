@@ -50,4 +50,7 @@ RotationPair rotationPair(const BoardData& data, int64_t nowMs);
 
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data);
 
+// Jasnosc sekundnika i paska minuty poza notowaniami ciaglymi (domyslnie 1; podglad wariantow).
+void setOffSessionDim(double dim);
+
 }  // namespace tablica
