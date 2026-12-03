@@ -264,3 +264,11 @@ data,klucz,wartosc,zrodlo
 2026-12-02,stopa_GB,4.0,boe_stopa
 2026-12-02,stopa_DK,2.1,dk_stopa
 2026-12-03,stopa_CZ,4.0,cnb_stopa
+2026-12-02,10y_GB,5.245,riksbank_GB
+2026-12-02,10y_FR,4.585,riksbank_FR
+2026-12-01,10y_ES,3.83,bde
+2026-12-02,10y_NL,3.427,riksbank_NL
+2026-12-02,10y_SE,3.04,riksbank
+2026-12-02,10y_DK,3.125,riksbank_DK
+2026-12-02,10y_FI,3.705,riksbank_FI
+2026-12-02,10y_IS,6.776,sedlabanki
