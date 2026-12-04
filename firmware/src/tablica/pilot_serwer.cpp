@@ -279,6 +279,8 @@ void applyLinkActions(uint32_t actions) {
   if ((actions & fw::kActionRestartMdns) != 0) startMdns();
 }
 
+void supervisorTask(void*);
+
 void pilotTask(void*) {
   // Pilot wymaga stałego WiFi: bierzemy je raz i nie oddajemy (wyjątek od zasady "WiFi tylko na czas pobierania").
   while (!wifiAcquire(*config)) vTaskDelay(pdMS_TO_TICKS(30000));
