@@ -278,6 +278,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body, std::string* 
     s.mandelbrotPalette = static_cast<int>(v);
     formField(body, "mandelbrot", has);
     s.schedule.onlyMandelbrot = has;
+    formField(body, "tylko_notowania", has);
+    s.schedule.onlyQuotes = has;
   }
 
   // Ekran F8: pole szerokości domu wysyła zawsze cała strona (tak jak paletę wyżej).
@@ -388,6 +390,8 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   input("Noc od", "noc_od", clockValue(s.schedule.nightStartMin), "time");
   input("Pobieranie danych co (minuty)", "odswiezanie", std::to_string(config.fetchMinutes), "number", "min=\"10\" max=\"120\"");
 
+  h += "<h2>Plan ekranów</h2>";
+  check("Pokazuj tylko Notowania (Mapa, niebo, Układ, F5 i Mandelbrot tylko z pilota)", "tylko_notowania", s.schedule.onlyQuotes);
   h += "<h2>Mandelbrot (ekran hobby)</h2>";
   check("Pokazuj tylko Mandelbrota zamiast planu doby", "mandelbrot", s.schedule.onlyMandelbrot);
   h += "<label for=\"paleta\">Paleta</label><select id=\"paleta\" name=\"paleta\">";

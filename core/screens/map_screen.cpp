@@ -77,19 +77,36 @@ bool placeIssLabel(int x, int y, const Rect* blocks, int blockCount, Rect& out) 
   return false;
 }
 
-void drawStation(Canvas& frame, int64_t nowMs, const GroundTrack& track, const Rect* blocks, int blockCount) {
+void drawStation(Canvas& frame, int64_t nowMs, const GroundTrack& track, const Rect* blocks, int blockCount,
+                 RenderCache* cache) {
   double lat = 0, lon = 0;
   // Ślad: przeszłe 45 minut co 2 minuty, przyszłe 30 minut co 4 minuty. Pod blokami zegara i tak go zakryją.
-  for (int m = 2; m <= 45; m += 2) {
-    if (!track.subpoint(nowMs - m * kMinuteMs, lat, lon)) continue;
-    const Led p = ledAt(lon, lat);
-    frame.set(p.x, p.y, dimmedIss(0.7));
+  // Na tablicy (cache) lista diod odświeża się co kIssTrailRefreshMs, w testach bez cache liczy się zawsze.
+  RenderCache::TrailDot local[RenderCache::kIssTrailMax];
+  RenderCache::TrailDot* dots = local;
+  int count = 0;
+  const int64_t key = nowMs / RenderCache::kIssTrailRefreshMs;
+  if (cache != nullptr && cache->issTrailKey == key) {
+    dots = cache->issTrail;
+    count = cache->issTrailCount;
+  } else {
+    for (int m = 2; m <= 45 && count < RenderCache::kIssTrailMax; m += 2) {
+      if (!track.subpoint(nowMs - m * kMinuteMs, lat, lon)) continue;
+      const Led p = ledAt(lon, lat);
+      local[count++] = {static_cast<int16_t>(p.x), static_cast<int16_t>(p.y), 0};
+    }
+    for (int m = 4; m <= 30 && count < RenderCache::kIssTrailMax; m += 4) {
+      if (!track.subpoint(nowMs + m * kMinuteMs, lat, lon)) continue;
+      const Led p = ledAt(lon, lat);
+      local[count++] = {static_cast<int16_t>(p.x), static_cast<int16_t>(p.y), 1};
+    }
+    if (cache != nullptr) {
+      for (int i = 0; i < count; ++i) cache->issTrail[i] = local[i];
+      cache->issTrailCount = count;
+      cache->issTrailKey = key;
+    }
   }
-  for (int m = 4; m <= 30; m += 4) {
-    if (!track.subpoint(nowMs + m * kMinuteMs, lat, lon)) continue;
-    const Led p = ledAt(lon, lat);
-    frame.set(p.x, p.y, dimmedIss(0.5));
-  }
+  for (int i = 0; i < count; ++i) frame.set(dots[i].x, dots[i].y, dimmedIss(dots[i].future != 0 ? 0.5 : 0.7));
   if (!track.subpoint(nowMs, lat, lon)) return;
   const Led p = ledAt(lon, lat);
   frame.rect(p.x - 1, p.y - 1, 3, 3, kIssColor);
@@ -174,7 +191,7 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
                           {0, 56, clockW + 2 + secW + 3, 8},
                           {128 - total, 57, total, 7}};
 
-  if (iss != nullptr) drawStation(frame, nowMs, *iss, blocks, 3);
+  if (iss != nullptr) drawStation(frame, nowMs, *iss, blocks, 3, cache);
 
   const Led sun = ledAt(sunLon, sunLat);
   frame.rect(sun.x - 1, sun.y - 1, 3, 3, color::kGold);

@@ -18,13 +18,24 @@ struct RenderCache {
   static constexpr int64_t kEmpty = INT64_MIN;
 
   void invalidate() {
-    mapMinute = skyMinute = solarEvening = kEmpty;
+    mapMinute = skyMinute = solarEvening = issTrailKey = kEmpty;
     if (xmas != nullptr) tablica::invalidate(*xmas);
   }
 
   int64_t mapMinute = kEmpty;
   int64_t skyMinute = kEmpty;
   int64_t solarEvening = kEmpty;
+  // Ślad ISS (diody przeszłe i przyszłe) liczony co kIssTrailRefreshMs, nie w każdej klatce: SGP4 ma ok. 30 wywołań
+  // z trygonometrią w double, a ESP32 liczy double programowo.
+  static constexpr int kIssTrailRefreshMs = 5000;
+  static constexpr int kIssTrailMax = 40;
+  struct TrailDot {
+    int16_t x, y;
+    uint8_t future;
+  };
+  int64_t issTrailKey = kEmpty;
+  int issTrailCount = 0;
+  TrailDot issTrail[kIssTrailMax];
   int solarListNext = 0;  // gdzie kończy się lista planet (dla zegara)
   FrameBuffer map, sky, solar;
   // Bufory ekranu świątecznego; przydziela je właściciel pamięci (na tablicy w PSRAM).

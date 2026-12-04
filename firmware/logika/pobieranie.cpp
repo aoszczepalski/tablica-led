@@ -20,6 +20,27 @@ int minutesToNextFetch(FetchOutcome outcome, int failures, int regularMinutes) {
   return failures <= 3 && quick < regularMinutes ? quick : regularMinutes;
 }
 
+int minutesToNextFetchNearOpens(int regularMinutes, int64_t nowMs, const BoardData& data) {
+  static const char* const kTickerMarkets[] = {"PL", "DE", "US", "JP", "KR"};
+  constexpr int64_t kMinute = 60 * 1000;
+  int minutes = regularMinutes;
+  for (const char* code : kTickerMarkets) {
+    for (const CountryData& country : data.countries) {
+      if (country.code != code) continue;
+      for (const Interval& session : country.sessions) {
+        if (session.startMs <= nowMs && nowMs < session.startMs + kOpenWindowMinutes * kMinute) {
+          if (minutes > kOpenFetchMinutes) minutes = kOpenFetchMinutes;
+        } else if (session.startMs > nowMs) {
+          const int64_t target = session.startMs + kOpenFirstFetchMinutes * kMinute;
+          const int until = static_cast<int>((target - nowMs + kMinute - 1) / kMinute);
+          if (until < minutes) minutes = until;
+        }
+      }
+    }
+  }
+  return minutes < 1 ? 1 : minutes;
+}
+
 std::string describeFetchFailure(const FetchFailure& f, const char* errorName, const std::string& snippet) {
   std::string out;
   char buffer[48];

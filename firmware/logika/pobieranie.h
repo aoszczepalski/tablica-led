@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string>
 
+#include "data_model.h"
+
 namespace tablica {
 namespace fw {
 
@@ -21,6 +23,15 @@ FetchOutcome classifyResponse(int status, int rateRemaining);
 // Za ile minut następne pobranie. failures: liczba kolejnych nieudanych prób (0 po sukcesie).
 // Po chwilowym błędzie 2, 5, 10 minut, potem zwykły odstęp; po odmowie dostępu zwykły odstęp.
 int minutesToNextFetch(FetchOutcome outcome, int failures, int regularMinutes);
+
+// Zwykły odstęp skrócony wokół otwarć rynków z paska notowań (GPW, Xetra, USA, Tokio, Seul; godziny z kalendarza w
+// pliku danych). Automat odświeża dane po otwarciu rynku (pipeline/okna_otwarcia.py), więc tablica w pierwszych
+// kOpenWindowMinutes minutach po otwarciu pyta co kOpenFetchMinutes minut, a przed otwarciem budzi się
+// na kOpenFirstFetchMinutes minut po nim. Poza oknami zwraca regularMinutes bez zmian. Wynik co najmniej 1.
+constexpr int kOpenWindowMinutes = 35;
+constexpr int kOpenFetchMinutes = 5;
+constexpr int kOpenFirstFetchMinutes = 3;
+int minutesToNextFetchNearOpens(int regularMinutes, int64_t nowMs, const BoardData& data);
 
 // Przyczyna nieudanego pobrania (Diagnostyka w pilocie i dziennik). status: kod HTTP albo <= 0 bez odpowiedzi.
 struct FetchFailure {

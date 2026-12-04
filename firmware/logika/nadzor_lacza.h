@@ -16,7 +16,6 @@ constexpr int kFullReconnectEvery = 3;              // co trzecia próba to peł
 constexpr int64_t kServerCheckEveryMs = 60 * 1000;      // jak często sprawdzamy, czy zadanie serwera żyje
 constexpr int kServerFailsToRestart = 3;                // tyle porażek z rzędu uruchamia serwer od nowa
 constexpr int64_t kServerRestartMinGapMs = 10 * 60 * 1000;  // restart serwera nie częściej niż co 10 minut
-constexpr int64_t kMdnsRefreshMs = 10 * 60 * 1000;  // mDNS co 10 minut uruchamiany od nowa na zapas
 constexpr int64_t kMdnsRetryMs = 30 * 1000;         // gdy mDNS się nie uruchomił, próbujemy co 30 s
 
 enum LinkAction : uint32_t {

@@ -45,12 +45,13 @@ TEST(nadzor_powrot_wifi_uruchamia_mdns_od_nowa_i_liczy_przerwe) {
   CHECK(s.step(33000, true, kIpA, true) == kActionNone);
 }
 
-TEST(nadzor_zmiana_adresu_i_zapasowy_restart_mdns) {
+TEST(nadzor_zmiana_adresu_restartuje_mdns_a_bez_zmian_nie_odswieza_co_10_min) {
   LinkSupervisor s;
   s.step(0, true, kIpA, true);
   CHECK(has(s.step(1000, true, kIpB, true), kActionRestartMdns));
   CHECK(!has(s.step(2000, true, kIpB, true), kActionRestartMdns));
-  CHECK(has(s.step(1000 + kMdnsRefreshMs, true, kIpB, true), kActionRestartMdns));
+  CHECK(!has(s.step(1000 + 10 * 60 * 1000, true, kIpB, true), kActionRestartMdns));
+  CHECK(!has(s.step(1000 + 60 * 60 * 1000, true, kIpB, true), kActionRestartMdns));
 }
 
 TEST(nadzor_mdns_ktory_sie_nie_uruchomil_jest_ponawiany_co_30_s) {
@@ -135,8 +136,6 @@ TEST(nadzor_kazde_dzialanie_ma_powod_do_dziennika) {
   CHECK(s.reason().find("mDNS od nowa, powrot WiFi po ") != std::string::npos);
   s.step(41000, true, kIpB, true);
   CHECK(s.reason() == "nadzor: mDNS od nowa, zmiana adresu IP");
-  s.step(41000 + kMdnsRefreshMs, true, kIpB, true);
-  CHECK(s.reason() == "nadzor: mDNS od nowa, odswiezenie co 10 minut");
   LinkSupervisor t;
   t.step(0, true, kIpA, false);
   t.step(kMdnsRetryMs, true, kIpA, false);

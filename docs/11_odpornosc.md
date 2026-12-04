@@ -112,7 +112,7 @@ Objaw z testu: ok. 15:45 `http://tablica.local` nie otwiera się ani w Safari, a
 
 Co zrobiono (`firmware/logika/nadzor_lacza.*`, testy `tests/test_nadzor_lacza.cpp`, wykonanie w `pilot_serwer.cpp`):
 
-- Nadzór co obieg pętli pilota sprawdza WiFi. Gdy zerwane: próba przywrócenia co 10 s (dwie szybkie `reconnect`, co trzecia pełne łączenie od nowa). Po powrocie sieci albo zmianie adresu IP mDNS jest uruchamiany od nowa. Na zapas mDNS jest też uruchamiany od nowa co 10 minut, a gdy się nie uruchomił, próba co 30 s.
+- Nadzór co obieg pętli pilota sprawdza WiFi. Gdy zerwane: próba przywrócenia co 10 s (dwie szybkie `reconnect`, co trzecia pełne łączenie od nowa). Po powrocie sieci albo zmianie adresu IP mDNS jest uruchamiany od nowa. Zapasowego restartu mDNS co 10 minut już nie ma (usunięty 4.12.2026: niczego nie leczył); gdy mDNS się nie uruchomił, próba co 30 s.
 - Co 15 s tablica łączy się sama ze sobą (własny adres, port 80) i prosi o `/api/stan`. Odpowiedź 401 wystarcza: dowodzi, że gniazdo i obsługa działają. Dwa nieudane sprawdzenia z rzędu uruchamiają serwer od nowa (`close` i `begin`), bez restartu płytki.
 - Diagnostyka pokazuje: adres IP, od kiedy brak WiFi, liczbę rozłączeń z kodem powodu (kod esp-idf: 2 utrata uwierzytelnienia, 8 rozłączyliśmy sami, 200 utrata sygnału, 201 nie znaleziono sieci) i kiedy były, najdłuższą przerwę, próby przywrócenia, restarty serwera i nieudane sprawdzenia, stan mDNS i jego restarty. Powód ostatniego restartu i czas od uruchomienia były już wcześniej.
 - Adres IP: na ekranie startowym (komunikat przed ustawieniem zegara), raz po starcie na 6 s (gdy pilot włączony) i w portalu ustawień (ostatni znany adres, zapisywany w pamięci tylko przy zmianie).
@@ -141,7 +141,23 @@ Po wydaniu d02acd5 sprawdzanie serwera zapytaniem do samego siebie samo zawodzi�
 
 ### Czas klatki i dziennik nadzoru (4.12.2026)
 
-- Pomiar rdzenia na komputerze (ten sam program, wersja przed bad41ee i obecna): ekran Dzień 0,18 do 0,20 ms, Mapa 0,04, Niebo 0,03, Układ 0,03, F5 0,11, Mandelbrot 0,36 ms na klatkę, bez różnicy. **Rdzeń nie wydłużył klatki.** Na ESP32 jest to rzędu 50 do 100 razy wolniej, ale też bez zmiany względem wersji przed bad41ee.
+- Pomiar rdzenia na komputerze (ten sam program, wersja przed bad41ee i obecna): ekran Notowania 0,18 do 0,20 ms, Mapa 0,04, Niebo 0,03, Układ 0,03, F5 0,11, Mandelbrot 0,36 ms na klatkę, bez różnicy. **Rdzeń nie wydłużył klatki.** Na ESP32 jest to rzędu 50 do 100 razy wolniej, ale też bez zmiany względem wersji przed bad41ee.
 - Najbardziej prawdopodobna przyczyna wzrostu 40-54 do 99-109 ms: zapis na panele (`Panels::show`). Od 9f29419 (dithering 6 bitów) każda dioda liczyła kod koloru typem double (ESP32 liczy double programowo, ok. 25 tys. wywołań na klatkę). Poprawka: `ditheredCode` w arytmetyce całkowitej (tabela z ułamkiem 16-bitowym, wynik różny od dawnego najwyżej o 2^-17 kodu). **Niezmierzone na sprzęcie**, hipoteza do potwierdzenia.
 - Diagnostyka pokazuje teraz czas klatki per ekran od startu: średnia, najdłuższa i część "wysłanie na panele" (`klatkiEkranow` w `/api/stan`). Wieczorem na tablicy widać, który ekran jest wolny.
 - Dziennik awarii: każde działanie nadzoru ma powód (WiFi zerwane od N s i numer próby, mDNS od nowa i dlaczego, restart serwera i po jakich kontrolach). Próby łączenia co 10 s scalają się w jeden wpis (zapis do pamięci najwyżej raz na minutę), żeby nie wypchnąć z dziennika powodu resetu.
+
+## Zacięcia klatki i pamięć po pobraniach (4.12.2026)
+
+Test 65346ff (12 minut): czas klatki Notowań średnio 57 ms, ale najdłuższa 6092 ms; panele brały ok. 32 ms na klatkę; po
+ostatnim pobraniu pamięć "po zwolnieniu" 49 KB (nie oddano 6 KB), minimum pamięci wewnętrznej spadło z 33 do 27 KB.
+**Przyczyny zacięcia i spadku pamięci nie są ustalone**, bo nie da się ich zmierzyć bez płytki. Zrobiono:
+
+- Aktualizacja paneli tylko zmienionych diod (`Panels::show`, historia dwóch buforów w PSRAM): zwykła klatka Notowań
+  zmienia niewiele diod. Do sprawdzenia na płytce: czas rysowania i liczba zmienionych diod w Diagnostyce.
+- Pamięć podręczna wyboru krajów w dolnych wierszach Notowań (przeliczenie dopiero po zmianie godziny albo danych)
+  i śladu stacji ISS na mapie (co 5 s zamiast co klatkę).
+- Diagnostyka pokazuje: pięć ostatnich zacięć powyżej 1 s z podziałem na blokadę, rysowanie, panele i resztę;
+  pięć ostatnich pobrań z czasem etapów (WiFi, zegar, pobranie, parsowanie, zapis) i pamięcią po każdym; zapas stosu.
+- Test hosta: 50 kolejnych parsowań `dane.json` z podmianą nie zwiększa pamięci (`pobieranie_50_razy_bez_wzrostu_pamieci`).
+  Wyciek w parserze jest więc mało prawdopodobny; wyciek w TLS lub HTTP można rozstrzygnąć tylko listą pamięci po pobraniach.
+- Dziennik awarii jest pisany do pamięci nieulotnej poza zadaniem rysowania (nadzór ma własne zadanie).

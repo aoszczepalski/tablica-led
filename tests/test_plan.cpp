@@ -90,6 +90,22 @@ TEST(przelacznik_tylko_mandelbrot) {
   for (int i = 0; i < n; ++i) CHECK(all[i].screen != Screen::kMandelbrot);
 }
 
+TEST(przelacznik_tylko_notowania) {
+  Settings s;
+  s.schedule.onlyQuotes = true;
+  const Schedule p = sanitized(s).schedule;
+  const Segment day = segmentAt(fromWarsaw(2026, 12, 24, 12, 0), p);  // także w sezonie świątecznym: bez F5 i mapy o :00
+  CHECK(day.screen == Screen::kDay && !day.night);
+  CHECK(day.startMs == fromWarsaw(2026, 12, 24, 7, 0) && day.endMs == fromWarsaw(2026, 12, 24, 22, 0));
+  const Segment night = segmentAt(fromWarsaw(2026, 12, 25, 3, 0), p);  // w nocy Notowania, jasność nocna
+  CHECK(night.screen == Screen::kDay && night.night);
+  CHECK(night.startMs == fromWarsaw(2026, 12, 24, 22, 0) && night.endMs == fromWarsaw(2026, 12, 25, 7, 0));
+  CHECK(brightnessAt(night, fromWarsaw(2026, 12, 25, 3, 0), s) == s.brightnessNight);
+  checkRange(fromWarsaw(2026, 12, 1, 0, 0), fromWarsaw(2026, 12, 3, 0, 0), 31000, p);
+  s.schedule.onlyMandelbrot = true;  // Mandelbrot ma pierwszeństwo
+  CHECK(segmentAt(fromWarsaw(2026, 12, 24, 12, 0), sanitized(s).schedule).screen == Screen::kMandelbrot);
+}
+
 TEST(noc_wstep_i_cykl) {
   CHECK(is(at(1, 22, 0), Screen::kSky, at(1, 22, 0), at(1, 22, 30)));
   CHECK(is(at(1, 22, 30), Screen::kSolar, at(1, 22, 30), at(1, 22, 35)));

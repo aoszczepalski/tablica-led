@@ -17,7 +17,7 @@
 | Lutowanie | żadnego | warunek właściciela; kondensatory filtrujące pominięte (opcjonalne) |
 | Pobór prądu | priorytet: niski | tło czarne, limit jasności, nocne ściemnianie; szacunek 90-150 zł rocznie |
 | Zestaw ekranów (29.11.2026) | 4 ekrany: dzień (notowania), mapa świata, Księżyc i niebo, Układ Słoneczny + plan doby | zatwierdzone na makietach `design/finalna/`; wcześniejsze wzory w archiwum |
-| Ekran dzienny | zawsze PL i US + 2 kraje OECD rotowane co godzinę; kropka sesji giełdy; temperatura w górnym rzędzie; bez rzędu z zegarami NY/LON/TKY | decyzja właściciela |
+| Ekran Notowania | zawsze PL i US + 2 kraje OECD rotowane co godzinę; kropka sesji giełdy; temperatura w górnym rzędzie; bez rzędu z zegarami NY/LON/TKY | decyzja właściciela |
 | Mapa | w dzień co 30 min na 2 min, w nocy 15 min; zegary 12 miast w ramce na Pacyfiku, parami, od najwcześniejszej godziny; bez animacji startu, od razu stan bieżący | animacja przesunięcia o 3 h wyglądała jak skok czasu, właściciel nie chce widocznych przejść na żywo |
 | Noc | 22:00-22:30 sam Księżyc, potem cykl 5 min Układ / 15 min mapa / 5 min Księżyc / 15 min mapa | decyzja właściciela |
 | Pomysły z listy | zostały tylko ISS (na mapie) i ATH / odległość od szczytu (w pasku) | pozostałe pomysły odrzucone na teraz, nie implementować bez prośby |
@@ -26,7 +26,7 @@
 | Ogranicznik prądu | klatki ponad 3,5 A przyciemniane automatycznie, reszta bez zmian | mapa przy 100% brała wg szacunku do ok. 4,1 A; decyzja właściciela 29.11.2026 |
 | Ekran Księżyca, góra | ikona obecnej pogody przed termometrem (moon, npart, cloud, rain, snow, fog, storm); termometr niebieski poniżej 0° | prośba właściciela 2026-11-29 |
 | Księżyc, Geochron, Układ | sekundnik `:SS` (F3, ciemny niebieski `#3a7fc0`) przy zegarze na Księżycu, obok daty na Geochronie; zegar `HH:MM:SS` w prawym dolnym rogu Układu (napis `WIDAC:` skrócony); ekrany odświeżane co 1 s | |
-| Ekran dzienny, notowania ciągłe | sekundy F3 przy zegarze + pasek minuty w y8 z główką (wariant C), tylko w fazie NOTOWANIA, bez milisekund cyframi | właściciel wybrał C 2026-11-29 spośród A, B, C; ms cyframi migają i męczą oko |
+| Ekran Notowania, notowania ciągłe | sekundy F3 przy zegarze + pasek minuty w y8 z główką (wariant C), tylko w fazie NOTOWANIA, bez milisekund cyframi | właściciel wybrał C 2026-11-29 spośród A, B, C; ms cyframi migają i męczą oko |
 | Próg świeżości (29.11.2026) | rentowność biała, gdy ma najwyżej 2 dni robocze (pon-pt, bez kalendarza świąt) | weekend nie może sam robić danych żółtymi |
 | Prywatne repo z danymi (29.11.2026) | etapy 0-3 zatwierdzone; odczyt tokenem fine-grained (tylko to repo, Contents: Read-only, 1 rok); zapis kluczem wdrożeniowym z Secrets; przy braku dostępu stare dane na żółto; etap 3 po sprawdzeniu i osobnej zgodzie; historia git później | warunki licencji źródeł (`08_dzienne_10y.md`) |
 | Ekran świąteczny F5 (hobby, 30.11 i 1.12.2026) | "niebo jak geochron": prawdziwe niebo i światło nad Warszawą, domek z lewej i choinka z prawej, bałwan, sanie w obie strony, `JEST GWIAZDKA!`, prawdziwa pogoda; okres 1.12-6.01 w dziennych okienkach zamiast mapy (noc bez zmian), 2-5.01 sama data na dole, 6.01 TRZECH KROLI, limit prądu jak wszędzie, ISS na razie nie (`F5_niebo_geochron.md`, zaprogramowany 1.12.2026) | dodatek właściciela |
@@ -47,7 +47,7 @@
 
 - Nasdaq 100 czy Nasdaq Composite w pasku? (domyślnie Nasdaq 100)
 - Dokładny adres nowego mieszkania (pogoda, niebo, wschody i zachody).
-- Czy w weekendy ekran dzienny ma być taki sam (giełdy zamknięte), czy np. dłuższe pokazy mapy.
+- Czy w weekendy ekran Notowania ma być taki sam (giełdy zamknięte), czy np. dłuższe pokazy mapy.
 - Jasność nocna (start: 25%) i czy kiedykolwiek wygaszać całkiem.
 - Czy złoto w USD/oz czy w PLN.
 
