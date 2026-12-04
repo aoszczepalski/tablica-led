@@ -29,8 +29,51 @@ Uwaga o liczbach: nic poniżej nie jest zmierzone na płytce. Rozmiary buforów 
 
 Proponowana kolejność całości: A (jasność), C8 (kolory), C4 (wygaszanie i kino), B (maszyna czasu), C1 (podgląd), C9 (prąd), C7 (pokaz), C3, C5, C6, C10, na końcu C2 (OTA z pilota).
 
+## C11 Rysowanie (5.12.2026, nowe)
+
+Ekran-płótno 128 x 64 w pilocie (powiększone, palec i mysz), podgląd na tablicy na żywo, narzędzia: pędzel 1-5 diod, gumka, pipeta, wypełnianie, linia, prostokąt, koło, napis czcionkami F3 i F5, pełna paleta z suwakiem jasności, zdjęcie z telefonu (skalowane do 128 x 64 z ditheringiem), cofnij i ponów (min. 50 kroków), rysowanie na czarnym tle albo na wierzchu bieżącego ekranu, galeria do 16 rysunków. Makieta: sekcja trzeciego telefonu w `makieta.html` (do akceptacji jak reszta, kod dopiero po niej).
+
+| Element | Pamięć | Prąd | Ryzyko |
+|---|---|---|---|
+| Bufor rysunku na tablicy | 128 x 64 x 3 = 24 576 B w PSRAM (jeden) | liczony istniejącym ogranicznikiem (`limitedBrightness`, 3,5 A) dla każdej klatki; biel pełnoekranowa jest przyciemniana jak zawsze | mały |
+| Paczki zmienionych diod co ok. 100 ms | strona wysyła tylko zmienione prostokąty (pozycja, szerokość, kolory), odbiór strumieniem do bufora w PSRAM, bez nowych małych bloków w pamięci wewnętrznej (zasada Pilota 2.0) | 0 | średni: ruch w sieci lokalnej, jeden klient; limit paczki, żeby długa linia nie zablokowała pętli klatki |
+| Cofnij/ponów (50+ kroków), narzędzia, napisy, zdjęcie | po stronie telefonu, nic w pamięci tablicy | 0 | małe; zdjęcie skalowane i dithering w przeglądarce |
+| Napis czcionkami F3/F5 | rysowany w telefonie z tych samych map bitowych co rdzeń (`core/fonts`); bez polskich znaków jak wszędzie | 0 | mały: czcionki trzeba udostępnić stronie pilota (rozmiar do sprawdzenia, kilka KB) |
+| Rysowanie na wierzchu bieżącego ekranu | nakładka: bufor rysunku + maska (8192 bity = 1 KB) w PSRAM | 0 | średni: dotyka potoku renderu (po `renderScreen`, przed ogranicznikiem prądu) |
+| Galeria 16 rysunków | LittleFS: partycja 1,44 MB; surowy rysunek 24 576 B, 16 razy to 393 KB, więc mieści się nawet bez kompresji; kompresja (paleta + RLE) zwykle zmniejsza kilkukrotnie (nie zmierzone) | 0 | średni: zapis do flash tylko na żądanie (Zapisz), nigdy w trakcie rysowania; wpis na liście w NVS ok. 20 B na rysunek |
+| Rysunek jako ekran i w harmonogramie | nowy ekran w rdzeniu (`Screen::kRysunek`), wybór rysunku w ustawieniach (kilka B), wymaga ładowania rysunku z flash do bufora w PSRAM przy wejściu na ekran | 0 | średni: dotyka `core/scheduler` i testów 14-dobowych (jak C10) |
+
+Ocena pamięci wewnętrznej: bufory w PSRAM, żadnych stałych alokacji w wewnętrznej poza stanem (kilkadziesiąt bajtów). Chwilowo przy odbiorze paczki bufor kawałka w stosie zadania pilota (zapas wolnego stosu pilota 6 KB z odczytu 748fafc). Cel ten sam: najmniejsza wolna wewnętrzna co najmniej 33 KB, test przed i po 100 paczkach: różnica 0 KB.
+
+Kolejność: po C1 (podgląd), bo korzysta z tej samej drogi do tablicy i z tego samego strumieniowania; pełna kolejność jest w sekcji C12. C11 to największa pozycja z nowych (ekran w rdzeniu, galeria we flash, strona z płótnem), więc najpierw dokumentacja i akceptacja makiety.
+
+## C12 Suwak jasności z blokadą prądu (5.12.2026, nowe)
+
+Suwak 0-100 % w pilocie, zmiana na tablicy od razu, obok szacowany prąd (A i W z modelu `core/power_estimate`) dla bieżącego ekranu.
+
+- **Twarda blokada (nie do wyłączenia z pilota):** szacowany prąd paneli nigdy powyżej 4,0 A (bezpiecznik 5 A, zasilacz 10 A), niezależnie od suwaka, ekranu, rysunku (C11) i ustawień. Stała w rdzeniu (`kHardCurrentLimitAmps = 4.0`), poza poleceniami i ustawieniami pilota; `limitedBrightness` bierze mniejszą z wartości: limit z ustawień (dziś 3,5 A, decyzja z 29.11.2026) i 4,0 A. Pilot pokazuje "ograniczone do X% (limit prądu)", gdy ogranicznik przyciemnia klatkę. Domyślny limit 3,5 A zostaje: 4,0 A to sufit, którego nic nie przekracza, a nie nowa wartość domyślna.
+- **Miękka blokada:** suwak powyżej 70 % zatrzymuje się; dalej wymaga świadomego "odblokuj wyższą jasność". Odblokowanie wygasa po restarcie albo po 1 h (stan w RAM, jak reszta nadpisań).
+- **Nadpisanie planu:** jasność z suwaka zastępuje jasność według Słońca albo plan godzinowy do "Wróć do teraz i planu" (ten sam mechanizm co A; automatyczny powrót po 1 h).
+- **Test (w `tests/`):** biały pełny ekran i jasny rysunek przy 100 % nie przekraczają 4,0 A w modelu, także przy próbie obejścia poleceniem z pilota i przy skalibrowanym modelu.
+
+Czego to NIE gwarantuje: blokada działa na SZACUNKU (`PowerModel`: 0,8 A pusty i 16 A pełna biel to wartości z docs/02_sprzet.md; pomiar 2.12.2026: 5,15 W czarny, 11,4 W szary). Rzeczywisty prąd trzeba zmierzyć watomierzem przy białym ekranie na 100 % i skalibrować model (`calibratedPower`), zanim uznamy 4,0 A za dotrzymane. Do czasu pomiaru to ograniczenie programowe oparte na modelu, nie zabezpieczenie sprzętowe; bezpiecznik 5 A zostaje ostatnią linią. Pamięć: kilka bajtów stanu, 0 buforów. Ryzyko: małe w kodzie, ale dotyka potoku jasności (kolejność: Słońce lub plan, suwak, ogranicznik 3,5 A, sufit 4,0 A) i wzorców jasności.
+
+## Zasada przekrojowa: robotę robi telefon, tablica działa sama (5.12.2026)
+
+1. **Strona statyczna.** HTML, JS i CSS pilota jako stały plik we flash, skompresowany gzip (budowany w `tools/zasoby/pilot.py`; dziś strona jest we flash bez kompresji i bez ETag), z nagłówkami `ETag` i `Cache-Control`, wysyłany raz (telefon trzyma w pamięci podręcznej). Płytka odpowiada tylko małymi JSON-ami (stan, Diagnostyka, polecenia), kawałkami i z buforów w PSRAM (test 100 zapytań, różnica 0 KB). Składanie widoków, maszyna czasu (przedziały i podpisy), rysowanie (C11) i wszystkie przeliczenia do wyświetlenia są w JS na telefonie. Rdzeń na tablicy liczy tylko to, co rysuje.
+2. **Tablica działa w pełni sama.** Nic nie wymaga otwartego pilota ani telefonu: wszystkie ustawienia i harmonogram (C10, C5, C6, galeria C11) są zapisane na płytce (NVS lub LittleFS), nic nie trzeba ręcznie odpalać co jakiś czas. Nadpisania chwilowe (jasność, ekran, maszyna czasu) mają limit czasu i wracają do planu bez udziału strony. Po zamknięciu strony płytka sama zwalnia to, co pilot zajął: podgląd na żywo (C1) wyłącza się, gdy przez kilka sekund nie ma zapytań o klatkę, bufor rysunku (C11) wraca do galerii po zakończeniu sesji rysowania, gniazda zamykane z limitem bezczynności.
+3. **Test (sprzęt):** 24 h pracy bez otwierania pilota, potem otwarcie pilota: wszystko działa, pamięć wewnętrzna jak przed (różnica w Diagnostyce "Pamięć co 10 minut" bliska zeru). Wcześniej w testach rdzenia: ekrany, plan i odświeżanie nie zależą od żywej sesji pilota.
+
+Wpływ na kolejność: ta zasada obowiązuje od C1; C12 idzie zaraz po C8 i C4 (bezpieczeństwo prądu przed rysowaniem, które daje jasne obrazy). Nowa kolejność całości: A, C8, C4, C12, B, C1, C11, C9, C7, C3, C5, C6, C10, na końcu C2.
+
 ## Do ustalenia po akceptacji makiety
 
 - Czy stan "ręczne sterowanie aktywne" ma też pokazywać mały znak na tablicy (nie ma w specyfikacji, więc bez, chyba że zdecydujesz).
 - Cena kWh do szacunku zł/rok (wpisujesz w pilocie).
 - Wygląd baneru alarmu cen i własnego napisu: szkic przed kodem.
+
+## Stan wdrożenia (4.12.2026, gałąź firmware, nie na main)
+
+- Makieta zaakceptowana z poprawkami (jeden rząd przewijania: wstecz, pauza, naprzód plus jeden wybór szybkości; dotychczasowe funkcje pod nowymi sekcjami): `makieta_pilot2.png` zaktualizowana.
+- A zrobione w kodzie i testach (nie sprawdzone na sprzęcie): przełącznik "Jasność według Słońca" w pilocie (`kSunBrightness`, polecenie `slonce`, `Remote::sunMode`, stan `slonce` i `slonceTryb`), test `pilot_jasnosc_wedlug_slonca_przelacznik_i_powrot_do_planu`. Wyłączona: obowiązuje plan godzinowy. Przełączenie trwa do polecenia "Wróć do planu" (nie ma jeszcze automatycznego powrotu po 1 h: dojdzie razem z banerem "Wróć do teraz i planu" przy B).
+- Kolejne: C8, C4, B, C1, C9, C7, C3, C5, C6, C10, na końcu C2. Na main dopiero po potwierdzeniu właściciela, że wersja 65346ff jest stabilna (0 restartów nadzoru, czas klatki OK).
