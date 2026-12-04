@@ -10,9 +10,12 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 
+#include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <string>
 
+#include "dziennik_awarii.h"
 #include "lacze.h"
 #include "nadzor_lacza.h"
 #include "pilot_strona.h"
@@ -23,6 +26,8 @@
 using namespace tablica;
 
 namespace {
+
+constexpr size_t kCrashLogLineMax = 200;
 
 const char* resetReasonName(esp_reset_reason_t reason) {
   switch (reason) {
@@ -50,8 +55,12 @@ const fw::DeviceConfig* config = nullptr;
 const FrameBuffer* frameSource = nullptr;
 void (*refreshHook)() = nullptr;
 WebServer* server = nullptr;
-bool mdnsRunning = false;
-fw::LinkSupervisor supervisor;  // używany tylko w zadaniu pilota (handleStatus też tam działa)
+volatile bool mdnsRunning = false;
+fw::LinkSupervisor supervisor;  // używany w zadaniu nadzoru; odczyt w handleStatus pod blokadą
+// Zadanie serwera zwiększa licznik obiegów, nadzór patrzy, czy rośnie (bez żadnych zapytań HTTP do siebie).
+volatile uint32_t serverHeartbeat = 0;
+volatile uint32_t requestsHandled = 0;
+volatile bool serverRestartRequested = false;
 std::string savedIp;            // ostatni adres zapisany w pamięci nieulotnej
 
 // Czas monotoniczny (nie zawija się po 49 dniach jak millis()): okna PIN-u i przerwy.
@@ -82,6 +91,7 @@ void sendJson(int code, const std::string& body) { sendText(code, "application/j
 
 // Adres i, dla poleceń, nagłówki przeciw cudzym stronom. false: odpowiedź już wysłana.
 bool checkRequest(bool post) {
+  requestsHandled = requestsHandled + 1;
   if (!fw::hostAllowed(server->hostHeader().c_str())) {
     sendJson(421, "{\"blad\":\"zly adres\"}");
     return false;
@@ -119,7 +129,11 @@ void handleStatus() {
   status.wifiRssi = WiFi.RSSI();
   {
     const WifiEvents events = wifiEvents();
-    const fw::LinkStats& link = supervisor.stats();
+    fw::LinkStats link;
+    {
+      Guard guard;
+      link = supervisor.stats();
+    }
     status.ip = wifiIpText();
     status.wifiDisconnects = events.disconnects;
     status.wifiLastReason = events.lastReason;
@@ -130,9 +144,11 @@ void handleStatus() {
     status.wifiReconnectTries = link.reconnectTries;
     status.serverRestarts = link.serverRestarts;
     status.serverProbeFails = link.serverProbeFails;
+    status.serverRequests = requestsHandled;
     status.mdnsRunning = mdnsRunning;
     status.mdnsRestarts = link.mdnsRestarts;
   }
+  status.crashLog = fw::crashLogLines(loadCrashLog());
   status.uptimeS = esp_timer_get_time() / 1000000;
   status.resetReason = resetReasonName(esp_reset_reason());
   const PlanesDiag planes = planesDiag();
@@ -248,38 +264,10 @@ bool startMdns() {
   return mdnsRunning;
 }
 
-// Sprawdza, czy serwer naprawdę odpowiada: łączy się z własnym adresem i prosi o /api/stan (bez ciasteczka
-// odpowiedź to 401, ale to dowodzi, że gniazdo przyjmuje połączenia i procedura obsługi działa).
-bool probeServer() {
-  const IPAddress ip = WiFi.localIP();
-  if (ip == IPAddress(0, 0, 0, 0)) return false;
-  WiFiClient client;
-  if (!client.connect(ip, 80, 1500)) return false;
-  static const char kCrLf[3] = {13, 10, 0};
-  client.print("GET /api/stan HTTP/1.0");
-  client.print(kCrLf);
-  client.print("Host: ");
-  client.print(ip.toString());
-  client.print(kCrLf);
-  client.print("Connection: close");
-  client.print(kCrLf);
-  client.print(kCrLf);
-  char head[8] = {};
-  size_t got = 0;
-  const uint32_t started = millis();
-  while (millis() - started < 2000 && got < 7) {
-    server->handleClient();  // ten sam wątek: sam obsługuje własne zapytanie
-    while (client.available() > 0 && got < 7) head[got++] = static_cast<char>(client.read());
-    delay(5);
-  }
-  client.stop();
-  return got == 7 && strncmp(head, "HTTP/1.", 7) == 0;
-}
-
-void restartServer() {
+void restartServer() {  // woła tylko zadanie serwera
   server->close();
   server->begin();
-  Serial.println("pilot: serwer nie odpowiadal, uruchomiony od nowa");
+  Serial.println("pilot: serwer uruchomiony od nowa przez nadzor");
 }
 
 void applyLinkActions(uint32_t actions) {
@@ -289,7 +277,6 @@ void applyLinkActions(uint32_t actions) {
     else WiFi.reconnect();
   }
   if ((actions & fw::kActionRestartMdns) != 0) startMdns();
-  if ((actions & fw::kActionProbeServer) != 0 && supervisor.serverProbeResult(probeServer())) restartServer();
 }
 
 void pilotTask(void*) {
@@ -321,13 +308,39 @@ void pilotTask(void*) {
   server->onNotFound([]() { sendJson(404, "{\"blad\":\"nie ma\"}"); });
   server->begin();  // mDNS startuje w pierwszym obiegu nadzoru
   savedIp = config->lastIp;
+  xTaskCreatePinnedToCore(supervisorTask, "nadzor", 6144, nullptr, 1, nullptr, 0);
 
   for (;;) {
     server->handleClient();
+    serverHeartbeat = serverHeartbeat + 1;
+    if (serverRestartRequested) {
+      serverRestartRequested = false;
+      restartServer();
+    }
     vTaskDelay(pdMS_TO_TICKS(5));
+  }
+}
+
+// Nadzór łącza i serwera w osobnym zadaniu (nie w pętli klatki ani w zadaniu serwera). Z powodu pilota nigdy
+// nie rusza WiFi; WiFi podnosi tylko wtedy, gdy samo zniknęło.
+void supervisorTask(void*) {
+  vTaskDelay(pdMS_TO_TICKS(2000));
+  for (;;) {
     const int64_t now = monotonicMs();
     const bool up = wifiConnected();
-    applyLinkActions(supervisor.step(now, up, wifiIpValue(), mdnsRunning));
+    uint32_t actions;
+    uint32_t serverAction;
+    {
+      Guard guard;
+      actions = supervisor.step(now, up, wifiIpValue(), mdnsRunning);
+      serverAction = supervisor.checkServer(now, serverHeartbeat, requestsHandled, server != nullptr);
+    }
+    applyLinkActions(actions);
+    if ((serverAction & fw::kActionRestartServer) != 0) {
+      serverRestartRequested = true;
+      pilotLogEvent("nadzor: serwer pilota stoi, restart serwera");
+    }
+    if ((actions & fw::kActionReconnect) != 0) pilotLogEvent("nadzor: WiFi zerwane, proba polaczenia");
     if (up) {  // ostatni adres do ustawień (zapis tylko przy zmianie, żeby nie zużywać pamięci)
       const std::string ip = wifiIpText();
       if (!ip.empty() && ip != savedIp) {
@@ -335,6 +348,7 @@ void pilotTask(void*) {
         savedIp = ip;
       }
     }
+    vTaskDelay(pdMS_TO_TICKS(1000));
   }
 }
 
@@ -374,4 +388,22 @@ std::string pilotPin() {
   if (lock == nullptr) return {};
   Guard guard;
   return auth.pinToShow(monotonicMs());
+}
+
+void pilotLogEvent(const char* text) {
+  char line[kCrashLogLineMax];
+  const int64_t now = utcNowMs();
+  char when[24] = "bez czasu";
+  if (now >= 0) {
+    const time_t seconds = static_cast<time_t>(now / 1000);
+    tm parts = {};
+    gmtime_r(&seconds, &parts);
+    snprintf(when, sizeof when, "%04d-%02d-%02d %02d:%02d UTC", parts.tm_year + 1900, parts.tm_mon + 1, parts.tm_mday,
+             parts.tm_hour, parts.tm_min);
+  }
+  snprintf(line, sizeof line, "%s | %s | praca %llds | wew min %uKB | restart: %s", when, text,
+           static_cast<long long>(esp_timer_get_time() / 1000000),
+           static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
+           resetReasonName(esp_reset_reason()));
+  appendCrashLogEntry(line);
 }

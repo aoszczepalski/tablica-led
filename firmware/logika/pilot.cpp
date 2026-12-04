@@ -309,6 +309,15 @@ std::string statusJson(const PilotStatus& s) {
   put(out, s.serverRestarts);
   putKey(out, "serwerBledySprawdzenia");
   put(out, s.serverProbeFails);
+  putKey(out, "serwerZapytania");
+  put(out, s.serverRequests);
+  putKey(out, "dziennik");
+  out += '[';
+  for (size_t i = 0; i < s.crashLog.size(); ++i) {
+    if (i > 0) out += ',';
+    putString(out, s.crashLog[i]);
+  }
+  out += ']';
   putKey(out, "mdnsDziala");
   out += s.mdnsRunning ? "true" : "false";
   putKey(out, "mdnsRestarty");

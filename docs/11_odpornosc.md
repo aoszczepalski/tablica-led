@@ -120,6 +120,16 @@ Co zrobiono (`firmware/logika/nadzor_lacza.*`, testy `tests/test_nadzor_lacza.cp
 
 Ograniczenie: gdy strona pilota w ogóle się nie otwiera, nie przeczytasz Diagnostyki. Wtedy służą dwie rzeczy: adres IP na ekranie startowym i w portalu oraz port szeregowy (wiersze "pilot: ..."). Na sprzęcie nieprzetestowane.
 
+### Nowy nadzór (3.12.2026, po wydaniu d02acd5)
+
+Po wydaniu d02acd5 sprawdzanie serwera zapytaniem do samego siebie samo zawodziło, a czas klatki wzrósł z 40-54 ms do 99-109 ms. **Przyczyna błędu sprawdzania nie jest ustalona** (brak logów i sprzętu); podejrzenia: odpowiedź 401 liczona jako porażka, połączenie do własnego adresu bez pętli zwrotnej, gniazda lwIP. Zamiast diagnozować, sprawdzanie przez HTTP usunięto. Wzrost czasu klatki też nie jest wyjaśniony (hipoteza: restarty serwera i sprawdzanie w pętli pilota), do zmierzenia na płytce (`frameMs` w Diagnostyce).
+
+- Osobne zadanie `nadzor` (rdzeń 0, nie pętla klatek). Bez zapytań HTTP do siebie.
+- Sprawdza co 60 s: czy uchwyt serwera jest ważny i czy licznik obiegów serwera rośnie. Restart serwera dopiero po 3 porażkach z rzędu i nie częściej niż co 10 minut. Pilot nigdy nie rusza WiFi (WiFi tylko, gdy samo jest zerwane).
+- Dziennik awarii w pamięci nieulotnej (klucz `awarie`, 10 ostatnich wpisów): czas, powód resetu (`esp_reset_reason`), czas pracy, najmniejsza wolna pamięć, działania nadzoru. Widoczny w Diagnostyce jako "Dziennik awarii", obok licznika obsłużonych zapytań.
+- Ekran "szukam WiFi" pojawia się tylko, gdy czas systemowy jest nieustawiony, czyli po prawdziwym restarcie (dlatego poranne zdarzenie to był reset; powód zapisze dziennik).
+- Test sprzętowy do zrobienia: 2 godziny z pilotem otwieranym co minutę, oczekiwane 0 restartów serwera i czas klatki jak w b5d7e5c (40-54 ms).
+
 ## Co wymaga sprzętu
 
 1. Powrót WiFi po dłuższym zaniku routera (punkt 1).

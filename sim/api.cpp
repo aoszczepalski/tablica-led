@@ -209,9 +209,10 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   for (int i = 0; i < kPixels; ++i) {
     if (panelLook && settings.colorBits < 8) {  // jak tablica: dithering 4x4 przy mniejszej głębi koloru
       const int x = i % kWidth, y = i / kWidth;
-      preview[i * 4] = previewChannelDithered(p[i].r, settings.colorBits, brightness, x, y);
-      preview[i * 4 + 1] = previewChannelDithered(p[i].g, settings.colorBits, brightness, x, y);
-      preview[i * 4 + 2] = previewChannelDithered(p[i].b, settings.colorBits, brightness, x, y);
+      const bool dither = shown.screen == Screen::kXmas || shown.screen == Screen::kSky;  // jak tablica
+      preview[i * 4] = previewChannelDithered(p[i].r, settings.colorBits, brightness, x, y, dither);
+      preview[i * 4 + 1] = previewChannelDithered(p[i].g, settings.colorBits, brightness, x, y, dither);
+      preview[i * 4 + 2] = previewChannelDithered(p[i].b, settings.colorBits, brightness, x, y, dither);
     } else {
       preview[i * 4] = lookup[p[i].r];
       preview[i * 4 + 1] = lookup[p[i].g];

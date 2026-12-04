@@ -233,6 +233,7 @@ void showMessage(const char* line) { showLines("TABLICA", line, "WERSJA " WERSJA
 
 void setup() {
   Serial.begin(115200);
+  pilotLogEvent("start");  // dziennik awarii: powod ostatniego restartu, pamiec i czas pracy
   tlsExternal = tlsUseExternalMemory();
   Serial.printf("TLS: bufory mbedTLS w PSRAM: %s\n", tlsExternal ? "tak" : "nie (domyslny alokator)");
   // UART0 nie wstrzymuje programu, gdy nikt nie słucha (inaczej niż natywne USB CDC)
@@ -383,7 +384,8 @@ void loop() {
 
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   lastBrightness = brightness;
-  panels.show(frame, config.layout, config.colorOrder, brightness);
+  // Dithering tylko na gradientach nieba (F5 i Księżyc i niebo); mapa i ekran dzienny bez, żeby nie było jasnych kropek.
+  panels.show(frame, config.layout, config.colorOrder, brightness, screen == Screen::kXmas || screen == Screen::kSky);
 
   // Nowa wersja po aktualizacji: potwierdzenie dopiero po kilku minutach stabilnej pracy (panele, WiFi).
   ++framesDrawn;

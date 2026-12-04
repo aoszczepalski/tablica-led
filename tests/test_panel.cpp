@@ -67,6 +67,12 @@ TEST(dithering_4x4_zachowuje_srednia_i_czyste_kolory) {
   for (const int bits : {6, 8}) {
     const int max = (1 << bits) - 1;
     for (int v = 0; v < 256; ++v) {
+      if (v < kDitherMinChannel) {  // ciemne kanaly bez ditheringu: ten sam kod w calym bloku
+        for (int y = 0; y < 4; ++y) {
+          for (int x = 0; x < 4; ++x) CHECK(ditheredCode(static_cast<uint8_t>(v), bits, x, y) == ditheredCode(static_cast<uint8_t>(v), bits, 0, 0));
+        }
+        continue;
+      }
       double sum = 0;
       int prev = -1;
       for (int y = 0; y < 4; ++y) {
@@ -196,5 +202,16 @@ TEST(rysowanie_zaczyna_od_czystej_klatki) {
   renderScreen(b, Screen::kSky, now, 500, none, settings);
   for (int i = 0; i < kWidth * kHeight; ++i) {
     if (!CHECK(a.data()[i] == b.data()[i])) break;
+  }
+}
+
+TEST(dithering_wylaczony_to_samo_zaokraglenie_bez_wzoru) {
+  CHECK(ditheredCode(255, 6, 0, 0, false) == 63 && ditheredCode(0, 6, 1, 1, false) == 0);
+  for (int v = 0; v < 256; ++v) {
+    for (int y = 0; y < 4; ++y) {
+      for (int x = 0; x < 4; ++x) {
+        CHECK(ditheredCode(static_cast<uint8_t>(v), 6, x, y, false) == ditheredCode(static_cast<uint8_t>(v), 6, 0, 0, false));
+      }
+    }
   }
 }

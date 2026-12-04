@@ -30,7 +30,6 @@ uint32_t LinkSupervisor::step(int64_t nowMs, bool wifiUp, uint32_t ip, bool mdns
     stats_.downSinceMs = -1;
     wasUp_ = true;
     everUp_ = true;
-    lastProbeMs_ = nowMs;  // pierwsze sprawdzenie serwera dopiero po pełnym okresie
   }
   if (lastIp_ != 0 && ip != 0 && ip != lastIp_) mdnsPending_ = true;
   if (ip != 0) lastIp_ = ip;
@@ -44,23 +43,31 @@ uint32_t LinkSupervisor::step(int64_t nowMs, bool wifiUp, uint32_t ip, bool mdns
     lastMdnsMs_ = nowMs;
     mdnsPending_ = false;
   }
-  if (nowMs - lastProbeMs_ >= kProbeEveryMs) {
-    lastProbeMs_ = nowMs;
-    actions |= kActionProbeServer;
-  }
   return actions;
 }
 
-bool LinkSupervisor::serverProbeResult(bool answered) {
-  if (answered) {
-    probeFailsInRow_ = 0;
-    return false;
+uint32_t LinkSupervisor::checkServer(int64_t nowMs, uint32_t heartbeat, uint32_t requests, bool handleValid) {
+  stats_.serverRequests = requests;
+  if (lastServerCheckMs_ < 0) {  // pierwsze sprawdzenie dopiero po pełnym okresie
+    lastServerCheckMs_ = nowMs;
+    lastHeartbeat_ = heartbeat;
+    return kActionNone;
+  }
+  if (nowMs - lastServerCheckMs_ < kServerCheckEveryMs) return kActionNone;
+  lastServerCheckMs_ = nowMs;
+  const bool alive = handleValid && heartbeat != lastHeartbeat_;
+  lastHeartbeat_ = heartbeat;
+  if (alive) {
+    serverFailsInRow_ = 0;
+    return kActionNone;
   }
   ++stats_.serverProbeFails;
-  if (++probeFailsInRow_ < kProbeFailsToRestart) return false;
-  probeFailsInRow_ = 0;
+  if (++serverFailsInRow_ < kServerFailsToRestart) return kActionNone;
+  if (lastServerRestartMs_ >= 0 && nowMs - lastServerRestartMs_ < kServerRestartMinGapMs) return kActionNone;
+  serverFailsInRow_ = 0;
+  lastServerRestartMs_ = nowMs;
   ++stats_.serverRestarts;
-  return true;
+  return kActionRestartServer;
 }
 
 }  // namespace fw

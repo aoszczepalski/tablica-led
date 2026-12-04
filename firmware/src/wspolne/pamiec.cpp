@@ -2,6 +2,8 @@
 
 #include <Preferences.h>
 
+#include "dziennik_awarii.h"
+
 #include "power_estimate.h"
 
 using tablica::fw::DeviceConfig;
@@ -180,5 +182,21 @@ void endNetworkTrial() {
   if (!p.begin(kSpace, false)) return;
   if (p.isKey("siecprob")) p.remove("siecprob");
   if (p.isKey("siecpop")) p.remove("siecpop");
+  p.end();
+}
+
+std::string loadCrashLog() {
+  Preferences p;
+  if (!p.begin(kSpace, true)) return {};
+  const std::string text = p.isKey("awarie") ? p.getString("awarie").c_str() : "";
+  p.end();
+  return text;
+}
+
+void appendCrashLogEntry(const std::string& entry) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  const std::string stored = p.isKey("awarie") ? p.getString("awarie").c_str() : "";
+  p.putString("awarie", tablica::fw::appendCrashLog(stored, entry).c_str());
   p.end();
 }

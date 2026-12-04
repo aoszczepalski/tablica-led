@@ -5,6 +5,7 @@
 DANE_DIR to katalog z pobranymi danymi:
     tekstury/earth_atmos_2048.jpg, tekstury/earth_lights_2048.png   (NASA Blue Marble z repozytorium three.js)
     ne/rozpakowane/ne_10m_glaciated_areas.shp                       (Natural Earth, domena publiczna)
+    nsidc/x_{N,S}_MM/*.shp                                          (NSIDC Sea Ice Index, mediana zasięgu; lod_morski.py)
 Maska lądu: pip install global-land-mask. Wyniki: assets/mapy/128x64/day_MM.png, night.png.
 
 Zasady (decyzje właściciela 3.12.2026):
@@ -28,6 +29,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lod_morski  # noqa: E402
 import rzut  # noqa: E402
 
 KORZEN = Path(__file__).resolve().parents[2]
@@ -38,7 +40,7 @@ C = dict(
     savanna=(168, 196, 58), prairie=(120, 190, 64), tundra=(138, 150, 104),
     rain=(16, 160, 64), temperate=(60, 176, 74), taiga=(31, 122, 90),
     glacier=(244, 249, 255), snow=(236, 243, 252), snowforest=(196, 218, 210),
-    seaice=(128, 168, 212),  # ciemniejszy i bardziej niebieski niż śnieg na lądzie: Arktyka zimą czytelna
+    seaice=(88, 120, 158),  # niebieskoszary, wyraźnie ciemniejszy niż śnieg i lodowce na lądzie
     ocean_t=(11, 61, 145), ocean_m=(10, 47, 112), ocean_p=(12, 36, 72), shelf=(22, 84, 168),
     void=(6, 6, 10))
 
@@ -114,10 +116,10 @@ def main():
     atmos = np.asarray(Image.open(dane / "tekstury" / "earth_atmos_2048.jpg").convert("RGB")).astype(float)
     swiatla = np.asarray(Image.open(dane / "tekstury" / "earth_lights_2048.png").convert("L")).astype(float)
     lodowce = wczytaj_lodowce(dane / "ne" / "rozpakowane" / "ne_10m_glaciated_areas.shp")
-    generuj("liniowy", atmos, swiatla, lodowce)
+    generuj("liniowy", atmos, swiatla, lodowce, dane / "nsidc")
 
 
-def generuj(wariant, atmos, swiatla, lodowce):
+def generuj(wariant, atmos, swiatla, lodowce, dane_nsidc):
     lon, lat, ok = probki()
     w_mapie = na_diody(ok.astype(float))
     pustka = w_mapie < 0.5
@@ -222,8 +224,8 @@ def generuj(wariant, atmos, swiatla, lodowce):
             jj = slice(max(0, j - R), min(H, j + R + 1))
             ii = slice(max(0, i - R), min(W, i + R + 1))
             oceanu[j, i] = ocean_mask[jj, ii].mean()
-    NH_ICE = [70, 68, 67, 69, 72, 75, 78, 80, 81, 78, 74, 71]
-    SH_ICE = [-68, -70, -69, -66, -64, -62, -60, -59, -58, -59, -62, -65]
+    # Lód morski: mediana miesięczna zasięgu NSIDC Sea Ice Index (oba bieguny), tools/mapy/lod_morski.py.
+    lod_morski_mies = lod_morski.maski(dane_nsidc, dlon, dlat)
     OFF = [0, 0, 3, 10, 18, 30, 40, 40, 28, 14, 5, 1]
 
     def elipsa(la, lo, cla, clo, rla, rlo):
@@ -255,8 +257,7 @@ def generuj(wariant, atmos, swiatla, lodowce):
                 if b == "void":
                     obraz[j, i] = C["void"]
                 elif b == "ocean":
-                    lod_n = NH_ICE[m] + (8 if -25 <= lo <= 55 else 0)
-                    obraz[j, i] = C["seaice"] if (la >= lod_n or la <= SH_ICE[m]) else kolor_oceanu(j, i)
+                    obraz[j, i] = C["seaice"] if lod_morski_mies[m][j, i] else kolor_oceanu(j, i)
                 elif b == "glacier":
                     obraz[j, i] = C["glacier"]
                 else:

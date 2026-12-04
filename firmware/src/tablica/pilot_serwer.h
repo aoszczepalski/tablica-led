@@ -23,3 +23,6 @@ bool beginPilot(const tablica::fw::DeviceConfig& config, const tablica::FrameBuf
 void pilotReport(const tablica::fw::PilotStatus& status);
 // PIN do pokazania na tablicy (pusty, gdy nikt nie paruje).
 std::string pilotPin();
+
+// Wpis do dziennika awarii (NVS) z czasem pracy, wolną pamięcią i powodem ostatniego restartu; wołać tez przy starcie.
+void pilotLogEvent(const char* text);

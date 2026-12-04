@@ -1,4 +1,6 @@
+#include "dziennik_awarii.h"
 #include "nadzor_lacza.h"
+#include "pilot.h"
 #include "testing.h"
 
 using namespace tablica::fw;
@@ -9,14 +11,14 @@ constexpr uint32_t kIpB = 0xC0A80142;
 bool has(uint32_t actions, LinkAction a) { return (actions & a) != 0; }
 }  // namespace
 
-TEST(nadzor_start_uruchamia_mdns_raz_i_sprawdza_serwer_po_okresie) {
+TEST(nadzor_start_uruchamia_mdns_raz_bez_sprawdzania_serwera_przez_siec) {
   LinkSupervisor s;
   uint32_t a = s.step(0, true, kIpA, false);
-  CHECK(has(a, kActionRestartMdns) && !has(a, kActionProbeServer) && !has(a, kActionReconnect));
+  CHECK(has(a, kActionRestartMdns) && !has(a, kActionRestartServer) && !has(a, kActionReconnect));
   CHECK(s.stats().mdnsRestarts == 0);  // pierwsze uruchomienie to nie restart
   CHECK(s.step(5000, true, kIpA, true) == kActionNone);
-  a = s.step(kProbeEveryMs, true, kIpA, true);
-  CHECK(has(a, kActionProbeServer) && !has(a, kActionRestartMdns));
+  a = s.step(kServerCheckEveryMs, true, kIpA, true);
+  CHECK(!has(a, kActionRestartServer) && !has(a, kActionRestartMdns));  // step nigdy nie każe ruszać serwera
 }
 
 TEST(nadzor_zerwane_wifi_proby_co_10_s_co_trzecia_pelna) {
@@ -59,14 +61,42 @@ TEST(nadzor_mdns_ktory_sie_nie_uruchomil_jest_ponawiany_co_30_s) {
   CHECK(s.stats().mdnsRestarts == 1);
 }
 
-TEST(nadzor_serwer_uruchamiany_od_nowa_po_dwoch_nieudanych_sprawdzeniach) {
+TEST(nadzor_zdrowy_serwer_nigdy_nie_jest_restartowany) {
+  // Licznik obiegów rośnie, uchwyt ważny: ani jednego restartu przez 2 godziny, także bez żadnych zapytań.
   LinkSupervisor s;
-  CHECK(!s.serverProbeResult(false));  // jedna porażka to jeszcze nie powód
-  CHECK(!s.serverProbeResult(true));   // udane sprawdzenie zeruje licznik
-  CHECK(!s.serverProbeResult(false));
-  CHECK(s.serverProbeResult(false));
+  uint32_t heartbeat = 1;
+  for (int64_t t = 0; t <= 2 * 60 * 60 * 1000; t += 1000) {
+    heartbeat += 200;
+    CHECK(s.checkServer(t, heartbeat, 0, true) == kActionNone);
+  }
+  CHECK(s.stats().serverRestarts == 0 && s.stats().serverProbeFails == 0);
+}
+
+TEST(nadzor_serwer_po_trzech_porazkach_z_rzedu_i_nie_czesciej_niz_co_10_minut) {
+  LinkSupervisor s;
+  CHECK(s.checkServer(0, 5, 0, true) == kActionNone);
+  CHECK(s.checkServer(kServerCheckEveryMs, 5, 0, true) == kActionNone);          // stoi 1
+  CHECK(s.checkServer(2 * kServerCheckEveryMs, 5, 0, true) == kActionNone);      // stoi 2
+  CHECK(s.checkServer(2 * kServerCheckEveryMs + 1000, 5, 0, true) == kActionNone);  // przed okresem
+  CHECK(s.checkServer(3 * kServerCheckEveryMs, 5, 0, true) == kActionRestartServer);  // stoi 3
   CHECK(s.stats().serverRestarts == 1 && s.stats().serverProbeFails == 3);
-  CHECK(!s.serverProbeResult(false));  // po restarcie liczymy od nowa
+  // Kolejne trzy porażki zaraz potem: jeszcze nie wolno (mniej niż 10 minut).
+  for (int i = 4; i <= 6; ++i) CHECK(s.checkServer(i * kServerCheckEveryMs, 5, 0, true) == kActionNone);
+  CHECK(s.stats().serverRestarts == 1);
+  // Po 10 minutach od restartu wolno znowu.
+  CHECK(s.checkServer(3 * kServerCheckEveryMs + kServerRestartMinGapMs, 5, 0, true) == kActionRestartServer);
+  CHECK(s.stats().serverRestarts == 2);
+}
+
+TEST(nadzor_udane_sprawdzenie_zeruje_porazki_a_niewazny_uchwyt_to_porazka) {
+  LinkSupervisor s;
+  s.checkServer(0, 1, 0, true);
+  CHECK(s.checkServer(kServerCheckEveryMs, 1, 0, true) == kActionNone);      // 1
+  CHECK(s.checkServer(2 * kServerCheckEveryMs, 2, 0, true) == kActionNone);  // żyje: zero
+  CHECK(s.checkServer(3 * kServerCheckEveryMs, 3, 0, false) == kActionNone);  // uchwyt: 1
+  CHECK(s.checkServer(4 * kServerCheckEveryMs, 4, 0, false) == kActionNone);  // 2
+  CHECK(s.checkServer(5 * kServerCheckEveryMs, 5, 7, false) == kActionRestartServer);  // 3
+  CHECK(s.stats().serverRequests == 7);
 }
 
 TEST(nadzor_start_bez_wifi_nie_liczy_sie_jako_utrata) {
@@ -76,4 +106,18 @@ TEST(nadzor_start_bez_wifi_nie_liczy_sie_jako_utrata) {
   CHECK(s.stats().linkDrops == 0 && s.stats().downSinceMs == 0);
   s.step(20000, true, kIpA, false);
   CHECK(s.stats().downSinceMs == -1 && s.stats().mdnsRestarts == 0);
+}
+
+TEST(dziennik_awarii_trzyma_10_ostatnich_wpisow_i_trafia_do_stanu) {
+  std::string stored;
+  for (int i = 1; i <= 12; ++i) stored = appendCrashLog(stored, "wpis " + std::to_string(i));
+  const std::vector<std::string> lines = crashLogLines(stored);
+  CHECK(lines.size() == 10 && lines.front() == "wpis 3" && lines.back() == "wpis 12");
+  CHECK(appendCrashLog("a", "b\nc") == "a\nb c");  // wpis nie może zawierać nowej linii
+  PilotStatus status;
+  status.crashLog = lines;
+  status.serverRequests = 42;
+  const std::string json = statusJson(status);
+  CHECK(json.find("\"dziennik\":[\"wpis 3\"") != std::string::npos && json.find("\"wpis 12\"]") != std::string::npos);
+  CHECK(json.find("\"serwerZapytania\":42") != std::string::npos);
 }

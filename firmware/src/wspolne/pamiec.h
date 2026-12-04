@@ -23,3 +23,7 @@ void endNetworkTrial();
 // Mała liczba pamiętana między restartami (np. "wejdź w ustawienia"). Odczyt ją kasuje.
 void setBootNote(const char* key, int value);
 int takeBootNote(const char* key);
+
+// Dziennik awarii (10 ostatnich wpisów, jedna linia każdy, logika/dziennik_awarii): przeżywa restart.
+std::string loadCrashLog();
+void appendCrashLogEntry(const std::string& entry);

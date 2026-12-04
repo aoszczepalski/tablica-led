@@ -11,6 +11,7 @@
 #include "assets/maps_gen.h"
 #include "map_projection.h"
 #include "screens/day_screen.h"
+#include "screens/map_screen.h"
 #include "testing.h"
 
 using namespace tablica;
@@ -273,4 +274,26 @@ TEST(mapa_znane_miasta_leza_na_ladzie) {
     CHECK(near);
   }
   CHECK(exact >= 15);
+}
+
+// Podglad (build/wyniki): mapa w czterech momentach, ISS w trzech stylach.
+TEST(mapa_iss_trzy_style_podglad) {
+  const BoardData data = mockData();
+  static FrameBuffer f;
+  struct Moment {
+    const char* name;
+    int y, m, d, h;
+  };
+  const Moment moments[4] = {{"sty", 2027, 1, 15, 12}, {"kwi", 2027, 4, 15, 12}, {"lip", 2026, 7, 15, 3}, {"lis", 2026, 11, 15, 21}};
+  for (int style = 0; style < 3; ++style) {
+    setIssStyle(style);
+    for (const Moment& mo : moments) {
+      renderScreen(f, Screen::kMap, utcMsFromCivil(mo.y, mo.m, mo.d) + mo.h * 3600000LL, 0, data, Settings{});
+      char name[64];
+      std::snprintf(name, sizeof name, "/iss_%d_%s.ppm", style, mo.name);
+      savePpm(testing::outputDir() + name, f);
+    }
+  }
+  CHECK(issStyle() == 2);
+  setIssStyle(0);
 }

@@ -3,6 +3,7 @@
 // testowane na komputerze (tests/test_pilot_siec.cpp). Serwer HTTP jest w firmware/src/tablica/pilot.cpp.
 #include <cstdint>
 #include <string>
+#include <vector>
 #include <string_view>
 
 #include "remote.h"
@@ -117,6 +118,8 @@ struct PilotStatus {
   uint32_t wifiReconnectTries = 0;   // próby przywrócenia połączenia przez nadzór
   uint32_t serverRestarts = 0;       // ile razy nadzór uruchomił serwer pilota od nowa
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
+  uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
+  std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
   uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, co 10 min)
   bool networkReverted = false;  // po nieudanej zmianie sieci tablica wrocila do poprzedniej sieci WiFi

@@ -22,7 +22,7 @@ double linearLight(uint8_t value) {
 const int kBayer4[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 }  // namespace
 
-int ditheredCode(uint8_t value, int bits, int x, int y) {
+int ditheredCode(uint8_t value, int bits, int x, int y, bool dither) {
   static double table[256];
   static int tableBits = 0;
   const int clamped = bits < 1 ? 1 : (bits > 8 ? 8 : bits);
@@ -31,7 +31,9 @@ int ditheredCode(uint8_t value, int bits, int x, int y) {
     tableBits = clamped;
   }
   const int max = (1 << clamped) - 1;
-  const double threshold = (kBayer4[y & 3][x & 3] + 0.5) / 16.0;
+  // Ciemne kanały: obcięcie w dół (żadnych jasnych kropek); bez ditheringu: zwykłe zaokrąglenie.
+  const double threshold =
+      value < kDitherMinChannel ? 0.0 : dither ? (kBayer4[y & 3][x & 3] + 0.5) / 16.0 : 0.5;
   const int code = static_cast<int>(std::floor(table[value] + threshold));
   return code > max ? max : code;
 }
@@ -41,10 +43,10 @@ uint8_t codeToPanelValue(int code, int bits) {
   return static_cast<uint8_t>(code << (8 - clamped));
 }
 
-uint8_t previewChannelDithered(uint8_t value, int bits, double brightnessPercent, int x, int y) {
+uint8_t previewChannelDithered(uint8_t value, int bits, double brightnessPercent, int x, int y, bool dither) {
   const int clamped = bits < 1 ? 1 : (bits > 8 ? 8 : bits);
   const double share = brightnessPercent < 0 ? 0 : (brightnessPercent > 100 ? 1 : brightnessPercent / 100.0);
-  const double linear = ditheredCode(value, bits, x, y) / static_cast<double>((1 << clamped) - 1) * share;
+  const double linear = ditheredCode(value, bits, x, y, dither) / static_cast<double>((1 << clamped) - 1) * share;
   const double encoded = linear <= 0.0031308 ? 12.92 * linear : 1.055 * std::pow(linear, 1.0 / 2.4) - 0.055;
   return static_cast<uint8_t>(std::floor(encoded * 255.0 + 0.5));
 }

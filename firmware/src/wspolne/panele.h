@@ -12,7 +12,8 @@ class Panels {
   // memoryMode: tablica::fw::panelMemory (0 = 8 bitów, podwójny bufor, dotychczasowy).
   bool begin(int variant, int memoryMode = 0);
   // Klatka 128x64 według układu paneli. brightness w procentach (po ograniczniku prądu).
-  void show(const tablica::Canvas& frame, const tablica::fw::PanelLayout& layout, int colorOrder, double brightness);
+  void show(const tablica::Canvas& frame, const tablica::fw::PanelLayout& layout, int colorOrder, double brightness,
+            bool dither = true);
   // Bufor łańcucha 256x32 bez przestawiania (numery paneli w programie testowym).
   void showChain(const tablica::Canvas& chain, int colorOrder, double brightness);
   // Głębia koloru, której biblioteka faktycznie używa (do szacunku prądu).
@@ -20,7 +21,7 @@ class Panels {
 
  private:
   void present(double brightness, bool before);
-  void drawPixel(int16_t px, int16_t py, const tablica::Rgb& c, int x, int y, int bits);
+  void drawPixel(int16_t px, int16_t py, const tablica::Rgb& c, int x, int y, int bits, bool dither);
 
   MatrixPanel_I2S_DMA* panel_ = nullptr;
   int brightness_ = 0;

@@ -202,4 +202,13 @@ Na sprzęcie niesprawdzone. Analiza i decyzja: `docs/12_obudowa_czujnik_zasilani
 3. Kabel z ładowarki do **gniazda UART płytki** (to z napisem UART). Gniazdo DC, USB-C i wyjścia VH-4P nakładki zostają puste.
 4. Wgrywanie z komputera: wyjmij kabel z ładowarki z płytki, włóż kabel z komputera (nigdy dwa naraz), zasilacz paneli wyłączony. Po wgraniu wyjmij kabel z komputera i włóż kabel z ładowarki. Aktualizacje przez WiFi nie wymagają kabla.
 
+**Na przyszłość: stałe zasilanie płytki z zasilacza paneli (kabel USB-C z Wago).** Na sprzęcie niesprawdzone, robić dopiero po moim potwierdzeniu.
+
+1. Wszystko odłącz od prądu (zasilacz paneli wyjęty z gniazdka). Przygotuj kabel USB-C z wolnymi końcówkami albo wtyk USB-C z przewodami, na drugim końcu przewody do Wago.
+2. Miernikiem (zakres DC) zmierz napięcie na Wago, z którego pójdzie zasilanie. Zasilacz włącz tylko na czas pomiaru. Ma być 5 V (dopuszczalnie 4,8 do 5,3 V). Jeśli wychodzi inaczej, nie podłączaj płytki. Sprawdź też, który zacisk to plus, a który minus.
+3. Zasilacz wyłącz. Zasilanie weź z Wago ZA bezpiecznikiem, nie przed nim. Plus kabla do plusa 5 V, minus do GND.
+4. Wtyk USB-C włóż do **gniazda UART płytki** (z napisem UART). Gniazdo DC i drugie USB-C zostają puste.
+5. Włącz zasilacz. Płytka ma wystartować, panele się zapalić. Po 10 minutach sprawdź, czy wtyk i przewody nie są ciepłe.
+6. Przy aktualizacji kablem: wyjmij kabel z Wago z płytki, włóż kabel z laptopa (nigdy dwa naraz), zasilacz paneli wyłączony. Po wgraniu odwrotnie. Aktualizacje przez WiFi nie wymagają kabla.
+
 **Wariant niepolecany (zasilanie z DC nakładki, tylko za moją zgodą):** wtyk DC 5,5/2,1 mm, krótkie przewody min. 0,5 mm2 z Wago, kondensator 1000 uF 10 V i 100 nF przy wtyku. Najpierw miernikiem sprawdź, który kontakt to plus. Test: miernik na pinie 5V płytki względem GND przy białym ekranie 100 % i WiFi przez 5 minut (ma być co najmniej 4,0 V), F1 po 10 minutach letni, brak migotania paneli, Diagnostyka bez restartów z powodu zasilania. Jeśli którekolwiek nie wyjdzie, wróć do USB. Nigdy USB i DC naraz.
