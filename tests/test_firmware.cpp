@@ -230,6 +230,8 @@ TEST(tryb_pamieci_paneli_domyslny_6_bitow_podwojny_bufor) {
   CHECK(panelMemory(1).bits == 6 && panelMemory(1).doubleBuffer);
   CHECK(panelMemory(2).bits == 8 && !panelMemory(2).doubleBuffer);
   CHECK(panelMemory(3).bits == 6 && !panelMemory(3).doubleBuffer);
+  CHECK(panelMemory(4).bits == 7 && panelMemory(4).doubleBuffer && panelMemory(4).approxKb > panelMemory(1).approxKb &&
+        panelMemory(4).approxKb < panelMemory(0).approxKb);  // tryb pośredni do porównań
   CHECK(panelMemory(99).approxKb == panelMemory(0).approxKb);  // zła wartość: 8 bitów, podwójny bufor
   DeviceConfig c;
   CHECK(applyForm(c, "pamiec_paneli=3").empty() && c.panelMemory == 3);
