@@ -220,3 +220,11 @@ Kroki dla właściciela:
 
 Do czasu odpowiedzi TR zostaje w rotacji z `B/D`. Po dostaniu kodu serii dopisuję źródło `evds_10y` (klucz z sekretu,
 `EVDS_API_KEY`) i test na nagraniu odpowiedzi.
+
+## NASDAQ i NIKKEI z Yahoo (4.12.2026)
+
+Źródłem głównym NASDAQ i NIKKEI jest Yahoo (`^NDX`, `^N225`), tak jak SPX; FRED (`NASDAQ100`, `NIKKEI225`) zostaje zapasem.
+Sprawdzone na żywo: zamknięcia z obu źródeł są te same do zaokrąglenia (np. NDX 27610,99 FRED i 27610,992 Yahoo), szczyty
+też (NDX 31224,47 i 31224,69; N225 72366,34 w obu), więc zmiany M, W, D i ATH nie skaczą na styku. Szczyt bierze się z historii
+Yahoo (`szczyt_^NDX`, `szczyt_^N225`), a zapamiętany wyższy szczyt z FRED zostaje (maksimum). Test: `test_nasdaq_i_nikkei_z_yahoo_a_fred_zapasem_bez_skoku_na_styku`.
+Okna po otwarciu i kolor ceny liczą się według sesji Nasdaq (Nowy Jork) i Tokio jak dla pozostałych.

@@ -110,6 +110,25 @@ class Automat(unittest.TestCase):
             self.assertEqual((pasek[nazwa]["zrodlo"], pasek[nazwa]["data"]), (zrodlo, "2026-11-27"))
         self.assertFalse([p["nazwa"] for p in self.dane["pasek"] if p.get("opozniony")])
 
+    def test_nasdaq_i_nikkei_z_yahoo_a_fred_zapasem_bez_skoku_na_styku(self):
+        # Źródłem głównym jest Yahoo (^NDX, ^N225), jak dla SPX; FRED zostaje zapasem.
+        pasek = po_kodzie(self.dane["pasek"], "nazwa")
+        self.assertEqual(pasek["NASDAQ"]["zrodlo"], "yahoo_^NDX")
+        self.assertEqual(pasek["NIKKEI"]["zrodlo"], "yahoo_^N225")
+        _, zapas, _, _ = uruchom(Podmiana(awarie=("^NDX", "^N225")), TERAZ)
+        zapas = po_kodzie(zapas["pasek"], "nazwa")
+        self.assertEqual(zapas["NASDAQ"]["zrodlo"], "fred_NASDAQ100")
+        self.assertEqual(zapas["NIKKEI"]["zrodlo"], "fred_NIKKEI225")
+        for nazwa in ("NASDAQ", "NIKKEI"):
+            glowny, drugi = pasek[nazwa], zapas[nazwa]
+            self.assertEqual(glowny["data"], drugi["data"])
+            # Te same zamknięcia z obu źródeł (różnica tylko z zaokrągleń), więc zmiany M, W i D się zgadzają (ATH sprawdzone na żywo: Yahoo i FRED różnią się o 0,001 %).
+            self.assertAlmostEqual(glowny["wartosc"] / drugi["wartosc"], 1, places=4)
+            for pole in ("zmiana_proc_1m", "zmiana_proc_1w", "zmiana_proc_1d"):
+                self.assertAlmostEqual(glowny[pole], drugi[pole], delta=0.05, msg=f"{nazwa} {pole}")
+            # ATH z historii Yahoo (pełna od 1985 i 1971); przy awarii Yahoo zostaje zapamiętany szczyt z poprzednich przebiegów.
+            self.assertLessEqual(glowny["wartosc"], glowny["ath"])
+
     def test_zapas_z_fred_jest_oznaczony_jako_opozniony(self):
         # Bez Yahoo dla tych dwóch: zapas z FRED. Oznaczenie "opozniony" ma dokładnie to, co jest starsze
         # niż ostatnia sesja giełdy (w obecnych nagraniach FRED sięga 27.11, więc nic).

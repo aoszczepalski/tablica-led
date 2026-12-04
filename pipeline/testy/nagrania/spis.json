@@ -391,5 +391,17 @@
  },
  "https://www.rba.gov.au/statistics/tables/csv/f2-data.csv": {
   "blad": "HTTP 403: https://www.rba.gov.au/statistics/tables/csv/f2-data.csv"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^N225?period1=0&period2=1795996800&interval=1d": {
+  "plik": "0d5efbba69882854.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^N225?range=3mo&interval=1d": {
+  "plik": "ab8ba2add0f0edaf.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^NDX?period1=0&period2=1795996800&interval=1d": {
+  "plik": "0dd2a1a7f8a1e6e5.txt"
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^NDX?range=3mo&interval=1d": {
+  "plik": "ac030cf7293b8b3f.txt"
  }
 }

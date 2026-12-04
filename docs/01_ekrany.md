@@ -356,8 +356,8 @@ Szerokość geograficzna po wierszach jest nieliniowa (3.12.2026, decyzja właś
 - Cena na pasku Notowań jest **biała**, gdy pochodzi z dzisiejszej sesji, i **przygaszona szara `#a0a0a0`**, gdy to poprzednie
   zamknięcie. Dzień sesji to data notowania w pliku porównywana z dzisiejszym dniem warszawskim (`isCurrentSessionPrice`
   w `core/screens/day_screen.cpp`, test `notowania_kolor_ceny_wedlug_sesji`). Skutek: o 8:00 WIG, WIG20, mWIG40, sWIG80, DAX,
-  MDAX i STOXX600 są szare, od pierwszej ceny po 9:00 białe; SPX i NASDAQ szare do pierwszej ceny po 15:30 (NASDAQ i
-  NIKKEI idą z FRED z datą poprzedniego dnia, więc są szare zawsze, dopóki źródło nie da dzisiejszej daty); w weekend i
+  MDAX i STOXX600 są szare, od pierwszej ceny po 9:00 białe; SPX i NASDAQ szare do pierwszej ceny po 15:30 (NASDAQ (^NDX) i
+  NIKKEI (^N225) idą od 4.12.2026 z Yahoo jak SPX, FRED jest zapasem z datą poprzedniego dnia, więc przy awarii Yahoo są szare); w weekend i
   święta wszystko szare. Kursy walut (NBP, EBC) bieleją po dzisiejszej publikacji (NBP ok. 12:00, EBC ok. 16:00).
   Złoto, srebro, ropa: białe przy dzisiejszej dacie notowania. Kryptowaluty handlują całą dobę: białe, dopóki dane
   nie są starsze niż godzina (liczone od czasu zbudowania pliku).
