@@ -184,6 +184,7 @@ def pasek(pob, wynik):
             wynik.awarie.append(("PASEK", "PASEK_" + instrument.nazwa, instrument.biezace[0].etykieta,
                                  instrument.nazwa, wpis["data"] if wpis else None))
         pozycja = {"nazwa": instrument.nazwa, "wartosc": None}
+        _pierwsza_cena(pob, instrument.nazwa, wpis)
         if wpis:
             pozycja.update(wartosc=wpis["wartosc"], zmiana_proc_1d=wpis["zmiana_proc_1d"],
                            data=wpis["data"].isoformat(), zrodlo=wpis["zrodlo"])
@@ -203,6 +204,16 @@ def pasek(pob, wynik):
             pozycja.update(ath=ath, ath_data=kiedy.isoformat(), od_szczytu_proc=od)
         lista.append(pozycja)
     return lista
+
+
+def _pierwsza_cena(pob, nazwa, wpis):
+    """Pomiar: o której przebieg po raz pierwszy zobaczył cenę z dzisiejszej sesji (dokładność: odstęp budzeń)."""
+    lokalnie = pob.teraz.astimezone(WARSZAWA)
+    if not wpis or wpis["data"] != lokalnie.date():
+        return
+    zapisane = pob.stan.dane.setdefault("pierwsze_ceny", {})
+    if zapisane.get(nazwa, {}).get("dzien") != lokalnie.date().isoformat():
+        zapisane[nazwa] = {"dzien": lokalnie.date().isoformat(), "godzina": lokalnie.strftime("%H:%M")}
 
 
 def opozniony(instrument, dzien, teraz, wynik):

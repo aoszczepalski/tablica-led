@@ -18,12 +18,13 @@ class Zrodlo:
 
 
 class Pobieracz:
-    def __init__(self, siec, stan, teraz):
+    def __init__(self, siec, stan, teraz, swieze=()):
         self.siec = siec
         self.stan = stan
         self.teraz = teraz
         self.wyniki = {}  # nazwa -> ("ok", wynik) albo ("blad", opis): jedno pobranie na uruchomienie
         self.dziennik = {}  # nazwa -> opis do raportu
+        self.swieze = set(swieze)  # źródła, których nie bierzemy z pamięci (okno po otwarciu rynku)
 
     def wiek_h(self, nazwa):
         wpis = self.stan.dane["zrodla"].get(nazwa)
@@ -45,7 +46,7 @@ class Pobieracz:
     def _pobierz(self, z, wyrozumialosc_h):
         zapisane = self.stan.dane["zrodla"].get(z.nazwa)
         wiek = self.wiek_h(z.nazwa)
-        if wiek is not None and 0 <= wiek < z.co_ile_h:
+        if wiek is not None and 0 <= wiek < z.co_ile_h and z.nazwa not in self.swieze:
             self.dziennik[z.nazwa] = f"z pamięci ({wiek:.1f} h)"
             return "ok", zapisane["wynik"]
         try:
