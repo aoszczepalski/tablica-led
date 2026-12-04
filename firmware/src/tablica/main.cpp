@@ -603,6 +603,14 @@ void loop() {
         status.taskStacks.push_back(text);
       }
     }
+    {
+      char text[200];
+      snprintf(text, sizeof text, "tryb %d (%s), %d bitów na kolor, %d bufor(y), bufory DMA zajęły %u KB pamięci wewnętrznej%s",
+               panels.memoryMode(), fw::panelMemoryName(panels.memoryMode()), panels.colorBits(), panels.buffers(),
+               static_cast<unsigned>(panels.dmaBytes() / 1024),
+               panels.fellBackTo6Bits() ? "; UWAGA: wybranego trybu nie dało się uruchomić, jest zapasowe 6 bitów" : "");
+      status.panelMode = text;
+    }
     status.panelDrawUs = panels.lastDrawUs();
     status.panelFlipUs = panels.lastFlipUs();
     status.panelChanged = panels.lastChanged();

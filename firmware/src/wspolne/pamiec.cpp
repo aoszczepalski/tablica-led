@@ -64,7 +64,7 @@ void loadConfig(DeviceConfig& config) {
   }
   config.colorOrder = p.getInt("kolory", 0);
   config.driver = p.getInt("sterownik", 0);
-  config.panelMemory = p.getInt("pamiecp", 1);
+  config.panelMemory = p.getInt("pamiecp2", 1);
   config.lastIp = p.isKey("ostatnieip") ? p.getString("ostatnieip").c_str() : "";
   p.end();
   if (config.fetchMinutes < 10 || config.fetchMinutes > 120) config.fetchMinutes = 30;
@@ -110,7 +110,7 @@ void saveConfig(const DeviceConfig& config) {
   p.putBytes("uklad", raw, sizeof raw);
   p.putInt("kolory", config.colorOrder);
   p.putInt("sterownik", config.driver);
-  p.putInt("pamiecp", config.panelMemory);
+  p.putInt("pamiecp2", config.panelMemory);  // nowy klucz: stara wartość 0 z wersji b5d7e5c (8 bitów) nie wraca
   p.end();
 }
 
