@@ -255,7 +255,7 @@ TEST(dzien_ogien_i_poza_sesja_podglad) {
 }
 
 TEST(mapa_znane_miasta_leza_na_ladzie) {
-  // Dioda wyznaczona przez rzut dla 20 miast ma być lądem (mapa nocna: ląd to nie kolor oceanu), a przy miastach
+  // Dioda wyznaczona przez rzut dla 20 miast ma być lądem (mapa lipcowa: klasa koloru to ląd albo śnieg), a przy miastach
   // nadmorskich co najmniej sąsiednia dioda. Sprawdza, że ląd i rzut liczą się z tej samej tabeli.
   struct City {
     const char* name;
@@ -268,9 +268,10 @@ TEST(mapa_znane_miasta_leza_na_ladzie) {
                            {"Sydney", 151.2, -33.9}, {"Kapsztad", 18.4, -33.9}, {"Rio", -43.2, -22.9},
                            {"Nowy Jork", -74, 40.7}, {"Chicago", -87.6, 41.9}, {"Reykjavik", -21.9, 64.1},
                            {"Kair", 31.2, 30}, {"Delhi", 77.2, 28.6}, {"Pekin", 116.4, 39.9}};
-  const Rgb nightOcean = rgb(0x040816);
   const auto isLand = [&](int x, int y) {
-    return x >= 0 && x < kWidth && y >= 0 && y < kHeight && gen::kMapPalette[gen::kNightMap[y * kWidth + x]] != nightOcean;
+    if (x < 0 || x >= kWidth || y < 0 || y >= kHeight) return false;
+    const uint8_t cls = gen::kMapClass[gen::kDayMaps[6][y * kWidth + x]];
+    return cls == gen::kClassLand || cls == gen::kClassSnow;
   };
   int exact = 0;
   for (const City& c : cities) {
