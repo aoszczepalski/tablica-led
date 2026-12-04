@@ -141,6 +141,8 @@ function pokazDiagnostyke() {
     ...(stan.pamiecCo10min || []).slice().reverse(),
     `Zadania (stos: rozmiar, najmniejszy wolny zapas):`,
     ...(stan.stosy || []),
+    `Pilot: pamięć wewnętrzna przy starcie i przy obsłudze zapytań (suma zmian powinna zostać bliska zera):`,
+    ...(stan.pilotPamiec || []),
     `Panele: ostatnie rysowanie ${stan.panelRysUs} µs (zmienione diody: ${stan.panelZmienione}), zamiana buforów ${stan.panelZamianaUs} µs.`,
     `Zacięcia klatki powyżej 1 s od startu: ${stan.zaciecLacznie || 0}${(stan.zaciecia || []).length ? ' (5 ostatnich, najnowsze pierwsze):' : ''}`,
     ...(stan.zaciecia || []).slice().reverse(),

@@ -137,6 +137,7 @@ struct PilotStatus {
   std::vector<std::string> memStages;     // pamięć wewnętrzna w kolejnych punktach startu (rozkład: co zjadło ile)
   std::vector<std::string> memHistory;    // pamięć wewnętrzna co 10 minut (do 18 ostatnich): wolne, blok, liczby bloków
   std::vector<std::string> taskStacks;    // zadania: rozmiar stosu i najmniejszy wolny zapas
+  std::vector<std::string> pilotMemory;  // pamięć wewnętrzna przy starcie pilota i przy obsłudze zapytań
   std::vector<std::string> stalls;        // do 5 ostatnich klatek dłuższych niż 1 s, z podziałem na etapy
   uint32_t stallCount = 0;                // ile takich klatek od startu
   std::vector<std::string> fetchHistory;  // do 5 ostatnich pobrań: czasy etapów i pamięć po każdym
@@ -149,6 +150,8 @@ struct PilotStatus {
 
 // Stan jako JSON (adres /api/stan).
 std::string statusJson(const PilotStatus& status);
+// To samo do podanego bufora (czyszczonego): stały bufor w PSRAM, bez kopii przy każdym zapytaniu.
+void statusJsonInto(const PilotStatus& status, std::string& out);
 
 }  // namespace fw
 }  // namespace tablica

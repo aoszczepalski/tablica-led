@@ -115,6 +115,13 @@ std::string memText() {
   return text;
 }
 
+// Na czas wczytywania danych wszystkie alokacje (także małe) idą do PSRAM: model danych (kraje, notowania, pogoda,
+// sesje) to wiele małych bloków, które inaczej zostają w pamięci wewnętrznej na stałe.
+struct ModelInPsram {
+  ModelInPsram() { heap_caps_malloc_extmem_enable(16); }
+  ~ModelInPsram() { heap_caps_malloc_extmem_enable(2048); }
+};
+
 void memMark(const char* name) {  // wołane z setup() i z zadania pobierania, nie z kilku wątków naraz
   if (memStageCount >= 10) return;
   memStage[memStageCount++] = std::string(name) + ": " + memText();
@@ -197,9 +204,14 @@ void fetchTask(void*) {
           }
           Serial.printf("pobieranie: HTTP %d\n", got.status);
           if (outcome == fw::FetchOutcome::kNewData) {
-            std::unique_ptr<BoardData> fresh(new BoardData());
+            std::unique_ptr<BoardData> fresh;
+            bool parsed = false;
             const uint32_t p0 = millis();
-            const bool parsed = parseBoardData(got.body, *fresh) == ParseStatus::kOk;
+            {
+              ModelInPsram inPsram;
+              fresh.reset(new BoardData());
+              parsed = parseBoardData(got.body, *fresh) == ParseStatus::kOk;
+            }
             tParse = millis() - p0;
             if (parsed) {
               xSemaphoreTake(boardLock, portMAX_DELAY);
@@ -360,7 +372,10 @@ void setup() {
   if (wantsSettings || !config.hasWifi()) runPortal(config, panels, button);
 
   if (!LittleFS.begin(true)) Serial.println("BLAD: pamiec plikow");
-  parseBoardData(readStored(), board);  // po zaniku prądu ostatnie dane od razu
+  {
+    ModelInPsram inPsram;
+    parseBoardData(readStored(), board);  // po zaniku prądu ostatnie dane od razu
+  }
   void* memory = ps_malloc(sizeof(RenderCache));
   if (memory != nullptr) cache = new (memory) RenderCache();
   if (cache != nullptr) {
@@ -377,7 +392,7 @@ void setup() {
   if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
   memMark("po lacznosci i pilocie (stan)");
-  xTaskCreatePinnedToCore(fetchTask, "pobieranie", 16384, nullptr, 1, &fetchHandle, 0);
+  xTaskCreatePinnedToCore(fetchTask, "pobieranie", 10240, nullptr, 1, &fetchHandle, 0);
   // Pilot z telefonu (próba, domyślnie wyłączona): serwer w sieci domowej i stałe WiFi.
   if (config.settings.remoteEnabled && config.hasWifi() && !beginPilot(config, &frame, refreshNow)) {
     Serial.println("BLAD: pilot sie nie uruchomil");
@@ -590,8 +605,8 @@ void loop() {
       static const struct {
         const char* name;
         int size;
-      } tasks[] = {{"loopTask", 8192}, {"pobieranie", 16384}, {"nadzor", 6144}, {"pilot", 10240},
-                   {"liczenie", 4096}, {"samoloty", 12288}};
+      } tasks[] = {{"loopTask", 8192}, {"pobieranie", 10240}, {"nadzor", 6144}, {"pilot", 10240},
+                   {"liczenie", 4096}, {"samoloty", 8192}};
       for (const auto& t : tasks) {
         TaskHandle_t handle = xTaskGetHandle(t.name);
         if (handle == nullptr) continue;

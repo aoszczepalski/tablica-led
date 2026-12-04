@@ -216,7 +216,15 @@ bool commandFromArgs(std::string_view name, std::string_view value, std::string_
 }
 
 std::string statusJson(const PilotStatus& s) {
-  std::string out = "{";
+  std::string out;
+  statusJsonInto(s, out);
+  return out;
+}
+
+void statusJsonInto(const PilotStatus& s, std::string& out) {
+  out.clear();
+  if (out.capacity() < 8192) out.reserve(8192);  // jeden duży blok (w PSRAM na tablicy), bez rosnących kopii
+  out += "{";
   putKey(out, "wersja");
   putString(out, s.version);
   putKey(out, "ekran");
@@ -350,6 +358,7 @@ std::string statusJson(const PilotStatus& s) {
   list("pamiecStart", s.memStages);
   list("pamiecCo10min", s.memHistory);
   list("stosy", s.taskStacks);
+  list("pilotPamiec", s.pilotMemory);
   list("zaciecia", s.stalls);
   putKey(out, "zaciecLacznie");
   put(out, s.stallCount);
@@ -369,7 +378,6 @@ std::string statusJson(const PilotStatus& s) {
   putKey(out, "powrot");
   out += s.rolledBack ? "true" : "false";
   out += '}';
-  return out;
 }
 
 }  // namespace fw
