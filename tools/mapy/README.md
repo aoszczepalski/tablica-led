@@ -37,3 +37,16 @@ Zasady: 24x24 probki na diode, wyspy (udzial lądu > 0,4 albo > 0,18 przy mniej 
 grupy wysp >= 800 km2 dostaja diode, Gibraltar to woda, całoroczny śnieg tylko na lodowcach (>= 15% probek albo
 diody reczne `RECZNE_LODOWCE`), lod morski ciemniejszy od sniegu na ladzie. Zegar i miasta maja stale miejsce
 (`core/screens/map_screen.cpp`), test `mapa_zegar_nie_zaslania_ziemi_ognistej`.
+
+## Noc od 4.12.2026 (`noc.py`, `klasy.py`)
+
+Mapa nocna nie jest już osobnym obrazem (`kNightMap`, `night.png` zostaje tylko dla makiet w `tools/podglad`). Rdzeń liczy noc z mapy dziennej
+danego miesiąca (ocean, lód, śnieg, ląd rozpoznaje `klasy.py`) i z poziomów świateł miast:
+
+```
+python tools/mapy/noc.py BlackMarble_2016_3km_gray.jpg   # assets/mapy/128x64/swiatla.png (poziomy 0-3)
+python tools/zasoby/mapy.py                              # core/assets/maps_gen.*
+```
+
+Źródło świateł (pobrane za zgodą właściciela 4.12.2026, nie w repo): `BlackMarble_2016_3km_gray.jpg`, 13500x6750, 3,06 MB,
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_3km_gray.jpg (Visible Earth 144897).

@@ -1,13 +1,17 @@
 // Mapa, orbita ISS, czas w miastach, ocena nieba i Voyager.
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
 
+#include "assets/maps_gen.h"
 #include "astro.h"
 #include "civil_time.h"
 #include "data_model.h"
+#include "map_projection.h"
 #include "render.h"
 #include "screens/map_screen.h"
 #include "screens/sky_screen.h"
@@ -255,4 +259,27 @@ TEST(niebo_bez_prognozy_nie_zmysla) {
       if (!CHECK(c != color::kGreen && c != color::kRed)) return;
     }
   }
+}
+
+// Noc na mapie (zadanie 7): ocean prawie czarny, światła miast ciepłe i jasne, zmierzch płynny (bez skoków).
+TEST(mapa_noc_ocean_czarny_swiatla_cieple_zmierzch_plynny) {
+  static FrameBuffer frame;
+  const int64_t night = utcMsFromCivil(2027, 1, 15);  // Słońce nad 180 st., noc w Europie
+  drawMapScreen(frame, night, 0, nullptr);
+  const MapPoint ocean = projectToMap(-30, 0), paris = projectToMap(2.35, 48.85);
+  const Rgb o = frame.get(static_cast<int>(ocean.x), static_cast<int>(ocean.y));
+  const Rgb p = frame.get(static_cast<int>(paris.x), static_cast<int>(paris.y));
+  CHECK(o.r < 6 && o.g < 8 && o.b < 14);
+  CHECK(p.r > 150 && p.r > p.g && p.g > p.b);
+  // Kolejne diody oceanu w jednym wierszu: jasność zmienia się stopniowo od dnia do nocy.
+  const int y = 40;
+  int maxJump = 0;
+  for (int x = 1; x < kWidth; ++x) {
+    const bool sea = gen::kMapClass[gen::kDayMaps[0][y * kWidth + x]] == gen::kClassOcean &&
+                     gen::kMapClass[gen::kDayMaps[0][y * kWidth + x - 1]] == gen::kClassOcean;
+    if (!sea) continue;
+    const Rgb a = frame.get(x - 1, y), b = frame.get(x, y);
+    maxJump = std::max(maxJump, std::abs(a.r + a.g + a.b - b.r - b.g - b.b));
+  }
+  CHECK(maxJump < 100);
 }
