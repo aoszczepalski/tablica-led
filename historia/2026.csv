@@ -342,3 +342,5 @@ data,klucz,wartosc,zrodlo
 2026-12-04,pasek_USDPLN,4.1175,nbp_usd
 2026-12-04,pasek_GBPPLN,5.3218,nbp_gbp
 2026-12-04,pasek_NIKKEI,59944.73,yahoo_^N225
+2026-12-02,10y_ES,3.866,bde
+2026-12-03,10y_IS,6.772,sedlabanki
