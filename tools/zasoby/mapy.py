@@ -3,8 +3,10 @@
     python tools/zasoby/mapy.py              zapisuje pliki
     python tools/zasoby/mapy.py --sprawdz    kończy błędem, gdy pliki w repo są nieaktualne
 
-Źródła: assets/mapy/128x64/*.png i assets/ksiezyc/moon96.gray8.bin. Mapy mają razem mniej niż
-256 kolorów, więc każda dioda to jeden bajt (numer koloru we wspólnej palecie), bez żadnej straty.
+Źródła: assets/mapy/128x64/day_MM.png, swiatla.png (poziomy świateł miast 0-3, tools/mapy/noc.py) i
+assets/ksiezyc/moon96.gray8.bin. Mapy dzienne mają razem mniej niż 256 kolorów, więc każda dioda to jeden bajt
+(numer koloru we wspólnej palecie), bez żadnej straty. Noc rdzeń liczy z mapy dziennej danego miesiąca
+(klasa koloru: tools/mapy/klasy.py) i świateł miast (2 bity na diodę).
 """
 import argparse
 import json
@@ -12,6 +14,9 @@ import sys
 from pathlib import Path
 
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapy"))
+import klasy  # noqa: E402
 
 KORZEN = Path(__file__).resolve().parents[2]
 MAPY = KORZEN / "assets" / "mapy" / "128x64"
@@ -36,7 +41,7 @@ def piksele(nazwa):
 
 
 def mapy():
-    nazwy = [f"day_{m:02d}" for m in range(1, 13)] + ["night"]
+    nazwy = [f"day_{m:02d}" for m in range(1, 13)]
     obrazy = {n: piksele(n) for n in nazwy}
     paleta = sorted({kolor for obraz in obrazy.values() for kolor in obraz})
     if len(paleta) > 256:
@@ -48,19 +53,32 @@ def mapy():
                 "// Wspólna paleta wszystkich map.\n"
                 "extern const Rgb kMapPalette[];\n"
                 "extern const int kMapPaletteSize;\n"
-                "// Mapy dzienne od stycznia do grudnia i mapa nocna: numery kolorów wiersz po wierszu od góry.\n"
+                "// Mapy dzienne od stycznia do grudnia: numery kolorów wiersz po wierszu od góry.\n"
                 "extern const uint8_t kDayMaps[12][kMapPixels];\n"
-                "extern const uint8_t kNightMap[kMapPixels];\n"
+                "// Klasa każdego koloru palety (MapClass), dla nocy liczonej z mapy dziennej.\n"
+                "enum MapClass : uint8_t { kClassOcean = 0, kClassLand, kClassSnow, kClassIce, kClassVoid };\n"
+                "extern const uint8_t kMapClass[];\n"
+                "// Światła miast (NASA Black Marble 2016): poziom 0-3 na diodę, 2 bity, 4 diody w bajcie\n"
+                "// (najmłodsze bity pierwsze), wiersz po wierszu.\n"
+                "extern const uint8_t kNightLights[kMapPixels / 4];\n"
                 "\n"
                 "}  // namespace gen\n}  // namespace tablica\n")
     kolory = "\n".join("    rgb(0x%02x%02x%02x)," % k for k in paleta)
     dzienne = "\n".join("{  // " + n + "\n" + bajty([numer[k] for k in obrazy[n]]) + "\n}," for n in nazwy[:12])
-    nocna = bajty([numer[k] for k in obrazy["night"]])
+    klasy_palety = [klasy.klasa(*k) for k in paleta]
+    with Image.open(MAPY / "swiatla.png") as sw:
+        if sw.size != (SZEROKOSC, WYSOKOSC):
+            sys.exit(f"swiatla.png: zły rozmiar {sw.size}")
+        poziomy = list(sw.convert("L").tobytes())
+    if max(poziomy) > 3:
+        sys.exit("swiatla.png: poziom powyżej 3")
+    swiatla = [sum(poziomy[i + k] << (2 * k) for k in range(4)) for i in range(0, len(poziomy), 4)]
     kod = (NAGLOWEK + '#include "maps_gen.h"\n\nnamespace tablica {\nnamespace gen {\n\n'
            f"const Rgb kMapPalette[] = {{\n{kolory}\n}};\n"
            f"const int kMapPaletteSize = {len(paleta)};\n\n"
            f"const uint8_t kDayMaps[12][kMapPixels] = {{\n{dzienne}\n}};\n\n"
-           f"const uint8_t kNightMap[kMapPixels] = {{\n{nocna}\n}};\n\n"
+           f"const uint8_t kMapClass[] = {{{','.join(str(k) for k in klasy_palety)}}};\n\n"
+           f"const uint8_t kNightLights[kMapPixels / 4] = {{\n{bajty(swiatla)}\n}};\n\n"
            "}  // namespace gen\n}  // namespace tablica\n")
     return {"maps_gen.h": naglowek, "maps_gen.cpp": kod}
 
