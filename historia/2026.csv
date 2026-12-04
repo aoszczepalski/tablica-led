@@ -332,3 +332,5 @@ data,klucz,wartosc,zrodlo
 2026-12-04,pasek_STOXX600,654.46,yahoo_^STOXX
 2026-12-04,pasek_DAX,25700.83,yahoo_^GDAXI
 2026-12-04,pasek_MDAX,30358.12,yahoo_^MDAXI
+2026-12-04,stopa_SE,2.0,riksbank_stopa
+2026-12-03,stopa_NO,4.5,norges_stopa
