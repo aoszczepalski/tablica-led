@@ -1,0 +1,90 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Pilot 2.0 makieta</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#1b2027;font:14px/1.35 system-ui,Segoe UI,Arial;color:#e8edf2;padding:20px;display:flex;gap:24px;align-items:flex-start}
+.tel{width:390px;background:#0b0f14;border-radius:22px;border:2px solid #2d3641;padding:14px 14px 20px}
+h1{font-size:18px;margin:2px 0 10px}h1 span{color:#7fb4ff;font-weight:400}h2{font-size:14px;margin:16px 0 6px;color:#9fb3c8;text-transform:uppercase;letter-spacing:.06em}
+.pod{width:100%;aspect-ratio:2/1;background:#000;border-radius:6px;border:1px solid #2d3641;display:flex;align-items:center;justify-content:center;color:#678;font-size:12px;image-rendering:pixelated;position:relative}
+.pod b{position:absolute;right:6px;top:4px;font-size:10px;color:#8a9bb0;font-weight:400}
+.baner{background:#3a2a0a;border:1px solid #ff8a1a;border-radius:8px;padding:8px 10px;margin:10px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.baner button{background:#ff8a1a;color:#000;font-weight:700;border:0;border-radius:6px;padding:9px 12px;font-size:14px}
+.baner small{color:#ffcf9a}
+.karta{background:#121921;border:1px solid #232d38;border-radius:10px;padding:10px;margin:8px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+button,select,input{font:inherit;color:#e8edf2;background:#1d2733;border:1px solid #33414f;border-radius:7px;padding:8px 10px}
+button.on{background:#1d4f86;border-color:#4a8fd8}
+.sw{display:flex;justify-content:space-between;align-items:center}
+.tog{width:44px;height:24px;border-radius:12px;background:#1d4f86;position:relative}.tog:after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:9px;background:#fff}
+.tog.off{background:#33414f}.tog.off:after{right:auto;left:3px}
+.mut{color:#8a9bb0;font-size:12px}.ost{color:#ffb866;font-size:12px}
+.suw{height:6px;background:#26313d;border-radius:3px;position:relative;margin:10px 4px}.suw i{position:absolute;left:55%;top:-6px;width:16px;height:18px;border-radius:5px;background:#7fb4ff}
+.lista div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #1e2833}.lista div:last-child{border:0}
+.nm{color:#bcd}.tag{font-size:11px;background:#1d2733;border-radius:5px;padding:2px 6px;color:#9fb3c8}
+.cal{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+</style></head><body>
+
+<div class="tel">
+<h1>Tablica LED <span>pilot 2.0</span></h1>
+<div class="pod">128 x 64 (podgląd na żywo co ok. 1 s, tylko gdy strona otwarta)<b>MAPA, 12.03.2031 18:00</b></div>
+
+<div class="baner"><div>Ręczne sterowanie aktywne<br><small>Wraca samo za 54 min</small></div><button>Wróć do teraz i planu</button></div>
+
+<h2>Jasność</h2>
+<div class="karta">
+<div class="sw"><div><b>Jasność według Słońca</b><div class="mut">Płynnie w zmierzchu cywilnym, z wysokości Słońca dla Twojej lokalizacji</div></div><div class="tog"></div></div>
+<div class="mut" style="margin-top:6px">Wyłączone: obowiązuje dotychczasowy plan godzinowy.</div>
+<div class="suw"><i></i></div><div class="mut">Teraz: Słońce 12° pod horyzontem, jasność 35 %</div>
+</div>
+
+<h2>Maszyna czasu</h2>
+<div class="karta">
+<div class="mut">Ekran</div>
+<div class="row"><button>Dzień</button><button class="on">Mapa</button><button>Księżyc i niebo</button><button>Układ Słoneczny</button><button>Święta F5</button><button>Mandelbrot</button><button>F8</button></div>
+<p class="ost">Ekran Dzień nie ma maszyny czasu: pokazuje tylko bieżące dane.</p>
+<div class="mut">Data i godzina</div>
+<div class="cal"><input value="2031-03-12"><input value="18:00"></div>
+<div class="row"><button>Teraz</button><button>+1 mies.</button><button>+1 rok</button><button>+5 lat</button></div>
+<div class="mut">Przewijanie czasu</div>
+<div class="row"><button>◀◀ rok/s</button><button>◀ dzień/s</button><button class="on">❚❚ pauza</button><button>▶ dzień/s</button><button>▶▶ rok/s</button></div>
+<div class="row"><button>x60</button><button>x3600</button><button>1 dzień/s</button><button>1 tydz./s</button><button>1 mies./s</button><button>1 rok/s</button></div>
+<div class="mut">Gdy data różni się od dzisiejszej, na tablicy zamiast zegara jest data (Układ Słoneczny: „2031 MAR 12”), a licznik Voyagera liczy się dla tej daty. ISS pokazuje się tylko blisko „teraz”.</div>
+</div>
+
+<h2>Widoki zapisane (max 10)</h2>
+<div class="karta lista">
+<div><span class="nm">Zaćmienie 2026</span><span class="tag">Księżyc i niebo · 12.08.2026 18:30</span></div>
+<div><span class="nm">Układ za 5 lat</span><span class="tag">Układ · 04.12.2031 · stały</span></div>
+<div><span class="nm">Lato na mapie</span><span class="tag">Mapa · 21.06 · 1 mies./s</span></div>
+</div>
+<div class="row"><button>Zapisz bieżący widok…</button></div>
+</div>
+
+<div class="tel">
+<h1>Tablica LED <span>pilot 2.0</span> <span class="mut" style="font-size:11px">(dalej w dół)</span></h1>
+
+<h2>Wygaszanie i kino</h2>
+<div class="karta"><div class="row"><button>Wyłącz na 15 min</button><button>30 min</button><button>60 min</button></div>
+<div class="sw"><div><b>Tryb kino</b><div class="mut">5 % jasności przez 2 godziny</div></div><div class="tog off"></div></div></div>
+
+<h2>Ekran Dzień</h2>
+<div class="karta"><div class="row"><button>Przypnij kraj na 1 h: PL</button><button>Pauza paska</button></div>
+<div class="mut">Szybkość paska: <button style="padding:4px 8px">0,5x</button> <button class="on" style="padding:4px 8px">1x</button> <button style="padding:4px 8px">2x</button></div>
+<div class="mut" style="margin-top:6px">Kolory zmian: <button class="on" style="padding:4px 8px">zielony/czerwony</button> <button style="padding:4px 8px">cyjan/pomarańcz</button></div></div>
+
+<h2>Własny napis i odliczanie</h2>
+<div class="karta"><input style="width:100%" value="OBIAD GOTOWY" maxlength="40"><div class="row"><button class="on">Pasek</button><button>Pełny ekran</button><button>na 10 min</button></div>
+<div class="mut">Odliczanie do daty: <input style="width:130px" value="2027-01-15"> <input style="width:110px" value="URLOP"></div></div>
+
+<h2>Alarmy cen</h2>
+<div class="karta lista"><div><span class="nm">US 10Y</span><span class="tag">powyżej 4,50 · pasek 30 s</span></div><div><span class="nm">Srebro</span><span class="tag">poniżej 70 · pasek 30 s</span></div></div>
+
+<h2>Pokaz i harmonogram</h2>
+<div class="karta"><div class="sw"><div><b>Pokaz: wszystkie ekrany po 20 s</b></div><div class="tog off"></div></div>
+<div class="mut" style="margin-top:8px">Ekrany w planie: ☑ Dzień ☑ Mapa ☑ Księżyc i niebo ☑ Układ ☐ Mandelbrot ☐ F8 · F5 święta: ☑</div></div>
+
+<h2>Prąd i aktualizacja</h2>
+<div class="karta"><b>1,21 A · 6,0 W</b> <span class="mut">(model) · 0,14 kWh/dobę · ok. 38 zł/rok</span>
+<div class="mut" style="margin-top:8px">Wersja: de1059a · <button>Sprawdź aktualizację</button></div>
+<div class="mut">Dostępna: nowa wersja · tylko nasze wydania, suma kontrolna, panele wygaszone na czas zapisu <button class="on">Zainstaluj</button></div></div>
+<p class="mut">Makieta. Wartości są przykładowe.</p>
+</div>
+</body></html>
