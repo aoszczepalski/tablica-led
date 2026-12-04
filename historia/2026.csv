@@ -291,3 +291,5 @@ data,klucz,wartosc,zrodlo
 2026-11-30,10y_NZ,4.78,oecd_10y
 2026-12-03,stopa_AU,4.85,rba
 2026-12-02,10y_US,5.07,fred_dgs10
+2026-12-04,pasek_BTC,52833.0,coingecko
+2026-12-04,pasek_ETH,1612.77,coingecko_eth
