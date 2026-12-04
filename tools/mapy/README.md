@@ -37,3 +37,5 @@ Zasady: 24x24 probki na diode, wyspy (udzial lądu > 0,4 albo > 0,18 przy mniej 
 grupy wysp >= 800 km2 dostaja diode, Gibraltar to woda, całoroczny śnieg tylko na lodowcach (>= 15% probek albo
 diody reczne `RECZNE_LODOWCE`), lod morski ciemniejszy od sniegu na ladzie. Zegar i miasta maja stale miejsce
 (`core/screens/map_screen.cpp`), test `mapa_zegar_nie_zaslania_ziemi_ognistej`.
+
+Ocean (4.12.2026): jednolita głęboka woda plus płycizny z batymetrii ETOPO 2022 (plik `batymetria/etopo2022_15s_krok24.nc` w katalogu danych: NOAA NCEI przez ERDDAP coastwatch.pfeg.noaa.gov, zbiór ETOPO_2022_v1_15s, co 24. punkt, 26 MB, pobrane 4.12.2026 za zgodą właściciela; nie w repo). Obrazek przed i po: `python tools/mapy/porownanie_morza.py KATALOG_Z_DAWNYMI_MAPAMI`.
