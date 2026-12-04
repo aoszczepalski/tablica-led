@@ -8,6 +8,9 @@
 
 namespace tablica {
 
+// Kolumna, od której stoi ikona pogody w górnym pasku (100, gdy nie ma temperatury).
+int dayWeatherIconX(const BoardData& data);
+
 // Prędkość paska w diodach na sekundę.
 constexpr int kTickerSpeed = 28;
 

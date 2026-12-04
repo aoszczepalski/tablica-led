@@ -9,6 +9,7 @@
 #include "data_model.h"
 #include "render.h"
 #include "testing.h"
+#include "market_clock.h"
 #include "wifi_icon.h"
 
 using namespace tablica;
@@ -57,11 +58,11 @@ TEST(wifi_ikona_pomaranczowa_pulsuje_i_ma_czarne_tlo) {
   for (int ms = 0; ms < kWifiIconPulseMs; ms += 100) {
     f.clear(rgb(0x808080));
     drawNoWifiIcon(f, Screen::kDay, ms);
-    const WifiIconSpot s = wifiIconSpot(Screen::kDay);
-    CHECK(f.get(s.x - 1, s.y - 1) == color::kBlack && f.get(s.x + 5, s.y + 5) == color::kBlack);
+    const WifiIconSpot s = wifiIconSpot(Screen::kDay, nullptr);
+    CHECK(f.get(s.x - 1, s.y - 1) == color::kBlack && f.get(s.x + kWifiIconW, s.y + kWifiIconH) == color::kBlack);
     bool any = false;
-    for (int y = 0; y < 5; ++y) {
-      for (int x = 0; x < 5; ++x) {
+    for (int y = 0; y < kWifiIconH; ++y) {
+      for (int x = 0; x < kWifiIconW; ++x) {
         const Rgb c = f.get(s.x + x, s.y + y);
         if (c == color::kBlack) continue;
         any = true;
@@ -88,8 +89,8 @@ TEST(wifi_ikona_podglad_na_kazdym_ekranie_i_wolny_rog) {
     bool needsEmptyCorner;
   };
   const Case cases[] = {
-      {"dzien", Screen::kDay, fromWarsaw(2026, 12, 1, 15, 42), true},
-      {"dzien_przed_otwarciem", Screen::kDay, fromWarsaw(2026, 12, 1, 8, 45), true},
+      {"dzien", Screen::kDay, fromWarsaw(2026, 12, 1, 15, 42), false},
+      {"dzien_przed_otwarciem", Screen::kDay, fromWarsaw(2026, 12, 1, 8, 45), false},
       {"mapa", Screen::kMap, fromWarsaw(2027, 1, 15, 12, 0), false},
       {"niebo", Screen::kSky, fromWarsaw(2026, 11, 29, 23, 14), true},
       {"uklad", Screen::kSolar, fromWarsaw(2026, 11, 29, 22, 0), false},
@@ -99,12 +100,38 @@ TEST(wifi_ikona_podglad_na_kazdym_ekranie_i_wolny_rog) {
   };
   for (const Case& c : cases) {
     renderScreen(f, c.screen, c.now, 1000, data, Settings{});
-    const WifiIconSpot s = wifiIconSpot(c.screen);
-    // Ikona nie zakrywa niczego na ekranach z wolnym rogiem: tło 7x7 jest przed rysowaniem czarne.
-    const int occupied = nonBlack(f, s.x - 1, s.y - 1, 7, 7);
+    const WifiIconSpot s = wifiIconSpot(c.screen, &data);
+    // Ikona nie zakrywa niczego na ekranach z wolnym rogiem: tło 9x7 jest przed rysowaniem czarne.
+    const int occupied = nonBlack(f, s.x - 1, s.y - 1, kWifiIconW + 2, kWifiIconH + 2);
     if (c.needsEmptyCorner && !CHECK(occupied == 0)) std::printf("      %s: zajete diody pod ikona: %d\n", c.name, occupied);
-    drawNoWifiIcon(f, c.screen, 750);  // szczyt pulsu
-    CHECK(s.x >= 1 && s.y >= 1 && s.x + 6 <= kWidth && s.y + 6 <= kHeight);
+    drawNoWifiIcon(f, c.screen, 750, &data);  // szczyt pulsu
+    CHECK(s.x >= 1 && s.y >= 1 && s.x + kWifiIconW + 1 <= kWidth && s.y + kWifiIconH + 1 <= kHeight);
     savePpm(testing::outputDir() + "/wifi_" + c.name + ".ppm", f);
   }
+}
+
+TEST(dzien_pasek_znaczniki_gpw_i_ikona_wifi_podglad) {
+  const BoardData data = mockData();
+  static FrameBuffer f;
+  const int hours[5][2] = {{8, 40}, {9, 30}, {12, 0}, {17, 10}, {18, 0}};
+  for (const auto& h : hours) {
+    renderScreen(f, Screen::kDay, fromWarsaw(2026, 12, 1, h[0], h[1]) + 3000, 0, data, Settings{});
+    char name[64];
+    std::snprintf(name, sizeof name, "/dzien_pasek_%02d%02d_plain.ppm", h[0], h[1]);
+    savePpm(testing::outputDir() + name, f);
+    drawNoWifiIcon(f, Screen::kDay, 750, &data);
+    std::snprintf(name, sizeof name, "/dzien_pasek_%02d%02d.ppm", h[0], h[1]);
+    savePpm(testing::outputDir() + name, f);
+  }
+}
+
+TEST(gpw_transakcje_pakietowe_B_i_FX_godziny_i_dni_sesyjne) {
+  const BoardData data = mockData();
+  const auto b = [&](int d, int h, int m, bool fx) { return gpwBlockTradesOpen(data, fromWarsaw(2026, 12, d, h, m), fx); };
+  CHECK(!b(1, 8, 29, false) && b(1, 8, 30, false) && b(1, 17, 19, false) && !b(1, 17, 20, false));
+  CHECK(!b(1, 8, 44, true) && b(1, 8, 45, true) && b(1, 10, 29, true) && !b(1, 10, 30, true));
+  CHECK(!b(5, 12, 0, false) && !b(5, 9, 0, true));  // sobota
+  CHECK(!b(6, 12, 0, false));                       // niedziela
+  BoardData empty;
+  CHECK(!gpwBlockTradesOpen(empty, fromWarsaw(2026, 12, 1, 12, 0), false));
 }

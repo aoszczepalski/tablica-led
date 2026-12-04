@@ -379,7 +379,11 @@ void loop() {
   // stałe WiFi, więc jego zerwanie liczy się od razu; bez pilota liczy się nieudane połączenie przy ostatnim pobraniu.
   static NoWifiTimer noWifiTimer;
   const bool wifiLost = fetchNoWifi || (settings.remoteEnabled && !wifiConnected());
-  if (noWifiTimer.update(wifiLost, millis()) && pin.empty()) drawNoWifiIcon(frame, screen, millis());
+  if (noWifiTimer.update(wifiLost, millis()) && pin.empty()) {
+    xSemaphoreTake(boardLock, portMAX_DELAY);  // ikona na ekranie Dzień zależy od danych pogody
+    drawNoWifiIcon(frame, screen, millis(), &board);
+    xSemaphoreGive(boardLock);
+  }
 
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   lastBrightness = brightness;

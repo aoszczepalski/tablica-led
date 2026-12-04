@@ -74,6 +74,15 @@ Rgb changeColor(double change) {
   return change < -kFlatThreshold ? color::kRed : color::kGray;
 }
 
+}  // namespace
+
+int dayWeatherIconX(const BoardData& data) {
+  if (std::isnan(data.weather.temp)) return 100;
+  return 123 - textWidth(toFixed(roundHalfUp(data.weather.temp), 0) + "°", kF5) - 9;
+}
+
+namespace {
+
 void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardData& data) {
   const int clock = drawText(frame, 0, 0, fmtHm(t.hour * 60 + t.minute), kF5, color::kBlue);
 
@@ -94,14 +103,22 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
   drawText(frame, secondsX, 2, fmtSeconds(t.second), kF3, dimmed(color::kBlue, 0.62 * dim));
   const int dotX = secondsX + textWidth(":00", kF3) + 5;
   frame.rect(dotX, 2, 3, 3, phaseColor);
-  drawText(frame, dotX + 5, 1, phase, kF3, phaseColor);
+  const int phaseEnd = dotX + 5 + drawText(frame, dotX + 5, 1, phase, kF3, phaseColor);
+  // Transakcje pakietowe GPW: B (akcje i kontrakty indeksowe) i FX (kontrakty walutowe), jasnoniebieski gdy trwają.
+  const Rgb blockOn = rgb(0x5ab4ff), blockOff = rgb(0x3a3a3a);
+  // Odstęp 2 diody od napisu fazy i między znacznikami; gdy przy najdłuższym napisie ("PRZED ZAMK.") i szerokiej
+  // temperaturze zabraknie miejsca przed ikoną pogody, odstęp między B i FX spada do 1 diody.
+  const int bX = phaseEnd + 2;
+  const int bW = textWidth("B", kF3), fxW = textWidth("FX", kF3);
+  const int innerGap = bX + bW + 2 + fxW <= dayWeatherIconX(data) - 1 ? 2 : 1;
+  drawText(frame, bX, 1, "B", kF3, gpwBlockTradesOpen(data, nowMs, false) ? blockOn : blockOff);
+  drawText(frame, bX + bW + innerGap, 1, "FX", kF3, gpwBlockTradesOpen(data, nowMs, true) ? blockOn : blockOff);
 
   if (!std::isnan(data.weather.temp)) {
     const std::string temp = toFixed(roundHalfUp(data.weather.temp), 0) + "°";
-    const int width = textWidth(temp, kF5);
     drawTextRight(frame, 123, 0, temp, kF5, data.accessDenied ? color::kYellow : color::kWhite);
     // Mgłę osobną ikoną pokazuje tylko ekran świąteczny; tu zostaje chmura, jak dotąd.
-    drawIcon(frame, 123 - width - 9, 0, data.weather.icon == "fog" ? std::string_view("cloud") : data.weather.icon);
+    drawIcon(frame, dayWeatherIconX(data), 0, data.weather.icon == "fog" ? std::string_view("cloud") : data.weather.icon);
   }
 }
 

@@ -1,8 +1,9 @@
 #pragma once
-// Mała przekreślona ikona WiFi (5x5 diod) w rogu, w którym dany ekran nic nie ma. Pomarańczowa, nie czerwona
+// Mała przekreślona ikona WiFi (7x5 diod) w rogu, w którym dany ekran nic nie ma. Pomarańczowa, nie czerwona
 // (właściciel słabo odróżnia czerwień od zieleni), wolno pulsuje.
 #include <cstdint>
 
+#include "data_model.h"
 #include "framebuffer.h"
 #include "scheduler.h"
 
@@ -12,10 +13,15 @@ namespace tablica {
 constexpr int64_t kNoWifiIconDelayMs = 60 * 1000;
 constexpr int kWifiIconPulseMs = 3000;
 
+constexpr int kWifiIconW = 7;
+constexpr int kWifiIconH = 5;
+
 struct WifiIconSpot {
-  int x, y;  // lewy górny róg ikony 5x5; wokół niej czarne tło 1 dioda
+  int x, y;  // lewy górny róg ikony 7x5; wokół niej czarne tło 1 dioda
 };
-WifiIconSpot wifiIconSpot(Screen screen);
+// Na ekranie Dzień ikona stoi w miejscu ikony pogody (dane o temperaturze wyznaczają jej kolumnę), bo w górnym
+// pasku nie ma wolnego miejsca; na czas braku WiFi zasłania więc symbol pogody.
+WifiIconSpot wifiIconSpot(Screen screen, const BoardData* data = nullptr);
 
 // Śledzi brak WiFi: ikona dopiero po kNoWifiIconDelayMs ciągłego braku, znika od razu po połączeniu.
 class NoWifiTimer {
@@ -33,6 +39,6 @@ class NoWifiTimer {
   int64_t since_ = -1;
 };
 
-void drawNoWifiIcon(Canvas& frame, Screen screen, int64_t monotonicMs);
+void drawNoWifiIcon(Canvas& frame, Screen screen, int64_t monotonicMs, const BoardData* data = nullptr);
 
 }  // namespace tablica
