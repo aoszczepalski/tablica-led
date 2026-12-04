@@ -28,7 +28,7 @@ class Sgp4Track final : public GroundTrack {
   const Sgp4& orbit_;
 };
 
-constexpr int kCityPairMs = 4000;
+constexpr int kCityPairMs = 10000;
 constexpr int kBlinkMs = 500;
 
 // Stopień oświetlenia diody (kolumna, wiersz) przy Słońcu w zenicie nad podanym punktem.

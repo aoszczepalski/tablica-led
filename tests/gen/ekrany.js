@@ -2,6 +2,7 @@
 //   node tests/gen/ekrany.js <katalog wyjściowy>
 // Dla każdego przypadku plik dane_*.json z liczbami makiet i linia w przypadki.tsv:
 //   nazwa, numer ekranu, now_utc w ms, czas ekranu w ms, plik danych
+const kCityPairMs = 10000;  // core/screens/map_screen.h
 const fs = require('fs');
 const path = require('path');
 const { KORZEN, daneMakiet, prognozaNocy, komunikat } = require('../../tools/mock/dane_makiet');
@@ -44,11 +45,13 @@ const linie = przypadki.map((p) => {
   }
   if (ekran === 1) {
     // Makieta liczy mapę dla pełnej godziny, a sekundy zamrożonego zegara wybierają parę miast i fazę
-    // migania. W rdzeniu to dwa osobne czasy; 36 s to pełny obieg dziewięciu par i migania.
+    // migania. W rdzeniu to dwa osobne czasy; w makiecie 36 s to pełny obieg dziewięciu par i migania.
     // Mapa nie ma animacji startowej, więc porównywane są też klatki z pierwszych sekund (np. 0 ms).
     // Sekundy idą też do rdzenia (zegar z sekundami i linia nocy); ułamek sekundy steruje tylko miganiem.
     teraz = Math.floor(chwila / 1000) * 1000;
-    naEkranie = chwila % 36000;
+    // Makieta zmienia parę co 4 s, rdzeń co 10 s (decyzja właściciela, 4.12.2026): ten sam numer pary i ta sama faza migania.
+    const wMakiecie = chwila % 36000;
+    naEkranie = Math.floor(wMakiecie / 4000) * kCityPairMs + (wMakiecie % 4000);
   }
   if (p.przelaczniki.na_ekranie_ms !== undefined) naEkranie = p.przelaczniki.na_ekranie_ms;
   const plik = 'dane_' + p.nazwa + '.json';

@@ -108,10 +108,10 @@ assert.ok(klatkaDla(opcjeDnia).equals(zDanymi));
 
 // Pasek się przewija, miasta na mapie się zmieniają, licznik Voyagera płynie.
 assert.ok(!klatkaDla({ ...opcjeDnia, naEkranie: 1000 }).equals(zDanymi));
-const mapa = { teraz: czas(12, 0), ekran: 1, naEkranie: 10000 };
-assert.ok(!klatkaDla({ ...mapa, naEkranie: 14000 }).equals(klatkaDla(mapa)));
-// Bez animacji startowej: pierwsza klatka jest taka sama jak po pełnym obiegu par miast (36 s).
-assert.ok(klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla({ ...mapa, naEkranie: 36000 })),
+const mapa = { teraz: czas(12, 0), ekran: 1, naEkranie: 10000 };  // para miast co 10 s
+assert.ok(!klatkaDla({ ...mapa, naEkranie: 20000 }).equals(klatkaDla(mapa)));
+// Bez animacji startowej: pierwsza klatka jest taka sama jak po pełnym obiegu par miast (90 s).
+assert.ok(klatkaDla({ ...mapa, naEkranie: 0 }).equals(klatkaDla({ ...mapa, naEkranie: 90000 })),
   'mapa nie może mieć animacji startowej');
 // Mapa, niebo i Układ mają sekundy: klatka sekundę później jest inna (strona rysuje ją na bieżąco).
 for (const ekran of [1, 2, 3]) {
