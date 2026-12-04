@@ -334,3 +334,6 @@ data,klucz,wartosc,zrodlo
 2026-12-04,pasek_MDAX,30358.12,yahoo_^MDAXI
 2026-12-04,stopa_SE,2.0,riksbank_stopa
 2026-12-03,stopa_NO,4.5,norges_stopa
+2026-12-03,stopa_GB,4.0,boe_stopa
+2026-12-04,10y_PL,6.06,bondspot
+2026-12-03,10y_NO,4.204,norges
