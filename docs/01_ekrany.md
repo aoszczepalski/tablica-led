@@ -25,7 +25,7 @@ Czas Warszawy, wszystko konfigurowalne w panelu ustawień.
 
 | Pora | Co |
 |---|---|
-| 07:00-22:00 | **Ekran dzienny** (notowania). O każdej :00 i :30 **mapa świata na 2 min**, potem powrót |
+| 07:00-22:00 | **Ekran Notowania** (notowania). O każdej :00 i :30 **mapa świata na 2 min**, potem powrót |
 | 22:00-22:30 | **Księżyc i niebo** |
 | 22:30-07:00 | cykl 40 min w kółko: **Układ Słoneczny 5 min, mapa 15 min, Księżyc 5 min, mapa 15 min** |
 
@@ -33,7 +33,7 @@ Od 1.12 do 6.01 w dziennych okienkach (:00 i :30, 2 min) zamiast mapy jest **ekr
 
 Jasność: dzień 100% ustawionego limitu, noc ok. 25% (konfigurowalne). **Jasność według Słońca (decyzja właściciela 3.12.2026, domyślnie włączona):** jasność przechodzi płynnie między dzienną a nocną zależnie od wysokości Słońca nad Warszawą (`sunBrightnessPercent` w `core/light.cpp`): pełna dzienna od +6 stopni, nocna poniżej -6 stopni, pomiędzy liniowo; progi i przełącznik "Jasność według Słońca" w portalu i w symulatorze; plan ekranów (godziny dnia i nocy) bez zmian, zmienia się tylko jasność; jasność ręczna z pilota i ogranicznik 3,5 A działają jak dotąd. Przybliżone godziny (kilka-kilkanaście minut): 21.12 nocna do ok. 7:00, pełna dzienna ok. 8:45-14:20, nocna od ok. 16:10; 21.06 nocna do ok. 3:25, pełna dzienna ok. 5:10-20:05, nocna od ok. 21:50. Testy: `tests/test_slonce.cpp`. Czujnik światła (`autoBrightness`) odłożony, ma pierwszeństwo, gdyby kiedyś był włączony. Szczegóły i opis: `docs/12_obudowa_czujnik_zasilanie.md`. Przejścia między ekranami: krótkie wygaszenie albo zwykłe przełączenie (do decyzji w symulatorze, bez fajerwerków).
 
-## F1. Ekran dzienny 7-22 (`F1_Dzien.dc.html`)
+## F1. Ekran Notowania 7-22 (`F1_Dzien.dc.html`)
 
 ```
 y0   15:42  GPW ■ NOTOWANIA            (ikona) -3°  ▪  <- kropka błędu danych w (126,0)
@@ -280,7 +280,7 @@ Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 32 wzorce golden `f8_*` (14 sameg
 
 ## Odświeżanie
 
-Ekran dzienny w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Ekran świąteczny: co 50 ms. Mandelbrot: tak często, jak płytka zdąży liczyć (do 20 na sekundę). Warszawa z samolotami: 10 razy na sekundę. Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
+Ekran Notowania w fazie `NOTOWANIA` rysowany jest ok. 30 razy na sekundę (pasek minuty), tak jak i poza nią przez przewijany pasek notowań. Ekran świąteczny: co 50 ms. Mandelbrot: tak często, jak płytka zdąży liczyć (do 20 na sekundę). Warszawa z samolotami: 10 razy na sekundę. Mapa, Księżyc i niebo oraz Układ Słoneczny mają sekundy: co najmniej raz na sekundę, równo z jej początkiem (mapa co 500 ms przez migające miasta). Czas z NTP, strefa Europe/Warsaw. Symulator rysuje na bieżąco.
 
 ## Ekrany archiwalne
 
@@ -309,9 +309,9 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 | Po północy | do południa obowiązuje noc z poprzedniego wieczoru (`07_rozpoznanie.md` M5) |
 | Układ Słoneczny | planety na 21:00 UTC tego wieczoru; Voyager z danych JPL, gdy nie starsze niż 7 dni, inaczej model z makiety |
 
-## Zmiany z 3.12.2026 (Dzień i Mapa)
+## Zmiany z 3.12.2026 (Notowania i Mapa)
 
-- Dzień: dwa dolne wiersze rotują losowo (reguły i uwaga o częstości w `docs/06_decyzje.md`), bez licznika n/N. Pasek 20 pozycji, układ A, 28 px/s, ATH z płomieniem (`drawFlamingAth` w `core/screens/day_screen.cpp`). Podgląd: `docs/img/pasek_20_pozycji.png`.
+- Notowania (dawniej Dzień, w kodzie kDay): dwa dolne wiersze rotują losowo (reguły i uwaga o częstości w `docs/06_decyzje.md`), bez licznika n/N. Pasek 20 pozycji, układ A, 28 px/s, ATH z płomieniem (`drawFlamingAth` w `core/screens/day_screen.cpp`). Podgląd: `docs/img/pasek_20_pozycji.png`.
 - Mapa: 18 zegarów, 9 par po 4 s (obieg 36 s). Reszta zmian mapy (wyspy, Arktyka, projekcja, Gibraltar, lodowce) czeka na zgodę na pobrania.
 - Głębia koloru: tryb 6-bitowy z ditheringiem jest domyślny.
 
@@ -320,7 +320,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 
 Lewy dolny róg, tło #050505 w kształcie schodka: wyżej data z dniem tygodnia (F3 #6a6a6a, tło od (0,50), szerokość daty + 3, wysokość 6), niżej zegar Warszawy (F5 BLUE w (1,57)) i sekundnik :SS (F3, 2 diody za godziną, y59), tło od (0,56), wysokość 8. Prawy dolny róg: dwa miasta obok siebie w wierszach 57-63 (nazwa AMBER, 2 diody, godzina WHITE, 5 diod przerwy), wyrównane do prawej. Ziemia Ognista (rzut A: kolumny 41-44, wiersze 50-51) nie jest zasłaniana (test `mapa_zegar_nie_zaslania_ziemi_ognistej`). Podgląd: `docs/img/mapa_zegar_uklad.png`.
 
-### Ekran dzienny, zmiany z 3.12.2026 (drugi pakiet)
+### Ekran Notowania, zmiany z 3.12.2026 (drugi pakiet)
 
 - Data z dniem tygodnia w (0,10) zawsze, także poza sesją GPW i w weekend (test `dzien_data_sekundnik_i_pasek_zawsze`).
 - Sekundnik :SS i pasek minuty w y8 zawsze, nie tylko w NOTOWANIA; napis "GPW" usunięty, faza stoi w tym samym miejscu. Poza notowaniami kolory jak w NOTOWANIA (`setOffSessionDim(1.0)`, domyślnie); wersja przygaszona o 30 % to `setOffSessionDim(0.7)`. Podgląd obu: `docs/img/poza_sesja.png` (góra pełne, dół przygaszone).
@@ -335,18 +335,35 @@ Szerokość geograficzna po wierszach jest nieliniowa (3.12.2026, decyzja właś
 
 ### Poprawki mapy i dithering (3.12.2026, pilne)
 
-- Dithering Bayera tylko na ekranach z gradientem nieba (F5 i F3). Mapa i ekran dzienny bez ditheringu. Kanał poniżej 24/255 nigdy nie dostaje wzoru (zaokrąglenie w dół), żeby w nocy na mapie nie świeciły jasne kropki (`kDitherMinChannel` w `core/panel_model`, test `dithering_wylaczony_to_samo_zaokraglenie_bez_wzoru`).
+- Dithering Bayera tylko na ekranach z gradientem nieba (F5 i F3). Mapa i ekran Notowania bez ditheringu. Kanał poniżej 24/255 nigdy nie dostaje wzoru (zaokrąglenie w dół), żeby w nocy na mapie nie świeciły jasne kropki (`kDitherMinChannel` w `core/panel_model`, test `dithering_wylaczony_to_samo_zaokraglenie_bez_wzoru`).
 - Lód morski: miesięczna mediana zasięgu z NSIDC Sea Index (wersja 1981-2010, bo w tym katalogu nie ma 1991-2020), oba bieguny, `tools/mapy/lod_morski.py`. Na południu od grudnia do marca prawie bez lodu. Lód ma kolor niebiesko-szary `#58789e`, wyraźnie ciemniejszy niż śnieg na Antarktydzie. W niektórych kierunkach maska ma pionowe szczeliny (metoda: najdalsza krawędź w danym azymucie).
 - Ślad ISS i napis w jednym z trzech kolorów różniących się jasnością od lądu, oceanu i śniegu: magenta `#ff40d0` (domyślny), pomarańcz `#ff8a1a`, biały z ciemną obwódką. Bez zieleni i czerwieni. Podglądy: `docs/img/mapa_iss_*.png`. Wybór właściciela, ustawienie `setIssStyle`.
 
 ### ISS tylko magenta, napis zawsze w całości, ikona braku WiFi (4.12.2026)
 
 - ISS: zostaje magenta `#ff40d0` (decyzja właściciela), pomarańcz i biały usunięte z kodu. Napis `ISS` (prostokąt 13x7 na tle bloków) szukany w kolejności: po prawej kropki, po lewej, nad nią, pod nią i w rogach, z pominięciem miejsc poza ekranem i bloków zegara, daty i miast; bez miejsca napis się nie rysuje. Kropka i ślad pod blokami są zakryte blokami. Test `mapa_iss_napis_zawsze_caly_i_nigdy_na_blokach` (16 pozycji, także obie krawędzie i nad blokami), podgląd `docs/img/mapa_iss_napis.png`.
-- Ikona braku WiFi (`core/wifi_icon.*`): przekreślona ikona 5x5 diod, pomarańczowa `#ff8a1a` na czarnym tle 7x7, pulsuje 3 s (45 do 100 %), pojawia się po 60 s ciągłego braku WiFi, znika od razu po połączeniu. Róg: Dzień (94,1) między napisem stanu a pogodą, Mapa (1,1), Księżyc i niebo (76,1), Układ (48,1), F5 (1,58), F7 (90,57), F8 (1,1); wzornik bez ikony. Podgląd `docs/img/wifi_ikona_ekrany.png`. Stary czerwony napis BRAK WIFI na F5 usunięty. Ekran "szukam WiFi" jest tylko przy prawdziwym starcie (czas systemowy nieustawiony).
+- Ikona braku WiFi (`core/wifi_icon.*`): przekreślona ikona 5x5 diod, pomarańczowa `#ff8a1a` na czarnym tle 7x7, pulsuje 3 s (45 do 100 %), pojawia się po 60 s ciągłego braku WiFi, znika od razu po połączeniu. Róg: Notowania między napisem stanu a pogodą, Mapa (1,1), Księżyc i niebo (76,1), Układ (48,1), F5 (1,58), F7 (90,57), F8 (1,1); wzornik bez ikony. Podgląd `docs/img/wifi_ikona_ekrany.png`. Stary czerwony napis BRAK WIFI na F5 usunięty. Ekran "szukam WiFi" jest tylko przy prawdziwym starcie (czas systemowy nieustawiony).
 
 ### Znaczniki transakcji pakietowych GPW i ikona WiFi 7x5 (4.12.2026, decyzja właściciela)
 
-- Górny pasek ekranu Dzień: za napisem fazy sesji dwa znaczniki F3: `B` (akcje i kontrakty indeksowe, 8:30-17:20) i `FX` (kontrakty walutowe, 8:45-10:30), czas warszawski, początek włącznie, koniec wyłącznie. Włączony jasnoniebieski `#5ab4ff`, wyłączony ciemnoszary `#3a3a3a`. Tylko w dni sesyjne GPW (dzień, w którym plik ma fazy sesji, ten sam kalendarz co faza), w weekendy i święta oba szare. Źródło godzin: GPW, "Block trades" (gpw.pl/pub/GPW/czlonkostwo/Block_trades.pdf), godziny podał właściciel, dokumentu sam nie otwierałem. Kod: `gpwBlockTradesOpen` w `core/market_clock`, test `gpw_transakcje_pakietowe_B_i_FX_godziny_i_dni_sesyjne`.
+- Górny pasek ekranu Notowania: za napisem fazy sesji dwa znaczniki F3: `B` (akcje i kontrakty indeksowe, 8:30-17:20) i `FX` (kontrakty walutowe, 8:45-10:30), czas warszawski, początek włącznie, koniec wyłącznie. Włączony jasnoniebieski `#5ab4ff`, wyłączony ciemnoszary `#3a3a3a`. Tylko w dni sesyjne GPW (dzień, w którym plik ma fazy sesji, ten sam kalendarz co faza), w weekendy i święta oba szare. Źródło godzin: GPW, "Block trades" (gpw.pl/pub/GPW/czlonkostwo/Block_trades.pdf), godziny podał właściciel, dokumentu sam nie otwierałem. Kod: `gpwBlockTradesOpen` w `core/market_clock`, test `gpw_transakcje_pakietowe_B_i_FX_godziny_i_dni_sesyjne`.
 - Miejsce: napis fazy zaczyna się w tej samej kolumnie co dotąd, `B` 2 diody za nim, `FX` 2 diody za `B` (1, gdy brakuje miejsca przed ikoną pogody). Przy najdłuższym napisie "PRZED ZAMK." (41 diod) i temperaturze -3 jest zapas, przy temperaturze szerokiej (np. -13) znaczniki dochodzą do ikony pogody bez odstępu. Podgląd 8:40, 9:30, 12:00, 17:10, 18:00 (z ikoną WiFi i bez): `docs/img/dzien_pasek_gpw_b_fx.png`. Mock nie ma faz PRZED ZAMK. i DOGRYWKA, więc ich nie ma na podglądzie.
-- Ikona WiFi ma 7x5 diod (trzy łuki, kropka, ukośna kreska), pomarańczowa `#ff8a1a`; rogi jak wcześniej, z wyjątkiem ekranu Dzień: tam stoi w miejscu ikony pogody (w pasku nie ma wolnych 9 kolumn) i na czas braku WiFi ją zasłania.
+- Ikona WiFi ma 7x5 diod (trzy łuki, kropka, ukośna kreska), pomarańczowa `#ff8a1a`; rogi jak wcześniej, z wyjątkiem ekranu Notowania: tam stoi w miejscu ikony pogody (w pasku nie ma wolnych 9 kolumn) i na czas braku WiFi ją zasłania.
 - Zmiana 4.12.2026 (wieczór): ikona WiFi bez przekreślenia, zwykła (dwa łuki i kropka, 11 diod; trzy łuki w 7x5 zlewały się w plamę), mruga na przemian pomarańczowym `#ff8a1a` i czerwonym `#ff2020`, okres 1,6 s. Pojawia się po 60 s bez WiFi. Podgląd: `docs/img/wifi_ikona_ekrany.png`, powiększenie `docs/img/wifi_ikona_powiekszona.png`.
+
+### Kolor ceny na pasku i plan ekranów (4.12.2026)
+
+- Cena na pasku Notowań jest **biała**, gdy pochodzi z dzisiejszej sesji, i **przygaszona szara `#a0a0a0`**, gdy to poprzednie
+  zamknięcie. Dzień sesji to data notowania w pliku porównywana z dzisiejszym dniem warszawskim (`isCurrentSessionPrice`
+  w `core/screens/day_screen.cpp`, test `notowania_kolor_ceny_wedlug_sesji`). Skutek: o 8:00 WIG, WIG20, mWIG40, sWIG80, DAX,
+  MDAX i STOXX600 są szare, od pierwszej ceny po 9:00 białe; SPX i NASDAQ szare do pierwszej ceny po 15:30 (NASDAQ i
+  NIKKEI idą z FRED z datą poprzedniego dnia, więc są szare zawsze, dopóki źródło nie da dzisiejszej daty); w weekend i
+  święta wszystko szare. Kursy walut (NBP, EBC) bieleją po dzisiejszej publikacji (NBP ok. 12:00, EBC ok. 16:00).
+  Złoto, srebro, ropa: białe przy dzisiejszej dacie notowania. Kryptowaluty handlują całą dobę: białe, dopóki dane
+  nie są starsze niż godzina (liczone od czasu zbudowania pliku).
+- Kolory zmian M, W, D bez zmian. Zmiana D jest zawsze liczona od zamknięcia sesji poprzedzającej sesję ceny (Yahoo:
+  `regularMarketChangePercent`, GPW: dwa ostatnie zamknięcia), więc przygaszona cena ma zmianę z poprzedniego dnia.
+- Wyjątek: kolor żółty (błąd źródła albo odmowa dostępu) ma pierwszeństwo.
+- **Plan ekranów:** tablica domyślnie pokazuje tylko Notowania, także w nocy (jasność nocna według planu jasności).
+  Mapa, niebo, Układ, F5 i Mandelbrot tylko na żądanie z pilota. Ustawienie "Pokazuj tylko Notowania" w portalu (Plan
+  ekranów) można odznaczyć, wtedy wraca pełny plan doby z tabeli wyżej. Godziny własnego planu ustawi właściciel później (C10).

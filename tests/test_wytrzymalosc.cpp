@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <new>
 #include <string>
 
@@ -285,4 +286,29 @@ TEST(wytrzymalosc_zepsute_i_puste_pliki_nie_zmieniaja_danych) {
   const Settings settings = sanitized(Settings());
   const int64_t now = fromWarsaw(2027, 1, 5, 12, 0);
   for (int s = 0; s < kScreenCount; ++s) renderScreen(frame, static_cast<Screen>(s), now, 1000, board, settings);
+}
+
+// Wiele kolejnych pobrań: dane.json parsowany do nowego obiektu i podmieniany (jak fetchTask w main.cpp). Po każdym
+// obiegu żywa pamięć musi wrócić do tej samej wartości; wyciek na pobranie byłby tu widoczny.
+TEST(pobieranie_50_razy_bez_wzrostu_pamieci) {
+  const std::string text = mockText();
+  CHECK(!text.empty());
+  BoardData board;
+  CHECK(parseBoardData(text, board) == ParseStatus::kOk);
+  {
+    std::unique_ptr<BoardData> warm(new BoardData());  // rozgrzewka: pierwsze obiegi mogą zająć pamięć na stałe
+    CHECK(parseBoardData(text, *warm) == ParseStatus::kOk);
+    board = std::move(*warm);
+  }
+  const std::size_t base = liveBytes;
+  std::size_t worst = base;
+  for (int i = 0; i < 50; ++i) {
+    std::unique_ptr<BoardData> fresh(new BoardData());
+    CHECK(parseBoardData(text, *fresh) == ParseStatus::kOk);
+    board = std::move(*fresh);
+    fresh.reset();
+    if (liveBytes > worst) worst = liveBytes;
+    CHECK(liveBytes == base);
+  }
+  std::printf("  pamiec zywa po pobraniu: %zu B, najwiecej %zu B\n", base, worst);
 }

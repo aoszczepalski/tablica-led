@@ -18,6 +18,10 @@ class Panels {
   void showChain(const tablica::Canvas& chain, int colorOrder, double brightness);
   // Głębia koloru, której biblioteka faktycznie używa (do szacunku prądu).
   int colorBits() const;
+  // Pomiar ostatniej klatki (Diagnostyka): rysowanie do bufora, zamiana buforów, ile diod faktycznie zapisano.
+  uint32_t lastDrawUs() const { return drawUs_; }
+  uint32_t lastFlipUs() const { return flipUs_; }
+  uint32_t lastChanged() const { return changed_; }
 
  private:
   void present(double brightness, bool before);
@@ -25,4 +29,14 @@ class Panels {
 
   MatrixPanel_I2S_DMA* panel_ = nullptr;
   int brightness_ = 0;
+  // Co zawiera każdy z buforów (obraz źródłowy tablicy, RGB), żeby zapisywać tylko zmienione diody. Przy podwójnym
+  // buforze tylna strona trzyma klatkę sprzed dwóch zamian. Pamięć w PSRAM; bez niej każda klatka pełna.
+  tablica::Rgb* history_[2] = {nullptr, nullptr};
+  bool historyValid_[2] = {false, false};
+  int writeIndex_ = 0;
+  int buffers_ = 2;
+  int lastOrder_ = -1, lastBits_ = -1;
+  bool lastDither_ = false;
+  tablica::fw::PanelLayout lastLayout_;
+  uint32_t drawUs_ = 0, flipUs_ = 0, changed_ = 0;
 };

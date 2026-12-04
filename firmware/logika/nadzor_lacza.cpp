@@ -43,13 +43,12 @@ uint32_t LinkSupervisor::step(int64_t nowMs, bool wifiUp, uint32_t ip, bool mdns
   }
   if (ip != 0) lastIp_ = ip;
 
-  const bool mdnsDue = mdnsPending_ || lastMdnsMs_ < 0 || nowMs - lastMdnsMs_ >= kMdnsRefreshMs ||
+  const bool mdnsDue = mdnsPending_ || lastMdnsMs_ < 0 ||
                        (!mdnsRunning && nowMs - lastMdnsMs_ >= kMdnsRetryMs);
   if (mdnsDue) {
     actions |= kActionRestartMdns;
     if (!mdnsPending_) {
-      mdnsWhy_ = lastMdnsMs_ < 0 ? "pierwsze uruchomienie" : !mdnsRunning ? "mDNS sie nie uruchomil, ponowna proba"
-                                                                             : "odswiezenie co 10 minut";
+      mdnsWhy_ = lastMdnsMs_ < 0 ? "pierwsze uruchomienie" : "mDNS sie nie uruchomil, ponowna proba";
     }
     reason_ = "nadzor: mDNS od nowa, " + mdnsWhy_;
     // Pierwsze uruchomienie (lastMdnsMs_ < 0) nie jest ponownym uruchomieniem.

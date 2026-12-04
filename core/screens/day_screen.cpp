@@ -289,6 +289,22 @@ void drawFlamingAth(Canvas& frame, int x, int y, int width, uint32_t item, int64
   }
 }
 
+// Cena z dzisiejszej sesji jest biała, cena z poprzedniego zamknięcia przygaszona (docs/01_ekrany.md). Dzień sesji to dzień
+// notowania w pliku, porównywany z dzisiejszym dniem warszawskim: przed otwarciem giełdy, w weekend i w święto cena ma
+// wczorajszą datę, więc jest szara; kursy walut (NBP, EBC) zbielają po dzisiejszej publikacji. Kryptowaluty handlują całą
+// dobę: biała, dopóki dane nie są starsze niż godzina.
+constexpr Rgb kPreviousClose = rgb(0xa0a0a0);
+constexpr int64_t kCryptoFreshMs = 60 * kMinuteMs;
+
+bool isCurrentSessionPrice(const BoardData& data, const TickerItem& item, int64_t nowMs) {
+  if (item.name == "BTC" || item.name == "ETH") {
+    return !item.delayed && data.generatedMs != kNoTime && nowMs - data.generatedMs <= kCryptoFreshMs;
+  }
+  if (item.date.month == 0) return true;  // bez daty (stare pliki): bez przygaszania
+  const LocalTime today = toWarsaw(nowMs);
+  return item.date.year == today.year && item.date.month == today.month && item.date.day == today.day;
+}
+
 struct ChangeColumn {
   char letter;
   double TickerItem::*value;
@@ -297,7 +313,7 @@ struct ChangeColumn {
 
 // Rysuje cały pasek od kolumny `origin` (może być poza ekranem). Zwraca jego długość.
 int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, const BoardData& data,
-              int64_t screenMs) {
+              int64_t screenMs, int64_t nowMs) {
   int x = origin + 2;
   for (const Warning& w : warnings) {
     x += drawText(frame, x, kTickerY, "! " + w.text, kF5, w.failure ? color::kRed : color::kYellow) + 10;
@@ -308,7 +324,9 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
     x += drawText(frame, x, kTickerY, item.name, kF5, color::kBlue) + 4;
     const std::string value = std::isnan(item.value) ? "B/D" : toFixed(item.value, decimalsFor(item));
     x += drawText(frame, x, kTickerY, value, kF5,
-                  data.accessDenied || hasFailure(data, "PASEK_", item.name) ? color::kYellow : color::kWhite) +
+                  data.accessDenied || hasFailure(data, "PASEK_", item.name) ? color::kYellow
+                  : isCurrentSessionPrice(data, item, nowMs)                  ? color::kWhite
+                                                                              : kPreviousClose) +
          4;
     // Wariant A: trzy zmiany w kolejności M, W, D: litera (mała, szara), 2 diody odstępu, zmiana ze znakiem i %.
     static const ChangeColumn columns[3] = {
@@ -348,14 +366,15 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
   return x - origin;
 }
 
-void drawTicker(Canvas& frame, int64_t screenMs, const std::vector<Warning>& warnings, const BoardData& data) {
+void drawTicker(Canvas& frame, int64_t screenMs, int64_t nowMs, const std::vector<Warning>& warnings,
+                const BoardData& data) {
   // Długość paska: próbny przebieg daleko poza ekranem, gdzie nic się nie rysuje.
   constexpr int kOffScreen = 100000;
-  const int length = drawStrip(frame, kOffScreen, warnings, data, 0);
+  const int length = drawStrip(frame, kOffScreen, warnings, data, 0, nowMs);
   if (length <= 2) return;
   const int64_t elapsed = screenMs > 0 ? screenMs : 0;
   const int offset = static_cast<int>(elapsed % (static_cast<int64_t>(length) * 1000) * kTickerSpeed / 1000 % length);
-  for (int origin = -offset; origin < kWidth; origin += length) drawStrip(frame, origin, warnings, data, elapsed);
+  for (int origin = -offset; origin < kWidth; origin += length) drawStrip(frame, origin, warnings, data, elapsed, nowMs);
 }
 
 }  // namespace
@@ -446,6 +465,22 @@ RotationPair rotationPair(const BoardData& data, int64_t nowMs) {
   st.data = &data;
   for (int i = 0; i < kRotationCountries; ++i) st.fresh[i] = yieldIsFresh(data, data.country(kRotation[i]), nowMs);
 
+  // Wynik zależy tylko od godziny i od tego, co czyta losowanie (świeżość i czas nadejścia wartości każdego kraju),
+  // więc zmienia się najwyżej raz na godzinę albo po nowych danych. Odtwarzanie do 240 godzin w każdej klatce
+  // kosztowało na tablicy kilkadziesiąt milisekund (pomiar właściciela 4.12.2026).
+  static bool cached = false;
+  static int64_t cachedSlot = 0;
+  static uint64_t cachedKey = 0;
+  static RotationPair cachedPair;
+  uint64_t key = 1469598103934665603ull;
+  const auto mix = [&key](uint64_t v) { key = (key ^ v) * 1099511628211ull; };
+  for (int i = 0; i < kRotationCountries; ++i) {
+    mix(st.fresh[i] ? 1 : 0);
+    const CountryData* c = data.country(kRotation[i]);
+    mix(c != nullptr ? static_cast<uint64_t>(c->yieldNewMs) : 0);
+  }
+  if (cached && cachedSlot == slot && cachedKey == key) return cachedPair;
+
   const auto reset = [&](int64_t start) {
     for (int64_t& l : st.lastShown) l = start - kRotationReplaySlots;
   };
@@ -468,7 +503,15 @@ RotationPair rotationPair(const BoardData& data, int64_t nowMs) {
   RotationPair pair;
   pair.first = kRotation[cur[0]];
   pair.second = kRotation[cur[1]];
+  cached = true;
+  cachedSlot = slot;
+  cachedKey = key;
+  cachedPair = pair;
   return pair;
+}
+
+bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t nowMs) {
+  return isCurrentSessionPrice(data, item, nowMs);
 }
 
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data) {
@@ -497,7 +540,7 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   for (int i = 0; i < 4; ++i) drawRow(frame, 17 + i * 9, rows[i], nowMs, data);
 
   frame.rect(0, 52, 128, 1, color::kSep);
-  drawTicker(frame, screenMs, warnings, data);
+  drawTicker(frame, screenMs, nowMs, warnings, data);
 }
 
 // Tylko do podgladu wariantow (docs/01_ekrany.md): jasnosc sekundnika i paska poza notowaniami.

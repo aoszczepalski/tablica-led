@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "civil_time.h"
+#include "data_model.h"
 #include "ekrany_pomocnicze.h"
 #include "fonts/fonts_gen.h"
 #include "konfiguracja.h"
@@ -145,6 +147,14 @@ TEST(formularz_przelacznik_mandelbrota) {
   CHECK(contains(page, "name=\"mandelbrot\"") && contains(page, "name=\"paleta\""));
 }
 
+TEST(formularz_przelacznik_tylko_notowania) {
+  DeviceConfig config;
+  CHECK(applyForm(config, "paleta=0&tylko_notowania=1").empty() && config.settings.schedule.onlyQuotes);
+  CHECK(applyForm(config, "limit=3").empty() && config.settings.schedule.onlyQuotes);  // bez pola palety bez zmian
+  CHECK(applyForm(config, "paleta=0").empty() && !config.settings.schedule.onlyQuotes);
+  CHECK(contains(settingsPage(config, "x", ""), "name=\"tylko_notowania\""));
+}
+
 TEST(strona_ustawien_pokazuje_ostatni_adres_tablicy) {
   DeviceConfig config;
   CHECK(!contains(settingsPage(config, "x", ""), "Adres tablicy w sieci domowej"));
@@ -224,4 +234,23 @@ TEST(tryb_pamieci_paneli_domyslny_6_bitow_podwojny_bufor) {
   DeviceConfig c;
   CHECK(applyForm(c, "pamiec_paneli=3").empty() && c.panelMemory == 3);
   CHECK(applyForm(c, "pamiec_paneli=9").empty() && c.panelMemory == 3);  // poza zakresem ignorowane
+}
+
+TEST(pobieranie_czesciej_wokol_otwarc_rynkow_z_paska) {
+  std::ifstream in("mock/dane.json", std::ios::binary);
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  BoardData data;
+  CHECK(parseBoardData(text, data) == ParseStatus::kOk);
+  const int64_t openPl = utcMsFromCivil(2026, 12, 1, 8, 0);  // GPW 9:00 czasu warszawskiego
+  const int64_t minute = 60 * 1000;
+  // Tuż przed otwarciem: budzenie na 3 minuty po nim.
+  CHECK(minutesToNextFetchNearOpens(30, openPl - 10 * minute, data) == 13);
+  CHECK(minutesToNextFetchNearOpens(30, openPl - 2 * minute, data) == 5);
+  // W pierwszych 35 minutach co 5 minut, potem zwykły odstęp.
+  CHECK(minutesToNextFetchNearOpens(30, openPl + 10 * minute, data) == 5);
+  CHECK(minutesToNextFetchNearOpens(30, openPl + 34 * minute, data) == 5);
+  CHECK(minutesToNextFetchNearOpens(30, utcMsFromCivil(2026, 12, 1, 12, 0), data) == 30);
+  // Krótszy odstęp użytkownika zostaje krótszy; brak danych: bez zmian.
+  CHECK(minutesToNextFetchNearOpens(3, openPl + 10 * minute, data) == 3);
+  CHECK(minutesToNextFetchNearOpens(30, openPl + 10 * minute, BoardData()) == 30);
 }

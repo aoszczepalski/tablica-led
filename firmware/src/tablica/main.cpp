@@ -77,6 +77,7 @@ volatile int64_t lastFetchErrorMs = 0;
 // Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
 bool tlsExternal = false;      // bufory mbedTLS w PSRAM (tls_pamiec.cpp)
 std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock)
+std::vector<std::string> fetchHistory;  // 5 ostatnich pobrań: czasy etapów i pamięć (chroniona przez boardLock)
 std::string fetchFailureText;  // przyczyna ostatniego nieudanego pobrania (chroniona przez boardLock)
 bool networkTrial = false;
 bool networkHasOld = false;
@@ -94,6 +95,9 @@ struct ScreenStats {
   volatile uint32_t maxUs = 0;
 };
 ScreenStats screenStats[kScreenCount];  // czas klatek per ekran od startu (do Diagnostyki)
+constexpr int kStallLog = 5;
+std::string stallLog[kStallLog];  // pisane i czytane tylko w pętli rysowania
+uint32_t stallCount = 0;
 volatile int frameMsMax = 0;  // najdluzsza klatka od ostatniego raportu stanu
 TaskHandle_t fetchHandle = nullptr;
 
@@ -130,7 +134,10 @@ void fetchTask(void*) {
   for (;;) {
     fw::FetchOutcome outcome = fw::FetchOutcome::kRetry;
     netStatus = "LACZE Z WIFI";
+    const uint32_t t0 = millis();
+    uint32_t tWifi = 0, tClock = 0, tDownload = 0, tParse = 0, tStore = 0;
     const bool online = wifiAcquire(config);
+    tWifi = millis() - t0;
     std::string failure;  // przyczyna, gdy pobranie się nie udało (Diagnostyka w pilocie)
     fetchNoWifi = !online;
     if (!online) {
@@ -138,13 +145,16 @@ void fetchTask(void*) {
       failure = "brak połączenia z WiFi (próba 25 s)";
     } else {
       netStatus = "USTAWIAM CZAS";
-      if (syncClock()) {
+      const bool clockOk = syncClock();
+      tClock = millis() - t0 - tWifi;
+      if (clockOk) {
         if (config.token.empty()) {
           outcome = fw::FetchOutcome::kAccessDenied;
         } else {
           tlsLock();  // nigdy dwie sesje TLS naraz
           Download got = downloadData(config.token, etag);
           tlsUnlock();
+          tDownload = millis() - t0 - tWifi - tClock;
           outcome = got.outcome;
           failure = got.failure;
           if (got.trace.valid) {
@@ -155,12 +165,17 @@ void fetchTask(void*) {
           Serial.printf("pobieranie: HTTP %d\n", got.status);
           if (outcome == fw::FetchOutcome::kNewData) {
             std::unique_ptr<BoardData> fresh(new BoardData());
-            if (parseBoardData(got.body, *fresh) == ParseStatus::kOk) {
+            const uint32_t p0 = millis();
+            const bool parsed = parseBoardData(got.body, *fresh) == ParseStatus::kOk;
+            tParse = millis() - p0;
+            if (parsed) {
               xSemaphoreTake(boardLock, portMAX_DELAY);
               board = std::move(*fresh);
               if (cache != nullptr) cache->invalidate();
               xSemaphoreGive(boardLock);
+              const uint32_t s0 = millis();
               store(got.body);
+              tStore = millis() - s0;
               etag = got.etag;
             } else {
               outcome = fw::FetchOutcome::kRetry;
@@ -175,6 +190,24 @@ void fetchTask(void*) {
     }
     if (online) wifiOnlineOnce = true;
     if (online) wifiRelease();
+    {
+      // Pamięć po zakończeniu pobierania (po zwolnieniu TLS i WiFi): przy wycieku rośnie z każdym pobraniem.
+      char text[200];
+      snprintf(text, sizeof text,
+               "%lld s od startu: wynik %d, WiFi %u, czas %u, pobranie %u, parsowanie %u, zapis %u ms; po pobraniu wolne %u KB, "
+               "blok %u KB, najmniej %u KB, stos %u B",
+               static_cast<long long>(millis() / 1000), outcome == fw::FetchOutcome::kNewData ? 1 : outcome == fw::FetchOutcome::kNotModified ? 2 : 0,
+               static_cast<unsigned>(tWifi), static_cast<unsigned>(tClock), static_cast<unsigned>(tDownload),
+               static_cast<unsigned>(tParse), static_cast<unsigned>(tStore),
+               static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+               static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
+               static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
+               static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+      xSemaphoreTake(boardLock, portMAX_DELAY);
+      fetchHistory.push_back(text);
+      if (fetchHistory.size() > 5) fetchHistory.erase(fetchHistory.begin());
+      xSemaphoreGive(boardLock);
+    }
     lastFetchState = outcome == fw::FetchOutcome::kNewData         ? 1
                      : outcome == fw::FetchOutcome::kNotModified   ? 2
                      : outcome == fw::FetchOutcome::kAccessDenied  ? 3
@@ -192,7 +225,12 @@ void fetchTask(void*) {
     if (outcome == fw::FetchOutcome::kAccessDenied) setDenied(true);
     else if (outcome != fw::FetchOutcome::kRetry) setDenied(false);
     failures = outcome == fw::FetchOutcome::kRetry ? failures + 1 : 0;
-    const int minutes = utcNowMs() < 0 ? 1 : fw::minutesToNextFetch(outcome, failures, config.fetchMinutes);
+    int minutes = utcNowMs() < 0 ? 1 : fw::minutesToNextFetch(outcome, failures, config.fetchMinutes);
+    if (outcome != fw::FetchOutcome::kRetry && utcNowMs() >= 0) {  // wokół otwarć rynków z paska częściej
+      xSemaphoreTake(boardLock, portMAX_DELAY);
+      minutes = fw::minutesToNextFetchNearOpens(minutes, utcNowMs(), board);
+      xSemaphoreGive(boardLock);
+    }
     // Czeka do następnego terminu albo do "odśwież teraz" z pilota (powiadomienie budzi od razu).
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(static_cast<uint32_t>(minutes) * 60000u));
   }
@@ -367,7 +405,9 @@ void loop() {
   }
   const std::string pin = pilotPin();
   double brightness = shown.brightness;
+  const uint32_t phaseLockUs = micros();
   xSemaphoreTake(boardLock, portMAX_DELAY);
+  const uint32_t phaseRenderUs = micros();
   if (!pin.empty()) {  // parowanie telefonu: PIN zamiast ekranu
     fw::drawMessage(frame, "PILOT", "PIN " + pin, "WPISZ GO W TELEFONIE", "WAZNY 2 MINUTY");
     if (brightness < 40) brightness = 40;
@@ -375,6 +415,7 @@ void loop() {
     renderScreen(frame, screen, now, static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
   }
   xSemaphoreGive(boardLock);
+  const uint32_t phaseRenderEndUs = micros();
   // Brak WiFi: mała pomarańczowa ikona w wolnym rogu każdego ekranu, dopiero po 60 s ciągłego braku. Pilot trzyma
   // stałe WiFi, więc jego zerwanie liczy się od razu; bez pilota liczy się nieudane połączenie przy ostatnim pobraniu.
   static NoWifiTimer noWifiTimer;
@@ -390,6 +431,7 @@ void loop() {
   // Dithering tylko na gradientach nieba (F5 i Księżyc i niebo); mapa i ekran dzienny bez, żeby nie było jasnych kropek.
   const uint32_t showStartUs = micros();
   panels.show(frame, config.layout, config.colorOrder, brightness, screen == Screen::kXmas || screen == Screen::kSky);
+  const uint32_t phaseShowEndUs = micros();
 
   // Nowa wersja po aktualizacji: potwierdzenie dopiero po kilku minutach stabilnej pracy (panele, WiFi).
   ++framesDrawn;
@@ -477,6 +519,13 @@ void loop() {
       status.screenTimings.push_back(t);
     }
     frameMsMax = 0;
+    for (uint32_t i = stallCount > kStallLog ? stallCount - kStallLog : 0; i < stallCount; ++i) {
+      status.stalls.push_back(stallLog[i % kStallLog]);
+    }
+    status.stallCount = stallCount;
+    status.panelDrawUs = panels.lastDrawUs();
+    status.panelFlipUs = panels.lastFlipUs();
+    status.panelChanged = panels.lastChanged();
     status.amps = estimateAmps(frame, settings.colorBits, brightness, settings.power);
     status.f8Enabled = settings.f8Enabled;
     xSemaphoreTake(boardLock, portMAX_DELAY);
@@ -484,6 +533,7 @@ void loop() {
     status.accessDenied = board.accessDenied;
     status.fetchFailure = fetchFailureText;
     status.fetchTrace = fetchTraceText;
+    for (const std::string& h : fetchHistory) status.fetchHistory.push_back(h);
     xSemaphoreGive(boardLock);
     pilotReport(status);
   }
@@ -502,6 +552,16 @@ void loop() {
     if (nowUs - startedUs > st.maxUs) st.maxUs = nowUs - startedUs;
   }
   if (static_cast<int>(spent) > frameMsMax) frameMsMax = static_cast<int>(spent);
+  if (spent >= 1000) {  // zacięcie: zapisujemy, na którym etapie klatka stała (Diagnostyka)
+    char text[160];
+    snprintf(text, sizeof text, "%lld s od startu, ekran %d, klatka %u ms: blokada %u, rysowanie %u, panele %u, reszta %u ms",
+             static_cast<long long>(millis() / 1000), static_cast<int>(screen), static_cast<unsigned>(spent),
+             static_cast<unsigned>((phaseRenderUs - phaseLockUs) / 1000), static_cast<unsigned>((phaseRenderEndUs - phaseRenderUs) / 1000),
+             static_cast<unsigned>((phaseShowEndUs - showStartUs) / 1000),
+             static_cast<unsigned>(spent - (phaseShowEndUs - startedUs) / 1000));
+    stallLog[stallCount % kStallLog] = text;
+    ++stallCount;
+  }
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {
     reported = millis();

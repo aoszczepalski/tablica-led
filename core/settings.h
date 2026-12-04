@@ -16,6 +16,9 @@ struct Schedule {
   int skyMin = 5;
   // Zamiast planu przez całą dobę ekran Mandelbrota (jasność dzienna i nocna według godzin).
   bool onlyMandelbrot = false;
+  // Zamiast planu przez całą dobę sam ekran Notowania (w nocy przyciemniony wg jasności nocnej). Mapa, niebo, Układ, F5
+  // i Mandelbrot wtedy tylko na żądanie z pilota. Rdzeń ma tu false (pełny plan); tablica ustawia true (pamiec.cpp).
+  bool onlyQuotes = false;
 };
 
 // Model poboru prądu paneli (ampery przy 5 V). Domyślne wartości to szacunek z docs/02_sprzet.md;

@@ -340,6 +340,25 @@ std::string statusJson(const PilotStatus& s) {
     putString(out, s.crashLog[i]);
   }
   out += ']';
+  const auto list = [&](const char* key, const std::vector<std::string>& v) {
+    putKey(out, key);
+    out += '[';
+    for (size_t i = 0; i < v.size(); ++i) {
+      if (i > 0) out += ',';
+      putString(out, v[i]);
+    }
+    out += ']';
+  };
+  list("zaciecia", s.stalls);
+  putKey(out, "zaciecLacznie");
+  put(out, s.stallCount);
+  list("pobraniaPamiec", s.fetchHistory);
+  putKey(out, "panelRysUs");
+  put(out, s.panelDrawUs);
+  putKey(out, "panelZamianaUs");
+  put(out, s.panelFlipUs);
+  putKey(out, "panelZmienione");
+  put(out, s.panelChanged);
   putKey(out, "mdnsDziala");
   out += s.mdnsRunning ? "true" : "false";
   putKey(out, "mdnsRestarty");

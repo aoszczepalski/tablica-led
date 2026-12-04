@@ -1,6 +1,7 @@
 #include "panele.h"
 
 #include <Arduino.h>
+#include <cstring>
 #include <esp_heap_caps.h>
 
 #include "konfiguracja.h"
@@ -70,6 +71,12 @@ bool Panels::begin(int variant, int memoryMode) {
   panel_->clearScreen();
   panel_->flipDMABuffer();
   panel_->clearScreen();
+  buffers_ = panel_->getCfg().double_buff ? 2 : 1;
+  for (int i = 0; i < buffers_; ++i) {
+    history_[i] = static_cast<tablica::Rgb*>(
+        heap_caps_malloc(sizeof(tablica::Rgb) * tablica::kWidth * tablica::kHeight, MALLOC_CAP_SPIRAM));
+    historyValid_[i] = false;
+  }
   Serial.printf("panele: %d bitow na kolor, wolna pamiec wewnetrzna %u B\n", colorBits(),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
   return true;
@@ -103,19 +110,45 @@ void Panels::drawPixel(int16_t px, int16_t py, const tablica::Rgb& c, int x, int
 #endif
 }
 
-void Panels::show(const Canvas& frame, const fw::PanelLayout& layout, int colorOrder, double brightness, bool dither) {
+void Panels::show(const tablica::Canvas& frame, const tablica::fw::PanelLayout& layout, int colorOrder, double brightness,
+                  bool dither) {
   if (panel_ == nullptr) return;
+  const uint32_t startUs = micros();
   present(brightness, true);
   const int bits = colorBits();
+  // Zmiana układu, kolejności barw, głębi albo ditheringu zmienia wynik dla tych samych diod: zapis całości.
+  if (colorOrder != lastOrder_ || bits != lastBits_ || dither != lastDither_ ||
+      memcmp(&layout, &lastLayout_, sizeof layout) != 0) {
+    historyValid_[0] = historyValid_[1] = false;
+    lastOrder_ = colorOrder;
+    lastBits_ = bits;
+    lastDither_ = dither;
+    lastLayout_ = layout;
+  }
+  tablica::Rgb* hist = history_[writeIndex_];
+  const bool useHistory = hist != nullptr && historyValid_[writeIndex_];
+  const tablica::Rgb* src = frame.data();
+  uint32_t changed = 0;
   for (int y = 0; y < tablica::kHeight; ++y) {
     for (int x = 0; x < tablica::kWidth; ++x) {
-      const Rgb c = fw::reorder(frame.get(x, y), colorOrder);
+      const int i = y * tablica::kWidth + x;
+      const tablica::Rgb c = src[i];
+      if (useHistory && hist[i].r == c.r && hist[i].g == c.g && hist[i].b == c.b) continue;
+      if (hist != nullptr) hist[i] = c;
+      ++changed;
+      const tablica::Rgb out = fw::reorder(c, colorOrder);
       const fw::ChainPos p = fw::chainPosition(layout, x, y);
-      drawPixel(static_cast<int16_t>(p.x), static_cast<int16_t>(p.y), c, x, y, bits, dither);
+      drawPixel(static_cast<int16_t>(p.x), static_cast<int16_t>(p.y), out, x, y, bits, dither);
     }
   }
+  if (hist != nullptr) historyValid_[writeIndex_] = true;
+  const uint32_t drawnUs = micros();
   panel_->flipDMABuffer();
+  writeIndex_ = (writeIndex_ + 1) % buffers_;
   present(brightness, false);
+  changed_ = changed;
+  drawUs_ = drawnUs - startUs;
+  flipUs_ = micros() - drawnUs;
 }
 
 void Panels::showChain(const Canvas& chain, int colorOrder, double brightness) {
@@ -130,4 +163,5 @@ void Panels::showChain(const Canvas& chain, int colorOrder, double brightness) {
   }
   panel_->flipDMABuffer();
   present(brightness, false);
+  historyValid_[0] = historyValid_[1] = false;  // bufory zawierają teraz obraz testowy
 }

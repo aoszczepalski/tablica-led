@@ -134,7 +134,13 @@ struct PilotStatus {
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
   std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
-  uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, co 10 min)
+  uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, nieudanym starcie)
+  std::vector<std::string> stalls;        // do 5 ostatnich klatek dłuższych niż 1 s, z podziałem na etapy
+  uint32_t stallCount = 0;                // ile takich klatek od startu
+  std::vector<std::string> fetchHistory;  // do 5 ostatnich pobrań: czasy etapów i pamięć po każdym
+  uint32_t panelDrawUs = 0;               // ostatnie rysowanie na panele (tylko zmienione diody)
+  uint32_t panelFlipUs = 0;               // ostatnia zamiana buforów
+  uint32_t panelChanged = 0;              // ile diod zmieniło się w ostatniej klatce
   bool networkReverted = false;  // po nieudanej zmianie sieci tablica wrocila do poprzedniej sieci WiFi
   bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
 };

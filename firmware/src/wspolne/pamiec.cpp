@@ -38,6 +38,7 @@ void loadConfig(DeviceConfig& config) {
   s.schedule.nightStartMin = p.getInt("noc", s.schedule.nightStartMin);
   config.fetchMinutes = p.getInt("co", config.fetchMinutes);
   s.schedule.onlyMandelbrot = p.getInt("mand", 0) != 0;
+  s.schedule.onlyQuotes = p.getInt("tylkonot", 1) != 0;  // domyślnie sam ekran Notowania
   s.mandelbrotPalette = p.getInt("paleta", 0);
   s.f8Enabled = p.getInt("f8on", 0) != 0;
   s.remoteEnabled = p.getInt("pilot", 0) != 0;
@@ -88,6 +89,7 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("noc", s.schedule.nightStartMin);
   p.putInt("co", config.fetchMinutes);
   p.putInt("mand", s.schedule.onlyMandelbrot ? 1 : 0);
+  p.putInt("tylkonot", s.schedule.onlyQuotes ? 1 : 0);
   p.putInt("paleta", s.mandelbrotPalette);
   p.putInt("f8on", s.f8Enabled ? 1 : 0);
   p.putInt("pilot", s.remoteEnabled ? 1 : 0);
