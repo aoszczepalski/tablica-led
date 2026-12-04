@@ -39,3 +39,16 @@ diody reczne `RECZNE_LODOWCE`), lod morski ciemniejszy od sniegu na ladzie. Zega
 (`core/screens/map_screen.cpp`), test `mapa_zegar_nie_zaslania_ziemi_ognistej`.
 
 Ocean (4.12.2026): jednolita głęboka woda plus płycizny z batymetrii ETOPO 2022 (plik `batymetria/etopo2022_15s_krok24.nc` w katalogu danych: NOAA NCEI przez ERDDAP coastwatch.pfeg.noaa.gov, zbiór ETOPO_2022_v1_15s, co 24. punkt, 26 MB, pobrane 4.12.2026 za zgodą właściciela; nie w repo). Obrazek przed i po: `python tools/mapy/porownanie_morza.py KATALOG_Z_DAWNYMI_MAPAMI`.
+
+## Noc od 4.12.2026 (`noc.py`, `klasy.py`)
+
+Mapa nocna nie jest już osobnym obrazem (`kNightMap`, `night.png` zostaje tylko dla makiet w `tools/podglad`). Rdzeń liczy noc z mapy dziennej
+danego miesiąca (ocean, lód, śnieg, ląd rozpoznaje `klasy.py`) i z poziomów świateł miast:
+
+```
+python tools/mapy/noc.py BlackMarble_2016_3km_gray.jpg   # assets/mapy/128x64/swiatla.png (poziomy 0-3)
+python tools/zasoby/mapy.py                              # core/assets/maps_gen.*
+```
+
+Źródło świateł (pobrane za zgodą właściciela 4.12.2026, nie w repo): `BlackMarble_2016_3km_gray.jpg`, 13500x6750, 3,06 MB,
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_3km_gray.jpg (Visible Earth 144897).

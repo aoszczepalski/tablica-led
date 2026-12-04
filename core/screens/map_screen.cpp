@@ -37,19 +37,76 @@ Led ledAt(double lon, double lat) {
   return {static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y))};
 }
 
-void drawMap(Canvas& frame, int month, double sunLat, double sunLon) {
+// Sinus wysokości Słońca nad środkiem diody.
+double sunSine(int x, int y, double sunLatDeg, double sunLonDeg) {
+  double lon = 0, latDeg = 0;
+  unprojectFromMap(x + 0.5, y + 0.5, lon, latDeg);
+  const double hourAngle = (lon - sunLonDeg) * kRad;
+  const double lat = latDeg * kRad;
+  return std::sin(lat) * std::sin(sunLatDeg * kRad) + std::cos(lat) * std::cos(sunLatDeg * kRad) * std::cos(hourAngle);
+}
+
+double smooth(double t) {
+  t = std::min(1.0, std::max(0.0, t));
+  return t * t * (3 - 2 * t);
+}
+
+struct Rgbf {
+  double r, g, b;
+};
+
+Rgbf mix(const Rgbf& a, const Rgbf& b, double t) {
+  return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
+}
+
+uint8_t toByte(double v) { return static_cast<uint8_t>(std::min(255.0, std::max(0.0, v + 0.5))); }
+
+// Noc liczona z mapy dziennej tego miesiąca (więc śnieg i lód morski zmieniają się razem z porą roku):
+// ocean prawie czarny, ląd bardzo ciemny z odcieniem biomu, śnieg i lód lekko widoczne (śnieg jaśniejszy przy
+// większej fazie Księżyca), na lądzie światła miast w trzech poziomach (Black Marble 2016).
+Rgbf nightColor(const Rgb& day, uint8_t cls, double moonLight) {
+  switch (cls) {
+    case gen::kClassVoid:
+      return {double(day.r), double(day.g), double(day.b)};
+    case gen::kClassOcean:
+      return {1, 3, 8};
+    case gen::kClassIce:
+      return {3 + day.r * 0.10, 5 + day.g * 0.10, 9 + day.b * 0.10};
+    case gen::kClassSnow: {
+      const double k = 0.55 + 0.45 * moonLight;
+      return {(4 + day.r * 0.20) * k, (6 + day.g * 0.20) * k, (10 + day.b * 0.20) * k};
+    }
+    default:
+      return {14 + day.r / 14.0, 17 + day.g / 14.0, 25 + day.b / 14.0};
+  }
+}
+
+constexpr Rgbf kCityLight[4] = {{0, 0, 0}, {95, 52, 8}, {200, 115, 22}, {255, 200, 95}};
+
+// Granice płynnego zmierzchu (wysokość Słońca): dzień powyżej +1 stopnia, pełna noc poniżej -12 stopni.
+constexpr double kDuskStartDeg = 1.0;
+constexpr double kDuskEndDeg = -12.0;
+
+void drawMap(Canvas& frame, int month, double sunLat, double sunLon, double moonLight) {
   const uint8_t* day = gen::kDayMaps[month - 1];
-  const uint8_t* night = gen::kNightMap;
+  const double sUp = std::sin(kDuskStartDeg * kRad), sDown = std::sin(kDuskEndDeg * kRad);
   for (int y = 0; y < kHeight; ++y) {
     for (int x = 0; x < kWidth; ++x) {
       const int i = y * kWidth + x;
-      const Daylight light = daylightAt(x, y, sunLat, sunLon);
-      Rgb c = gen::kMapPalette[light == Daylight::kNight ? night[i] : day[i]];
-      // Zmierzch: kolor dnia przyciemniony o połowę, z lekkim niebieskim.
-      if (light == Daylight::kTwilight) {
-        c = Rgb{static_cast<uint8_t>(c.r / 2), static_cast<uint8_t>(c.g / 2), static_cast<uint8_t>(c.b / 2 + 6)};
+      const Rgb d = gen::kMapPalette[day[i]];
+      const double night = smooth((sUp - sunSine(x, y, sunLat, sunLon)) / (sUp - sDown));
+      if (night <= 0) {
+        frame.set(x, y, d);
+        continue;
       }
-      frame.set(x, y, c);
+      const uint8_t cls = gen::kMapClass[day[i]];
+      Rgbf n = nightColor(d, cls, moonLight);
+      const int level = (gen::kNightLights[i / 4] >> (2 * (i % 4))) & 3;
+      Rgbf c = mix(Rgbf{double(d.r), double(d.g), double(d.b)}, n, night);
+      // Lekki niebieski odcień w środku zmierzchu (zero w dzień i w pełnej nocy).
+      c.b += 24 * night * (1 - night);
+      if (level > 0 && cls != gen::kClassVoid) c = mix(c, kCityLight[level], smooth((night - 0.35) / 0.65));
+      frame.set(x, y, Rgb{toByte(c.r), toByte(c.g), toByte(c.b)});
     }
   }
 }
@@ -121,12 +178,7 @@ void drawStation(Canvas& frame, int64_t nowMs, const GroundTrack& track, const R
 }  // namespace
 
 Daylight daylightAt(int x, int y, double sunLatDeg, double sunLonDeg) {
-  double lon = 0, latDeg = 0;
-  unprojectFromMap(x + 0.5, y + 0.5, lon, latDeg);
-  const double hourAngle = (lon - sunLonDeg) * kRad;
-  const double lat = latDeg * kRad;
-  const double sine = std::sin(lat) * std::sin(sunLatDeg * kRad) +
-                      std::cos(lat) * std::cos(sunLatDeg * kRad) * std::cos(hourAngle);
+  const double sine = sunSine(x, y, sunLatDeg, sunLonDeg);
   if (sine < std::sin(-6 * kRad)) return Daylight::kNight;
   return sine < 0 ? Daylight::kTwilight : Daylight::kDay;
 }
@@ -146,13 +198,18 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
   if (sunLon < 0) sunLon += 360;
   sunLon -= 180;
 
+  // Oświetlenie tarczy Księżyca 0-1 (dla jasności śniegu w nocy), liczone tylko przy rysowaniu mapy.
+  // Dla pełnej minuty, tak jak linia nocy (mapa z pamięcią i bez niej ma wyjść taka sama).
+  const int64_t moonMs = nowMs / kMinuteMs * kMinuteMs;
+  const auto moonLight = [moonMs] { return (1 - std::cos(2 * kPi * moonPhase(moonMs))) / 2; };
+
   if (cache == nullptr) {
-    drawMap(frame, t.month, sunLat, sunLon);
+    drawMap(frame, t.month, sunLat, sunLon, moonLight());
   } else {
     // Mapa z linią nocy zmienia się raz na minutę, a liczy się długo (8192 diody).
     const int64_t minute = nowMs / kMinuteMs;
     if (cache->mapMinute != minute) {
-      drawMap(cache->map, t.month, sunLat, sunLon);
+      drawMap(cache->map, t.month, sunLat, sunLon, moonLight());
       cache->mapMinute = minute;
     }
     frame.copy(cache->map);
