@@ -126,12 +126,12 @@ TEST(noc_na_mapie_wokol_rownonocy) {
 TEST(mapa_bez_animacji_startowej) {
   static FrameBuffer a, b;
   const int64_t now = fromWarsaw(2026, 12, 1, 12, 0);
-  // Pierwsza klatka pokazuje bieżącą chwilę. Pary miast i miganie powtarzają się co 36 s (9 par po 4 s),
+  // Pierwsza klatka pokazuje bieżącą chwilę. Pary miast i miganie powtarzają się co 90 s (9 par po 10 s),
   // więc te same fazy kilka sekund i kilka minut później muszą dać identyczny obraz.
   for (int ms = 0; ms < 4000; ms += 100) {
     a.clear(), b.clear();
     drawMapScreen(a, now, ms, nullptr);
-    drawMapScreen(b, now, ms + 252000, nullptr);
+    drawMapScreen(b, now, ms + 270000, nullptr);
     if (!CHECK(sameFrames(a, b))) break;
   }
   // Poza dwiema kropkami miast pierwsza sekunda niczego nie zmienia.
@@ -148,7 +148,7 @@ TEST(mapa_bez_animacji_startowej) {
 TEST(miasta_na_mapie) {
   static FrameBuffer a, b;
   const int64_t now = fromWarsaw(2026, 12, 1, 12, 0);
-  // Co 4 s inna para miast, co 500 ms druga faza migania.
+  // Co 10 s inna para miast, co 500 ms druga faza migania.
   a.clear(), b.clear();
   drawMapScreen(a, now, 8000, nullptr);
   drawMapScreen(b, now, 12000, nullptr);

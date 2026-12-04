@@ -312,7 +312,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 ## Zmiany z 3.12.2026 (Notowania i Mapa)
 
 - Notowania (dawniej Dzień, w kodzie kDay): dwa dolne wiersze rotują losowo (reguły i uwaga o częstości w `docs/06_decyzje.md`), bez licznika n/N. Pasek 20 pozycji, układ A, 28 px/s, ATH z płomieniem (`drawFlamingAth` w `core/screens/day_screen.cpp`). Podgląd: `docs/img/pasek_20_pozycji.png`.
-- Mapa: 18 zegarów, 9 par po 4 s (obieg 36 s). Reszta zmian mapy (wyspy, Arktyka, projekcja, Gibraltar, lodowce) czeka na zgodę na pobrania.
+- Mapa: 18 zegarów, 9 par po 10 s (obieg 90 s; od 4.12.2026, wcześniej 4 s). Reszta zmian mapy (wyspy, Arktyka, projekcja, Gibraltar, lodowce) czeka na zgodę na pobrania.
 - Głębia koloru: tryb 6-bitowy z ditheringiem jest domyślny.
 
 
