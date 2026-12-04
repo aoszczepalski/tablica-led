@@ -72,6 +72,29 @@ TEST(pilot_bledne_polecenia_nie_zmieniaja_stanu) {
   CHECK(!r.screenSet && r.palette == -1);
 }
 
+TEST(pilot_jasnosc_wedlug_slonca_przelacznik_i_powrot_do_planu) {
+  Settings s = baseSettings();
+  s.sunBrightness = true;
+  Remote r;
+  const int64_t now = fromWarsaw(2026, 6, 15, 12, 10);
+  CHECK(sunBrightnessOn(r, s));
+  CHECK(applyCommand(r, Command{CommandKind::kSunBrightness, 0, 0}, now, s));
+  CHECK(!sunBrightnessOn(r, s));  // wyłączona: obowiązuje plan godzinowy
+  const double planned = resolve(r, now, s).brightness;
+  Settings off = s;
+  off.sunBrightness = false;
+  CHECK(planned == resolve(Remote{}, now, off).brightness);
+  CHECK(applyCommand(r, Command{CommandKind::kSunBrightness, 1, 0}, now, s) && sunBrightnessOn(r, s));
+  CHECK(!applyCommand(r, Command{CommandKind::kSunBrightness, 2, 0}, now, s));
+  CHECK(applyCommand(r, Command{CommandKind::kSunBrightness, 0, 0}, now, s));
+  CHECK(applyCommand(r, Command{CommandKind::kResume, 0, 0}, now, s) && r.sunMode == -1 && sunBrightnessOn(r, s));
+  Settings plan = s;
+  plan.sunBrightness = false;
+  CHECK(!sunBrightnessOn(r, plan) && applyCommand(r, Command{CommandKind::kSunBrightness, 1, 0}, now, plan) && sunBrightnessOn(r, plan));
+  Command parsed;
+  CHECK(parseCommand("slonce", 1, 0, parsed) && parsed.kind == CommandKind::kSunBrightness && parsed.value == 1);
+}
+
 TEST(pilot_nastepny_i_poprzedni_przechodza_liste_po_okregu) {
   Settings s = baseSettings();
   const int64_t now = fromWarsaw(2026, 6, 15, 12, 10);  // poza sezonem świątecznym

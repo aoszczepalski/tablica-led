@@ -85,6 +85,8 @@ struct PilotStatus {
   bool manual = false;
   int64_t manualUntilMs = -1;  // -1: do odwołania (gdy manual) albo brak
   double brightness = 0;       // procent po ograniczniku prądu
+  bool sunBrightness = false;    // jasność według Słońca działa (z ustawień albo przełączona w pilocie)
+  int sunMode = -1;              // nadpisanie z pilota: -1 brak, 0 wyłączona, 1 włączona
   int brightnessDelta = 0;
   bool blank = false;
   int palette = 0;

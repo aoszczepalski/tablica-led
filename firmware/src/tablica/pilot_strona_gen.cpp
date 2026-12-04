@@ -74,6 +74,10 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
       <button type="button" data-pilot="jasniej">Jaśniej</button>
       <button type="button" id="wygas" data-pilot="wygas" aria-pressed="false">Wygaś</button>
     </div>
+    <div class="wiersz">
+      <button type="button" id="slonce" aria-pressed="false">Jasność według Słońca</button>
+    </div>
+    <p id="slonce-opis" class="opis"></p>
 
     <h2>Mandelbrot</h2>
     <label>Paleta
@@ -197,6 +201,11 @@ async function odswiezStan() {
   $('s-dane').textContent = opisGodziny(stan.daneZ);
   $('wygas').textContent = stan.wygaszona ? 'Włącz' : 'Wygaś';
   $('wygas').setAttribute('aria-pressed', String(stan.wygaszona));
+  $('slonce').setAttribute('aria-pressed', String(stan.slonce));
+  $('slonce').textContent = `Jasność według Słońca: ${stan.slonce ? 'włączona' : 'wyłączona'}`;
+  $('slonce-opis').textContent = stan.slonce
+    ? 'Płynnie w zmierzchu cywilnym, według wysokości Słońca dla lokalizacji z ustawień.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '')
+    : 'Obowiązuje plan godzinowy.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '');
   const czesci = [];
   if (stan.reczny) czesci.push(`Ręcznie: ${EKRANY[stan.ekran]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + godzina.format(stan.recznyDo)}.`);
   else czesci.push('Tablica pokazuje plan doby.');
@@ -340,6 +349,7 @@ function start() {
       polecenie(nazwa).catch(() => {});
     });
   }
+  $('slonce').addEventListener('click', () => polecenie('slonce', stan?.slonce ? 0 : 1).catch(() => {}));
   $('pokaz').addEventListener('click', () => polecenie('ekran', Number($('ekran').value), Number($('czas').value)).catch(() => {}));
   $('paleta').addEventListener('change', () => polecenie('paleta', Number($('paleta').value)).catch(() => {}));
   $('odswiez').addEventListener('click', async () => {
