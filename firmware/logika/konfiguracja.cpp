@@ -80,6 +80,7 @@ PanelMemory panelMemory(int mode) {
     case 1: return {6, true, 104};
     case 2: return {8, false, 67};
     case 3: return {6, false, 52};
+    case 4: return {7, true, 119};
     default: return {8, true, 134};
   }
 }
@@ -89,6 +90,7 @@ const char* panelMemoryName(int mode) {
     case 1: return "6 bitów, podwójny bufor (ok. 104 KB)";
     case 2: return "8 bitów, pojedynczy bufor (ok. 67 KB)";
     case 3: return "6 bitów, pojedynczy bufor (ok. 52 KB)";
+    case 4: return "7 bitów, podwójny bufor (ok. 119 KB)";
     default: return "8 bitów, podwójny bufor (ok. 134 KB, dotychczasowy)";
   }
 }
