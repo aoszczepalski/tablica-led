@@ -93,3 +93,18 @@ Kiedy: przed datą ważności, po odpowiedzi `401` albo od razu, gdy token móg�
 3. Przebieg próbny: ma wrócić `200` lub `204`. Zapisz nową datę w kalendarzu.
 
 Nie sprawdzone: nazwy przycisków w cron-job.org (mogą się różnić) i samo wywołanie z tokenem, bo token wpisuje tylko właściciel.
+
+## Okna po otwarciu rynków (4.12.2026)
+
+Zwykle dane budują się najwyżej co 25 minut. Tuż po otwarciu rynków z paska pierwsze ceny pojawiają się w ciągu minut, więc
+w pierwszych 35 minutach po otwarciu każdego z nich (GPW i Xetra 9:00, USA 15:30, Tokio i Seul 9:00 czasu lokalnego,
+kontrakty na złoto, srebro i ropę: niedziela-czwartek 18:00 czasu Nowego Jorku) dane budują się od nowa po każdym punkcie
++2, +7, +15 i +30 minut (`pipeline/okna_otwarcia.py`, godziny z kalendarzy giełd, święta i zmiana czasu wliczone;
+święta CME dla kontraktów pominięte). Bieżące kursy paska biorą się wtedy ze źródeł, a nie z pamięci automatu.
+Przy budzeniu co 10 minut punkty łapią się przy kolejnych budzeniach; **żeby trafić bliżej punktów, można ustawić w
+cron-job.org budzenie co 5 minut** (poza oknami nic się wtedy nie buduje, tylko jedno szybkie sprawdzenie). Tablica w tych
+oknach pyta o plik co 5 minut, a przed otwarciem budzi się 3 minuty po nim (`minutesToNextFetchNearOpens`).
+Kontrakty nie mają okna po stronie tablicy (zwykły odstęp).
+
+Kiedy faktycznie pojawia się pierwsza cena sesji, pokaże raport przebiegu (sekcja "Pierwsza cena dnia");
+pomiar zacznie się przy najbliższych otwarciach. Raport ma sekcję "Pierwsza cena dnia" (przebieg, w którym cena z dzisiejszą datą pojawiła się pierwszy raz).

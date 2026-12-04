@@ -198,3 +198,25 @@ Zasady:
 - Pasek (`pasek`): 20 pozycji w stałej kolejności, nowe pola `zmiana_proc_1m` i `zmiana_proc_1w` (M i W). Nowe pozycje: KOSPI (Yahoo `^KS11`), MDAX (Yahoo `^MDAXI`), WIG20, MWIG40, SWIG80 (GPW Benchmark, ISIN w `ISIN_GPW`), ETH (CoinGecko, zapas FRED `CBETHUSD`), GBPPLN (NBP, zapas EBC). ATH liczony dla wszystkich poza walutami (`od_szczytu_proc`, `ath`, `ath_data`).
 - Nagrania testowe nowych źródeł: `python -m pipeline --nagraj KATALOG --teraz <chwila>`; przy chwili z przeszłości nagranie jest obcinane do tej chwili (`obetnij_do` w `pipeline/przycinanie.py`), bo żywe źródła zwracają nowsze dane, a automat odrzuca daty z przyszłości.
 
+
+## Turcja, rentowność 10Y (decyzja D5, stan 4.12.2026)
+
+Dziś TR pokazuje `B/D`. Sprawdzone bez klucza i bez obchodzenia zabezpieczeń:
+
+- Źródło: EVDS, system danych Banku Centralnego Turcji (TCMB). Strona jest aplikacją JavaScript, a odczyt katalogu serii
+  przez adres bez klucza zwraca 403, więc **nie potwierdziłem**, że istnieje dzienna seria 10-letniego benchmarku
+  obligacji skarbowych ani jej kod. Niczego nie zgaduję.
+- Warunki: TCMB pozwala na użycie danych z podaniem źródła, bez opłat. Licencji, która zabraniałaby publikacji w
+  prywatnym projekcie, nie znaleziono. Podpis źródła na tablicy już jest (`TCMB`).
+- Kluczem trzeba się zarejestrować (darmowe konto w EVDS). Rejestruje właściciel; klucz idzie do sekretu GitHuba, nie do czatu.
+
+Kroki dla właściciela:
+
+1. Wejdź na `evds2.tcmb.gov.tr` (strona może przekierować na nowszą wersję), znajdź rejestrację (po turecku **Kayıt Ol**) i załóż darmowe konto na swój adres e-mail.
+2. Po zalogowaniu otwórz profil użytkownika i znajdź klucz API (po turecku **API Anahtarı**). Skopiuj go. Nazwy menu mogą się różnić od moich, bo nie mogłem wejść na zalogowane strony.
+3. W GitHubie: repozytorium, Settings, Secrets and variables, Actions, **New repository secret**, nazwa `EVDS_API_KEY`, wartość: klucz.
+4. W EVDS w katalogu serii (kategorie danych, po turecku **Veri Kategorileri**), w częściach o obligacjach skarbowych i stopach, sprawdź, czy jest dzienna rentowność 10-letniej obligacji (benchmark 10Y). Jeśli jest, podaj mi kod serii
+   (zaczyna się od `TP.`). Jeśli nie ma dziennej serii, napisz, a usunę TR z rotacji krajów (zostaje w danych).
+
+Do czasu odpowiedzi TR zostaje w rotacji z `B/D`. Po dostaniu kodu serii dopisuję źródło `evds_10y` (klucz z sekretu,
+`EVDS_API_KEY`) i test na nagraniu odpowiedzi.

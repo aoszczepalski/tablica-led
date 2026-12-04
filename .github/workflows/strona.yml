@@ -3,7 +3,7 @@ name: strona
 # Jedna publikacja na GitHub Pages: symulator i dane.json. Dane odświeżają się co pół godziny.
 # Budzi go z zewnątrz cron-job.org co 10 minut (docs/09_odswiezanie.md), bo harmonogram GitHuba
 # nie uruchamiał przebiegów. Zadanie "sprawdz" kończy przebieg, gdy opublikowane dane są młodsze
-# niż 25 minut.
+# niż 25 minut, chyba że trwa okno po otwarciu rynku z paska (pierwsze 35 minut: pipeline/okna_otwarcia.py).
 on:
   push:
     branches: [main]
@@ -24,10 +24,18 @@ concurrency:
 jobs:
   sprawdz:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 5
     outputs:
       potrzebne: ${{ steps.wiek.outputs.potrzebne }}
+      okno: ${{ steps.wiek.outputs.okno }}
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
       - name: Czy trzeba odświeżyć dane
         id: wiek
         env:
@@ -37,16 +45,24 @@ jobs:
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import datetime as dt, json, os, urllib.request
+          from pipeline.okna_otwarcia import potrzebne as w_oknie
           potrzebne = True  # po wypchnięciu zmian, na żądanie i gdy nie da się odczytać pliku
+          okno = False
+          teraz = dt.datetime.now(dt.timezone.utc)
           if os.environ["ZDARZENIE"] == "workflow_dispatch" and os.environ.get("WYMUS") != "true":
               try:
                   dane = json.load(urllib.request.urlopen(os.environ["ADRES"], timeout=20))
-                  kiedy = dt.datetime.strptime(dane["wygenerowano_utc"], "%Y-%m-%dT%H:%M:%SZ")
-                  wiek = dt.datetime.now(dt.timezone.utc) - kiedy.replace(tzinfo=dt.timezone.utc)
-                  potrzebne = wiek >= dt.timedelta(minutes=25)
+                  kiedy = dt.datetime.strptime(dane["wygenerowano_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+                  potrzebne = teraz - kiedy >= dt.timedelta(minutes=25)
+                  try:  # okno po otwarciu rynku: odświeżamy mimo świeżych danych; błąd kalendarza nie psuje reszty
+                      okno, opis = w_oknie(teraz, kiedy)
+                      potrzebne = potrzebne or okno
+                  except Exception as e:
+                      print(f"::warning::okna otwarcia: {type(e).__name__}: {e}")
               except Exception:
                   pass
           print("potrzebne=" + ("true" if potrzebne else "false"))
+          print("okno=" + ("true" if okno else "false"))
           PY
 
   budowa:
@@ -85,7 +101,9 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           # Opcjonalny darmowy klucz Banku Korei (ecos.bok.or.kr): bez niego Korea z BIS i OECD.
           ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
-        run: python -m pipeline --stan build/stan --wyjscie build/stan/dane.json --raport "$GITHUB_STEP_SUMMARY"
+        run: >
+          python -m pipeline --stan build/stan --wyjscie build/stan/dane.json --raport "$GITHUB_STEP_SUMMARY"
+          ${{ needs.sprawdz.outputs.okno == 'true' && '--wymus-pasek' || '' }}
 
       - name: Zapis pamięci automatu
         if: github.ref == 'refs/heads/main'
