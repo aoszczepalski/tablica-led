@@ -52,28 +52,28 @@ TEST(wifi_ikona_dopiero_po_60_s_i_znika_po_polaczeniu) {
   CHECK(t.update(true, 100500 + kNoWifiIconDelayMs));
 }
 
-TEST(wifi_ikona_pomaranczowa_pulsuje_i_ma_czarne_tlo) {
+TEST(wifi_ikona_mruga_pomaranczowym_i_czerwonym_i_ma_czarne_tlo) {
   static FrameBuffer f;
-  int minG = 255, maxG = 0;
+  bool sawOrange = false, sawRed = false;
   for (int ms = 0; ms < kWifiIconPulseMs; ms += 100) {
     f.clear(rgb(0x808080));
     drawNoWifiIcon(f, Screen::kDay, ms);
     const WifiIconSpot s = wifiIconSpot(Screen::kDay, nullptr);
     CHECK(f.get(s.x - 1, s.y - 1) == color::kBlack && f.get(s.x + kWifiIconW, s.y + kWifiIconH) == color::kBlack);
-    bool any = false;
+    int lit = 0;
     for (int y = 0; y < kWifiIconH; ++y) {
       for (int x = 0; x < kWifiIconW; ++x) {
         const Rgb c = f.get(s.x + x, s.y + y);
         if (c == color::kBlack) continue;
-        any = true;
-        CHECK(c.r > c.g && c.g > c.b && c.b < 40);  // pomarańcz, nie czerwień ani zieleń
-        if (c.g < minG) minG = c.g;
-        if (c.g > maxG) maxG = c.g;
+        ++lit;
+        CHECK(c == rgb(0xff8a1a) || c == rgb(0xff2020));
+        sawOrange = sawOrange || c == rgb(0xff8a1a);
+        sawRed = sawRed || c == rgb(0xff2020);
       }
     }
-    CHECK(any);
+    CHECK(lit == 11);  // dwa łuki i kropka, bez przekreślenia
   }
-  CHECK(maxG - minG > 40 && minG > 30);  // pulsuje, ale nie gaśnie
+  CHECK(sawOrange && sawRed);
   f.clear(rgb(0x808080));
   drawNoWifiIcon(f, Screen::kTest, 0);
   CHECK(f.get(0, 0) == rgb(0x808080));  // wzornik diod bez ikony
@@ -104,7 +104,7 @@ TEST(wifi_ikona_podglad_na_kazdym_ekranie_i_wolny_rog) {
     // Ikona nie zakrywa niczego na ekranach z wolnym rogiem: tło 9x7 jest przed rysowaniem czarne.
     const int occupied = nonBlack(f, s.x - 1, s.y - 1, kWifiIconW + 2, kWifiIconH + 2);
     if (c.needsEmptyCorner && !CHECK(occupied == 0)) std::printf("      %s: zajete diody pod ikona: %d\n", c.name, occupied);
-    drawNoWifiIcon(f, c.screen, 750, &data);  // szczyt pulsu
+    drawNoWifiIcon(f, c.screen, 0, &data);  // faza pomarańczowa
     CHECK(s.x >= 1 && s.y >= 1 && s.x + kWifiIconW + 1 <= kWidth && s.y + kWifiIconH + 1 <= kHeight);
     savePpm(testing::outputDir() + "/wifi_" + c.name + ".ppm", f);
   }
@@ -119,7 +119,7 @@ TEST(dzien_pasek_znaczniki_gpw_i_ikona_wifi_podglad) {
     char name[64];
     std::snprintf(name, sizeof name, "/dzien_pasek_%02d%02d_plain.ppm", h[0], h[1]);
     savePpm(testing::outputDir() + name, f);
-    drawNoWifiIcon(f, Screen::kDay, 750, &data);
+    drawNoWifiIcon(f, Screen::kDay, 0, &data);
     std::snprintf(name, sizeof name, "/dzien_pasek_%02d%02d.ppm", h[0], h[1]);
     savePpm(testing::outputDir() + name, f);
   }
