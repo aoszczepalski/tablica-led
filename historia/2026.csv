@@ -323,3 +323,12 @@ data,klucz,wartosc,zrodlo
 2026-12-04,pasek_ROPA,89.27,yahoo_BZ=F
 2026-12-02,10y_AU,4.917,rba_f2
 2026-12-03,stopa_DK,2.1,dk_stopa
+2026-12-03,10y_GB,5.249,riksbank_GB
+2026-12-03,10y_FR,4.607,riksbank_FR
+2026-12-03,10y_NL,3.409,riksbank_NL
+2026-12-03,10y_SE,3.02,riksbank
+2026-12-03,10y_DK,3.082,riksbank_DK
+2026-12-03,10y_FI,3.68,riksbank_FI
+2026-12-04,pasek_STOXX600,654.46,yahoo_^STOXX
+2026-12-04,pasek_DAX,25700.83,yahoo_^GDAXI
+2026-12-04,pasek_MDAX,30358.12,yahoo_^MDAXI
