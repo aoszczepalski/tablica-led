@@ -26,3 +26,5 @@ std::string pilotPin();
 
 // Wpis do dziennika awarii (NVS) z czasem pracy, wolną pamięcią i powodem ostatniego restartu; wołać tez przy starcie.
 void pilotLogEvent(const char* text, bool merge = false);
+// Po synchronizacji czasu: uzupełnia godziną wpisy tego uruchomienia zapisane bez czasu (raz).
+void pilotFillLogTimes();

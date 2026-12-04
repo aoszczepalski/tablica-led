@@ -98,7 +98,15 @@ TEST(pamiec_ekranow_daje_te_same_diody) {
     const int64_t now = start + step * 7300 + (step > 60 ? 14 * 60 * kMinuteMs : 0);
     for (const Screen screen : {Screen::kMap, Screen::kSky, Screen::kSolar}) {
       renderScreen(plain, screen, now, step * 250, data, settings);
+      // Niebo z pamięcią składa nową minutę etapami w kolejnych klatkach (na ESP32 jedna klatka nie może liczyć sekundę):
+      // po zakończeniu składania obraz jest taki sam jak bez pamięci i musi to nastąpić w rozsądnej liczbie klatek.
+      int frames = 1;
       renderScreen(cached, screen, now, step * 250, data, settings, &cache);
+      while (screen == Screen::kSky && cache.skyMinute != now - ((now % kMinuteMs) + kMinuteMs) % kMinuteMs && frames < 200) {
+        renderScreen(cached, screen, now, step * 250, data, settings, &cache);
+        ++frames;
+      }
+      CHECK(frames < 200);
       for (int i = 0; i < kWidth * kHeight; ++i) {
         if (!CHECK(plain.data()[i] == cached.data()[i])) return;
       }

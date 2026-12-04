@@ -19,5 +19,11 @@ std::string crashLogKind(const std::string& entry);
 // Linie zapisanego tekstu, od najstarszej do najnowszej.
 std::vector<std::string> crashLogLines(const std::string& stored);
 
+// Wpisy zrobione przed synchronizacją czasu mają zamiast godziny "bez czasu #<znacznik>" i czas pracy "praca Ns".
+// Po synchronizacji uzupełnia je godziną: bootEpochS (czas startu = teraz - czas pracy) + N. Wpisy z innym znacznikiem
+// (z poprzednich uruchomień) zostają bez czasu, bo nie znamy ich startu.
+std::string untimedMarker(unsigned tag);  // "bez czasu #a3f1"
+std::string fillUntimedEntries(const std::string& stored, unsigned tag, int64_t bootEpochS);
+
 }  // namespace fw
 }  // namespace tablica

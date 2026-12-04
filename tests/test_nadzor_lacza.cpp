@@ -163,3 +163,24 @@ TEST(dziennik_awarii_scala_powtarzane_proby_w_jeden_wpis) {
   stored = appendCrashLog(stored, "2026-12-04 10:05 UTC | nadzor: mDNS od nowa, zmiana adresu IP | praca 300s");
   CHECK(crashLogLines(stored).size() == 4);
 }
+
+TEST(dziennik_wpisy_bez_czasu_dostaja_godzine_po_synchronizacji) {
+  using namespace tablica::fw;
+  // Start o 2026-12-04 10:00:00 UTC = 1796378400 s od 1970.
+  const int64_t boot = 1796378400;
+  const std::string untimed = untimedMarker(0xa3f1);
+  CHECK(untimed == "bez czasu #a3f1");
+  std::string log;
+  log = appendCrashLog(log, "bez czasu #11aa | stary wpis | praca 50s | restart: x");
+  log = appendCrashLog(log, untimed + " | wifi zerwane | praca 11s | restart: x");
+  log = appendCrashLog(log, untimed + " | mDNS | praca 3725s | restart: x");
+  log = appendCrashLog(log, "2026-12-03 08:00 UTC | juz z godzina | praca 5s | restart: x");
+  const std::string out = fillUntimedEntries(log, 0xa3f1, boot);
+  const std::vector<std::string> lines = crashLogLines(out);
+  CHECK(lines.size() == 4);
+  CHECK(lines[0] == "bez czasu #11aa | stary wpis | praca 50s | restart: x");  // inne uruchomienie: bez zmian
+  CHECK(lines[1] == "2026-12-04 10:00 UTC | wifi zerwane | praca 11s | restart: x");
+  CHECK(lines[2] == "2026-12-04 11:02 UTC | mDNS | praca 3725s | restart: x");  // 10:00 + 1 h 2 min 5 s
+  CHECK(lines[3] == "2026-12-03 08:00 UTC | juz z godzina | praca 5s | restart: x");
+  CHECK(fillUntimedEntries(out, 0xa3f1, boot) == out);  // drugi raz nic nie zmienia
+}
