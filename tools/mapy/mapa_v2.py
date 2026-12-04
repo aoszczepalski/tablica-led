@@ -41,8 +41,14 @@ C = dict(
     rain=(16, 160, 64), temperate=(60, 176, 74), taiga=(31, 122, 90),
     glacier=(244, 249, 255), snow=(236, 243, 252), snowforest=(196, 218, 210),
     seaice=(88, 120, 158),  # niebieskoszary, wyraźnie ciemniejszy niż śnieg i lodowce na lądzie
-    ocean_t=(11, 61, 145), ocean_m=(10, 47, 112), ocean_p=(12, 36, 72), shelf=(22, 84, 168),
+    # Ocean (4.12.2026, zadanie 6): jedna jednolita głęboka woda i dwa poziomy płycizn z batymetrii ETOPO 2022,
+    # wszystkie dobrane do poziomów 6 bitów (poziom6). Dawny gradient szerokości dawał pasy: 13 kroków kodu w kanale B.
+    ocean=(10, 47, 112), shelf=(22, 84, 168), shallow=(40, 128, 190),
     void=(6, 6, 10))
+# Płycizny: mediana głębokości próbek wody w diodzie płytsza niż tyle metrów (ETOPO 2022, ujemne = pod wodą).
+GLEBOKOSC_SZELF = -200.0
+GLEBOKOSC_PLYTKO = -60.0
+BATYMETRIA = "batymetria/etopo2022_15s_krok24.nc"
 
 # Lodowce, które musza byc bialym przez caly rok, mimo ze maja mniej niz 15% diody (szerokosc, dlugosc).
 RECZNE_LODOWCE = [
@@ -54,6 +60,31 @@ RECZNE_LODOWCE = [
     ("St Elias", 60.3, -140.0), ("Karakorum", 36.0, 76.0), ("Kerguelen", -49.4, 69.0),
 ]
 GIBRALTAR = (35.97, -5.6)
+
+
+def poziom6(rgb):
+    """Kolor 8-bitowy najbliższy środkowi poziomu 6 bitów (model CIE 1931 z core/panel_model.cpp) w każdym kanale,
+    więc to, co widać w podglądzie, jest tym, co pokaże panel bez ditheringu."""
+    wynik = []
+    for v in rgb:
+        kod = int(np.floor(_jasnosc(v) * 63 + 0.5))
+        kandydaci = [w for w in range(256) if int(np.floor(_jasnosc(w) * 63 + 0.5)) == kod]
+        cel = kod / 63
+        wynik.append(min(kandydaci, key=lambda w: abs(_jasnosc(w) - cel)))
+    return tuple(wynik)
+
+
+def _jasnosc(v):
+    l = v * 100 / 255
+    return l / 903.3 if l <= 8 else ((l + 16) / 116) ** 3
+
+
+def wczytaj_batymetrie(sciezka):
+    """ETOPO 2022 (NOAA NCEI), siatka 0,1 stopnia (co 24. punkt z 15 sekund): (z w metrach, szer. rosnąco, dł.)."""
+    from scipy.io import netcdf_file
+    plik = netcdf_file(str(sciezka), mmap=False)
+    return (np.array(plik.variables["z"][:], float), np.array(plik.variables["latitude"][:], float),
+            np.array(plik.variables["longitude"][:], float))
 
 
 def wczytaj_lodowce(sciezka, szer=4096, wys=2048):
@@ -116,10 +147,11 @@ def main():
     atmos = np.asarray(Image.open(dane / "tekstury" / "earth_atmos_2048.jpg").convert("RGB")).astype(float)
     swiatla = np.asarray(Image.open(dane / "tekstury" / "earth_lights_2048.png").convert("L")).astype(float)
     lodowce = wczytaj_lodowce(dane / "ne" / "rozpakowane" / "ne_10m_glaciated_areas.shp")
-    generuj("liniowy", atmos, swiatla, lodowce, dane / "nsidc")
+    bat = wczytaj_batymetrie(dane / BATYMETRIA)
+    generuj("liniowy", atmos, swiatla, lodowce, dane / "nsidc", bat)
 
 
-def generuj(wariant, atmos, swiatla, lodowce, dane_nsidc):
+def generuj(wariant, atmos, swiatla, lodowce, dane_nsidc, bat):
     lon, lat, ok = probki()
     w_mapie = na_diody(ok.astype(float))
     pustka = w_mapie < 0.5
@@ -186,6 +218,17 @@ def generuj(wariant, atmos, swiatla, lodowce, dane_nsidc):
     print(f"[{wariant}] lad z progu: {z_progu}, wymuszone wyspy: {len(wymuszone)} grup, "
           f"lodowce: {int(lodowiec.sum())} diod (w tym ręczne: {len(reczne)}), lad razem: {int(ladu.sum())}")
 
+    # Płycizny z batymetrii: mediana głębokości próbek wody w diodzie (24x24 próbki, tylko woda).
+    z, bat_lat, bat_lon = bat
+    jb = np.clip(np.round((lat - bat_lat[0]) / (bat_lat[1] - bat_lat[0])).astype(int), 0, z.shape[0] - 1)
+    ib = np.clip(np.round((lon - bat_lon[0]) / (bat_lon[1] - bat_lon[0])).astype(int), 0, z.shape[1] - 1)
+    glebokosc = np.where(ladowe, np.nan, z[jb, ib])
+    mediana = np.nanmedian(glebokosc.reshape(H, SUB, W, SUB).transpose(0, 2, 1, 3).reshape(H, W, -1), axis=2)
+    plytko = np.nan_to_num(mediana, nan=-1e9) > GLEBOKOSC_PLYTKO
+    szelf = np.nan_to_num(mediana, nan=-1e9) > GLEBOKOSC_SZELF
+    print(f"[{wariant}] woda: {int((~ladu & ~pustka).sum())} diod, szelf (< 200 m): {int((szelf & ~ladu & ~pustka).sum())}, "
+          f"plytko (< 60 m): {int((plytko & ~ladu & ~pustka).sum())}")
+
     dlon, dlat, _ = rzut.wstecz(*np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5))
     biom = np.full((H, W), "ocean", dtype=object)
     biom[pustka] = "void"
@@ -239,14 +282,9 @@ def generuj(wariant, atmos, swiatla, lodowce, dane_nsidc):
                 or (elipsa(la, lo, -44, -71, 10, 3) and mo in (5, 6, 7, 8, 9, 10)))
 
     def kolor_oceanu(j, i):
-        A = abs(dlat[j, i])
-        for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            jj, ii = j + dj, i + di
-            if 0 <= jj < H and 0 <= ii < W and ladu[jj, ii]:
-                return C["shelf"]
-        t = min(1, max(0, (A - 10) / 60))
-        a, b = np.array(C["ocean_t"]), np.array(C["ocean_p"])
-        return tuple(int(x) for x in a * (1 - t) + b * t)
+        if plytko[j, i]:
+            return poziom6(C["shallow"])
+        return poziom6(C["shelf"]) if szelf[j, i] else poziom6(C["ocean"])
 
     for m in range(12):
         obraz = np.zeros((H, W, 3), np.uint8)
