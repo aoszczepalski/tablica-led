@@ -79,7 +79,7 @@ std::string fillUntimedEntries(const std::string& stored, unsigned tag, int64_t 
     const long long day = doy - (153 * mp + 2) / 5 + 1;
     const long long month = mp < 10 ? mp + 3 : mp - 9;
     const long long year = yoe + era * 400 + (month <= 2 ? 1 : 0);
-    char when[32];
+    char when[96];
     std::snprintf(when, sizeof when, "%04lld-%02lld-%02lld %02lld:%02lld UTC", year, month, day, rest / 3600, rest % 3600 / 60);
     line = std::string(when) + line.substr(marker.size());
   }
