@@ -185,3 +185,14 @@ stabilne (po każdym wolne 33-34 KB), więc wycieku w TLS i HTTP nie ma. **Pami�
   zmniejszenia stosów (suma stosów w pamięci wewnętrznej to 16+6+10+4+12 KB plus stos pętli).
 - **Dziennik awarii:** wpisy sprzed synchronizacji czasu mają znacznik uruchomienia ("bez czasu #xxxx") i po synchronizacji
   dostają godzinę (start = teraz minus czas pracy). Wpisy z poprzednich uruchomień zostają bez czasu, bo nie znamy ich startu.
+
+### Pamięć po teście 748fafc (49 min) i zmiany z 4.12.2026 w nocy
+
+Odczyt: między 30. a 40. minutą bez pobierania wolna pamięć wewnętrzna spadła z 47 do 25 KB, blok z 30 do 10 KB, bloki zajęte z 493 do 512. W tym czasie właściciel używał pilota (Diagnostyka, Mapa, F8). Zmiany, wszystkie na gałęziach `mapa` i `firmware`, na main dopiero po odczycie z tablicy:
+
+- **Pilot: odpowiedzi i stan.** Obiekt stanu i bufor JSON są stałe (używa ich tylko zadanie serwera), więc kolejne zapytania nie alokują nowych małych bloków; bufor JSON to jeden blok 8 KB (od 2 KB idzie do PSRAM). Dziennik awarii czytany z pamięci nieulotnej co 5 s zamiast przy każdym zapytaniu. Odpowiedzi dłuższe niż 1 KB idą kawałkami po 1 KB (chunked), bez kopii całości. Stałe strony są z flash bez kopii (jak dotąd).
+- **Pomiar na tablicy.** Diagnostyka ("Pilot: pamięć wewnętrzna...") pokazuje pamięć na etapach startu pilota (przed WiFi, po WiFi, po serwerze, po zadaniu nadzoru, czyli rozkład tych 46 KB) oraz przy zapytaniach: liczbę, zmianę po ostatnim, największe zajęcie, największy spadek bloku i sumę zmian. Test 100 zapytań: odświeżyć stronę Diagnostyki 100 razy i porównać sumę zmian oraz wolną pamięć w stanie bez ruchu; cel to różnica 0 KB. Nie wiem jeszcze, czy tak będzie.
+- **Serwer.** Zostaje WebServer z Arduino: obsługuje jedno połączenie naraz, więc ustawienia `max_open_sockets` i `lru_purge_enable` (serwer httpd) nie mają tu zastosowania. Przejście na httpd to osobna, duża zmiana; decyzja po pomiarach.
+- **Model danych w PSRAM.** Na czas wczytywania dane.json (i pliku z pamięci po starcie) wszystkie alokacje, także małe, idą do PSRAM (próg 16 B zamiast 2 KB), a potem próg wraca do 2 KB. Oczekiwany skutek: po pierwszym pobraniu brak stałych +40 KB i +185 bloków w pamięci wewnętrznej. Do potwierdzenia odczytem "pamiec po pierwszym pobraniu".
+- **Stosy.** Pobieranie 16384 na 10240 B (zapas z odczytu 12 KB wolnych), samoloty 12288 na 8192 B (10 KB wolnych): razem około 10 KB pamięci wewnętrznej. Zapasy zmierzone tylko w tym jednym teście, więc w następnym odczycie sprawdzić "wolne co najmniej" (powinno być powyżej 2 KB); przy mniejszym zapasie wrócić do poprzednich rozmiarów.
+- Na sprzęcie nieuruchomione. Kompilacja i testy logiki w CI.

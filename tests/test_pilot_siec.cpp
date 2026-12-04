@@ -129,6 +129,17 @@ TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   CHECK(contains(json, "\"daneZ\":1764670000000") && contains(json, "\"pobranieStan\":2") && contains(json, "\"prad\":1.23"));
   CHECK(contains(json, "\"rssi\":-61") && contains(json, "\"wygaszona\":false"));
   CHECK(contains(json, "\"klatkaMs\":0") && contains(json, "\"restart\":\"\"") && contains(json, "\"samolotyKod\":0"));
+  // Ten sam bufor używany po raz drugi daje ten sam tekst i nie zmniejsza pojemności (stały bufor w PSRAM).
+  std::string reused = "stara zawartosc";
+  statusJsonInto(status, reused);
+  CHECK(reused == json);
+  CHECK(reused.capacity() >= 8192);
+  const size_t capacity = reused.capacity();
+  status.pilotMemory = {"pilot: po WiFi: 1 B", "zapytania 3"};
+  statusJsonInto(status, reused);
+  CHECK(reused.capacity() == capacity);
+  CHECK(contains(reused, "\"pilotPamiec\":[\"pilot: po WiFi: 1 B\",\"zapytania 3\"]"));
+  status.pilotMemory.clear();
   status.frameMs = 87;
   status.uptimeS = 90061;
   status.resetReason = "watchdog";

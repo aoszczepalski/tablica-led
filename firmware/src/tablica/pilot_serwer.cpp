@@ -82,9 +82,42 @@ void securityHeaders(bool page) {
   }
 }
 
+// Pamięć wewnętrzna wokół obsługi zapytań (Diagnostyka): ile zapytań, ostatnia zmiana, największy spadek, suma.
+struct RequestMemory {
+  uint32_t count = 0;
+  int32_t lastDelta = 0;  // bajty: wolne po minus wolne przed (ujemne: zajęło)
+  int32_t worstDrop = 0;  // największe zajęcie w jednym zapytaniu (bajty, dodatnie)
+  int64_t sum = 0;        // suma zmian od startu: stała, gdy zapytania nic nie zostawiają
+  uint32_t worstBlockLoss = 0;  // największy spadek największego wolnego bloku w jednym zapytaniu
+};
+RequestMemory requestMemory;
+std::string startStages[6];  // pamięć wewnętrzna na kolejnych etapach startu pilota
+int startStageCount = 0;
+
+void markStart(const char* name) {
+  if (startStageCount >= 6) return;
+  multi_heap_info_t info;
+  heap_caps_get_info(&info, MALLOC_CAP_INTERNAL);
+  char text[96];
+  snprintf(text, sizeof text, ": %u B wolne, blok %u B, bloki zajęte %u", static_cast<unsigned>(info.total_free_bytes),
+           static_cast<unsigned>(info.largest_free_block), static_cast<unsigned>(info.allocated_blocks));
+  startStages[startStageCount++] = std::string(name) + text;
+}
+
+// Odpowiedź wysyłana kawałkami po 1 KB (kodowanie chunked), bez kopii całości w pamięci wewnętrznej.
 void sendText(int code, const char* type, const std::string& body, bool page = false) {
   securityHeaders(page);
-  server->send(code, type, body.c_str());
+  constexpr size_t kChunk = 1024;
+  if (body.size() <= kChunk) {
+    server->send(code, type, body.c_str());
+    return;
+  }
+  server->setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server->send(code, type, "");
+  for (size_t at = 0; at < body.size(); at += kChunk) {
+    server->sendContent(body.data() + at, body.size() - at < kChunk ? body.size() - at : kChunk);
+  }
+  server->sendContent("");
 }
 
 void sendJson(int code, const std::string& body) { sendText(code, "application/json; charset=utf-8", body); }
@@ -118,7 +151,9 @@ bool checkAuthorized() {
 
 void handleStatus() {
   if (!checkRequest(false) || !checkAuthorized()) return;
-  fw::PilotStatus status;
+  // Obiekt i bufor tekstu żyją stale (tylko zadanie serwera): kopia po kopii nie rusza pamięci wewnętrznej.
+  static fw::PilotStatus status;
+  static std::string json;
   {
     Guard guard;
     status = reported;
@@ -148,15 +183,32 @@ void handleStatus() {
     status.mdnsRunning = mdnsRunning;
     status.mdnsRestarts = link.mdnsRestarts;
   }
-  status.crashLog = fw::crashLogLines(loadCrashLog());
-  status.uptimeS = esp_timer_get_time() / 1000000;
+  static uint32_t crashLogReadMs = 0;  // dziennik zmienia się rzadko: czytamy go z pamięci nieulotnej co 5 s
+  static std::vector<std::string> crashLogCached;
+  if (crashLogReadMs == 0 || millis() - crashLogReadMs >= 5000) {
+    crashLogReadMs = millis() | 1;
+    crashLogCached = fw::crashLogLines(loadCrashLog());
+  }
+  status.crashLog = crashLogCached;
+  status.pilotMemory.clear();
+  for (int i = 0; i < startStageCount; ++i) status.pilotMemory.push_back(startStages[i]);
+  {
+    char text[200];
+    snprintf(text, sizeof text,
+             "zapytania %u, ostatnie zmieniło wolną pamięć o %d B, największe zajęcie %d B, największy spadek bloku %u B, suma zmian %lld B",
+             static_cast<unsigned>(requestMemory.count), static_cast<int>(requestMemory.lastDelta),
+             static_cast<int>(requestMemory.worstDrop), static_cast<unsigned>(requestMemory.worstBlockLoss),
+             static_cast<long long>(requestMemory.sum));
+    status.pilotMemory.push_back(text);
+  }  status.uptimeS = esp_timer_get_time() / 1000000;
   status.resetReason = resetReasonName(esp_reset_reason());
   const PlanesDiag planes = planesDiag();
   status.planesMs = planes.lastMs;
   status.planesStatus = planes.lastStatus;
   status.planesErrorMs = planes.errorMs;
   status.planesErrorStatus = planes.errorStatus;
-  sendJson(200, fw::statusJson(status));
+  fw::statusJsonInto(status, json);
+  sendJson(200, json);
 }
 
 void handleCommand() {
@@ -283,7 +335,9 @@ void supervisorTask(void*);
 
 void pilotTask(void*) {
   // Pilot wymaga stałego WiFi: bierzemy je raz i nie oddajemy (wyjątek od zasady "WiFi tylko na czas pobierania").
+  markStart("pilot: przed WiFi");
   while (!wifiAcquire(*config)) vTaskDelay(pdMS_TO_TICKS(30000));
+  markStart("pilot: po WiFi");
   WiFi.setSleep(WIFI_PS_MIN_MODEM);
   Serial.printf("pilot: http://tablica.local albo http://%s\n", wifiIpText().c_str());
 
@@ -309,11 +363,27 @@ void pilotTask(void*) {
   server->on("/api/wyloguj", HTTP_POST, handleLogoutAll);
   server->onNotFound([]() { sendJson(404, "{\"blad\":\"nie ma\"}"); });
   server->begin();  // mDNS startuje w pierwszym obiegu nadzoru
+  markStart("pilot: po serwerze HTTP");
   savedIp = config->lastIp;
   xTaskCreatePinnedToCore(supervisorTask, "nadzor", 6144, nullptr, 1, nullptr, 0);
+  markStart("pilot: po zadaniu nadzoru");
 
   for (;;) {
+    const uint32_t requestsBefore = requestsHandled;
+    const size_t freeBefore = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    const size_t blockBefore = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
     server->handleClient();
+    if (requestsHandled != requestsBefore) {  // zapytanie obsłużone w tym obiegu
+      const int32_t delta = static_cast<int32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) - static_cast<int32_t>(freeBefore);
+      const size_t blockAfter = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+      requestMemory.count = requestMemory.count + 1;
+      requestMemory.lastDelta = delta;
+      requestMemory.sum += delta;
+      if (-delta > requestMemory.worstDrop) requestMemory.worstDrop = -delta;
+      if (blockBefore > blockAfter && blockBefore - blockAfter > requestMemory.worstBlockLoss) {
+        requestMemory.worstBlockLoss = static_cast<uint32_t>(blockBefore - blockAfter);
+      }
+    }
     serverHeartbeat = serverHeartbeat + 1;
     if (serverRestartRequested) {
       serverRestartRequested = false;
