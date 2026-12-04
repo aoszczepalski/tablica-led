@@ -314,3 +314,5 @@ data,klucz,wartosc,zrodlo
 2026-12-04,stopa_LT,2.5,ebc_stopa
 2026-12-04,stopa_LU,2.5,ebc_stopa
 2026-12-04,pasek_KOSPI,5598.78,yahoo_^KS11
+2026-12-03,10y_US,5.08,ustreasury
+2026-12-02,10y_CL,6.08,bcch
