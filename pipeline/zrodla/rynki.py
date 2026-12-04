@@ -74,6 +74,18 @@ def _gpw(siec, isin, od, do):
         punkty = [(datetime.fromtimestamp(p["t"], WARSZAWA).date(), float(p["c"])) for p in dane]
     except (ValueError, KeyError, TypeError, IndexError) as e:
         raise BladZrodla("GPW Benchmark: zła odpowiedź") from e
+    # RANGE ma świecę dnia dopiero po sesji; tryb DAY daje notowania z dzisiejszej sesji (pole p),
+    # więc ostatni kurs dnia dokładamy stąd. Brak DAY nie psuje reszty.
+    try:
+        dzien = json.loads(siec.tekst("https://gpwbenchmark.pl/chart-json.php", {"req": json.dumps(
+            [{"isin": isin, "mode": "DAY", "from": do.isoformat(), "to": do.isoformat()}], separators=(",", ":"))}).strip())[0]["data"]
+        if dzien:
+            ostatni = max(dzien, key=lambda x: x["t"])
+            d = datetime.fromtimestamp(ostatni["t"], WARSZAWA).date()
+            if d == do and not any(x[0] == d for x in punkty):
+                punkty.append((d, float(ostatni["p"])))
+    except (ValueError, KeyError, TypeError, IndexError, BladZrodla):
+        pass
     return uporzadkuj(punkty)
 
 
