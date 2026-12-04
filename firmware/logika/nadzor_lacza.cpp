@@ -1,5 +1,7 @@
 #include "nadzor_lacza.h"
 
+#include <string>
+
 namespace tablica {
 namespace fw {
 
@@ -16,6 +18,9 @@ uint32_t LinkSupervisor::step(int64_t nowMs, bool wifiUp, uint32_t ip, bool mdns
       actions |= kActionReconnect;
       if (stats_.reconnectTries % kFullReconnectEvery == kFullReconnectEvery - 1) actions |= kActionFullReconnect;
       ++stats_.reconnectTries;
+      const long long downS = stats_.downSinceMs >= 0 ? static_cast<long long>((nowMs - stats_.downSinceMs) / 1000) : 0;
+      reason_ = "nadzor: WiFi zerwane, od " + std::to_string(downS) + " s, proba " +
+                std::to_string(stats_.reconnectTries) + ((actions & kActionFullReconnect) != 0 ? " (pelne laczenie)" : " (reconnect)");
     }
     return actions;
   }
@@ -26,18 +31,27 @@ uint32_t LinkSupervisor::step(int64_t nowMs, bool wifiUp, uint32_t ip, bool mdns
       const int64_t down = nowMs - stats_.downSinceMs;
       if (down > stats_.longestDownMs) stats_.longestDownMs = down;
       mdnsPending_ = true;  // po powrocie sieci ogłaszamy się od nowa
+      mdnsWhy_ = "powrot WiFi po " + std::to_string(static_cast<long long>(down / 1000)) + " s";
     }
     stats_.downSinceMs = -1;
     wasUp_ = true;
     everUp_ = true;
   }
-  if (lastIp_ != 0 && ip != 0 && ip != lastIp_) mdnsPending_ = true;
+  if (lastIp_ != 0 && ip != 0 && ip != lastIp_) {
+    mdnsPending_ = true;
+    mdnsWhy_ = "zmiana adresu IP";
+  }
   if (ip != 0) lastIp_ = ip;
 
   const bool mdnsDue = mdnsPending_ || lastMdnsMs_ < 0 || nowMs - lastMdnsMs_ >= kMdnsRefreshMs ||
                        (!mdnsRunning && nowMs - lastMdnsMs_ >= kMdnsRetryMs);
   if (mdnsDue) {
     actions |= kActionRestartMdns;
+    if (!mdnsPending_) {
+      mdnsWhy_ = lastMdnsMs_ < 0 ? "pierwsze uruchomienie" : !mdnsRunning ? "mDNS sie nie uruchomil, ponowna proba"
+                                                                             : "odswiezenie co 10 minut";
+    }
+    reason_ = "nadzor: mDNS od nowa, " + mdnsWhy_;
     // Pierwsze uruchomienie (lastMdnsMs_ < 0) nie jest ponownym uruchomieniem.
     if (lastMdnsMs_ >= 0) ++stats_.mdnsRestarts;
     lastMdnsMs_ = nowMs;
@@ -67,6 +81,9 @@ uint32_t LinkSupervisor::checkServer(int64_t nowMs, uint32_t heartbeat, uint32_t
   serverFailsInRow_ = 0;
   lastServerRestartMs_ = nowMs;
   ++stats_.serverRestarts;
+  reason_ = std::string("nadzor: restart serwera pilota, ") + std::to_string(kServerFailsToRestart) +
+            " kontrole z rzedu bez ruchu (" + (handleValid ? "licznik obiegow stoi" : "uchwyt serwera niewazny") +
+            "), restart nr " + std::to_string(stats_.serverRestarts);
   return kActionRestartServer;
 }
 

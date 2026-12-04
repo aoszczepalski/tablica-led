@@ -31,6 +31,7 @@
 #include "siec.h"
 #include "siec_probna.h"
 #include "swiatlo.h"
+#include "wifi_icon.h"
 #include "text.h"
 #include "tls_pamiec.h"
 #include "wspolne/pamiec.h"
@@ -87,6 +88,12 @@ bool panelsStarted = false;
 bool rolledBack = false;              // poprzednia aktualizacja odrzucona (byl powrot do starszej wersji)
 bool updatePending = false;           // ten program czeka na potwierdzenie (po aktualizacji OTA)
 uint32_t framesDrawn = 0;
+struct ScreenStats {
+  volatile uint32_t frames = 0;
+  volatile uint64_t totalUs = 0, showUs = 0;
+  volatile uint32_t maxUs = 0;
+};
+ScreenStats screenStats[kScreenCount];  // czas klatek per ekran od startu (do Diagnostyki)
 volatile int frameMsMax = 0;  // najdluzsza klatka od ostatniego raportu stanu
 TaskHandle_t fetchHandle = nullptr;
 
@@ -294,6 +301,7 @@ void setup() {
 
 void loop() {
   const uint32_t started = millis();
+  const uint32_t startedUs = micros();
   if (button.poll() == Press::kLong) {
     setBootNote("portal", 1);
     showMessage("PUSC PRZYCISK");
@@ -367,24 +375,16 @@ void loop() {
     renderScreen(frame, screen, now, static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
   }
   xSemaphoreGive(boardLock);
-  // Brak WiFi pokazujemy też na ekranie F5 (świąteczne niebo): pilot trzyma stałe WiFi, więc jego zerwanie ponad
-  // 30 s liczy się, a bez pilota liczy się nieudane połączenie przy ostatnim pobraniu.
-  static uint32_t wifiLostSince = 0;
-  if (settings.remoteEnabled) {
-    if (wifiConnected()) wifiLostSince = 0;
-    else if (wifiLostSince == 0) wifiLostSince = millis() | 1;
-  } else {
-    wifiLostSince = 0;
-  }
-  const bool noWifi = fetchNoWifi || (wifiLostSince != 0 && millis() - wifiLostSince > 30000);
-  if (screen == Screen::kXmas && noWifi && pin.empty()) {
-    frame.rect(0, 57, 38, 7, color::kBlack);
-    drawText(frame, 2, 58, "BRAK WIFI", kF3, color::kRed);
-  }
+  // Brak WiFi: mała pomarańczowa ikona w wolnym rogu każdego ekranu, dopiero po 60 s ciągłego braku. Pilot trzyma
+  // stałe WiFi, więc jego zerwanie liczy się od razu; bez pilota liczy się nieudane połączenie przy ostatnim pobraniu.
+  static NoWifiTimer noWifiTimer;
+  const bool wifiLost = fetchNoWifi || (settings.remoteEnabled && !wifiConnected());
+  if (noWifiTimer.update(wifiLost, millis()) && pin.empty()) drawNoWifiIcon(frame, screen, millis());
 
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   lastBrightness = brightness;
   // Dithering tylko na gradientach nieba (F5 i Księżyc i niebo); mapa i ekran dzienny bez, żeby nie było jasnych kropek.
+  const uint32_t showStartUs = micros();
   panels.show(frame, config.layout, config.colorOrder, brightness, screen == Screen::kXmas || screen == Screen::kSky);
 
   // Nowa wersja po aktualizacji: potwierdzenie dopiero po kilku minutach stabilnej pracy (panele, WiFi).
@@ -459,6 +459,17 @@ void loop() {
     status.lux = lux;
     status.autoPercent = autoLight.valid ? autoLight.percent : -1;
     status.frameMs = frameMsMax;
+    for (int i = 0; i < kScreenCount; ++i) {
+      const ScreenStats& st = screenStats[i];
+      if (st.frames == 0) continue;
+      fw::ScreenTiming t;
+      t.screen = i;
+      t.frames = st.frames;
+      t.avgUs = static_cast<uint32_t>(st.totalUs / st.frames);
+      t.maxUs = st.maxUs;
+      t.showAvgUs = static_cast<uint32_t>(st.showUs / st.frames);
+      status.screenTimings.push_back(t);
+    }
     frameMsMax = 0;
     status.amps = estimateAmps(frame, settings.colorBits, brightness, settings.power);
     status.f8Enabled = settings.f8Enabled;
@@ -476,6 +487,14 @@ void loop() {
                             : screen == Screen::kXmas || screen == Screen::kMandelbrot ? 50
                                                                                                        : 100;
   const uint32_t spent = millis() - started;
+  {
+    const uint32_t nowUs = micros();
+    ScreenStats& st = screenStats[static_cast<int>(screen) < kScreenCount ? static_cast<int>(screen) : 0];
+    st.frames = st.frames + 1;
+    st.totalUs = st.totalUs + (nowUs - startedUs);
+    st.showUs = st.showUs + (nowUs - showStartUs);  // przybliżenie: panele plus to, co po nich (dziennik, potwierdzenie)
+    if (nowUs - startedUs > st.maxUs) st.maxUs = nowUs - startedUs;
+  }
   if (static_cast<int>(spent) > frameMsMax) frameMsMax = static_cast<int>(spent);
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {

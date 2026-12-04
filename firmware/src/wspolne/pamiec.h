@@ -26,4 +26,4 @@ int takeBootNote(const char* key);
 
 // Dziennik awarii (10 ostatnich wpisów, jedna linia każdy, logika/dziennik_awarii): przeżywa restart.
 std::string loadCrashLog();
-void appendCrashLogEntry(const std::string& entry);
+void appendCrashLogEntry(const std::string& entry, bool merge = false);

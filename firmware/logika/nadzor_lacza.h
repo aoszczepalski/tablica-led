@@ -6,6 +6,7 @@
 // zadanie serwera zwiększa licznik obiegów pętli, a nadzór co 60 s patrzy, czy licznik rośnie i czy uchwyt serwera jest
 // ważny. Restart serwera dopiero po 3 porażkach z rzędu i nie częściej niż raz na 10 minut; WiFi nigdy z tego powodu.
 #include <cstdint>
+#include <string>
 
 namespace tablica {
 namespace fw {
@@ -47,9 +48,13 @@ class LinkSupervisor {
   // Zwraca kActionRestartServer albo kActionNone.
   uint32_t checkServer(int64_t nowMs, uint32_t heartbeat, uint32_t requests, bool handleValid);
   const LinkStats& stats() const { return stats_; }
+  // Powód ostatniej zwróconej akcji (po polsku, bez znaków diakrytycznych): do dziennika awarii.
+  const std::string& reason() const { return reason_; }
 
  private:
   LinkStats stats_;
+  std::string reason_;
+  std::string mdnsWhy_;
   bool everUp_ = false;
   bool wasUp_ = false;
   uint32_t lastIp_ = 0;

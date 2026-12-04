@@ -193,10 +193,10 @@ std::string loadCrashLog() {
   return text;
 }
 
-void appendCrashLogEntry(const std::string& entry) {
+void appendCrashLogEntry(const std::string& entry, bool merge) {
   Preferences p;
   if (!p.begin(kSpace, false)) return;
   const std::string stored = p.isKey("awarie") ? p.getString("awarie").c_str() : "";
-  p.putString("awarie", tablica::fw::appendCrashLog(stored, entry).c_str());
+  p.putString("awarie", tablica::fw::appendCrashLog(stored, entry, merge).c_str());
   p.end();
 }

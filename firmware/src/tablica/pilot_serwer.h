@@ -25,4 +25,4 @@ void pilotReport(const tablica::fw::PilotStatus& status);
 std::string pilotPin();
 
 // Wpis do dziennika awarii (NVS) z czasem pracy, wolną pamięcią i powodem ostatniego restartu; wołać tez przy starcie.
-void pilotLogEvent(const char* text);
+void pilotLogEvent(const char* text, bool merge = false);

@@ -255,6 +255,24 @@ std::string statusJson(const PilotStatus& s) {
   out += s.f8Enabled ? "true" : "false";
   putKey(out, "klatkaMs");
   put(out, s.frameMs);
+  putKey(out, "klatkiEkranow");
+  out += '[';
+  for (size_t i = 0; i < s.screenTimings.size(); ++i) {
+    const ScreenTiming& t = s.screenTimings[i];
+    if (i > 0) out += ',';
+    out += '[';
+    put(out, t.screen);
+    out += ',';
+    put(out, t.frames);
+    out += ',';
+    put(out, t.avgUs);
+    out += ',';
+    put(out, t.maxUs);
+    out += ',';
+    put(out, t.showAvgUs);
+    out += ']';
+  }
+  out += ']';
   putKey(out, "odStartuS");
   put(out, s.uptimeS);
   putKey(out, "restart");

@@ -228,9 +228,19 @@ function opisKodu(kod) {
   return kod === -1 ? 'brak połączenia' : `HTTP ${kod}`;
 }
 
+const NAZWY_EKRANOW = ['Dzień', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa'];
+
+function czasyEkranow() {
+  const lista = stan.klatkiEkranow || [];
+  if (lista.length === 0) return 'jeszcze brak.';
+  const ms = (us) => (us / 1000).toFixed(1);
+  return lista.map(([e, n, sr, max, pokaz]) => `${NAZWY_EKRANOW[e] || e}: ${ms(sr)} / ${ms(max)} ms (panele ${ms(pokaz)} ms, ${n} klatek)`).join('; ') + '.';
+}
+
 function pokazDiagnostyke() {
   const wiersze = [
     `Czas klatki (najdłuższa z ostatnich sekund): ${stan.klatkaMs} ms.`,
+    `Czas klatki per ekran od startu (średnia, najdłuższa, w tym wysłanie na panele): ${czasyEkranow()}`,
     `Najmniejsza wolna pamięć wewnętrzna od startu: ${Math.round(stan.pamiecWewMin / 1024)} KB.`,
     `Największy wolny blok pamięci wewnętrznej: ${Math.round(stan.pamiecWewBlok / 1024)} KB. Bufory TLS w PSRAM: ${stan.tlsPsram ? 'tak' : 'nie'}. Wolny stos zadania pobierania: ${stan.stosPobierania > 0 ? Math.round(stan.stosPobierania / 1024) + ' KB' : 'jeszcze nie znany'}.`,
     `Pamięć wewnętrzna przy ostatnim pobraniu: ${stan.pobranieSlad || 'brak'}. Alokacje bufory mbedTLS: ${stan.tlsAlokacje || 'brak danych'}.`,

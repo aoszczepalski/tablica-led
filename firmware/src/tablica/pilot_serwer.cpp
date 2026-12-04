@@ -27,7 +27,7 @@ using namespace tablica;
 
 namespace {
 
-constexpr size_t kCrashLogLineMax = 200;
+constexpr size_t kCrashLogLineMax = 240;
 
 const char* resetReasonName(esp_reset_reason_t reason) {
   switch (reason) {
@@ -332,17 +332,22 @@ void supervisorTask(void*) {
     const bool up = wifiConnected();
     uint32_t actions;
     uint32_t serverAction;
+    std::string actionReason, serverReason;
     {
       Guard guard;
       actions = supervisor.step(now, up, wifiIpValue(), mdnsRunning);
+      actionReason = supervisor.reason();
       serverAction = supervisor.checkServer(now, serverHeartbeat, requestsHandled, server != nullptr);
+      serverReason = supervisor.reason();
     }
     applyLinkActions(actions);
     if ((serverAction & fw::kActionRestartServer) != 0) {
       serverRestartRequested = true;
-      pilotLogEvent("nadzor: serwer pilota stoi, restart serwera");
+      pilotLogEvent(serverReason.c_str());
     }
-    if ((actions & fw::kActionReconnect) != 0) pilotLogEvent("nadzor: WiFi zerwane, proba polaczenia");
+    // Każde działanie nadzoru z powodem; próby łączenia (co 10 s) scalane w jeden wpis z licznikiem.
+    if ((actions & fw::kActionReconnect) != 0) pilotLogEvent(actionReason.c_str(), true);
+    else if ((actions & fw::kActionRestartMdns) != 0) pilotLogEvent(actionReason.c_str());
     if (up) {  // ostatni adres do ustawień (zapis tylko przy zmianie, żeby nie zużywać pamięci)
       const std::string ip = wifiIpText();
       if (!ip.empty() && ip != savedIp) {
@@ -392,7 +397,14 @@ std::string pilotPin() {
   return auth.pinToShow(monotonicMs());
 }
 
-void pilotLogEvent(const char* text) {
+void pilotLogEvent(const char* text, bool merge) {
+  // Powtarzane wpisy (próby łączenia co 10 s) zapisujemy do pamięci najwyżej raz na minutę: oszczędza flash.
+  static int64_t lastMergedWriteMs = -1000000;
+  if (merge) {
+    const int64_t now = monotonicMs();
+    if (now - lastMergedWriteMs < 60000) return;
+    lastMergedWriteMs = now;
+  }
   char line[kCrashLogLineMax];
   const int64_t now = utcNowMs();
   char when[24] = "bez czasu";
@@ -407,5 +419,5 @@ void pilotLogEvent(const char* text) {
            static_cast<long long>(esp_timer_get_time() / 1000000),
            static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
            resetReasonName(esp_reset_reason()));
-  appendCrashLogEntry(line);
+  appendCrashLogEntry(line, merge);
 }

@@ -69,6 +69,16 @@ class RefreshLimiter {
 // Polecenie z parametrów adresu (c, v, min). Puste v i min to 0. Zwraca false, gdy nazwa lub liczby są błędne.
 bool commandFromArgs(std::string_view name, std::string_view value, std::string_view minutes, Command& out);
 
+// Czas klatek jednego ekranu od startu (mikrosekundy): średnia i najdłuższa cała klatka oraz średnia część
+// "wyślij na panele" (przeliczenie koloru i zapis do bufora).
+struct ScreenTiming {
+  int screen = 0;
+  uint32_t frames = 0;
+  uint32_t avgUs = 0;
+  uint32_t maxUs = 0;
+  uint32_t showAvgUs = 0;
+};
+
 struct PilotStatus {
   std::string version;
   int screen = 0;
@@ -89,6 +99,7 @@ struct PilotStatus {
   int wifiRssi = 0;
   bool f8Enabled = false;
   // Diagnostyka (sekcja "Diagnostyka" na stronie pilota). 0 albo -1: jeszcze nie bylo.
+  std::vector<ScreenTiming> screenTimings;  // per ekran, tylko ekrany pokazane od startu
   int frameMs = 0;               // najdluzsza klatka petli z ostatnich ok. 10 s
   int64_t uptimeS = 0;           // sekundy od uruchomienia
   std::string resetReason;       // powod ostatniego restartu (nazwa po polsku)

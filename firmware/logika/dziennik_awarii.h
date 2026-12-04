@@ -8,10 +8,14 @@ namespace tablica {
 namespace fw {
 
 constexpr int kCrashLogEntries = 10;
-constexpr size_t kCrashLogEntryMax = 200;  // dłuższe wpisy są obcinane
+constexpr size_t kCrashLogEntryMax = 240;  // dłuższe wpisy są obcinane
 
 // Dodaje wpis do zapisanego tekstu i zwraca nowy tekst (najwyżej kCrashLogEntries linii).
-std::string appendCrashLog(const std::string& stored, const std::string& entry);
+// merge = true: gdy poprzedni wpis ma ten sam rodzaj (drugie pole "czas | opis | ..." do pierwszego przecinka),
+// zastępuje go zamiast dopisywać, żeby powtarzające się próby (np. łączenia WiFi co 10 s) nie wypchnęły reszty.
+std::string appendCrashLog(const std::string& stored, const std::string& entry, bool merge = false);
+// Rodzaj wpisu: drugie pole do pierwszego przecinka, pusty, gdy wpis nie ma takiego pola.
+std::string crashLogKind(const std::string& entry);
 // Linie zapisanego tekstu, od najstarszej do najnowszej.
 std::vector<std::string> crashLogLines(const std::string& stored);
 

@@ -23,18 +23,23 @@ const int kBayer4[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7,
 }  // namespace
 
 int ditheredCode(uint8_t value, int bits, int x, int y, bool dither) {
-  static double table[256];
+  // Arytmetyka całkowita (ułamek 16-bitowy): to wywołanie idzie 3 razy na diodę, czyli ok. 25 tys. razy na klatkę,
+  // a ESP32 liczy typ double programowo (wolno). Wynik różni się od liczenia na double najwyżej o 2^-17 kodu.
+  static uint32_t table[256];
   static int tableBits = 0;
   const int clamped = bits < 1 ? 1 : (bits > 8 ? 8 : bits);
   if (clamped != tableBits) {
-    for (int v = 0; v < 256; ++v) table[v] = linearLight(static_cast<uint8_t>(v)) * ((1 << clamped) - 1);
+    for (int v = 0; v < 256; ++v) {
+      table[v] = static_cast<uint32_t>(std::floor(linearLight(static_cast<uint8_t>(v)) * ((1 << clamped) - 1) * 65536.0 + 0.5));
+    }
     tableBits = clamped;
   }
   const int max = (1 << clamped) - 1;
   // Ciemne kanały: obcięcie w dół (żadnych jasnych kropek); bez ditheringu: zwykłe zaokrąglenie.
-  const double threshold =
-      value < kDitherMinChannel ? 0.0 : dither ? (kBayer4[y & 3][x & 3] + 0.5) / 16.0 : 0.5;
-  const int code = static_cast<int>(std::floor(table[value] + threshold));
+  const uint32_t threshold = value < kDitherMinChannel ? 0u
+                             : dither                  ? static_cast<uint32_t>(kBayer4[y & 3][x & 3] * 2 + 1) * 2048u
+                                                       : 32768u;
+  const int code = static_cast<int>((table[value] + threshold) >> 16);
   return code > max ? max : code;
 }
 

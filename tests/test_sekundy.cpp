@@ -1,5 +1,7 @@
 // Sekundy na ekranach mapy, nieba i Układu Słonecznego (docs/01_ekrany.md).
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -12,6 +14,8 @@
 #include "map_projection.h"
 #include "screens/day_screen.h"
 #include "screens/map_screen.h"
+#include "fonts/fonts_gen.h"
+#include "text.h"
 #include "testing.h"
 
 using namespace tablica;
@@ -277,23 +281,67 @@ TEST(mapa_znane_miasta_leza_na_ladzie) {
 }
 
 // Podglad (build/wyniki): mapa w czterech momentach, ISS w trzech stylach.
-TEST(mapa_iss_trzy_style_podglad) {
-  const BoardData data = mockData();
-  static FrameBuffer f;
-  struct Moment {
-    const char* name;
-    int y, m, d, h;
-  };
-  const Moment moments[4] = {{"sty", 2027, 1, 15, 12}, {"kwi", 2027, 4, 15, 12}, {"lip", 2026, 7, 15, 3}, {"lis", 2026, 11, 15, 21}};
-  for (int style = 0; style < 3; ++style) {
-    setIssStyle(style);
-    for (const Moment& mo : moments) {
-      renderScreen(f, Screen::kMap, utcMsFromCivil(mo.y, mo.m, mo.d) + mo.h * 3600000LL, 0, data, Settings{});
-      char name[64];
-      std::snprintf(name, sizeof name, "/iss_%d_%s.ppm", style, mo.name);
-      savePpm(testing::outputDir() + name, f);
-    }
+
+
+namespace {
+// Stacja stojąca w jednym miejscu (do sprawdzenia położenia napisu).
+class FixedTrack final : public GroundTrack {
+ public:
+  FixedTrack(double lat, double lon) : lat_(lat), lon_(lon) {}
+  bool subpoint(int64_t, double& latDeg, double& lonDeg) const override {
+    latDeg = lat_;
+    lonDeg = lon_;
+    return true;
   }
-  CHECK(issStyle() == 2);
-  setIssStyle(0);
+
+ private:
+  double lat_, lon_;
+};
+}  // namespace
+
+TEST(mapa_iss_napis_zawsze_caly_i_nigdy_na_blokach) {
+  const Rgb iss = rgb(0xff40d0);
+  static FrameBuffer glyphs;
+  glyphs.clear(color::kBlack);
+  drawText(glyphs, 0, 0, "ISS", kF3, iss);
+  int glyphPixels = 0;
+  for (int y = 0; y < 8; ++y) {
+    for (int x = 0; x < 16; ++x) glyphPixels += glyphs.get(x, y) == iss;
+  }
+  CHECK(glyphPixels > 0);
+  // Punkty w diodach: przy obu krawędziach, nad datą, zegarem i miastami oraz pod blokami.
+  const int pts[][2] = {{1, 20}, {0, 10}, {126, 20}, {127, 10}, {2, 47}, {12, 48}, {30, 54}, {100, 54},
+                        {125, 54}, {5, 53}, {10, 60}, {120, 60}, {64, 1}, {0, 0}, {127, 0}, {64, 31}};
+  static FrameBuffer frame;
+  const int64_t now = utcMsFromCivil(2027, 1, 15) + 12 * 3600000LL;
+  for (const auto& pt : pts) {
+    double lon = 0, lat = 0;
+    unprojectFromMap(pt[0] + 0.5, pt[1] + 0.5, lon, lat);
+    const FixedTrack track(lat, lon);
+    drawMapScreen(frame, now, 0, &track);
+    savePpm(testing::outputDir() + "/iss_napis_" + std::to_string(pt[0]) + "_" + std::to_string(pt[1]) + ".ppm", frame);
+    // Piksele w kolorze ISS poza kropką 3x3: napis, w całości albo wcale.
+    int labelPixels = 0;
+    bool inBlock = false;
+    for (int y = 0; y < kHeight; ++y) {
+      for (int x = 0; x < kWidth; ++x) {
+        if (frame.get(x, y) != iss) continue;
+        const bool nearDot = std::abs(x - pt[0]) <= 1 && std::abs(y - pt[1]) <= 1;
+        if (!nearDot) ++labelPixels;
+        const bool block = (y >= 50 && y < 56 && x < 24) || (y >= 56 && x < 40) || (y >= 57 && x >= 90);
+        inBlock = inBlock || (block && !nearDot);
+      }
+    }
+    // Wszystkie piksele śladu to ta sama stacja w tym samym miejscu, więc poza kropką zostaje tylko napis.
+    if (!CHECK(labelPixels == glyphPixels || labelPixels == 0)) std::printf("      punkt %d,%d: %d\n", pt[0], pt[1], labelPixels);
+    CHECK(!inBlock);
+    // Tło bloków nienaruszone: narożniki schodka daty i zegara.
+    CHECK(frame.get(0, 50) == rgb(0x050505) && frame.get(0, 63) == rgb(0x050505));
+    CHECK(frame.get(127, 63) == rgb(0x050505));
+    // Napis nie może zasłonić bloków: żaden piksel koloru ISS w bloku zegara (kolory zegara są inne).
+    for (int y = 56; y < 64; ++y) {
+      for (int x = 0; x < 6; ++x) CHECK(frame.get(x, y) != iss);
+    }
+    if (pt[1] < 45) CHECK(labelPixels == glyphPixels);  // z dala od bloków napis jest zawsze
+  }
 }

@@ -15,14 +15,31 @@ std::vector<std::string> crashLogLines(const std::string& stored) {
   return lines;
 }
 
-std::string appendCrashLog(const std::string& stored, const std::string& entry) {
+std::string crashLogKind(const std::string& entry) {
+  const size_t a = entry.find(" | ");
+  if (a == std::string::npos) return "";
+  const size_t from = a + 3;
+  size_t to = entry.find(" | ", from);
+  if (to == std::string::npos) to = entry.size();
+  const size_t comma = entry.find(',', from);
+  if (comma != std::string::npos && comma < to) to = comma;
+  return entry.substr(from, to - from);
+}
+
+std::string appendCrashLog(const std::string& stored, const std::string& entry, bool merge) {
   std::string clean;
   for (char c : entry) {
     if (clean.size() >= kCrashLogEntryMax) break;
     clean += (c == '\n' || c == '\r') ? ' ' : c;
   }
   std::vector<std::string> lines = crashLogLines(stored);
-  if (!clean.empty()) lines.push_back(clean);
+  if (!clean.empty()) {
+    if (merge && !lines.empty() && !crashLogKind(clean).empty() && crashLogKind(lines.back()) == crashLogKind(clean)) {
+      lines.back() = clean;
+    } else {
+      lines.push_back(clean);
+    }
+  }
   while (lines.size() > static_cast<size_t>(kCrashLogEntries)) lines.erase(lines.begin());
   std::string out;
   for (const std::string& line : lines) {

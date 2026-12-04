@@ -138,3 +138,10 @@ Po wydaniu d02acd5 sprawdzanie serwera zapytaniem do samego siebie samo zawodzi�
 3. Pobieranie danych z włączonym pilotem i F8: przyczyna błędu, pamięć po godzinie (punkt 5).
 3a. Pilot po godzinie i po zerwaniu WiFi na kilka minut (wyłącz router i włącz): czy `tablica.local` wraca sama, co pokazuje Diagnostyka (punkt 6).
 4. Przerwanie zapisu ustawień. Test jest trudny do wykonania ręcznie (okno zapisu to ułamki sekundy), więc opieramy się na teście logiki i dokumentacji NVS.
+
+### Czas klatki i dziennik nadzoru (4.12.2026)
+
+- Pomiar rdzenia na komputerze (ten sam program, wersja przed bad41ee i obecna): ekran Dzień 0,18 do 0,20 ms, Mapa 0,04, Niebo 0,03, Układ 0,03, F5 0,11, Mandelbrot 0,36 ms na klatkę, bez różnicy. **Rdzeń nie wydłużył klatki.** Na ESP32 jest to rzędu 50 do 100 razy wolniej, ale też bez zmiany względem wersji przed bad41ee.
+- Najbardziej prawdopodobna przyczyna wzrostu 40-54 do 99-109 ms: zapis na panele (`Panels::show`). Od 9f29419 (dithering 6 bitów) każda dioda liczyła kod koloru typem double (ESP32 liczy double programowo, ok. 25 tys. wywołań na klatkę). Poprawka: `ditheredCode` w arytmetyce całkowitej (tabela z ułamkiem 16-bitowym, wynik różny od dawnego najwyżej o 2^-17 kodu). **Niezmierzone na sprzęcie**, hipoteza do potwierdzenia.
+- Diagnostyka pokazuje teraz czas klatki per ekran od startu: średnia, najdłuższa i część "wysłanie na panele" (`klatkiEkranow` w `/api/stan`). Wieczorem na tablicy widać, który ekran jest wolny.
+- Dziennik awarii: każde działanie nadzoru ma powód (WiFi zerwane od N s i numer próby, mDNS od nowa i dlaczego, restart serwera i po jakich kontrolach). Próby łączenia co 10 s scalają się w jeden wpis (zapis do pamięci najwyżej raz na minutę), żeby nie wypchnąć z dziennika powodu resetu.

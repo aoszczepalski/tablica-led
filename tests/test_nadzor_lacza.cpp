@@ -121,3 +121,46 @@ TEST(dziennik_awarii_trzyma_10_ostatnich_wpisow_i_trafia_do_stanu) {
   CHECK(json.find("\"dziennik\":[\"wpis 3\"") != std::string::npos && json.find("\"wpis 12\"]") != std::string::npos);
   CHECK(json.find("\"serwerZapytania\":42") != std::string::npos);
 }
+
+TEST(nadzor_kazde_dzialanie_ma_powod_do_dziennika) {
+  LinkSupervisor s;
+  s.step(0, true, kIpA, false);
+  CHECK(s.reason() == "nadzor: mDNS od nowa, pierwsze uruchomienie");
+  s.step(2000, false, 0, true);
+  s.step(2000 + kReconnectEveryMs, false, 0, true);
+  CHECK(s.reason().find("nadzor: WiFi zerwane, od ") == 0 && s.reason().find("proba 2 (reconnect)") != std::string::npos);
+  s.step(2000 + 2 * kReconnectEveryMs, false, 0, true);
+  CHECK(s.reason().find("proba 3 (pelne laczenie)") != std::string::npos);
+  s.step(40000, true, kIpA, true);
+  CHECK(s.reason().find("mDNS od nowa, powrot WiFi po ") != std::string::npos);
+  s.step(41000, true, kIpB, true);
+  CHECK(s.reason() == "nadzor: mDNS od nowa, zmiana adresu IP");
+  s.step(41000 + kMdnsRefreshMs, true, kIpB, true);
+  CHECK(s.reason() == "nadzor: mDNS od nowa, odswiezenie co 10 minut");
+  LinkSupervisor t;
+  t.step(0, true, kIpA, false);
+  t.step(kMdnsRetryMs, true, kIpA, false);
+  CHECK(t.reason().find("sie nie uruchomil") != std::string::npos);
+  LinkSupervisor u;
+  u.checkServer(0, 5, 0, true);
+  u.checkServer(kServerCheckEveryMs, 5, 0, true);
+  u.checkServer(2 * kServerCheckEveryMs, 5, 0, true);
+  CHECK(u.checkServer(3 * kServerCheckEveryMs, 5, 0, true) == kActionRestartServer);
+  CHECK(u.reason().find("restart serwera pilota, 3 kontrole z rzedu") != std::string::npos);
+  CHECK(u.reason().find("licznik obiegow stoi") != std::string::npos && u.reason().find("restart nr 1") != std::string::npos);
+}
+
+TEST(dziennik_awarii_scala_powtarzane_proby_w_jeden_wpis) {
+  std::string stored = appendCrashLog("", "2026-12-04 10:00 UTC | start | praca 0s");
+  stored = appendCrashLog(stored, "2026-12-04 10:01 UTC | nadzor: WiFi zerwane, od 5 s, proba 1 (reconnect) | praca 61s", true);
+  stored = appendCrashLog(stored, "2026-12-04 10:02 UTC | nadzor: WiFi zerwane, od 65 s, proba 7 (reconnect) | praca 121s", true);
+  stored = appendCrashLog(stored, "2026-12-04 10:03 UTC | nadzor: WiFi zerwane, od 125 s, proba 13 (pelne laczenie) | praca 181s", true);
+  std::vector<std::string> lines = crashLogLines(stored);
+  CHECK(lines.size() == 2 && lines[1].find("proba 13") != std::string::npos);
+  CHECK(crashLogKind(lines[1]) == "nadzor: WiFi zerwane");
+  // Inny rodzaj wpisu nie jest scalany, a bez merge nic nie jest scalane.
+  stored = appendCrashLog(stored, "2026-12-04 10:04 UTC | nadzor: mDNS od nowa, powrot WiFi po 200 s | praca 241s", true);
+  CHECK(crashLogLines(stored).size() == 3);
+  stored = appendCrashLog(stored, "2026-12-04 10:05 UTC | nadzor: mDNS od nowa, zmiana adresu IP | praca 300s");
+  CHECK(crashLogLines(stored).size() == 4);
+}

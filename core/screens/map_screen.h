@@ -8,11 +8,6 @@
 
 namespace tablica {
 
-// Wygląd stacji ISS i jej śladu (właściciel słabo odróżnia czerwień od zieleni, więc bez nich):
-// 0 magenta #ff40d0, 1 pomarańcz #ff8a1a, 2 biały z ciemną obwódką. Domyślnie 0; do podglądu wariantów.
-void setIssStyle(int style);
-int issStyle();
-
 // Skąd brać punkt pod stacją ISS. Normalnie SGP4 z TLE, w testach zgodności model z makiety.
 class GroundTrack {
  public:
