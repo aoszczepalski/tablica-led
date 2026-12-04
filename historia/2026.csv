@@ -344,3 +344,6 @@ data,klucz,wartosc,zrodlo
 2026-12-04,pasek_NIKKEI,59944.73,yahoo_^N225
 2026-12-02,10y_ES,3.866,bde
 2026-12-03,10y_IS,6.772,sedlabanki
+2026-12-04,10y_BE,4.31,nbb
+2026-12-04,pasek_SPX,7364.88,yahoo_^GSPC
+2026-12-04,pasek_NASDAQ,27235.73,yahoo_^NDX
