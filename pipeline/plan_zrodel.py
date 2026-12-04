@@ -150,9 +150,9 @@ def _gpw(nazwa, isin_klucz, indeks=True):
 # Kolejność na pasku (decyzja właściciela 3.12.2026). Waluty bez rekordu ATH (brak `szczyt`).
 PASEK = [
     _yahoo("SPX", "^GSPC", "XNYS", True, "SP500"),
-    _fred("NASDAQ", "NASDAQ100", "XNYS"),
+    _yahoo("NASDAQ", "^NDX", "XNYS", True, "NASDAQ100"),
     _yahoo("STOXX600", "^STOXX", "XETR", True),
-    _fred("NIKKEI", "NIKKEI225", "XTKS"),
+    _yahoo("NIKKEI", "^N225", "XTKS", True, "NIKKEI225"),
     _yahoo("KOSPI", "^KS11", "XKRX", True),
     _gpw("WIG", "WIG"),
     _gpw("WIG20", "WIG20"),
