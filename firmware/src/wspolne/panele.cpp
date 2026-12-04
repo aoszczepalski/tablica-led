@@ -58,8 +58,11 @@ bool Panels::begin(int variant, int memoryMode) {
   config.min_refresh_rate = 120;
   delay(500);  // bez tej przerwy po włączeniu zasilania panele pokazują śmieci
   // Bufory obrazu muszą leżeć w pamięci wewnętrznej. Gdy 8 bitów na kolor się nie mieści, 6 wystarczy.
+  memoryMode_ = memoryMode;
+  const uint32_t freeBefore = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   for (const int bits : {memory.bits, 6}) {
     config.setPixelColorDepthBits(static_cast<uint8_t>(bits));
+    fellBack_ = bits != memory.bits;
     panel_ = new MatrixPanel_I2S_DMA(config);
     if (panel_->begin()) break;
     delete panel_;
@@ -72,6 +75,10 @@ bool Panels::begin(int variant, int memoryMode) {
   panel_->flipDMABuffer();
   panel_->clearScreen();
   buffers_ = panel_->getCfg().double_buff ? 2 : 1;
+  {
+    const uint32_t freeAfter = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    dmaBytes_ = freeBefore > freeAfter ? freeBefore - freeAfter : 0;
+  }
   for (int i = 0; i < buffers_; ++i) {
     history_[i] = static_cast<tablica::Rgb*>(
         heap_caps_malloc(sizeof(tablica::Rgb) * tablica::kWidth * tablica::kHeight, MALLOC_CAP_SPIRAM));

@@ -133,6 +133,7 @@ struct PilotStatus {
   std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
   uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, nieudanym starcie)
+  std::string panelMode;                  // tryb pamięci paneli: bity, bufory, zajęta pamięć DMA
   std::vector<std::string> memStages;     // pamięć wewnętrzna w kolejnych punktach startu (rozkład: co zjadło ile)
   std::vector<std::string> memHistory;    // pamięć wewnętrzna co 10 minut (do 18 ostatnich): wolne, blok, liczby bloków
   std::vector<std::string> taskStacks;    // zadania: rozmiar stosu i najmniejszy wolny zapas

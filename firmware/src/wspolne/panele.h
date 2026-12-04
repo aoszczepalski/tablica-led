@@ -22,6 +22,11 @@ class Panels {
   uint32_t lastDrawUs() const { return drawUs_; }
   uint32_t lastFlipUs() const { return flipUs_; }
   uint32_t lastChanged() const { return changed_; }
+  // Tryb pamięci paneli (Diagnostyka): zamówiony, faktyczna liczba buforów i bajtów pamięci wewnętrznej, które zajęły bufory DMA.
+  int memoryMode() const { return memoryMode_; }
+  int buffers() const { return buffers_; }
+  uint32_t dmaBytes() const { return dmaBytes_; }
+  bool fellBackTo6Bits() const { return fellBack_; }
 
  private:
   void present(double brightness, bool before);
@@ -35,6 +40,9 @@ class Panels {
   bool historyValid_[2] = {false, false};
   int writeIndex_ = 0;
   int buffers_ = 2;
+  int memoryMode_ = 0;
+  uint32_t dmaBytes_ = 0;
+  bool fellBack_ = false;
   int lastOrder_ = -1, lastBits_ = -1;
   bool lastDither_ = false;
   tablica::fw::PanelLayout lastLayout_;
