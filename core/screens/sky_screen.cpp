@@ -215,84 +215,123 @@ void drawConditions(Canvas& frame, const NightPoint* weather) {
   drawTextRight(frame, 127, 46, toFixed(roundHalfUp(p), 0) + "/10", kF3, c);
 }
 
-// Dolny pas: noc astronomiczna i najdłuższe okno ciemnego nieba.
-void drawDarkness(Canvas& frame, int64_t nowMs, int64_t eveningMs, const MoonState& moon, const Weather& weather,
-                  const NightPoint* current, double lat, double lon) {
-  constexpr int kNone = -100000;
-  const auto at = [eveningMs](int minute) { return eveningMs + minute * kMinuteMs; };
-  // Minuty liczone od 18:00.
-  int begin = kNone, end = kNone;
-  double previous = 0;
-  for (int m = -240; m <= 14 * 60; m += 2) {
-    const double a = sunAltitude(lat, lon, at(m));
-    if (m > -240) {
-      if (previous >= kAstronomicalNight && a < kAstronomicalNight) begin = m;
-      if (previous < kAstronomicalNight && a >= kAstronomicalNight) end = m;
-    }
-    previous = a;
-  }
-  const std::string night = (begin == kNone ? std::string("--:--") : clockText(at(begin))) + "-" +
-                            (end == kNone ? std::string("--:--") : clockText(at(end)));
-  int x = drawText(frame, 0, 54, "NOC ASTR.", kF3, color::kGray) + 3;
-  drawText(frame, x, 54, night, kF3, rgb(0x9fb4ff));
+// Jeden etap składania ekranu nieba dla pełnej minuty `now` do `frame` (ten sam obraz co jednym przebiegiem, ale z
+// budżetem kroków pętli na wywołanie). Zwraca true, gdy ekran jest gotowy. Etapy: 0 Księżyc, zegar i warunki; 1 noc
+// astronomiczna (pętla co 2 min); 2 najdłuższe ciemne niebo (pętla co 10 min); 3 wschód i zachód Słońca (pętla co 2 min).
+constexpr int kNone = -100000;
 
-  x = drawText(frame, 0, 59, "CIEMNE NIEBO", kF3, color::kGray) + 3;
-  if (current == nullptr) {
-    drawText(frame, x, 59, "--", kF3, color::kGray);
-    return;
-  }
-  const auto sinceEvening = static_cast<int>((nowMs - eveningMs) / kMinuteMs);
-  int from = begin == kNone ? 0 : begin;
-  if (sinceEvening > from) from = sinceEvening;
-  const int to = end == kNone ? 13 * 60 : end;
-  int runStart = kNone, bestStart = kNone, bestEnd = kNone;
-  for (int m = from; m <= to; m += 10) {
-    NightPoint w;
-    bool dark = false;
-    if (forecastAt(weather, eveningMs, at(m), w)) {
-      const SkyRating r = rateSky(w);
-      dark = r.effectiveClouds < 0.3 && !r.fog &&
-             (moonAltitude(lat, lon, at(m)) < 0 || moon.illumination < 0.4) &&
-             sunAltitude(lat, lon, at(m)) < kAstronomicalNight;
+bool skyStep(Canvas& frame, SkyBuild& b, int64_t now, const BoardData& data, const Settings& settings, int budget) {
+  const double lat = settings.latitude, lon = settings.longitude;
+  const int64_t evening = eveningOf(now);
+  const auto at = [evening](int minute) { return evening + minute * kMinuteMs; };
+  NightPoint weather;
+  const bool known = forecastAt(data.weather, evening, now, weather);
+  switch (b.stage) {
+    case 0: {
+      const MoonState moon = moonState(now, lat, lon);
+      b.moonIllumination = moon.illumination;
+      drawMoonColumn(frame, now, moon, lat, lon);
+      const LocalTime t = toWarsaw(now);
+      drawText(frame, 37, 0, fmtHm(t.hour * 60 + t.minute), kF5, color::kBlue);
+      drawConditions(frame, known ? &weather : nullptr);
+      frame.rect(0, 52, 128, 1, color::kSep);
+      b.begin = b.end = kNone;
+      b.m = -240;
+      b.previous = 0;
+      b.stage = 1;
+      return false;
     }
-    if (!dark) {
-      runStart = kNone;
-      continue;
+    case 1: {  // noc astronomiczna: minuty liczone od 18:00
+      for (int n = 0; n < budget && b.m <= 14 * 60; ++n, b.m += 2) {
+        const double a = sunAltitude(lat, lon, at(b.m));
+        if (b.m > -240) {
+          if (b.previous >= kAstronomicalNight && a < kAstronomicalNight) b.begin = b.m;
+          if (b.previous < kAstronomicalNight && a >= kAstronomicalNight) b.end = b.m;
+        }
+        b.previous = a;
+      }
+      if (b.m <= 14 * 60) return false;
+      const std::string night = (b.begin == kNone ? std::string("--:--") : clockText(at(b.begin))) + "-" +
+                                (b.end == kNone ? std::string("--:--") : clockText(at(b.end)));
+      int x = drawText(frame, 0, 54, "NOC ASTR.", kF3, color::kGray) + 3;
+      drawText(frame, x, 54, night, kF3, rgb(0x9fb4ff));
+      x = drawText(frame, 0, 59, "CIEMNE NIEBO", kF3, color::kGray) + 3;
+      b.labelX = x;
+      if (!known) {
+        drawText(frame, x, 59, "--", kF3, color::kGray);
+        b.stage = 3;
+      } else {
+        const auto sinceEvening = static_cast<int>((now - evening) / kMinuteMs);
+        int from = b.begin == kNone ? 0 : b.begin;
+        if (sinceEvening > from) from = sinceEvening;
+        b.m = from;
+        b.to = b.end == kNone ? 13 * 60 : b.end;
+        b.runStart = b.bestStart = b.bestEnd = kNone;
+        b.stage = 2;
+      }
+      if (b.stage == 3) {
+        b.m = 2;
+        b.previous = sunAltitude(lat, lon, now);
+        b.rise = b.set = kNoTime;
+      }
+      return false;
     }
-    if (runStart == kNone) runStart = m;
-    if (bestStart == kNone || m - runStart > bestEnd - bestStart) {
-      bestStart = runStart;
-      bestEnd = m;
+    case 2: {  // najdłuższe okno ciemnego nieba (każdy krok to prognoza, Księżyc i Słońce: kilka razy droższy)
+      const int steps = budget / 4 > 0 ? budget / 4 : 1;
+      for (int n = 0; n < steps && b.m <= b.to; ++n, b.m += 10) {
+        NightPoint w;
+        bool dark = false;
+        if (forecastAt(data.weather, evening, at(b.m), w)) {
+          const SkyRating r = rateSky(w);
+          dark = r.effectiveClouds < 0.3 && !r.fog &&
+                 (moonAltitude(lat, lon, at(b.m)) < 0 || b.moonIllumination < 0.4) &&
+                 sunAltitude(lat, lon, at(b.m)) < kAstronomicalNight;
+        }
+        if (!dark) {
+          b.runStart = kNone;
+          continue;
+        }
+        if (b.runStart == kNone) b.runStart = b.m;
+        if (b.bestStart == kNone || b.m - b.runStart > b.bestEnd - b.bestStart) {
+          b.bestStart = b.runStart;
+          b.bestEnd = b.m;
+        }
+      }
+      if (b.m <= b.to) return false;
+      if (b.bestStart != kNone && b.bestEnd - b.bestStart >= 30) {
+        drawText(frame, b.labelX, 59, clockText(at(b.bestStart)) + "-" + clockText(at(b.bestEnd)), kF3, color::kGreen);
+      } else {
+        const bool cloudy = rateSky(weather).effectiveClouds >= 0.7;
+        drawText(frame, b.labelX, 59, cloudy ? "CHMURY" : b.moonIllumination > 0.4 ? "KSIEZYC" : "BRAK", kF3,
+                 color::kOrange);
+      }
+      b.stage = 3;
+      b.m = 2;
+      b.previous = sunAltitude(lat, lon, now);
+      b.rise = b.set = kNoTime;
+      return false;
+    }
+    default: {  // prawy dolny róg: wschód i zachód Słońca nadchodzącego dnia
+      for (int n = 0; n < budget && b.m <= 36 * 60 && b.set == kNoTime; ++n, b.m += 2) {
+        const int64_t t = now + b.m * kMinuteMs;
+        const double a = sunAltitude(lat, lon, t);
+        if (b.rise == kNoTime && b.previous < kSunHorizon && a >= kSunHorizon) b.rise = t;
+        if (b.rise != kNoTime && b.previous >= kSunHorizon && a < kSunHorizon) {
+          b.set = t;
+          break;
+        }
+        b.previous = a;
+      }
+      if (b.m <= 36 * 60 && b.set == kNoTime) return false;
+      const std::string riseText = clockText(b.rise);
+      const int x = 127 - textWidth(riseText, kF3) + 1;
+      drawArrow(frame, x - 7, 55, 1, kRiseGold, color::kOrange, color::kGray);
+      drawText(frame, x, 54, riseText, kF3, kRiseGold);
+      drawArrow(frame, x - 7, 60, -1, kRiseGold, color::kOrange, color::kGray);
+      drawText(frame, x, 59, clockText(b.set), kF3, color::kOrange);
+      return true;
     }
   }
-  if (bestStart != kNone && bestEnd - bestStart >= 30) {
-    drawText(frame, x, 59, clockText(at(bestStart)) + "-" + clockText(at(bestEnd)), kF3, color::kGreen);
-    return;
-  }
-  const bool cloudy = rateSky(*current).effectiveClouds >= 0.7;
-  drawText(frame, x, 59, cloudy ? "CHMURY" : moon.illumination > 0.4 ? "KSIEZYC" : "BRAK", kF3, color::kOrange);
-}
-
-// Prawy dolny róg: wschód i zachód Słońca nadchodzącego dnia.
-void drawSunTimes(Canvas& frame, int64_t nowMs, double lat, double lon) {
-  int64_t rise = kNoTime, set = kNoTime;
-  double previous = sunAltitude(lat, lon, nowMs);
-  for (int m = 2; m <= 36 * 60; m += 2) {
-    const int64_t t = nowMs + m * kMinuteMs;
-    const double a = sunAltitude(lat, lon, t);
-    if (rise == kNoTime && previous < kSunHorizon && a >= kSunHorizon) rise = t;
-    if (rise != kNoTime && previous >= kSunHorizon && a < kSunHorizon) {
-      set = t;
-      break;
-    }
-    previous = a;
-  }
-  const std::string riseText = clockText(rise);
-  const int x = 127 - textWidth(riseText, kF3) + 1;
-  drawArrow(frame, x - 7, 55, 1, kRiseGold, color::kOrange, color::kGray);
-  drawText(frame, x, 54, riseText, kF3, kRiseGold);
-  drawArrow(frame, x - 7, 60, -1, kRiseGold, color::kOrange, color::kGray);
-  drawText(frame, x, 59, clockText(set), kF3, color::kOrange);
 }
 
 }  // namespace
@@ -304,24 +343,15 @@ int64_t eveningOf(int64_t nowMs) {
 
 namespace {
 
-// Cały ekran poza sekundami, dla pełnej minuty `now`. Zwraca kolumnę sekundnika.
-int drawSkyMinute(Canvas& frame, int64_t now, const BoardData& data, const Settings& settings) {
-  const double lat = settings.latitude, lon = settings.longitude;
-  const int64_t evening = eveningOf(now);
-  const MoonState moon = moonState(now, lat, lon);
-
-  drawMoonColumn(frame, now, moon, lat, lon);
-
-  const LocalTime t = toWarsaw(now);
-  const int clock = drawText(frame, 37, 0, fmtHm(t.hour * 60 + t.minute), kF5, color::kBlue);
-  NightPoint weather;
-  const bool known = forecastAt(data.weather, evening, now, weather);
-  drawConditions(frame, known ? &weather : nullptr);
-  frame.rect(0, 52, 128, 1, color::kSep);
-  drawDarkness(frame, now, evening, moon, data.weather, known ? &weather : nullptr, lat, lon);
-  drawSunTimes(frame, now, lat, lon);
-  return 37 + clock + 2;
+// Cały ekran poza sekundami, dla pełnej minuty `now`, jednym przebiegiem.
+void drawSkyMinute(Canvas& frame, int64_t now, const BoardData& data, const Settings& settings) {
+  SkyBuild build;
+  while (!skyStep(frame, build, now, data, settings, 1 << 30)) {
+  }
 }
+
+// Kroków pętli na klatkę przy składaniu etapami (ok. 0,5 ms każdy na ESP32: klatka z zapasem poniżej 100 ms).
+constexpr int kSkyStepsPerFrame = 60;
 
 }  // namespace
 
@@ -336,11 +366,20 @@ void drawSkyScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const Se
     drawSkyMinute(frame, now, data, settings);
   } else {
     if (cache->skyMinute != now) {
-      cache->sky.clear();
-      drawSkyMinute(cache->sky, now, data, settings);
-      cache->skyMinute = now;
+      // Nowa minuta składa się etapami w kolejnych klatkach, a do końca widać poprzednią (przy pierwszym wejściu
+      // narastający obraz).
+      if (cache->skyBuild.minute != now) {
+        cache->skyBuild = SkyBuild();
+        cache->skyBuild.minute = now;
+        cache->skyNext.clear();
+      }
+      if (skyStep(cache->skyNext, cache->skyBuild, now, data, settings, kSkyStepsPerFrame)) {
+        cache->sky.copy(cache->skyNext);
+        cache->skyMinute = now;
+        cache->skyValid = true;
+      }
     }
-    frame.copy(cache->sky);
+    frame.copy(cache->skyValid ? cache->sky : cache->skyNext);
   }
   drawText(frame, secondsX, 2, fmtSeconds(toWarsaw(nowMs).second), kF3, color::kSeconds);
 }

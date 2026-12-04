@@ -161,3 +161,27 @@ ostatnim pobraniu pamięć "po zwolnieniu" 49 KB (nie oddano 6 KB), minimum pami
 - Test hosta: 50 kolejnych parsowań `dane.json` z podmianą nie zwiększa pamięci (`pobieranie_50_razy_bez_wzrostu_pamieci`).
   Wyciek w parserze jest więc mało prawdopodobny; wyciek w TLS lub HTTP można rozstrzygnąć tylko listą pamięci po pobraniach.
 - Dziennik awarii jest pisany do pamięci nieulotnej poza zadaniem rysowania (nadzór ma własne zadanie).
+
+### Test 19f6ff7 (1 h 45 min) i zmiany z 4.12.2026 wieczorem
+
+Zmierzone na płytce: czas klatki Notowania śr. 31,3 ms (panele 16,5), Mapa 20,8, F5 37,5; nadzór 0 restartów; pobrania
+stabilne (po każdym wolne 33-34 KB), więc wycieku w TLS i HTTP nie ma. **Pamięć wewnętrzna jest za niska**: przed pobraniem
+33 KB (blok 14 KB) wobec 56 KB (blok 30 KB) w 65346ff, minimum od startu 9 KB i spada ok. 1 KB/h.
+
+- **Zacięcie 6076 ms o 11 s od startu: wyjaśnione.** To celowe `delay(6000)` ekranu z adresem pilota po starcie (składowe
+  klatki miały razem 54 ms). Nie liczy się już do czasu klatki. Pobieranie jest od początku na rdzeniu 0, rysowanie na
+  rdzeniu 1 (Arduino `loop`), więc przypinanie niczego nie zmienia. Do pomiaru dopisano spóźnienie obudzenia po uśpieniu pętli.
+- **Księżyc i niebo, 997 ms:** ekran składał się w jednej klatce (ok. 1700 wywołań `sunAltitude`, a ESP32 liczy double
+  programowo), i to co minutę, nie tylko przy pierwszym wejściu. Teraz składa się etapami po 60 kroków pętli w klatce
+  (`skyStep`, `SkyBuild` w `core/render_cache.h`), a do końca widać poprzednią minutę. Bez pamięci podręcznej (testy,
+  symulator) liczy się jednym przebiegiem tym samym kodem, więc obraz jest ten sam.
+- **Pamięć:** przyczyny spadku nie da się ustalić bez pomiaru; `heap_caps_malloc_extmem_enable(2048)` na początku `setup()`
+  kieruje alokacje od 2 KB (bufory tekstu, wektory danych, JSON pilota, bufory serwera WWW) do PSRAM. Bufor porównawczy paneli
+  i pamięci podręczne rdzenia już były w PSRAM (`ps_malloc`), stosy zadań zostają w pamięci wewnętrznej (nie przenoszę ich:
+  zadanie nadzoru zapisuje NVS, a zapis we flash przy stosie w PSRAM kończy się awarią, tego nie da się tu sprawdzić).
+  Diagnostyka pokazuje teraz pamięć wewnętrzną w punktach startu (po panelach, po pamięci podręcznej, po stanie pilota,
+  po starcie pilota, po pierwszym pobraniu), co 10 minut (wolne, blok, bloki zajęte i wolne: rosnące zajęte to narastanie,
+  rosnące wolne to fragmentacja) oraz stos każdego zadania (rozmiar i najmniejszy wolny zapas), z czego wynikną ewentualne
+  zmniejszenia stosów (suma stosów w pamięci wewnętrznej to 16+6+10+4+12 KB plus stos pętli).
+- **Dziennik awarii:** wpisy sprzed synchronizacji czasu mają znacznik uruchomienia ("bez czasu #xxxx") i po synchronizacji
+  dostają godzinę (start = teraz minus czas pracy). Wpisy z poprzednich uruchomień zostają bez czasu, bo nie znamy ich startu.

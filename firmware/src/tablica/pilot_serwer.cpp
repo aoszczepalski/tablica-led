@@ -397,6 +397,22 @@ std::string pilotPin() {
   return auth.pinToShow(monotonicMs());
 }
 
+namespace {
+unsigned logTag() {
+  static const unsigned tag = esp_random() & 0xffffu;  // odróżnia wpisy tego uruchomienia od starszych
+  return tag;
+}
+}  // namespace
+
+void pilotFillLogTimes() {
+  const int64_t now = utcNowMs();
+  if (now < 0) return;
+  const int64_t bootEpochS = now / 1000 - esp_timer_get_time() / 1000000;
+  const std::string stored = loadCrashLog();
+  const std::string filled = fw::fillUntimedEntries(stored, logTag(), bootEpochS);
+  if (filled != stored) saveCrashLog(filled);
+}
+
 void pilotLogEvent(const char* text, bool merge) {
   // Powtarzane wpisy (próby łączenia co 10 s) zapisujemy do pamięci najwyżej raz na minutę: oszczędza flash.
   static int64_t lastMergedWriteMs = -1000000;
@@ -407,7 +423,9 @@ void pilotLogEvent(const char* text, bool merge) {
   }
   char line[kCrashLogLineMax];
   const int64_t now = utcNowMs();
-  char when[24] = "bez czasu";
+  std::string whenText = fw::untimedMarker(logTag());
+  char when[32];
+  snprintf(when, sizeof when, "%s", whenText.c_str());
   if (now >= 0) {
     const time_t seconds = static_cast<time_t>(now / 1000);
     tm parts = {};

@@ -195,6 +195,13 @@ std::string loadCrashLog() {
   return text;
 }
 
+void saveCrashLog(const std::string& text) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  p.putString("awarie", text.c_str());
+  p.end();
+}
+
 void appendCrashLogEntry(const std::string& entry, bool merge) {
   Preferences p;
   if (!p.begin(kSpace, false)) return;

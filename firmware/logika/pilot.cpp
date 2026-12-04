@@ -345,6 +345,9 @@ std::string statusJson(const PilotStatus& s) {
     }
     out += ']';
   };
+  list("pamiecStart", s.memStages);
+  list("pamiecCo10min", s.memHistory);
+  list("stosy", s.taskStacks);
   list("zaciecia", s.stalls);
   putKey(out, "zaciecLacznie");
   put(out, s.stallCount);

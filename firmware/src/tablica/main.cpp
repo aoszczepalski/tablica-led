@@ -3,6 +3,9 @@
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <esp_heap_caps.h>
+#include <esp_heap_caps_init.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <esp_ota_ops.h>
 
 #include <memory>
@@ -95,6 +98,29 @@ struct ScreenStats {
   volatile uint32_t maxUs = 0;
 };
 ScreenStats screenStats[kScreenCount];  // czas klatek per ekran od startu (do Diagnostyki)
+// Pamięć wewnętrzna w punktach startu i co 10 minut (Diagnostyka): wolne KB, największy blok KB, bloki zajęte i wolne.
+std::string memStage[10];
+int memStageCount = 0;
+constexpr int kMemHistory = 18;
+std::string memHistoryLog[kMemHistory];
+uint32_t memHistoryCount = 0;
+
+std::string memText() {
+  multi_heap_info_t info;
+  heap_caps_get_info(&info, MALLOC_CAP_INTERNAL);
+  char text[96];
+  snprintf(text, sizeof text, "%u KB / %u KB / %u / %u (najmniej %u KB)", static_cast<unsigned>(info.total_free_bytes / 1024),
+           static_cast<unsigned>(info.largest_free_block / 1024), static_cast<unsigned>(info.allocated_blocks),
+           static_cast<unsigned>(info.free_blocks), static_cast<unsigned>(info.minimum_free_bytes / 1024));
+  return text;
+}
+
+void memMark(const char* name) {  // wołane z setup() i z zadania pobierania, nie z kilku wątków naraz
+  if (memStageCount >= 10) return;
+  memStage[memStageCount++] = std::string(name) + ": " + memText();
+}
+
+uint32_t lastSleepLateMs = 0;  // o ile ostatnie uśpienie pętli trwało dłużej niż trzeba
 constexpr int kStallLog = 5;
 std::string stallLog[kStallLog];  // pisane i czytane tylko w pętli rysowania
 uint32_t stallCount = 0;
@@ -147,6 +173,13 @@ void fetchTask(void*) {
       netStatus = "USTAWIAM CZAS";
       const bool clockOk = syncClock();
       tClock = millis() - t0 - tWifi;
+      if (clockOk) {  // wpisy dziennika sprzed synchronizacji czasu dostają godzinę (raz na uruchomienie)
+        static bool logFilled = false;
+        if (!logFilled) {
+          logFilled = true;
+          pilotFillLogTimes();
+        }
+      }
       if (clockOk) {
         if (config.token.empty()) {
           outcome = fw::FetchOutcome::kAccessDenied;
@@ -191,6 +224,13 @@ void fetchTask(void*) {
     if (online) wifiOnlineOnce = true;
     if (online) wifiRelease();
     {
+      static bool firstMarked = false;
+      if (!firstMarked) {
+        firstMarked = true;
+        xSemaphoreTake(boardLock, portMAX_DELAY);
+        memMark("po pierwszym pobraniu");
+        xSemaphoreGive(boardLock);
+      }
       // Pamięć po zakończeniu pobierania (po zwolnieniu TLS i WiFi): przy wycieku rośnie z każdym pobraniem.
       char text[200];
       snprintf(text, sizeof text,
@@ -277,6 +317,10 @@ void showMessage(const char* line) { showLines("TABLICA", line, "WERSJA " WERSJA
 }  // namespace
 
 void setup() {
+  // Alokacje od 2 KB (bufory tekstu, wektory danych, JSON pilota) idą do PSRAM zamiast do rzadkiej pamięci wewnętrznej;
+  // bufory DMA paneli, stosy zadań i małe obiekty zostają w pamięci wewnętrznej.
+  heap_caps_malloc_extmem_enable(2048);
+  memMark("start");
   Serial.begin(115200);
   pilotLogEvent("start");  // dziennik awarii: powod ostatniego restartu, pamiec i czas pracy
   tlsExternal = tlsUseExternalMemory();
@@ -299,6 +343,7 @@ void setup() {
     networkHasOld = networkTrial && loadPreviousNetwork(oldName, oldPassword);
     if (networkTrial) Serial.println("WiFi: nowa siec jest probna (2 minuty na polaczenie)");
   }
+  memMark("po panelach");
   if (!panelsStarted) Serial.println("BLAD: brak pamieci na bufory paneli");
   {
     esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
@@ -326,20 +371,23 @@ void setup() {
     // Mandelbrot liczy się na obu rdzeniach; bez drugiego zadania po prostu wolniej.
     if (cache->mandelbrot != nullptr && beginSecondCore()) setMandelbrotRunner(*cache->mandelbrot, &runOnBothCores);
   }
+  memMark("po pamieci podrecznej");
   boardLock = xSemaphoreCreateMutex();
   if (!beginLink()) Serial.println("BLAD: brak pamieci na blokady sieci");
   if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
+  memMark("po lacznosci i pilocie (stan)");
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", 16384, nullptr, 1, &fetchHandle, 0);
   // Pilot z telefonu (próba, domyślnie wyłączona): serwer w sieci domowej i stałe WiFi.
   if (config.settings.remoteEnabled && config.hasWifi() && !beginPilot(config, &frame, refreshNow)) {
     Serial.println("BLAD: pilot sie nie uruchomil");
   }
+  memMark("po starcie pilota");
 }
 
 void loop() {
-  const uint32_t started = millis();
-  const uint32_t startedUs = micros();
+  uint32_t started = millis();
+  uint32_t startedUs = micros();
   if (button.poll() == Press::kLong) {
     setBootNote("portal", 1);
     showMessage("PUSC PRZYCISK");
@@ -363,6 +411,9 @@ void loop() {
     if (!ip.empty()) {
       showLines("PILOT", "TABLICA.LOCAL ALBO", "HTTP://" + ip, "WERSJA " WERSJA, "");
       delay(6000);
+      // To celowe czekanie (ekran z adresem), a nie zacięcie: nie liczy się do czasu klatki.
+      started = millis();
+      startedUs = micros();
     }
   }
   if (f8TrialPending) {  // próba z portalu: 5 minut F8 jak z pilota
@@ -521,6 +572,35 @@ void loop() {
       status.stalls.push_back(stallLog[i % kStallLog]);
     }
     status.stallCount = stallCount;
+    {
+      xSemaphoreTake(boardLock, portMAX_DELAY);  // memStage pisze też zadanie pobierania
+      static uint32_t lastMemMs = 0;
+      if (memHistoryCount == 0 || millis() - lastMemMs >= 600000) {
+        lastMemMs = millis();
+        char head[24];
+        snprintf(head, sizeof head, "%lu min od startu: ", static_cast<unsigned long>(millis() / 60000));
+        memHistoryLog[memHistoryCount % kMemHistory] = std::string(head) + memText();
+        ++memHistoryCount;
+      }
+      for (uint32_t i = memHistoryCount > kMemHistory ? memHistoryCount - kMemHistory : 0; i < memHistoryCount; ++i) {
+        status.memHistory.push_back(memHistoryLog[i % kMemHistory]);
+      }
+      for (int i = 0; i < memStageCount; ++i) status.memStages.push_back(memStage[i]);
+      xSemaphoreGive(boardLock);
+      static const struct {
+        const char* name;
+        int size;
+      } tasks[] = {{"loopTask", 8192}, {"pobieranie", 16384}, {"nadzor", 6144}, {"pilot", 10240},
+                   {"liczenie", 4096}, {"samoloty", 12288}};
+      for (const auto& t : tasks) {
+        TaskHandle_t handle = xTaskGetHandle(t.name);
+        if (handle == nullptr) continue;
+        char text[80];
+        snprintf(text, sizeof text, "%s: %d B, wolne co najmniej %u B", t.name, t.size,
+                 static_cast<unsigned>(uxTaskGetStackHighWaterMark(handle)));
+        status.taskStacks.push_back(text);
+      }
+    }
     status.panelDrawUs = panels.lastDrawUs();
     status.panelFlipUs = panels.lastFlipUs();
     status.panelChanged = panels.lastChanged();
@@ -551,12 +631,12 @@ void loop() {
   }
   if (static_cast<int>(spent) > frameMsMax) frameMsMax = static_cast<int>(spent);
   if (spent >= 1000) {  // zacięcie: zapisujemy, na którym etapie klatka stała (Diagnostyka)
-    char text[160];
-    snprintf(text, sizeof text, "%lld s od startu, ekran %d, klatka %u ms: blokada %u, rysowanie %u, panele %u, reszta %u ms",
+    char text[220];
+    snprintf(text, sizeof text, "%lld s od startu, ekran %d, klatka %u ms: blokada %u, rysowanie %u, panele %u, reszta %u ms, poprzednie uśpienie spóźnione o %u ms",
              static_cast<long long>(millis() / 1000), static_cast<int>(screen), static_cast<unsigned>(spent),
              static_cast<unsigned>((phaseRenderUs - phaseLockUs) / 1000), static_cast<unsigned>((phaseRenderEndUs - phaseRenderUs) / 1000),
              static_cast<unsigned>((phaseShowEndUs - showStartUs) / 1000),
-             static_cast<unsigned>(spent - (phaseShowEndUs - startedUs) / 1000));
+             static_cast<unsigned>(spent - (phaseShowEndUs - startedUs) / 1000), static_cast<unsigned>(lastSleepLateMs));
     stallLog[stallCount % kStallLog] = text;
     ++stallCount;
   }
@@ -568,5 +648,9 @@ void loop() {
                   static_cast<unsigned>(ESP.getFreeHeap()),
                   static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
   }
-  delay(spent < interval ? interval - spent : 1);
+  const uint32_t wanted = spent < interval ? interval - spent : 1;
+  const uint32_t sleepStart = millis();
+  delay(wanted);
+  const uint32_t slept = millis() - sleepStart;
+  lastSleepLateMs = slept > wanted ? slept - wanted : 0;  // spóźnienie obudzenia: zadanie rysowania czekało na procesor
 }
