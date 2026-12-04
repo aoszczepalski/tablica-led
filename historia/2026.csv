@@ -351,3 +351,7 @@ data,klucz,wartosc,zrodlo
 2026-12-03,stopa_CA,2.5,boc_stopa
 2026-12-03,10y_CA,3.84,boc
 2026-12-03,stopa_US,4.0,nyfed
+2026-12-04,pasek_WIG,158289.75,gpw
+2026-12-04,pasek_WIG20,4184.22,gpw_wig20
+2026-12-04,pasek_MWIG40,10764.96,gpw_mwig40
+2026-12-04,pasek_SWIG80,29194.6,gpw_swig80
