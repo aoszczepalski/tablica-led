@@ -347,3 +347,4 @@ data,klucz,wartosc,zrodlo
 2026-12-04,10y_BE,4.31,nbb
 2026-12-04,pasek_SPX,7364.88,yahoo_^GSPC
 2026-12-04,pasek_NASDAQ,27235.73,yahoo_^NDX
+2026-12-04,pasek_EURUSD,1.0801,ebc_eurusd
