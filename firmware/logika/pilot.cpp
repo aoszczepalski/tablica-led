@@ -229,6 +229,10 @@ std::string statusJson(const PilotStatus& s) {
   putFixed(out, s.brightness, 1);
   putKey(out, "jasnoscReczna");
   put(out, s.brightnessDelta);
+  putKey(out, "slonce");
+  out += s.sunBrightness ? "true" : "false";
+  putKey(out, "slonceTryb");
+  put(out, s.sunMode);
   putKey(out, "wygaszona");
   out += s.blank ? "true" : "false";
   putKey(out, "paleta");

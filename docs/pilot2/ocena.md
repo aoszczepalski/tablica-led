@@ -34,3 +34,9 @@ Proponowana kolejność całości: A (jasność), C8 (kolory), C4 (wygaszanie i 
 - Czy stan "ręczne sterowanie aktywne" ma też pokazywać mały znak na tablicy (nie ma w specyfikacji, więc bez, chyba że zdecydujesz).
 - Cena kWh do szacunku zł/rok (wpisujesz w pilocie).
 - Wygląd baneru alarmu cen i własnego napisu: szkic przed kodem.
+
+## Stan wdrożenia (4.12.2026, gałąź firmware, nie na main)
+
+- Makieta zaakceptowana z poprawkami (jeden rząd przewijania: wstecz, pauza, naprzód plus jeden wybór szybkości; dotychczasowe funkcje pod nowymi sekcjami): `makieta_pilot2.png` zaktualizowana.
+- A zrobione w kodzie i testach (nie sprawdzone na sprzęcie): przełącznik "Jasność według Słońca" w pilocie (`kSunBrightness`, polecenie `slonce`, `Remote::sunMode`, stan `slonce` i `slonceTryb`), test `pilot_jasnosc_wedlug_slonca_przelacznik_i_powrot_do_planu`. Wyłączona: obowiązuje plan godzinowy. Przełączenie trwa do polecenia "Wróć do planu" (nie ma jeszcze automatycznego powrotu po 1 h: dojdzie razem z banerem "Wróć do teraz i planu" przy B).
+- Kolejne: C8, C4, B, C1, C9, C7, C3, C5, C6, C10, na końcu C2. Na main dopiero po potwierdzeniu właściciela, że wersja 65346ff jest stabilna (0 restartów nadzoru, czas klatki OK).

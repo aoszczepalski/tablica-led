@@ -48,6 +48,7 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.screenSet = false;
       remote.brightnessDelta = 0;
       remote.blank = false;
+      remote.sunMode = -1;
       return true;
     case CommandKind::kNext:
     case CommandKind::kPrevious: {
@@ -83,6 +84,10 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       if (command.value < 0 || command.value > 2) return false;
       remote.palette = command.value;
       return true;
+    case CommandKind::kSunBrightness:
+      if (command.value != 0 && command.value != 1) return false;
+      remote.sunMode = command.value;
+      return true;
     case CommandKind::kF8Trial:
       startOverride(Screen::kWarsaw, kF8TrialMin);
       return true;
@@ -92,6 +97,10 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
 
 void expireRemote(Remote& remote, int64_t nowMs) {
   if (remote.screenSet && remote.untilMs != kUntilCancelled && nowMs >= remote.untilMs) remote.screenSet = false;
+}
+
+bool sunBrightnessOn(const Remote& remote, const Settings& settings) {
+  return remote.sunMode >= 0 ? remote.sunMode != 0 : settings.sunBrightness;
 }
 
 Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light) {
@@ -106,7 +115,7 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   // Z planu jasność ma wygaszenie na brzegach odcinka; nadpisany ekran dostaje jasność pory doby.
   double base = shown.manual ? (segment.night ? settings.brightnessNight : settings.brightnessDay)
                              : brightnessAt(segment, nowMs, settings);
-  if (settings.sunBrightness) {
+  if (sunBrightnessOn(remote, settings)) {
     const double planBase = segment.night ? settings.brightnessNight : settings.brightnessDay;
     const double edge = !shown.manual && planBase > 0 ? brightnessAt(segment, nowMs, settings) / planBase : 1;
     base = sunBrightnessPercent(nowMs, settings) * edge;
@@ -139,7 +148,7 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
       {"ekran", CommandKind::kShowScreen}, {"plan", CommandKind::kResume},      {"nastepny", CommandKind::kNext},
       {"poprzedni", CommandKind::kPrevious}, {"jasniej", CommandKind::kBrighter}, {"ciemniej", CommandKind::kDimmer},
       {"wygas", CommandKind::kBlank},        {"wlacz", CommandKind::kUnblank},    {"paleta", CommandKind::kPalette},
-      {"f8", CommandKind::kF8Trial},
+      {"f8", CommandKind::kF8Trial},         {"slonce", CommandKind::kSunBrightness},
   };
   for (const Entry& e : kEntries) {
     if (e.name == name) {

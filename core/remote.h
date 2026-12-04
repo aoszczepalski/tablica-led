@@ -24,6 +24,7 @@ struct Remote {
   int brightnessDelta = 0;  // punkty procentowe dodane do jasności z planu, -100..100
   bool blank = false;       // tablica wygaszona
   int palette = -1;         // paleta Mandelbrota, -1 według ustawień
+  int sunMode = -1;         // jasność według Słońca: -1 według ustawień, 0 wyłączona (plan godzinowy), 1 włączona
 };
 
 enum class CommandKind : uint8_t {
@@ -37,6 +38,7 @@ enum class CommandKind : uint8_t {
   kUnblank,     // włącz
   kPalette,     // value: 0-2
   kF8Trial,     // próba F8 przez kF8TrialMin minut
+  kSunBrightness,  // value: 0 wyłącz (plan godzinowy), 1 włącz; do polecenia "plan"
 };
 
 struct Command {
@@ -71,6 +73,9 @@ void expireRemote(Remote& remote, int64_t nowMs);
 // light: automatyczna jasność z czujnika (core/light); gdy valid i włączona w ustawieniach, zastępuje jasność
 // z planu (wygaszenie na brzegach odcinka zostaje). Jasność ręczna i wygaszenie działają jak dotąd.
 Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light = AutoLight());
+
+// Czy jasność według Słońca działa (pilot może ją przełączyć na czas nadpisania).
+bool sunBrightnessOn(const Remote& remote, const Settings& settings);
 
 // Ustawienia z paletą z pilota.
 Settings withRemote(const Settings& settings, const Remote& remote);

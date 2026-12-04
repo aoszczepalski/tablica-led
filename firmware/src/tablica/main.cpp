@@ -439,6 +439,8 @@ void loop() {
     status.manualUntilMs = shown.manual && shown.endMs != kUntilCancelled ? shown.endMs : -1;
     status.brightness = brightness;
     status.brightnessDelta = remote.brightnessDelta;
+    status.sunBrightness = sunBrightnessOn(remote, settings);
+    status.sunMode = remote.sunMode;
     status.blank = shown.blank;
     status.palette = shown.palette;
     status.lastFetchMs = lastFetchMs;
