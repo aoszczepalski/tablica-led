@@ -18,7 +18,7 @@ from pipeline.serie import zmiana_miesieczna
 from pipeline.siec import BladZrodla, Odtwarzanie, Siec, bez_klucza, pelny_adres
 from pipeline.skladanie import na_tekst, noc_prognozy, ostrzezenia
 from pipeline.stan import Stan
-from pipeline.zrodla import niebo, rentownosci, stopy, wspolne
+from pipeline.zrodla import niebo, rentownosci, rynki, stopy, wspolne
 from pipeline.zrodla.kalendarze import kalendarz, ostatnia_sesja
 
 for klucz_api in ("FRED_API_KEY", "ECOS_API_KEY"):
@@ -421,6 +421,28 @@ class ZrodlaZapasowe(unittest.TestCase):
             self.assertEqual(wspolne.fred(siec, "SP500", date(2026, 11, 1)), [(date(2026, 11, 25), 7182.78)])
         self.assertIn("api.stlouisfed.org", siec.adres)
         self.assertNotIn("tajne123", bez_klucza(siec.adres))
+
+    def test_gpw_dzisiejszy_kurs_z_trybu_day(self):
+        # RANGE bez dzisiejszej świecy (4.12.2026 w sesji): ostatni kurs bierzemy z trybu DAY (pole p).
+        def siec_z(day):
+            class Udawana:
+                def tekst(self, url, params=None, naglowki=None):
+                    tryb = json.loads(params["req"])[0]["mode"]
+                    if tryb == "RANGE":
+                        return json.dumps([{"mode": "RANGE", "data": [{"t": 1796252400, "c": 157488.11}]}])
+                    return json.dumps([{"mode": "DAY", "data": day}])
+            return Udawana()
+
+        dzien = [{"t": 1796373000, "p": 158000.5}, {"t": 1796373600, "p": 158111.25}]
+        punkty = rynki._gpw(siec_z(dzien), "PL9999999995", date(2026, 11, 1), date(2026, 12, 4))
+        self.assertEqual(punkty[-1], (date(2026, 12, 4), 158111.25))
+        self.assertEqual(punkty[-2], (date(2026, 12, 3), 157488.11))
+        # Pusty DAY (np. poza sesją, brak dzisiejszej sesji): zostaje to, co dał RANGE.
+        punkty = rynki._gpw(siec_z([]), "PL9999999995", date(2026, 11, 1), date(2026, 12, 4))
+        self.assertEqual(punkty[-1], (date(2026, 12, 3), 157488.11))
+        # DAY z wczorajszą datą nie jest dzisiejszym kursem.
+        punkty = rynki._gpw(siec_z([{"t": 1796290000, "p": 1.0}]), "PL9999999995", date(2026, 11, 1), date(2026, 12, 4))
+        self.assertEqual(punkty[-1], (date(2026, 12, 3), 157488.11))
 
 
 class Czesci(unittest.TestCase):
