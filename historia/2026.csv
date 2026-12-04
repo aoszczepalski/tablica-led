@@ -348,3 +348,5 @@ data,klucz,wartosc,zrodlo
 2026-12-04,pasek_SPX,7364.88,yahoo_^GSPC
 2026-12-04,pasek_NASDAQ,27235.73,yahoo_^NDX
 2026-12-04,pasek_EURUSD,1.0801,ebc_eurusd
+2026-12-03,stopa_CA,2.5,boc_stopa
+2026-12-03,10y_CA,3.84,boc
