@@ -159,7 +159,7 @@ void drawMoonColumn(Canvas& frame, int64_t nowMs, const MoonState& m, double lat
 Rgb scoreColor(int score) { return score >= 4 ? color::kGreen : score >= 3 ? color::kYellow : color::kRed; }
 
 void drawRow(Canvas& frame, int y, const char* label, const std::string& value, Rgb c) {
-  drawText(frame, 37, y, label, kF3, color::kGray);
+  drawText(frame, 37, y, label, kF3, color::kBeige);
   drawTextRight(frame, 127, y, value, kF3, c);
 }
 
@@ -177,9 +177,9 @@ void drawConditions(Canvas& frame, const NightPoint* weather) {
   const char* labels[5] = {"CHMURY", "WILGOTN.", "PKT ROSY", "SEEING", "PRZEJRZ."};
   const int rows[5] = {9, 16, 23, 30, 37};
   if (weather == nullptr) {
-    for (int i = 0; i < 5; ++i) drawRow(frame, rows[i], labels[i], "--", color::kGray);
+    for (int i = 0; i < 5; ++i) drawRow(frame, rows[i], labels[i], "--", color::kBeige);
     drawIcon(frame, 37, 44, "star");
-    drawText(frame, 46, 44, "BRAK DANYCH", kF5, color::kGray);
+    drawText(frame, 46, 44, "BRAK DANYCH", kF5, color::kBeige);
     return;
   }
   const NightPoint& w = *weather;
@@ -253,12 +253,12 @@ bool skyStep(Canvas& frame, SkyBuild& b, int64_t now, const BoardData& data, con
       if (b.m <= 14 * 60) return false;
       const std::string night = (b.begin == kNone ? std::string("--:--") : clockText(at(b.begin))) + "-" +
                                 (b.end == kNone ? std::string("--:--") : clockText(at(b.end)));
-      int x = drawText(frame, 0, 54, "NOC ASTR.", kF3, color::kGray) + 3;
+      int x = drawText(frame, 0, 54, "NOC ASTR.", kF3, color::kBeige) + 3;
       drawText(frame, x, 54, night, kF3, rgb(0x9fb4ff));
-      x = drawText(frame, 0, 59, "CIEMNE NIEBO", kF3, color::kGray) + 3;
+      x = drawText(frame, 0, 59, "CIEMNE NIEBO", kF3, color::kBeige) + 3;
       b.labelX = x;
       if (!known) {
-        drawText(frame, x, 59, "--", kF3, color::kGray);
+        drawText(frame, x, 59, "--", kF3, color::kBeige);
         b.stage = 3;
       } else {
         const auto sinceEvening = static_cast<int>((now - evening) / kMinuteMs);

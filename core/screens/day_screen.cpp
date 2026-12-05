@@ -103,7 +103,7 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
     case GpwPhase::kClosed: break;
   }
   // Przed pierwszym pobraniem nie wiadomo, czy giełda działa.
-  if (!data.loaded) phase = "--", phaseColor = color::kGray;
+  if (!data.loaded) phase = "--", phaseColor = color::kBeige;
   // Sekundnik i faza zawsze w tym samym miejscu (bez napisu "GPW"): za zegarem sekundy, potem kropka i nazwa fazy.
   const double dim = isLive(data, nowMs) ? 1.0 : gOffSessionDim;
   const int secondsX = clock + 1;
@@ -346,8 +346,8 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
       const double pct = item.*(column.value);
       if (std::isnan(pct)) continue;
       const char letter[2] = {column.letter, 0};
-      x += drawText(frame, x, kTickerY + 2, letter, kF3, color::kGray) + 2;
-      const Rgb c = pct > 0 ? gChangeUp : pct < 0 ? gChangeDown : color::kGray;
+      x += drawText(frame, x, kTickerY + 2, letter, kF3, color::kBeige) + 2;
+      const Rgb c = pct > 0 ? gChangeUp : pct < 0 ? gChangeDown : color::kBeige;
       x += drawText(frame, x, kTickerY, fmtSigned(pct, column.decimals) + "%", kF5, c) + 4;
     }
     // Notowanie opóźnione względem rynku: data, z której pochodzi (docs/01_ekrany.md).
@@ -369,7 +369,7 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
       drawFlamingAth(frame, x, kTickerY + 2, width, index, screenMs);
       x += width + 4;
     } else if (!std::isnan(item.fromAthPct)) {
-      x += drawText(frame, x, kTickerY + 2, "ATH " + fmtSigned(item.fromAthPct, 1) + "%", kF3, color::kGray) + 4;
+      x += drawText(frame, x, kTickerY + 2, "ATH " + fmtSigned(item.fromAthPct, 1) + "%", kF3, color::kBeige) + 4;
     }
     frame.set(x + 3, kTickerY + 3, kFaint);
     x += 9;
@@ -588,7 +588,7 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
     if (pair.second == pinned) pair.second = pair.first;
     pair.first = pinned;
   }
-  drawTextRight(frame, 53, 10, "STOPA", kF3, color::kGray);
+  drawTextRight(frame, 53, 10, "STOPA", kF3, color::kBeige);
   // Data z dniem tygodnia (jak na F5) w miejscu dawnego licznika; bez dnia tygodnia, gdy zbliża się do STOPA (min 2 diody odstępu).
   {
     static const char* const weekdays[7] = {"PN", "WT", "SR", "CZ", "PT", "SB", "ND"};
@@ -598,8 +598,8 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
     const int limit = 53 - textWidth("STOPA", kF3) + 1 - 2;
     drawText(frame, 0, 10, textWidth(full, kF3) <= limit ? full : dm, kF3, color::kBeige);
   }
-  drawTextRight(frame, 87, 10, "10Y", kF3, color::kGray);
-  drawTextRight(frame, 127, 10, "ZM. 1M", kF3, color::kGray);
+  drawTextRight(frame, 87, 10, "10Y", kF3, color::kBeige);
+  drawTextRight(frame, 127, 10, "ZM. 1M", kF3, color::kBeige);
 
   const char* rows[4] = {"PL", "US", pair.first, pair.second};
   for (int i = 0; i < 4; ++i) drawRow(frame, 17 + i * 9, rows[i], nowMs, data);
