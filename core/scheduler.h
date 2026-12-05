@@ -18,8 +18,9 @@ enum class Screen : uint8_t {
   kHeat = 8,        // heat mapy (4 plansze w rotacji), poza planem
   kWig20 = 9,       // WIG20 (siatka 20 spolek), poza planem, tylko z wyboru w pilocie
   kMag7 = 10,       // MAG 7 (siedem spolek), poza planem, tylko z wyboru w pilocie
+  kCalendar = 11,   // kalendarz (dzień, tydzień, miesiąc wg Settings::calendarView), poza planem
 };
-constexpr int kScreenCount = 11;
+constexpr int kScreenCount = 12;
 
 // Nieprzerwany pokaz jednego ekranu: startMs <= t < endMs (UTC).
 struct Segment {

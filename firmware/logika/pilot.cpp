@@ -1,4 +1,5 @@
 #include "pilot.h"
+#include "calendar_data.h"
 #include "stosy.h"
 
 #include <cmath>
@@ -440,6 +441,15 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     out += '}';
   }
   out += ']';
+  putKey(out, "kalendarzWczytany");
+  out += s.calendarLoaded ? "true" : "false";
+  putKey(out, "kalendarzBezDaty");
+  out += '[';
+  for (size_t i = 0; i < s.calendarUndated.size(); ++i) {
+    if (i > 0) out += ',';
+    putString(out, s.calendarUndated[i]);
+  }
+  out += ']';
   const auto list = [&](const char* key, const std::vector<std::string>& v) {
     putKey(out, key);
     out += '[';
@@ -487,6 +497,12 @@ std::vector<QuarantineEntry> quarantineEntries(const BoardData& data) {
     out.push_back(std::move(entry));
   }
   return out;
+}
+
+void fillCalendarStatus(const BoardData& data, PilotStatus& status) {
+  status.calendarLoaded = data.calendar != nullptr;
+  status.calendarUndated.clear();
+  if (data.calendar != nullptr) status.calendarUndated = data.calendar->undated;
 }
 
 std::string taskStackLine(const char* name, int sizeBytes, uint32_t freeBytes) {

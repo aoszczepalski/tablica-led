@@ -1,6 +1,7 @@
 #include "screen_choice.h"
 
 #include "data_model.h"
+#include "calendar_data.h"
 #include "heat_data.h"
 #include "spolki_data.h"
 
@@ -18,10 +19,10 @@ constexpr ChoiceEntry kEntries[kChoiceEntries] = {
     // OMOWIENIA: WIG20 i MAG 7 (docs/14_spolki_makiety.md), wymagają spolki.json.
     {ChoiceGroup::kDiscussions, 0, "omowienia.wig20", true, Screen::kWig20, -1, ChoiceNeed::kSpolkiWig20},
     {ChoiceGroup::kDiscussions, 1, "omowienia.mag7", true, Screen::kMag7, -1, ChoiceNeed::kSpolkiMag7},
-    // KALENDARZ: jest tylko makieta, ekranów w rdzeniu jeszcze nie ma (screen to wartość pusta).
-    {ChoiceGroup::kCalendar, 0, "kalendarz.dzien", false, Screen::kDay, -1, ChoiceNeed::kNothing},
-    {ChoiceGroup::kCalendar, 1, "kalendarz.tydzien", false, Screen::kDay, -1, ChoiceNeed::kNothing},
-    {ChoiceGroup::kCalendar, 2, "kalendarz.miesiac", false, Screen::kDay, -1, ChoiceNeed::kNothing},
+    // KALENDARZ: widok w grupie to Settings::calendarView (core/remote.cpp, withRemote); potrzebny wczytany kalendarz.json.
+    {ChoiceGroup::kCalendar, 0, "kalendarz.dzien", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
+    {ChoiceGroup::kCalendar, 1, "kalendarz.tydzien", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
+    {ChoiceGroup::kCalendar, 2, "kalendarz.miesiac", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
 };
 
 constexpr std::string_view kVersionPrefix = "1:";
@@ -57,6 +58,11 @@ ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvail
     const int count = e.need == ChoiceNeed::kSpolkiWig20 ? avail.spolkiWig20 : avail.spolkiMag7;
     if (count == kBoardsUnknown) return ChoiceStatus::kWaiting;
     if (count <= 0) return ChoiceStatus::kNoData;
+    return ChoiceStatus::kAvailable;
+  }
+  if (e.need == ChoiceNeed::kCalendarData) {
+    if (avail.calendarEvents == kBoardsUnknown) return ChoiceStatus::kWaiting;
+    if (avail.calendarEvents <= 0) return ChoiceStatus::kNoData;
   }
   return ChoiceStatus::kAvailable;
 }
@@ -73,6 +79,11 @@ ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled) {
     a.spolkiMag7 = static_cast<int>(data.spolki->mag7.items.size());
   } else {
     a.spolkiWig20 = a.spolkiMag7 = dataSettled ? 0 : kBoardsUnknown;
+  }
+  if (data.calendar != nullptr && !data.calendar->events.empty()) {
+    a.calendarEvents = static_cast<int>(data.calendar->events.size());
+  } else {
+    a.calendarEvents = dataSettled ? 0 : kBoardsUnknown;
   }
   return a;
 }

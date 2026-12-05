@@ -32,6 +32,7 @@ WifiIconSpot wifiIconSpot(Screen screen, const BoardData* data) {
     case Screen::kHeat: return {112, 22};     // wolna kolumna między mapą a skalą
     case Screen::kWig20:
     case Screen::kMag7: return {kSpolkiWifiX, kSpolkiWifiY};  // wolny odcinek nagłówka przed zegarem
+    case Screen::kCalendar: return {84, 1};   // między widokiem a zegarem
     default: return {1, 1};
   }
 }

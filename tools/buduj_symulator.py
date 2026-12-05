@@ -135,6 +135,9 @@ def buduj(kompilator=None, podglad=False):
     spolki = KORZEN / "mock" / "spolki.json"
     if spolki.exists():
         shutil.copy2(spolki, WYNIK / "dane" / "spolki.json")
+    kalendarz = KORZEN / "mock" / "kalendarz.json"
+    if kalendarz.exists():
+        shutil.copy2(kalendarz, WYNIK / "dane" / "kalendarz.json")
     informacja = {"commit": wersja(), "zbudowano_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   "kompilator": kompilator, "galaz": galaz(), "podglad": podglad}
     (WYNIK / "wersja.json").write_text(json.dumps(informacja) + "\n", encoding="utf-8")

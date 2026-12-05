@@ -9,7 +9,7 @@ const KLUCZ = 'tablica-led-symulator';
 const DOMYSLNE = {
   poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
   ekran: -1, trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
-  watyCzarny: 0, watySzary: 0, paleta: 0, heatPlansza: -1, czasReczny: 0, autoJasnosc: false, jasnoscSlonce: true, slonceDzien: 6, slonceNoc: -6, swiatloPokoju: 20,
+  watyCzarny: 0, watySzary: 0, paleta: 0, heatPlansza: -1, kalendarzWidok: 0, czasReczny: 0, autoJasnosc: false, jasnoscSlonce: true, slonceDzien: 6, slonceNoc: -6, swiatloPokoju: 20,
 };
 
 // Ustawienia widoku pamiętane w przeglądarce; brak pamięci niczego nie psuje.
@@ -29,6 +29,7 @@ const PROBY = location.pathname.includes('/proby/');
 const DANE_JSON = PROBY ? '../dane.json' : 'dane.json';
 const HEAT_JSON = PROBY ? '../heatmapy.json' : 'heatmapy.json';
 const SPOLKI_JSON = PROBY ? '../spolki.json' : 'spolki.json';
+const KALENDARZ_JSON = PROBY ? '../kalendarz.json' : 'kalendarz.json';
 function zapiszUstawienia() {
   try { localStorage.setItem(KLUCZ, JSON.stringify(u)); } catch { /* tryb prywatny */ }
 }
@@ -380,6 +381,7 @@ function podlaczKontrolki() {
     ['bity', 'bity', (e) => Number(e.value)],
     ['paleta', 'paleta', (e) => Number(e.value)],
     ['heat-plansza', 'heatPlansza', (e) => Number(e.value)],
+    ['kalendarz-widok', 'kalendarzWidok', (e) => Number(e.value)],
     ['waty-czarny', 'watyCzarny', (e) => Number(e.value) || 0],
     ['waty-szary', 'watySzary', (e) => Number(e.value) || 0],
     ['wygaszenie', 'wygaszenieMs', (e) => Number(e.value)],
@@ -667,6 +669,12 @@ async function start() {
     rdzen.wczytajSpolki(await pobierzTekst(SPOLKI_JSON).catch(() => pobierzTekst('dane/spolki.json')));
   } catch (e) {
     console.warn('spolki: ' + e.message);
+  }
+  // Kalendarz: mock/kalendarz.json z paczki (wartości przykładowe, docs/15_kalendarz_makiety.md) albo publikowany obok dane.json.
+  try {
+    rdzen.wczytajKalendarz(await pobierzTekst(KALENDARZ_JSON).catch(() => pobierzTekst('dane/kalendarz.json')));
+  } catch (e) {
+    console.warn('kalendarz: ' + e.message);
   }
   dopasujSkale();
   podlaczKontrolki();

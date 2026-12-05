@@ -736,6 +736,7 @@ void loop() {
     xSemaphoreTake(boardLock, portMAX_DELAY);
     status.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
     status.quarantine = fw::quarantineEntries(board);
+    fw::fillCalendarStatus(board, status);
     status.accessDenied = board.accessDenied;
     status.fetchFailure = fetchFailureText;
     status.fetchTrace = fetchTraceText;

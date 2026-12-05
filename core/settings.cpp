@@ -30,6 +30,7 @@ Settings sanitized(const Settings& in) {
   s.fadeMs = clampInt(s.fadeMs, 0, 5000);
   s.mandelbrotPalette = clampInt(s.mandelbrotPalette, 0, 2);
   s.heatBoard = clampInt(s.heatBoard, -1, 3);
+  s.calendarView = clampInt(s.calendarView, 0, 2);
   s.changePalette = clampInt(s.changePalette, 0, 1);
   s.pinnedCountry = s.pinnedCountry < 0 || s.pinnedCountry >= 36 ? -1 : s.pinnedCountry;
   s.tickerSpeed = clampInt(s.tickerSpeed, 0, 2);

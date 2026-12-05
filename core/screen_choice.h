@@ -24,6 +24,7 @@ enum class ChoiceNeed : uint8_t {
   kHeatBoard,  // heatEnabled w ustawieniach i wczytana plansza o numerze `board`
   kSpolkiWig20,  // wczytany spolki.json z pozycjami WIG20
   kSpolkiMag7,   // wczytany spolki.json z pozycjami MAG 7
+  kCalendarData,  // wczytany kalendarz.json z co najmniej jednym wpisem
 };
 
 // Kody są częścią odpowiedzi /api/stan (wyborDost), strona pilota ma do nich teksty.
@@ -51,6 +52,7 @@ struct ChoiceAvailability {
   int heatBoards = 0;  // liczba plansz w wczytanym heatmapy.json, kBoardsUnknown: jeszcze nie wiadomo
   int spolkiWig20 = 0;  // liczba pozycji WIG20 w wczytanym spolki.json, kBoardsUnknown: jeszcze nie wiadomo
   int spolkiMag7 = 0;   // liczba pozycji MAG 7 jak wyżej
+  int calendarEvents = 0;  // liczba wpisów w wczytanym kalendarz.json, kBoardsUnknown: jeszcze nie wiadomo
 };
 
 const ChoiceEntry& choiceEntry(int index);   // index 0..kChoiceEntries-1

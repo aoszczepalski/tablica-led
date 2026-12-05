@@ -179,6 +179,9 @@ struct PilotStatus {
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
   std::vector<QuarantineEntry> quarantine;  // kwarantanna automatu z ostatniego dane.json (do 8 pozycji)
+  // Kalendarz (kalendarz.json): czy plik jest wczytany i pozycje YAML bez daty ("KRAJ ETYKIETA"), do uzupełnienia na najbliższe 30 dni.
+  bool calendarLoaded = false;
+  std::vector<std::string> calendarUndated;
   std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
   uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, nieudanym starcie)
@@ -196,6 +199,9 @@ struct PilotStatus {
   bool networkReverted = false;  // po nieudanej zmianie sieci tablica wrocila do poprzedniej sieci WiFi
   bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
 };
+
+// Wpisuje do stanu przypomnienie o pozycjach kalendarza bez daty (brak pliku: calendarLoaded false).
+void fillCalendarStatus(const BoardData& data, PilotStatus& status);
 
 // Stan jako JSON (adres /api/stan).
 std::string statusJson(const PilotStatus& status);
