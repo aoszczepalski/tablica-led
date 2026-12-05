@@ -1,6 +1,6 @@
 # Lista zmian do wydania na main (stan 5.12.2026, gałąź firmware)
 
-Do scalenia: gałąź `firmware` względem `main` (kilkadziesiąt commitów). Nic z N1 (prywatne repo): to osobne PR-y, wdrażane po sprzęcie. Testy lokalne: 238 testów rdzenia, 164 wzorce golden, testy pipeline; kompilacja firmware i przebiegi `testy` i `proby` w Actions zielone.
+Do scalenia: gałąź `firmware` względem `main` (stan 5.12.2026, commit 52ca760). Nic z N1 (prywatne repo): to osobne PR-y, wdrażane po sprzęcie. Testy lokalne: 247 testów rdzenia, 164 wzorce golden, testy pipeline i strony pilota; kompilacja firmware (5e10c03) i przebiegi `testy` i `proby` w Actions zielone (pierwszy przebieg `testy` padł na kompilacji g++ w teście wyboru, poprawione w 52ca760, przebieg zielony).
 
 ## Co się zmienia
 
@@ -9,6 +9,7 @@ Do scalenia: gałąź `firmware` względem `main` (kilkadziesiąt commitów). Ni
 - Ekran F8 na żywo: zgoda na nowe połączenie według bieżącej pamięci (36 KB wolnej i 20 KB największego bloku), bez trwałego wyłączenia (C-01).
 - Rozmiary stosów z pomiaru: pętla główna 16384, pilot 5120, serwer pilota 7168 (M10).
 - Licznik pobrań na dobę w Diagnostyce (200, 304, błąd), tylko w RAM (C-07).
+- **Pilot: sekcja Ekrany.** Przyciski grup NOTOWANIA, HEAT MAPY, OMOWIENIA, KALENDARZ i widoków (heat: S&P 500, WIG, STOXX 600, KRYPTO; omówienia: WIG20, MAG 7; kalendarz: dzień, tydzień, miesiąc). Wybrany ekran zostaje na tablicy do zmiany, bez rotacji i wygasania, pamiętany po restarcie (klucz `wybor` w NVS). Aktywny przycisk ma ramkę i napis AKTYWNY. Ekrany SPÓŁKI (WIG20, MAG 7) i KALENDARZ to na razie tylko makiety: przyciski nieaktywne z dopiskiem "w budowie". Heat mapy wyłączone domyślnie: przyciski nieaktywne z dopiskiem "wyłączone w ustawieniach" (tablica nie pobiera jeszcze heatmapy.json). Przycisk "Wróć do NOTOWAŃ" zawsze widoczny. NOTOWANIA to brak wyboru, czyli plan doby (domyślnie sam ekran Notowania).
 - Polecenie `heat` z pilota odrzucane, gdy heat mapy są wyłączone (N7).
 - Heat mapy: 4 plansze w rdzeniu i symulatorze, wybór planszy w pilocie. Domyślnie WYŁĄCZONE (`heatEnabled` false), tablica ich nie pokazuje i nie pobiera.
 - Słońce na mapie z równaniem czasu (błąd do 0,0053 st. zamiast do 4,1 st.), zmieniło się 12 migawek golden mapy. Voyager zakotwiczony do pomiaru z `dane.json` (po dobie błąd do 367 km, licznik nigdy nie cofa się). Księżyc bez zmian, znane ograniczenie do 3,4 min opisane w docs.
@@ -25,7 +26,7 @@ Do scalenia: gałąź `firmware` względem `main` (kilkadziesiąt commitów). Ni
 
 ## Czego nie sprawdzono
 
-- Nic z firmware nie było uruchomione na sprzęcie. Kompiluje się (RAM statyczny 84 900 B z 327 680, flash 1 776 357 B z 3 342 336).
+- Nic z firmware nie było uruchomione na sprzęcie. Kompiluje się (RAM statyczny 85 036 B z 327 680 (26,0%), flash 1 785 021 B z 3 342 336 (53,4%)).
 - Workflowy `reset-szczytu`, kopia (N3) i `testy.yml` z limitem nie były uruchamiane w Actions, tylko składnia i testy tekstowe.
 - Wiersz kwarantanny w Diagnostyce sprawdzony składniowo i testem, nie na żywej stronie pilota.
 
@@ -42,6 +43,7 @@ Punkt odniesienia z poprzedniego odczytu (9ed7016, 18 min): pamięć przed pobra
 | Stosy | "Zadania (rozmiar stosu, najmniejszy wolny zapas od startu...)" | zapas dodatni i stały; propozycja: powyżej 1 KB | propozycja: poniżej 1 KB albo zapas malejący w kolejnych odczytach znaczy, że stos jest za mały (pętla 16384, pilot 5120, httpd 7168). Sam błąd stosu kończy się restartem z powodem "panic" |
 | Licznik pobrań | "Pobrania danych od północy" i "Wczoraj" | przeważają odpowiedzi 304 (bez zmian), błędów kilka | wiele błędów lub dziesiątki pobrań 200 oznacza nadmierne zapytania. Nie mam wartości wzorcowej: przepisz mi po dobie, ustalimy norme |
 | Kwarantanna automatu | "Kwarantanna automatu danych" | "brak" | wpis (pozycja, wartość odrzucona, od kiedy) znaczy, że automat odrzucił podejrzany skok i tablica pokazuje ostatnią dobrą wartość. Prawdziwa zmiana (np. decyzja banku powyżej 10 pp) wyjdzie sama po 3 odczytach. Wpis dłuższy niż doba zgłoś |
+| Wybór ekranu w pilocie | sekcja Ekrany na górze pilota | każdy przycisk działa, wybrany widok zostaje i wraca po wyłączeniu i włączeniu tablicy | wybór znika po restarcie (zapis NVS), ramka aktywnego przycisku niewidoczna na telefonie, przycisk heat "wyłączone w ustawieniach" jest oczekiwany, a OMOWIENIA i KALENDARZ mają "w budowie" |
 
 Do przepisania razem: czas klatki, wersja i partycja (czy "potwierdzona"), powód ostatniego restartu, ostatni błąd pobierania, etykiety stosów.
 
