@@ -223,6 +223,7 @@ void handleCommand() {
     sendJson(400, "{\"blad\":\"zle polecenie\"}");
     return;
   }
+  if (command.kind == CommandKind::kChangeColors) saveChangePalette(command.value);  // wybór kolorów jest trwały
   sendJson(200, "{\"ok\":true}");
 }
 

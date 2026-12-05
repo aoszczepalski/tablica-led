@@ -69,9 +69,16 @@ std::string shortDate(const DataDate& d) {
           static_cast<char>('0' + d.month / 10), static_cast<char>('0' + d.month % 10)};
 }
 
+// Kolory zmian na czas jednego rysowania ekranu (ustawia drawDayScreen z Settings::changePalette; rysowanie jest
+// jednowątkowe). Domyślnie zielony i czerwony; paleta 1: cyjan i pomarańcz.
+constexpr Rgb kChangeUpAlt = rgb(0x8ff0ff);
+constexpr Rgb kChangeDownAlt = rgb(0xff8a1a);
+Rgb gChangeUp = color::kGreen;
+Rgb gChangeDown = color::kRed;
+
 Rgb changeColor(double change) {
-  if (change > kFlatThreshold) return color::kGreen;
-  return change < -kFlatThreshold ? color::kRed : color::kGray;
+  if (change > kFlatThreshold) return gChangeUp;
+  return change < -kFlatThreshold ? gChangeDown : color::kGray;
 }
 
 }  // namespace
@@ -134,7 +141,7 @@ void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardD
   if (c != nullptr && !std::isnan(c->rate)) {
     drawTextRight(frame, 53, y, fmt2(c->rate), kF5,
                   data.accessDenied || hasFailure(data, "STOPA_", code) ? color::kYellow : color::kAmber);
-    drawArrow(frame, 55, y + 2, c->rateChange, color::kGreen, color::kRed, kFlat);
+    drawArrow(frame, 55, y + 2, c->rateChange, gChangeUp, gChangeDown, kFlat);
   } else {
     drawTextRight(frame, 53, y + 2, "B/D", kF3, color::kGray);
   }
@@ -156,7 +163,7 @@ void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardD
   // Bez dostępu do nowego pliku każda wartość wygląda jak przy awarii źródła: żółta, z datą.
   const bool broken = data.accessDenied || hasFailure(data, "10Y_", code);
   drawTextRight(frame, 87, y, fmt2(c->yield), kF5, broken ? color::kYellow : color::kWhite);
-  drawArrow(frame, 89, y + 2, c->yieldChange, color::kGreen, color::kRed, kFlat);
+  drawArrow(frame, 89, y + 2, c->yieldChange, gChangeUp, gChangeDown, kFlat);
   if (broken) {
     drawTextRight(frame, 127, y + 2, "Z " + shortDate(c->yieldDate), kF3, color::kYellow);
   } else {
@@ -336,7 +343,7 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
       if (std::isnan(pct)) continue;
       const char letter[2] = {column.letter, 0};
       x += drawText(frame, x, kTickerY + 2, letter, kF3, color::kGray) + 2;
-      const Rgb c = pct > 0 ? color::kGreen : pct < 0 ? color::kRed : color::kGray;
+      const Rgb c = pct > 0 ? gChangeUp : pct < 0 ? gChangeDown : color::kGray;
       x += drawText(frame, x, kTickerY, fmtSigned(pct, column.decimals) + "%", kF5, c) + 4;
     }
     // Notowanie opóźnione względem rynku: data, z której pochodzi (docs/01_ekrany.md).
@@ -514,7 +521,9 @@ bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t
   return isCurrentSessionPrice(data, item, nowMs);
 }
 
-void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data) {
+void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, int changePalette) {
+  gChangeUp = changePalette == 1 ? kChangeUpAlt : color::kGreen;
+  gChangeDown = changePalette == 1 ? kChangeDownAlt : color::kRed;
   const LocalTime t = toWarsaw(nowMs);
   const std::vector<Warning> warnings = activeWarnings(data, nowMs);
 

@@ -8,6 +8,8 @@ void saveConfig(const tablica::fw::DeviceConfig& config);
 
 // Ostatni adres IP tablicy w sieci domowej (zapisywany tylko przy zmianie, czyta go loadConfig).
 void saveLastIp(const std::string& ip);
+// Kolory zmian z pilota (0 zielony/czerwony, 1 cyjan/pomarańcz): trwały wybór, przeżywa restart.
+void saveChangePalette(int palette);
 
 // Sparowane telefony pilota (ciasteczka, tekst z logika/pilot): przeżywają restart.
 std::string loadPilotTokens();

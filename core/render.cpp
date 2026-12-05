@@ -16,7 +16,7 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
                   const Settings& settings, RenderCache* cache) {
   frame.clear();
   switch (screen) {
-    case Screen::kDay: drawDayScreen(frame, nowMs, screenMs, data); break;
+    case Screen::kDay: drawDayScreen(frame, nowMs, screenMs, data, settings.changePalette); break;
     case Screen::kMap: {
       const Sgp4Track track(data.iss);
       const int64_t age = nowMs - data.iss.epochMs();

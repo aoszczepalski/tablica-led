@@ -10,6 +10,7 @@ let sparowany = false;
 let czasKlatki = 0;
 let ostatniEkran = null;
 let ostatniaPaleta = null;
+let suwakAktywny = false;
 
 // Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
 async function wyslij(adres, metoda = 'GET') {
@@ -75,6 +76,8 @@ async function odswiezStan() {
   $('slonce-opis').textContent = stan.slonce
     ? 'Płynnie w zmierzchu cywilnym, według wysokości Słońca dla lokalizacji z ustawień.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '')
     : 'Obowiązuje plan godzinowy.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '');
+  pokazJasnosc();
+  pokazWygaszanieIKolory();
   const czesci = [];
   if (stan.reczny) czesci.push(`Ręcznie: ${EKRANY[stan.ekran]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + godzina.format(stan.recznyDo)}.`);
   else czesci.push('Tablica pokazuje plan doby.');
@@ -94,6 +97,45 @@ async function odswiezStan() {
   pokazDiagnostyke();
   $('s-tablica').textContent = `Wersja ${stan.wersja}. Wolna pamięć ${Math.round(stan.pamiec / 1024)} KB ` +
     `(wewnętrzna najmniej ${Math.round(stan.pamiecWewMin / 1024)} KB). WiFi ${stan.rssi} dBm.`;
+}
+
+// Prąd dla jasności p (model tablicy jest liniowy w jasności: spoczynek plus część zależna od klatki).
+function pradDla(p) {
+  return stan.pradSpoczynek + (stan.pradPrzy100 - stan.pradSpoczynek) * p / 100;
+}
+
+// Jasność, przy której prąd dochodzi do limitu (twardy sufit 4,0 A i limit z ustawień), dla bieżącej klatki.
+function limitJasnosci() {
+  const zakres = stan.pradPrzy100 - stan.pradSpoczynek;
+  if (!(zakres > 0)) return 100;
+  return Math.max(0, Math.min(100, (stan.limitPradu - stan.pradSpoczynek) / zakres * 100));
+}
+
+function pokazJasnosc() {
+  const odblokowane = stan.odblokowaneDo > stan.teraz;
+  const suwak = $('suwak');
+  suwak.max = odblokowane ? '100' : '70';
+  if (!suwakAktywny) suwak.value = String(stan.suwak >= 0 ? stan.suwak : Math.min(Math.round(stan.jasnoscZadana), Number(suwak.max)));
+  const p = Number(suwak.value);
+  $('suwak-wartosc').textContent = `${p}%`;
+  const prad = pradDla(Math.min(p, limitJasnosci()));
+  const limit = limitJasnosci();
+  const opis = [`Szacunek dla bieżącego ekranu: ${prad.toLocaleString('pl-PL', { maximumFractionDigits: 2 })} A, ${(prad * 5).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} W (model, nie pomiar).`];
+  if (p > limit + 0.05) opis.push(`Ograniczone do ${Math.floor(limit)}% (limit prądu ${stan.limitPradu.toLocaleString('pl-PL')} A).`);
+  else if (stan.jasnoscZadana - stan.jasnosc > 0.5) opis.push(`Ograniczone do ${Math.round(stan.jasnosc)}% (limit prądu).`);
+  opis.push(stan.suwak >= 0 ? 'Suwak zastępuje plan do "Wróć do planu" albo przez godzinę.' : 'Teraz jasność wg planu albo Słońca.');
+  $('suwak-opis').textContent = opis.join(' ');
+  $('odblokuj').setAttribute('aria-pressed', String(odblokowane));
+  $('odblokuj').textContent = odblokowane ? `Wyższa jasność odblokowana do ${godzina.format(stan.odblokowaneDo)}: zablokuj` : 'Odblokuj wyższą jasność (powyżej 70%)';
+}
+
+function pokazWygaszanieIKolory() {
+  const kino = stan.kinoDo > stan.teraz;
+  $('kino').setAttribute('aria-pressed', String(kino));
+  $('kino').textContent = kino ? 'Tryb kino włączony: wyłącz' : 'Tryb kino (5% przez 2 godziny)';
+  $('kino-opis').textContent = kino ? `Kino do ${godzina.format(stan.kinoDo)}.` : '';
+  if (stan.wygaszona && stan.wygaszoneDo > 0) $('wygas').textContent = `Włącz (samo za ${Math.max(1, Math.round((stan.wygaszoneDo - stan.teraz) / 60000))} min)`;
+  for (const k of [0, 1]) $('kolory' + k).setAttribute('aria-pressed', String(stan.kolory === k));
 }
 
 // Sekcja Diagnostyka: same liczby z tablicy, bez wyliczania niczego po stronie telefonu.
@@ -218,6 +260,19 @@ function start() {
       polecenie(nazwa).catch(() => {});
     });
   }
+  $('suwak').addEventListener('input', () => { suwakAktywny = true; if (stan) pokazJasnosc(); });
+  $('suwak').addEventListener('change', () => {
+    suwakAktywny = false;
+    polecenie('jasnosc', Number($('suwak').value)).catch(() => {});
+  });
+  $('odblokuj').addEventListener('click', () => {
+    const odblokowane = stan && stan.odblokowaneDo > stan.teraz;
+    if (!odblokowane && !confirm('Odblokować jasność powyżej 70%? Tablica i tak nie przekroczy limitu prądu. Blokada wraca po godzinie albo po restarcie.')) return;
+    polecenie('odblokuj', odblokowane ? 0 : 1).catch(() => {});
+  });
+  for (const b of document.querySelectorAll('[data-wygas]')) b.addEventListener('click', () => polecenie('wygas', 0, Number(b.dataset.wygas)).catch(() => {}));
+  $('kino').addEventListener('click', () => polecenie('kino', stan && stan.kinoDo > stan.teraz ? 0 : 1).catch(() => {}));
+  for (const b of document.querySelectorAll('[data-kolory]')) b.addEventListener('click', () => polecenie('kolory', Number(b.dataset.kolory)).catch(() => {}));
   $('slonce').addEventListener('click', () => polecenie('slonce', stan?.slonce ? 0 : 1).catch(() => {}));
   $('pokaz').addEventListener('click', () => polecenie('ekran', Number($('ekran').value), Number($('czas').value)).catch(() => {}));
   $('paleta').addEventListener('change', () => polecenie('paleta', Number($('paleta').value)).catch(() => {}));

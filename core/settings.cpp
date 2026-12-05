@@ -27,6 +27,7 @@ Settings sanitized(const Settings& in) {
   s.colorBits = clampInt(s.colorBits, 1, 8);
   s.fadeMs = clampInt(s.fadeMs, 0, 5000);
   s.mandelbrotPalette = clampInt(s.mandelbrotPalette, 0, 2);
+  s.changePalette = clampInt(s.changePalette, 0, 1);
   if (!(s.homeLatitude >= -89 && s.homeLatitude <= 89 && s.homeLongitude >= -180 && s.homeLongitude <= 180)) {
     s.homeShown = false;
     s.homeLatitude = s.homeLongitude = 0;

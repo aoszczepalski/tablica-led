@@ -33,6 +33,9 @@ struct Settings {
   int brightnessDay = 100;  // procent
   int brightnessNight = 25;
   int colorBits = 8;  // głębia koloru panelu na kanał, 1-8
+  // Kolory zmian na ekranie Dzień (strzałki, zmiany w %): 0 zielony i czerwony, 1 cyjan i pomarańcz (dla osób słabo
+  // odróżniających czerwień i zieleń). Stan i otwarcie rynku zostają zielone i czerwone.
+  int changePalette = 0;
   int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
   // Klatki, które wzięłyby więcej, są automatycznie przyciemniane (ampery przy 5 V).
   double powerLimitAmps = 3.5;
