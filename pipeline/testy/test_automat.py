@@ -861,6 +861,66 @@ class Kwarantanna(unittest.TestCase):
         self.assertNotIn("pasek_BTC", stan.dane["kwarantanna"])
 
 
+    def _stopa(self, stara=36.0):
+        from pipeline.pobieracz import Pobieracz
+        from pipeline.skladanie import _kontrola_skoku
+        stan = Stan()
+        stan.dane["ostatnie"]["stopa_TR"] = {"wartosc": stara, "data": date(2026, 11, 29)}
+        start = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+
+        def probuj(minuty, wartosc, swiezy=True):
+            pob = Pobieracz(None, stan, start + timedelta(minutes=minuty))
+            _kontrola_skoku(pob, "stopa_TR", "stopa", date(2026, 11, 30), wartosc, swiezy)
+        return stan, probuj
+
+    def test_stopa_turcji_7_5_pp_nie_wchodzi_w_kwarantanne(self):
+        # Limit 10 pp (decyzja właściciela 5.12.2026): prawdziwe decyzje Turcji (+6,5 i +7,5 pp w 2023) przechodzą od razu.
+        stan, probuj = self._stopa()
+        probuj(0, 43.5)
+        probuj(0, 29.5)
+        self.assertNotIn("stopa_TR", stan.dane.get("kwarantanna", {}))
+
+    def test_stopa_ponad_10_pp_wychodzi_z_kwarantanny_po_3_odczytach_co_30_min(self):
+        stan, probuj = self._stopa()  # Rosja 2022: +10,5 pp
+        with self.assertRaises(BladZrodla):
+            probuj(0, 46.5)  # odczyt 1
+        self.assertEqual(stan.dane["kwarantanna"]["stopa_TR"]["od"], "2026-11-30T12:00:00Z")
+        with self.assertRaises(BladZrodla):
+            probuj(10, 46.5)  # za wcześnie (10 min), nie liczy się
+        with self.assertRaises(BladZrodla):
+            probuj(30, 46.5)  # odczyt 2
+        with self.assertRaises(BladZrodla):
+            probuj(45, 46.5)  # za wcześnie po odczycie 2
+        probuj(60, 46.5)  # odczyt 3, 30 min po drugim: prawdziwa decyzja, dużo przed dobą
+        self.assertNotIn("stopa_TR", stan.dane["kwarantanna"])
+
+    def test_stopa_odczyt_z_pamieci_nie_liczy_sie_do_trzech(self):
+        stan, probuj = self._stopa()
+        with self.assertRaises(BladZrodla):
+            probuj(0, 46.5)
+        for minuty in (40, 80, 120):
+            with self.assertRaises(BladZrodla):
+                probuj(minuty, 46.5, swiezy=False)  # ta sama odpowiedź z pamięci automatu
+        self.assertEqual(stan.dane["kwarantanna"]["stopa_TR"]["potw"], 1)
+
+    def test_stopa_pojedynczy_blad_nadal_odrzucony(self):
+        stan, probuj = self._stopa()
+        with self.assertRaises(BladZrodla):
+            probuj(0, 360.0)  # x10: błąd źródła
+        with self.assertRaises(BladZrodla):
+            probuj(30, 36.0 + 11.0)  # inna wartość: licznik od nowa
+        self.assertEqual(stan.dane["kwarantanna"]["stopa_TR"]["potw"], 1)
+        probuj(35, 36.0)  # wartość wróciła do normy: kwarantanna zdjęta
+        self.assertNotIn("stopa_TR", stan.dane["kwarantanna"])
+
+    def test_stopa_pozostaje_24h_jako_gorna_granica(self):
+        stan, probuj = self._stopa()
+        with self.assertRaises(BladZrodla):
+            probuj(0, 50.0)
+        probuj(24 * 60, 50.0, swiezy=False)
+        self.assertNotIn("stopa_TR", stan.dane["kwarantanna"])
+
+
 def zmien_meta_yahoo(**pola):
     def g(t):
         d = json.loads(t)

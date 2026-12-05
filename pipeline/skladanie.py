@@ -32,9 +32,10 @@ WYGASA_DNI = 125
 # bardziej niż dopuszcza limit typu, nie trafia do pliku: zostaje ostatnia dobra wartość z ostrzeżeniem. Gdy ta sama
 # (w granicach limitu) wartość utrzymuje się dłużej niż KWARANTANNA, uznajemy zmianę za prawdziwą. Limity to
 # propozycja, do poprawienia po obserwacji ostrzeżeń: ("proc", x) zmiana względna w procentach, ("pp", x) bezwzględna
-# w punktach procentowych.
+# w punktach procentowych. Stopa 10 pp (decyzja właściciela 5.12.2026): Turcja +6,5 i +7,5 pp w 2023, Rosja +10,5 pp
+# w 2022 to prawdziwe decyzje, a 2,5 pp by je wstrzymywało.
 LIMITY_SKOKU = {
-    "stopa": ("pp", 2.5),
+    "stopa": ("pp", 10),
     "10y": ("pp", 1.5),
     "indeks": ("proc", 25),
     "krypto": ("proc", 40),
@@ -42,6 +43,12 @@ LIMITY_SKOKU = {
     "kontrakt": ("proc", 30),
 }
 KWARANTANNA = timedelta(hours=24)
+# Stopy zmieniają się skokiem i nie wracają (decyzja właściciela 5.12.2026): kwarantanna kończy się wcześniej, gdy ta sama
+# wartość przyjdzie w ODCZYTACH_STOPY kolejnych świeżych odczytach w odstępie co najmniej ODSTEP_ODCZYTOW. Odczyt z pamięci
+# automatu (źródło nie pobrane w tym przebiegu) się nie liczy. "Ta sama" to różnica do TOLERANCJA_STOPY pp.
+ODCZYTOW_STOPY = 3
+ODSTEP_ODCZYTOW = timedelta(minutes=30)
+TOLERANCJA_STOPY = 0.05
 # Poprzednia wartość starsza niż tyle dni nie jest już punktem odniesienia.
 MAX_ODNIESIENIE_DNI = 45
 # Rolowanie kontraktów (audyt 12.2026, A1, wariant tani): po wykryciu skoku między kontraktami zmiany M i W
@@ -71,8 +78,9 @@ def _poza_limitem(typ, stara, nowa):
     return nowa <= 0 or stara <= 0 or abs(nowa / stara - 1) * 100 > limit
 
 
-def _kontrola_skoku(pob, klucz, typ, dzien, wartosc):
-    """BladZrodla, gdy wartość skoczyła ponad limit typu względem ostatniej dobrej i nie minęła kwarantanna."""
+def _kontrola_skoku(pob, klucz, typ, dzien, wartosc, swiezy=True):
+    """BladZrodla, gdy wartość skoczyła ponad limit typu względem ostatniej dobrej i nie minęła kwarantanna.
+    `swiezy`: odczyt pobrany w tym przebiegu (dla stóp tylko taki liczy się do ODCZYTOW_STOPY)."""
     ostatnia = pob.stan.dane["ostatnie"].get(klucz)
     kwarantanna = pob.stan.dane.setdefault("kwarantanna", {})
     if (not ostatnia or (dzien - ostatnia["data"]).days > MAX_ODNIESIENIE_DNI
@@ -81,7 +89,20 @@ def _kontrola_skoku(pob, klucz, typ, dzien, wartosc):
         return
     wpis = kwarantanna.get(klucz)
     teraz = pob.teraz.strftime(CZAS)
-    if wpis and not _poza_limitem(typ, wpis["wartosc"], wartosc):
+    if typ == "stopa":
+        if wpis and abs(wpis["wartosc"] - wartosc) <= TOLERANCJA_STOPY:
+            potwierdzen = wpis.get("potw", 1)
+            ostatni = datetime.strptime(wpis.get("ostatni", wpis["od"]), CZAS).replace(tzinfo=timezone.utc)
+            if swiezy and pob.teraz - ostatni >= ODSTEP_ODCZYTOW:
+                potwierdzen += 1
+                wpis.update(potw=potwierdzen, ostatni=teraz)
+            if potwierdzen >= ODCZYTOW_STOPY or (
+                    pob.teraz - datetime.strptime(wpis["od"], CZAS).replace(tzinfo=timezone.utc) >= KWARANTANNA):
+                del kwarantanna[klucz]  # ta sama stopa w kolejnych odczytach (albo ponad dobę): prawdziwa decyzja
+                return
+        else:
+            kwarantanna[klucz] = {"od": teraz, "wartosc": wartosc, "potw": 1, "ostatni": teraz}
+    elif wpis and not _poza_limitem(typ, wpis["wartosc"], wartosc):
         if pob.teraz - datetime.strptime(wpis["od"], CZAS).replace(tzinfo=timezone.utc) >= KWARANTANNA:
             del kwarantanna[klucz]  # utrzymuje się dłużej niż doba: uznajemy za prawdziwą zmianę
             return
@@ -130,7 +151,7 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
                 starsze_glowne = starsze_glowne or numer == 0
                 raise BladZrodla(f"data {szereg[-1][0]} starsza niż pokazywana {ostatnia['data']}, pominięte")
             # Kwarantanna pojedynczej pozycji: skok względem poprzedniej wartości ponad limit typu (audyt B2).
-            _kontrola_skoku(pob, klucz, rodzaj, szereg[-1][0], szereg[-1][1])
+            _kontrola_skoku(pob, klucz, rodzaj, szereg[-1][0], szereg[-1][1], pob.dziennik.get(z.nazwa) == "pobrane")
             wpis = _wpis_wartosci(pob, klucz, rodzaj, z, szereg, ostatnia)
         except BladZrodla as e:
             wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
@@ -259,7 +280,7 @@ def pasek(pob, wynik):
                     zmiana = (v / szereg[-2][1] - 1) * 100
                 if instrument.indeks and abs(zmiana) > 15:
                     raise BladZrodla(f"skok dzienny {zmiana:.1f}% poza zakresem")
-                _kontrola_skoku(pob, klucz, instrument.typ, d, v)  # kwarantanna pojedynczej pozycji (audyt B1)
+                _kontrola_skoku(pob, klucz, instrument.typ, d, v, pob.dziennik.get(z.nazwa) == "pobrane")  # kwarantanna pojedynczej pozycji (audyt B1)
                 wpis = {"wartosc": round(v, 4), "zmiana_proc_1d": round(zmiana, 2) + 0.0, "data": d, "zrodlo": z.nazwa}
                 # M: od zamknięcia sprzed miesiąca kalendarzowego (od daty notowania), W: sprzed 7 dni kalendarzowych.
                 for pole, granica in (("zmiana_proc_1m", miesiac_wstecz(d)), ("zmiana_proc_1w", d - timedelta(days=7))):
