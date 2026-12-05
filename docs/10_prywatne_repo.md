@@ -7,7 +7,7 @@ Plan zatwierdzony przez właściciela 29.11.2026 (etapy 0-3; etap 4 osobno, jesz
 | 0 | prywatne repo `tablica-led-dane`, klucz zapisu, token odczytu | repo, klucz wdrożeniowy (Read/write) i sekret dodane 30.11.2026; pliki klucza usunięte z komputera; token wygasa 29.11.2027 |
 | 1 | automat zapisuje tam równolegle: `dane.json` i pamięć, jeden nadpisywany commit | działa od 30.11.2026 |
 | 2 | symulator czyta z prywatnego repo tokenem | działa na prawdziwym repo, sprawdzone przez właściciela 30.11.2026 |
-| 3 | dane znikają z publicznego repo i strony | **nie zaczynać, dopóki właściciel nie potwierdzi** (warunek z 30.11.2026) |
+| 3 | dane znikają z publicznego repo i strony | **N1, etap 2 (PR `n1-prywatne`): w kodzie, niewdrożone.** Wdrożenie wg `docs/n1/INSTRUKCJA_WDROZENIA.md` (decyzja właściciela z 5.12.2026) |
 | 4 | czyszczenie historii git | osobno, później |
 
 ## Etap 0: kroki
@@ -112,3 +112,21 @@ Usunięcie `dane.json` z publicznej strony, skasowanie gałęzi `dane` (pamięć
 - Brak tokenu, `401`, `404` albo `403` (poza wyczerpanym limitem: `x-ratelimit-remaining: 0`): ustawić `BoardData::accessDenied` i zostawić dane. Błędy sieci, `429` i `5xx` tej flagi nie ustawiają. Udane pobranie ją kasuje.
 - Ten sam podział przypadków ma `sim/web/prywatne.js` z testem `tests/sim/prywatne.mjs`.
 - Wykonane w Etapie 5 (30.11.2026, `firmware/`), do sprawdzenia na sprzęcie. Szyfrowanie pamięci NVS nie jest włączone: kto ma płytkę w ręku, może odczytać token (tylko do odczytu jednego repo; w razie utraty płytki usuń token na GitHubie).
+
+## N1: stan automatu w prywatnym repo (etap 2, 5.12.2026)
+
+Po wdrożeniu `strona.yml` czyta i zapisuje stan tylko w prywatnym repo (`tools/prywatne_repo.py`):
+
+| Gałąź prywatnego repo | Co | Jak zapisywana |
+|---|---|---|
+| `stan` | pamięć automatu: `stan.json`, `historia/`, `dane.json` | zwykłe commity, bez `--force` (nic jej nie nadpisze) |
+| `main` | tylko `dane.json` i README, stąd czyta tablica | jeden commit, `--force` (to tylko kopia publikowanego pliku) |
+| `kopie` | raz na dobę (data UTC) commit z całym stanem | zwykły commit, bez `--force` |
+| `archiwum-dane`, `nagrania` | jednorazowe (etap 1, workflow `kopie-n1`) | bez `--force` |
+
+- Błąd klonu albo odczytu stanu to czerwony przebieg i żaden zapis (pusty stan nie nadpisze szczytów i historii).
+- Pierwszy przebieg po wdrożeniu czyta stan jeszcze z `main` (stary układ) i tworzy gałąź `stan`; potem `main` ma już tylko `dane.json`.
+- Przebieg z gałęzi roboczej czyta stan i buduje, ale niczego nie zapisuje. Jedna grupa `concurrency` (`pages`, bez przerywania trwających przebiegów) pilnuje, żeby budzik i przebieg ręczny nie szły naraz.
+- Publiczny `dane.json` na Pages to rozciągnięty mock (`dane/mock.json` z paczki symulatora), a `odswiezono.json` ma sam czas odświeżenia (`tools/odswiezono.py` odmawia publikacji, gdy `dane.json` nie jest przykładowy).
+- Gałąź `dane` w publicznym repo przestaje być zapisywana (zamrożona w chwili wdrożenia); jej skasowanie to etap 4 (osobno, po min. 48 h zielonych przebiegów), wtedy też wiersz `dane` w `testy.yml`.
+- Cofnięcie: `docs/n1/INSTRUKCJA_WDROZENIA.md`.

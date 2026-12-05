@@ -4,7 +4,7 @@ Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i 
 
 **Symulator:** https://aoszczepalski.github.io/tablica-led/
 
-**Dane:** https://aoszczepalski.github.io/tablica-led/dane.json (odświeżane co pół godziny)
+**Dane:** prawdziwe tylko w prywatnym repo (`docs/10_prywatne_repo.md`); na stronie `dane.json` to dane przykładowe, a https://aoszczepalski.github.io/tablica-led/odswiezono.json pokazuje czas ostatniego odświeżenia (co pół godziny)
 
 **Stan:** ekrany działają w symulatorze na prawdziwych albo przykładowych danych. Firmware kompiluje się w GitHub Actions, ale na sprzęcie nie był jeszcze uruchamiany.
 
