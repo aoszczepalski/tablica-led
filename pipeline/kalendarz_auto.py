@@ -1,0 +1,365 @@
+"""Automat kalendarza: sklada kalendarz.json z listy terminow (pipeline/kalendarz_terminy.yaml), iCal i wartosci zrodel.
+
+Wywoluje go `python -m pipeline` po zlozeniu dane.json (pipeline/__main__.py); plik trafia obok dane.json.
+Blad jednego zrodla nigdy nie psuje pliku: pozycja dostaje B/D (brak POP albo WYN), a w raporcie jest uwaga
+"kalendarz: ...". Bez FRED_API_KEY pozycje z FRED maja B/D i jedno ostrzezenie (to nie awaria). Uszkodzony albo
+brakujacy YAML zostawia poprzedni plik (z gałęzi dane) i daje ostrzezenie.
+
+Pole `wartosc` pozycji YAML: "zrodlo:seria:tryb:format[:param]".
+  zrodlo  fred (seria = id FRED), eurostat (hicp, pkb, bezrobocie), ons (cpi, pkb), gus (id zmiennej BDL, tylko roczne)
+  tryb    poziom (WYN = wartosc okresu, POP = poprzedniego), roznica, mm (zmiana % m/m), rr (zmiana % r/r),
+          rewizja (POP = wartosc tego samego okresu przed publikacja, WYN po niej: PKB US i EZ),
+          bank (stopa: POP = ostatnia wartosc do dnia decyzji, WYN = wartosc od dnia decyzji plus `param` dni)
+  format  K (+100K), pct (+0.3%), pctb (3.0%, bez znaku), st (3.50)
+  param   okres M (domyslnie: miesiac przed miesiacem zdarzenia) albo Q (kwartal przed kwartalem zdarzenia);
+          dla trybu bank liczba dni (domyslnie 1)
+WYN pojawia sie dopiero po terminie publikacji i po tym, jak zrodlo ma wartosc dla okresu (rewizja: po aktualizacji
+zrodla). POP jest zamrazany w pamieci automatu przed publikacja ("ostatnia opublikowana wartosc"), bo po niej zrodla
+podaja juz skorygowane dane. Pole `termin` ("bea:fragment opisu") bierze date i godzine z iCal.
+"""
+import json
+import re
+from collections import namedtuple
+from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
+
+from . import kalendarz as kal
+from . import kalendarz_zrodla as zr
+from .pobieracz import Zrodlo
+from .siec import BladZrodla
+
+KATALOG = Path(__file__).resolve().parent
+PLIK_YAML = KATALOG / "kalendarz_terminy.yaml"
+BUDZET_B = 8000  # docs/03_dane.md: plik kalendarza ponizej 8 KB
+OKNO_WSTECZ_DNI = 31
+OKNO_NAPRZOD_DNI = 62
+ZAMROZONE_DNI = 60
+PRZYPOMNIENIE_DNI = 30
+ODSWIEZ_PO_TERMINIE_H = 12  # w tym czasie po terminie publikacji zrodla sa pobierane od nowa przy kazdym przebiegu
+TOLERANCJA_AKTUALIZACJI = timedelta(minutes=5)
+MAX_ZNAKOW = 7  # kCalValueMax w core/calendar_data.h
+
+Spec = namedtuple("Spec", "zrodlo seria tryb format param")
+TRYBY = ("poziom", "roznica", "mm", "rr", "rewizja", "bank")
+FORMATY = ("K", "pct", "pctb", "st")
+CZAS = zr.CZAS
+
+
+def parsuj_spec(tekst):
+    czesci = str(tekst).split(":")
+    if len(czesci) not in (4, 5):
+        raise ValueError("oczekiwano zrodlo:seria:tryb:format[:param]")
+    zrodlo, seria, tryb, fmt = czesci[:4]
+    param = czesci[4] if len(czesci) == 5 else None
+    if zrodlo not in ("fred", "eurostat", "ons", "gus") or tryb not in TRYBY or fmt not in FORMATY:
+        raise ValueError(f"nieznane zrodlo, tryb albo format w {tekst!r}")
+    if tryb == "bank":
+        param = int(param) if param else 1
+    elif param not in (None, "M", "Q"):
+        raise ValueError("param to M albo Q")
+    return Spec(zrodlo, seria, tryb, fmt, param or ("M" if tryb != "bank" else 1))
+
+
+def czestotliwosc(spec):
+    return "D" if spec.tryb == "bank" else spec.param
+
+
+# ---------- okresy i obliczenia ----------
+
+def przesun(klucz, n):
+    """Klucz okresu przesuniety o n okresow (ujemne: wstecz). Miesiac RRRR-MM albo kwartal RRRR-Qn."""
+    if "Q" in klucz:
+        rok, kw = int(klucz[:4]), int(klucz[6])
+        i = rok * 4 + kw - 1 + n
+        return f"{i // 4}-Q{i % 4 + 1}"
+    rok, mies = int(klucz[:4]), int(klucz[5:7])
+    i = rok * 12 + mies - 1 + n
+    return f"{i // 12}-{i % 12 + 1:02d}"
+
+
+def okres_docelowy(dzien, param):
+    """Okres, ktorego dotyczy publikacja w dniu `dzien`: miesiac albo kwartal przed biezacym."""
+    if param == "Q":
+        return przesun(zr.klucz_okresu(dzien, "Q"), -1)
+    return przesun(zr.klucz_okresu(dzien, "M"), -1)
+
+
+def _proc(a, b):
+    if a is None or b is None or b == 0:
+        return None
+    return (a / b - 1) * 100
+
+
+def _roznica(a, b):
+    return None if a is None or b is None else a - b
+
+
+def wartosci_surowe(spec, punkty, okres, dzien):
+    """(pop, wyn) jako liczby albo None. Dla trybu bank `okres` nie jest uzywany (liczy sie `dzien` decyzji)."""
+    def v(n):
+        return punkty.get(przesun(okres, n))
+
+    skok = 12 if spec.param != "Q" else 4
+    if spec.tryb == "poziom":
+        return v(-1), v(0)
+    if spec.tryb == "roznica":
+        return _roznica(v(-1), v(-2)), _roznica(v(0), v(-1))
+    if spec.tryb == "mm":
+        return _proc(v(-1), v(-2)), _proc(v(0), v(-1))
+    if spec.tryb == "rr":
+        return _proc(v(-1), v(-1 - skok)), _proc(v(0), v(-skok))
+    if spec.tryb == "rewizja":
+        return v(0), v(0)  # POP przed publikacja i WYN po niej to ta sama komorka; rozdziela je zamrozenie
+    # bank: szereg dzienny
+    dzien_txt = dzien.isoformat()
+    do = [k for k in punkty if k <= dzien_txt]
+    od = [k for k in punkty if k >= (dzien + timedelta(days=spec.param)).isoformat()]
+    return (punkty[max(do)] if do else None), (punkty[max(od)] if od else None)
+
+
+def formatuj(x, fmt):
+    """Tekst wartosci do 7 znakow albo None (B/D)."""
+    if x is None:
+        return None
+    if fmt == "K":
+        tekst = f"{round(x):+d}K"
+    elif fmt == "pct":
+        tekst = f"{round(x, 1):+.1f}%"
+    elif fmt == "pctb":
+        tekst = f"{round(x, 1):.1f}%"
+    else:
+        tekst = f"{round(x, 2):.2f}"
+    tekst = tekst.replace("-0.0%", "0.0%").replace("+0.0%", "0.0%") if fmt == "pct" else tekst
+    return tekst if len(tekst) <= MAX_ZNAKOW else None
+
+
+def _czas(tekst):
+    return datetime.strptime(tekst, CZAS).replace(tzinfo=timezone.utc) if tekst else None
+
+
+# ---------- zrodla ----------
+
+def zrodlo_wartosci(spec, teraz):
+    """Zrodlo (Zrodlo z pipeline/pobieracz.py) szeregu dla specyfikacji. Nazwa jest wspolna dla pozycji o tym samym szeregu."""
+    cz = czestotliwosc(spec)
+    z_akt = spec.tryb == "rewizja"
+    dni = 70 if cz == "D" else (900 if cz == "M" else 1500)
+    nazwa = f"kal_{spec.zrodlo}_{spec.seria}_{cz}" + ("_akt" if z_akt else "")
+    if spec.zrodlo == "fred":
+        return Zrodlo(nazwa, "FRED", lambda siec, dzis: zr.fred_serie(siec, spec.seria, cz, dzis - timedelta(days=dni), z_akt), co_ile_h=3)
+    if spec.zrodlo == "eurostat":
+        return Zrodlo(nazwa, "EUROSTAT", lambda siec, dzis: zr.eurostat_serie(siec, spec.seria, cz, dzis - timedelta(days=dni)), co_ile_h=3)
+    if spec.zrodlo == "ons":
+        return Zrodlo(nazwa, "ONS", lambda siec, dzis: zr.ons_serie(siec, spec.seria), co_ile_h=3)
+    return Zrodlo(nazwa, "GUS", lambda siec, dzis: zr.gus_serie(siec, spec.seria, dzis - timedelta(days=dni)), co_ile_h=3)
+
+
+def _opublikowane(spec, seria, okres, utc, dzien, teraz):
+    """Czy wartosc okresu jest juz opublikowana: po terminie i zrodlo ma ten okres (rewizja: zrodlo zaktualizowane po terminie)."""
+    if utc is not None and teraz < utc:
+        return False
+    if utc is None and teraz.date() < dzien:
+        return False
+    if spec.tryb == "rewizja":
+        akt = _czas(seria.get("aktualizacje", {}).get(okres) or seria.get("aktualizacja"))
+        return utc is not None and akt is not None and akt >= utc - TOLERANCJA_AKTUALIZACJI
+    return True
+
+
+def oblicz_pozycje(spec, seria, p, utc, dzien, teraz, zamrozone):
+    """{"pop": tekst, "wyn": tekst} (klucze tylko dla znanych wartosci). `zamrozone` to stan["kalendarz"]["pop"] (zmieniany)."""
+    punkty = seria["punkty"]
+    okres = okres_docelowy(dzien, spec.param) if spec.tryb != "bank" else "bank"
+    pop, wyn = wartosci_surowe(spec, punkty, okres, dzien)
+    publ = _opublikowane(spec, seria, okres, utc, dzien, teraz)
+    if spec.tryb == "bank":
+        publ = publ and wyn is not None
+    elif spec.tryb == "rewizja":
+        wyn = wyn if publ else None
+    else:
+        publ = publ and (okres in punkty)
+        wyn = wyn if publ else None
+    # POP: przed publikacja liczymy i zamrazamy, po niej bierzemy zamrozony (zrodla podaja juz skorygowane dane).
+    if spec.tryb != "bank":
+        wpis = zamrozone.get(p["id"])
+        if not publ:
+            if pop is not None:
+                zamrozone[p["id"]] = {"okres": okres, "pop": pop, "utc": utc.strftime(CZAS) if utc else None}
+        else:
+            if wpis and wpis.get("okres") == okres:
+                pop = wpis["pop"]
+            elif spec.tryb == "rewizja":
+                pop = None  # nie widzielismy odczytu sprzed publikacji
+    wynik = {}
+    if formatuj(pop, spec.format):
+        wynik["pop"] = formatuj(pop, spec.format)
+    if publ and formatuj(wyn, spec.format):
+        wynik["wyn"] = formatuj(wyn, spec.format)
+    return wynik
+
+
+# ---------- iCal ----------
+
+def _nadpisz_termin(p, zdarzenia, teraz, uwagi):
+    """Date i godzine pozycji z iCal (pole `termin` "zrodlo:fragment opisu"): najblizsze zdarzenie do +-10 dni od daty YAML."""
+    from zoneinfo import ZoneInfo
+    _, _, fragment = p["termin"].partition(":")
+    if p.get("data") is None:
+        return p
+    yaml_utc = kal.czas_utc_pozycji(p)
+    cel = date.fromisoformat(str(p["data"]))
+    kandydaci = []
+    for z in zdarzenia:
+        if z["utc"] is None or fragment.lower() not in z["opis"].lower():
+            continue
+        d = datetime.strptime(z["utc"], CZAS).replace(tzinfo=timezone.utc).astimezone(ZoneInfo(p["strefa"]))
+        if abs((d.date() - cel).days) <= 10:
+            kandydaci.append((abs((d.date() - cel).days), d))
+    if not kandydaci:
+        uwagi.append(f"kalendarz: {p['id']}: w iCal brak terminu {fragment!r} blisko {cel}, zostaje data z YAML")
+        return p
+    d = min(kandydaci, key=lambda x: x[0])[1]
+    nowy = dict(p, data=d.date().isoformat(), godzina=d.strftime("%H:%M"), godzina_status="potwierdzona")
+    if yaml_utc is None or kal.czas_utc_pozycji(nowy) != yaml_utc:
+        uwagi.append(f"kalendarz: {p['id']}: iCal podaje {d:%d.%m.%Y %H:%M} ({p['strefa']}), YAML mial {p['data']} {p['godzina']}; "
+                     "uzyty termin z iCal, popraw YAML")
+    return nowy
+
+
+# ---------- skladanie ----------
+
+def czytaj_terminy(tekst):
+    return kal.czytaj_yaml(tekst)
+
+
+@lru_cache(maxsize=4)
+def _terminy_z_pliku(sciezka, mtime):
+    return kal.czytaj_yaml(Path(sciezka).read_text(encoding="utf-8"))
+
+
+def terminy_publikacji(sciezka=PLIK_YAML):
+    """[(id, chwila UTC, zrodlo)] pozycji z polem `wartosc` i godzina (do okien odswiezania, pipeline/okna_otwarcia.py).
+    Brak albo uszkodzony plik daje pusta liste (okna nie moga psuc reszty)."""
+    try:
+        sciezka = Path(sciezka)
+        dane = _terminy_z_pliku(str(sciezka), sciezka.stat().st_mtime)
+        wynik = []
+        for p in dane.get("zdarzenia", []):
+            if p.get("wartosc") and kal.czas_utc_pozycji(p) is not None:
+                wynik.append((p["id"], kal.czas_utc_pozycji(p), parsuj_spec(p["wartosc"]).zrodlo))
+        return wynik
+    except Exception:
+        return []
+
+
+def przypomnienia(pozycje, dzis):
+    """Pozycje bez daty, ktorych data orientacyjna (`oczekiwana`) wypada w ciagu 30 dni albo juz minela.
+    Pozycje bez pola `oczekiwana` nie maja okna, wiec nie dostaja przypomnienia (zostaja tylko w `bez_daty`)."""
+    wynik = []
+    for p in pozycje:
+        if p.get("data") is None and p.get("oczekiwana"):
+            if date.fromisoformat(str(p["oczekiwana"])) - dzis <= timedelta(days=PRZYPOMNIENIE_DNI):
+                wynik.append(f"{p['kraj']} {p['etykieta']} (oczekiwana {p['oczekiwana']})")
+    return wynik
+
+
+def przytnij_do_budzetu(dane, dzis, budzet=BUDZET_B):
+    """Zdarzenia najmniej wazne i najdalsze od dzis odpadaja pierwsze, az plik miesci sie w budzecie. Zwraca ile ucieto."""
+    ucieto = 0
+    while len(kal.na_tekst(dane).encode("utf-8")) > budzet and dane["zdarzenia"]:
+        def klucz(z):
+            return (z["waznosc"], -abs((date.fromisoformat(z["dzien"]) - dzis).days))
+        dane["zdarzenia"].remove(min(dane["zdarzenia"], key=klucz))
+        ucieto += 1
+    return ucieto
+
+
+def uruchom(pob, wynik, katalog=None, wymus=False, plik_yaml=PLIK_YAML):
+    """Sklada kalendarz.json. Uwagi dopisuje do `wynik.uwagi` (prefiks "kalendarz:"). Zwraca slownik albo None."""
+    uwagi = wynik.uwagi
+    teraz, dzis = pob.teraz, pob.teraz.date()
+    try:
+        yaml_dane = kal.czytaj_yaml(Path(plik_yaml).read_text(encoding="utf-8"))
+        for p in yaml_dane.get("zdarzenia", []):
+            kal._sprawdz_pozycje(p)
+        kal.zbuduj(yaml_dane, teraz=teraz)  # sprawdzenie calosci przed pobieraniem
+    except (OSError, kal.BladYaml, ValueError, KeyError) as e:
+        uwagi.append(f"kalendarz: lista terminow niedostepna ({type(e).__name__}: {e}); zostaje poprzedni plik"[:300])
+        return None
+
+    pozycje = [dict(p) for p in yaml_dane["zdarzenia"]]
+    stan = pob.stan.dane.setdefault("kalendarz", {})
+    zamrozone = stan.setdefault("pop", {})
+
+    def pobierz(z, swieze):
+        if swieze:
+            pob.swieze.add(z.nazwa)
+        try:
+            return pob.wez(z)
+        except BladZrodla as e:
+            uwagi.append(f"kalendarz: {z.etykieta} {z.nazwa}: {str(e)[:150]}")
+            return None
+
+    # Terminy z iCal (BEA; BLS tylko jesli pozycja ma `termin: "bls:..."`, patrz docs/03_dane.md).
+    ical = {}
+    for i, p in enumerate(pozycje):
+        if not p.get("termin"):
+            continue
+        zrodlo = p["termin"].partition(":")[0]
+        if zrodlo not in ical:
+            ical[zrodlo] = pobierz(Zrodlo(f"kal_ical_{zrodlo}", zrodlo.upper(), lambda siec, dzis, s=zrodlo: zr.ical_zdarzenia(siec, s), co_ile_h=12), wymus)
+        if ical[zrodlo] is not None:
+            pozycje[i] = _nadpisz_termin(p, ical[zrodlo], teraz, uwagi)
+
+    # Wartosci POP i WYN.
+    wartosci = {}
+    brak_klucza = False
+    for p in pozycje:
+        if not p.get("wartosc") or p.get("data") is None:
+            continue
+        try:
+            spec = parsuj_spec(p["wartosc"])
+        except ValueError as e:
+            uwagi.append(f"kalendarz: {p['id']}: zle pole wartosc ({e})")
+            continue
+        utc = kal.czas_utc_pozycji(p)
+        dzien = (utc.astimezone(kal.WARSZAWA).date() if utc else date.fromisoformat(str(p["data"])))
+        if not (dzis - timedelta(days=OKNO_WSTECZ_DNI) <= dzien <= dzis + timedelta(days=35)):
+            continue
+        if spec.zrodlo == "fred" and not zr.klucz_fred():
+            brak_klucza = True
+            continue
+        w_oknie = utc is not None and utc <= teraz < utc + timedelta(hours=ODSWIEZ_PO_TERMINIE_H)
+        seria = pobierz(zrodlo_wartosci(spec, teraz), wymus or w_oknie)
+        if seria is None:
+            continue
+        dzien_decyzji = dzien if spec.tryb == "bank" else (utc.astimezone(kal.WARSZAWA).date() if utc else dzien)
+        try:
+            w = oblicz_pozycje(spec, seria, p, utc, dzien_decyzji, teraz, zamrozone)
+        except (ValueError, KeyError, TypeError) as e:
+            uwagi.append(f"kalendarz: {p['id']}: obliczenie nie powiodlo sie ({type(e).__name__})")
+            continue
+        if p.get("pop"):
+            w.pop("pop", None)  # stala z YAML (np. "B/D*") wygrywa
+        if w:
+            wartosci[p["id"]] = w
+    if brak_klucza:
+        uwagi.append("kalendarz: brak FRED_API_KEY, wartosci z FRED (POP i WYN) maja B/D")
+    for k in [k for k, v in zamrozone.items() if v.get("utc") and (teraz - _czas(v["utc"])).days > ZAMROZONE_DNI]:
+        del zamrozone[k]
+
+    dane = kal.zbuduj(dict(yaml_dane, zdarzenia=pozycje), wartosci, teraz)
+    od, do = dzis - timedelta(days=OKNO_WSTECZ_DNI), dzis + timedelta(days=OKNO_NAPRZOD_DNI)
+    dane["zdarzenia"] = [z for z in dane["zdarzenia"] if od <= date.fromisoformat(z["dzien"]) <= do]
+    dane["sesje"] = [s for s in dane["sesje"] if od <= date.fromisoformat(s["dzien"]) <= do]
+    ucieto = przytnij_do_budzetu(dane, dzis)
+    if ucieto:
+        uwagi.append(f"kalendarz: plik przekraczal {BUDZET_B} B, ucieto {ucieto} najdalszych i najmniej waznych zdarzen")
+    przyp = przypomnienia(pozycje, dzis)
+    if przyp:
+        uwagi.append("kalendarz: do uzupelnienia na najblizsze 30 dni: " + ", ".join(przyp))
+    if katalog is not None:
+        Path(katalog).mkdir(parents=True, exist_ok=True)
+        Path(katalog, "kalendarz.json").write_text(kal.na_tekst(dane), encoding="utf-8", newline="\n")
+    return dane

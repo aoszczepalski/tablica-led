@@ -53,7 +53,8 @@ def raport(dane, wynik, pob, rozmiar):
     return "\n".join(linie) + "\n"
 
 
-def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymus_pasek=False, wymus_10y=False):
+def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymus_pasek=False, wymus_10y=False,
+            kalendarz=False, wymus_kalendarz=False):
     stan = Stan(stan_katalog)
     # Okno po otwarciu rynku: bieżące kursy paska bierzemy od nowa, nie z pamięci sprzed kilkunastu minut.
     swieze = [z.nazwa for i in PASEK for z in i.biezace] if wymus_pasek else []
@@ -65,6 +66,12 @@ def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymu
     if bledy:
         print("dane.json nie przeszedł schematu:\n  " + "\n  ".join(bledy[:20]), file=sys.stderr)
         return 2, dane, wynik, pob
+    if kalendarz:  # osobny plik kalendarz.json obok dane.json; jego błąd nie psuje dane.json (pipeline/kalendarz_auto.py)
+        from . import kalendarz_auto
+        try:
+            kalendarz_auto.uruchom(pob, wynik, Path(wyjscie).parent if wyjscie else None, wymus_kalendarz)
+        except Exception as e:
+            wynik.uwagi.append(f"kalendarz: nieoczekiwany blad {type(e).__name__}: {e}"[:300])
     tekst = na_tekst(dane)
     if wyjscie:
         Path(wyjscie).parent.mkdir(parents=True, exist_ok=True)
@@ -84,6 +91,7 @@ def main():
     p.add_argument("--raport", help="plik Markdown, do którego dopisać raport")
     p.add_argument("--wymus-pasek", action="store_true", help="kursy paska zawsze od nowa (okno po otwarciu rynku albo fixingu)")
     p.add_argument("--wymus-10y", action="store_true", help="dzienne rentowności zawsze od nowa (okno po terminie publikacji)")
+    p.add_argument("--wymus-kalendarz", action="store_true", help="wartości kalendarza zawsze od nowa (okno po terminie publikacji)")
     p.add_argument("--teraz", help="udawana chwila UTC, np. 2026-11-29T19:00:00Z")
     p.add_argument("--reset-szczytu", metavar="POZYCJA",
                    help="przelicz szczyt (ATH) pozycji paska od nowa z historii źródła (bez świec odstających) i nic więcej nie rób")
@@ -105,7 +113,8 @@ def main():
         kod, opis = reset(siec, teraz, a.stan, a.reset_szczytu)
         print(opis, file=sys.stderr if kod else sys.stdout)
         sys.exit(kod)
-    kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport, a.wymus_pasek, a.wymus_10y)
+    kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport, a.wymus_pasek, a.wymus_10y,
+                                    not a.nagraj, a.wymus_kalendarz)
     if a.nagraj:
         # Także źródła zapasowe, żeby testy mogły udawać awarie głównych.
         for z in wszystkie_zrodla() + zrodla_orbity():
@@ -116,6 +125,9 @@ def main():
     if kod == 0:
         sys.stdout.reconfigure(encoding="utf-8")
         print(raport(dane, wynik, pob, Path(a.wyjscie).stat().st_size))
+        for u in wynik.uwagi:  # ostrzeżenia kalendarza widać na stronie przebiegu (bez liczb z danych)
+            if u.startswith("kalendarz:"):
+                print("::warning title=Kalendarz::" + u.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
     sys.exit(kod)
 
 

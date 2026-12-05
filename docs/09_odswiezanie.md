@@ -121,3 +121,7 @@ harmonogramu (`minutesToNextFetchNearOpens`): oprócz otwarć rynków pyta też 
 paska, `szara_od_utc` i `zolta_od_utc` rentowności): budzi się na `kEventLeadMinutes` (5) minut przed nią i przez
 `kOpenWindowMinutes` (35) minut po niej pyta co 5 minut. Chwile z pliku zawierają już tolerancję (typowe opóźnienie źródła
 plus 5 minut), więc po fixingach NBP i EBC i terminach publikacji 10Y tablica zobaczy nowe dane kilka minut po nich.
+
+## Kalendarz (5.12.2026)
+
+Plik `kalendarz.json` liczy ten sam przebieg co `dane.json`, a wymuszone budowanie w minutach publikacji wyników (punkty +2, +7, +15 i +30 minut po terminie z `pipeline/kalendarz_terminy.yaml` plus szacowane opóźnienie źródła, `kalendarz_min` w `pipeline/opoznienia_publikacji.json`) daje `okno_kalendarz` w `strona.yml`. Przez 12 godzin po terminie publikacji źródła pozycji są pobierane od nowa przy każdym przebiegu. Opóźnienia źródeł (FRED, Eurostat, ONS) są szacunkiem bez pomiaru. Opis: `docs/03_dane.md`, "Automat kalendarza".

@@ -37,6 +37,9 @@ RODZAJE = ("dane", "bank", "gielda", "sesja", "spolka")
 POLA = {
     "id", "data", "godzina", "strefa", "godzina_status", "waznosc", "kraj", "etykieta", "rodzaj", "zrodlo", "status", "uwaga",
     "pop", "opis", "godzina_tekst", "gwiazdka", "etykieta_tydzien", "etykieta_miesiac",
+    # Pola automatu (pipeline/kalendarz_auto.py): zrodlo wartosci POP i WYN, zrodlo terminu (iCal), data orientacyjna
+    # pozycji bez daty (do przypomnienia "do uzupelnienia na najblizsze 30 dni").
+    "wartosc", "termin", "oczekiwana",
 }
 WYMAGANE = {"id", "data", "godzina", "strefa", "godzina_status", "waznosc", "kraj", "etykieta", "rodzaj"}
 MAX_BEZ_DATY = 12
@@ -196,6 +199,15 @@ def _sprawdz_pozycje(p):
     ZoneInfo(p["strefa"])  # nieznana strefa to blad
     if p["data"] is not None:
         date.fromisoformat(str(p["data"]))
+    if p.get("oczekiwana") is not None:
+        date.fromisoformat(str(p["oczekiwana"]))
+
+
+def czas_utc_pozycji(p):
+    """Chwila publikacji pozycji YAML (UTC) albo None, gdy brak daty albo godziny."""
+    if p.get("data") is None or p.get("godzina") is None:
+        return None
+    return _czas_utc(p["data"], p["godzina"], p["strefa"])
 
 
 def wartosc_dla(wartosci, pozycja, dzien_warszawa):

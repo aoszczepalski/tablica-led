@@ -1,0 +1,26 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID://FIXTURA-wzorowana-na-BEA//
+TZID:America/New_York
+BEGIN:VEVENT
+SUMMARY:GDP (Third Estimate)\, Industries\, Corporate Profits\, State GDP\, and State
+  Personal Income\, 3rd Quarter 2026
+DTSTART;VALUE=DATE-TIME:20261223T133000Z
+DURATION:PT30M
+UID:fixtura-1
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Personal Income and Outlays\, November 2026
+DTSTART;VALUE=DATE-TIME:20261223T133000Z
+UID:fixtura-2
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Personal Income and Outlays\, October 2026
+DTSTART;VALUE=DATE-TIME:20261125T133000Z
+UID:fixtura-3
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Zdarzenie z zepsutym czasem
+DTSTART:to-nie-jest-czas
+END:VEVENT
+END:VCALENDAR
