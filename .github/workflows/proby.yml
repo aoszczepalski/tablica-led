@@ -1,0 +1,49 @@
+name: proby
+
+# Podgląd zmian wyglądu przed wydaniem: symulator zbudowany z gałęzi "firmware" trafia na gałąź "proby"
+# (jeden nadpisywany commit), a workflow "strona" dokłada go do GitHub Pages pod /tablica-led/proby/.
+# Instalator i strona główna (z main) nie są ruszane. Plik uruchamia się z gałęzi firmware.
+on:
+  push:
+    branches: [firmware]
+    paths: [".github/workflows/proby.yml", "core/**", "sim/**", "tools/buduj_symulator.py", "mock/**", "tests/sim/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proby
+  cancel-in-progress: true
+
+jobs:
+  proby:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write   # gałąź "proby"
+      actions: write    # uruchomienie publikacji strony
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Kompilacja Emscriptenem
+        run: >
+          docker run --rm -e GITHUB_SHA -e GITHUB_REF_NAME -v "$PWD:/src" -w /src emscripten/emsdk:7.0.1
+          python3 tools/buduj_symulator.py --kompilator emcc --podglad
+      - name: Test zbudowanego symulatora
+        run: node tests/sim/dymny.mjs && node tests/sim/prywatne.mjs
+      - name: Gałąź proby (jeden nadpisywany commit)
+        run: |
+          set -euo pipefail
+          cd build/pages
+          git init -q && git symbolic-ref HEAD refs/heads/proby
+          git add -A
+          git -c user.name="budowa prób" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "proby ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" proby
+      - name: Publikacja strony z podglądem
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run strona.yml --ref main -f przebuduj=true

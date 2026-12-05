@@ -11,9 +11,13 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <p id="baner-proby" class="baner-proby" role="status" hidden></p>
   <header>
     <h1>Tablica LED <span>symulator</span></h1>
-    <strong id="znacznik-danych" class="znacznik">DANE: wczytuję</strong>
+    <span class="naglowek-akcje">
+      <button type="button" id="tylko-tablica">Tylko tablica (pełny ekran)</button>
+      <strong id="znacznik-danych" class="znacznik">DANE: wczytuję</strong>
+    </span>
   </header>
 
   <p id="blad" class="komunikat zly" role="alert" hidden></p>
@@ -21,6 +25,13 @@
   <div class="rama" id="rama">
     <canvas id="diody" role="img" aria-label="Podgląd tablicy, 128 na 64 diody"></canvas>
   </div>
+  <div id="nakladka" class="nakladka" hidden>
+    <label>Ekran <select id="n-ekran" aria-label="Pokazywany ekran"></select></label>
+    <button type="button" id="n-dane">Odśwież dane</button>
+    <button type="button" id="n-wyjdz">Wyjdź</button>
+    <span id="n-znacznik" class="n-znacznik"></span>
+  </div>
+  <div id="rog-wersji" class="rog-wersji" aria-label="Wersja rdzenia"></div>
   <p class="opis" id="f8-zrodla" hidden>Samoloty: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>.
     Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</p>
 

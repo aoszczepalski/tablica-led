@@ -199,15 +199,15 @@ Na sprzęcie niesprawdzone. Analiza i decyzja: `docs/12_obudowa_czujnik_zasilani
 
 1. Wszystko odłącz od prądu. Zasilacz paneli zostaje podłączony do paneli przez Wago jak dziś.
 2. Małą ładowarkę USB 5 V (min. 1 A) wetknij do tego samego przedłużacza co zasilacz paneli. Przedłużacz schowaj za ramą, do ściany idzie jeden przewód.
-3. Kabel z ładowarki do **gniazda UART płytki** (to z napisem UART). Gniazdo DC, USB-C i wyjścia VH-4P nakładki zostają puste.
+3. Kabel z ładowarki do **gniazda UART płytki** (to z napisem UART). Gniazda płytki to micro-USB (nie USB-C), więc potrzebny jest kabel ze złączem micro-USB. Gniazdo DC, USB-C nakładki i wyjścia VH-4P zostają puste.
 4. Wgrywanie z komputera: wyjmij kabel z ładowarki z płytki, włóż kabel z komputera (nigdy dwa naraz), zasilacz paneli wyłączony. Po wgraniu wyjmij kabel z komputera i włóż kabel z ładowarki. Aktualizacje przez WiFi nie wymagają kabla.
 
-**Na przyszłość: stałe zasilanie płytki z zasilacza paneli (kabel USB-C z Wago).** Na sprzęcie niesprawdzone, robić dopiero po moim potwierdzeniu.
+**Na przyszłość: stałe zasilanie płytki z zasilacza paneli (kabel micro-USB z Wago).** Na sprzęcie niesprawdzone, robić dopiero po moim potwierdzeniu.
 
-1. Wszystko odłącz od prądu (zasilacz paneli wyjęty z gniazdka). Przygotuj kabel USB-C z wolnymi końcówkami albo wtyk USB-C z przewodami, na drugim końcu przewody do Wago.
-2. Miernikiem (zakres DC) zmierz napięcie na Wago, z którego pójdzie zasilanie. Zasilacz włącz tylko na czas pomiaru. Ma być 5 V (dopuszczalnie 4,8 do 5,3 V). Jeśli wychodzi inaczej, nie podłączaj płytki. Sprawdź też, który zacisk to plus, a który minus.
+1. Wszystko odłącz od prądu (zasilacz paneli wyjęty z gniazdka). Przygotuj kabel micro-USB z wolnymi końcówkami albo wtyk micro-USB z przewodami, na drugim końcu przewody do Wago.
+2. Miernikiem (zakres DC) zmierz napięcie na Wago, z którego pójdzie zasilanie. Zasilacz włącz tylko na czas pomiaru. Ma być 5 V: bez obciążenia dopuszczalnie 4,75 do 5,5 V (zmierzone 5,33 V mieści się w tym zakresie, zapas 0,17 V do górnej granicy), a pod obciążeniem (panele świecą) nie mniej niż 4,5 V na wtyku płytki. To ocena inżynierska z danych katalogowych (USB dopuszcza do ok. 5,25 V nominalnie, układ CP2102N płytki wytrzymuje na VBUS do 5,8 V wg producenta, do potwierdzenia w karcie), nie gwarancja. Jeśli wychodzi powyżej 5,5 V albo poniżej 4,5 V pod obciążeniem, nie podłączaj płytki. Sprawdź też, który zacisk to plus, a który minus.
 3. Zasilacz wyłącz. Zasilanie weź z Wago ZA bezpiecznikiem, nie przed nim. Plus kabla do plusa 5 V, minus do GND.
-4. Wtyk USB-C włóż do **gniazda UART płytki** (z napisem UART). Gniazdo DC i drugie USB-C zostają puste.
+4. Wtyk micro-USB włóż do **gniazda UART płytki** (z napisem UART). Gniazdo DC i USB-C nakładki zostają puste.
 5. Włącz zasilacz. Płytka ma wystartować, panele się zapalić. Po 10 minutach sprawdź, czy wtyk i przewody nie są ciepłe.
 6. Przy aktualizacji kablem: wyjmij kabel z Wago z płytki, włóż kabel z laptopa (nigdy dwa naraz), zasilacz paneli wyłączony. Po wgraniu odwrotnie. Aktualizacje przez WiFi nie wymagają kabla.
 
