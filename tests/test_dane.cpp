@@ -230,6 +230,27 @@ TEST(jeden_komunikat_dla_wielu_kodow) {
   CHECK(shown.size() == 2 && shown[0].text == "BRAK: 10Y X40 (EBC)" && shown[1].text == "BRAK: ISS (CELESTRAK)");
 }
 
+TEST(kwarantanna_z_pliku) {
+  BoardData data;
+  CHECK(parseBoardData(wrap("\"kwarantanna\":[{\"poz\":\"STOPA TR\",\"wartosc\":47.5,\"od_utc\":\"2026-12-05T10:30:00Z\"},"
+                            "{\"poz\":\"SPX\",\"wartosc\":681240,\"od_utc\":\"2026-12-05T11:00:00Z\"},{\"wartosc\":1}]"),
+                       data) == ParseStatus::kOk);
+  CHECK(data.quarantine.size() == 2);  // wpis bez pozycji jest pomijany
+  CHECK(data.quarantine[0].name == "STOPA TR" && data.quarantine[0].value == 47.5);
+  CHECK(data.quarantine[0].sinceMs == fromWarsaw(2026, 12, 5, 11, 30));
+  CHECK(data.quarantine[1].name == "SPX" && data.quarantine[1].value == 681240);
+  // Brak pola, zły czas i zła liczba nie psują pliku; limit 8 pozycji.
+  std::string many;
+  for (int i = 0; i < 12; ++i) many += std::string(i ? "," : "") + "{\"poz\":\"P" + std::to_string(i) + "\",\"wartosc\":\"x\",\"od_utc\":\"zle\"}";
+  BoardData bad;
+  CHECK(parseBoardData(wrap("\"kwarantanna\":[" + many + "]"), bad) == ParseStatus::kOk);
+  CHECK(bad.quarantine.size() == 8 && bad.quarantine[0].sinceMs == kNoTime && std::isnan(bad.quarantine[0].value));
+  BoardData none;
+  CHECK(parseBoardData(wrap("\"mock\":false"), none) == ParseStatus::kOk && none.quarantine.empty());
+  // Kwarantanna nie zmienia ostrzeżeń na tablicy.
+  CHECK(activeWarnings(data, data.generatedMs).size() == activeWarnings(none, none.generatedMs).size());
+}
+
 TEST(fazy_gpw_i_sesje_z_danych) {
   BoardData data;
   CHECK(parseBoardData(mockText(), data) == ParseStatus::kOk);

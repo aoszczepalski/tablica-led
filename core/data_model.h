@@ -97,6 +97,14 @@ struct Warning {
   std::string code;  // np. "10Y_PL", "STOPA_US", "PASEK_SPX"
 };
 
+// Pozycja w kwarantannie automatu: wartość odrzucona jako podejrzany skok (docs/03_dane.md). Tylko do Diagnostyki pilota,
+// żaden ekran tablicy tego nie rysuje.
+struct QuarantineItem {
+  std::string name;  // np. "STOPA TR", "10Y PL", "SPX"
+  double value = kNoValue;  // odrzucona wartość
+  int64_t sinceMs = kNoTime;  // od kiedy odrzucana (UTC)
+};
+
 struct BoardData {
   bool loaded = false;
   bool mock = false;  // dane przykładowe nie starzeją się
@@ -114,6 +122,7 @@ struct BoardData {
   const struct HeatBoards* heat = nullptr;
   VoyagerFix voyager;
   std::vector<Warning> warnings;
+  std::vector<QuarantineItem> quarantine;  // pole "kwarantanna" (do 8 pozycji)
 
   // nullptr, gdy kraju nie ma w danych.
   const CountryData* country(std::string_view code) const;

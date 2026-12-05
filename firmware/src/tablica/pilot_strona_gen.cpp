@@ -566,6 +566,13 @@ function czasyEkranow() {
   return lista.map(([e, n, sr, max, pokaz]) => `${NAZWY_EKRANOW[e] || e}: ${ms(sr)} / ${ms(max)} ms (panele ${ms(pokaz)} ms, ${n} klatek)`).join('; ') + '.';
 }
 
+// Kwarantanna automatu: pozycje, których nowa wartość wyglądała na błąd źródła i nie trafiła na tablicę.
+function opisKwarantanny() {
+  const lista = stan.kwarantanna || [];
+  if (lista.length === 0) return 'brak (żadna wartość nie jest wstrzymana).';
+  return lista.map((q) => `${q.poz}: odrzucona wartość ${q.wartosc === null ? 'nieznana' : q.wartosc.toLocaleString('pl-PL')}, od ${opisGodziny(q.od)}`).join('; ') + '.';
+}
+
 function pokazDiagnostyke() {
   const wiersze = [
     `Czas klatki (najdłuższa z ostatnich sekund): ${stan.klatkaMs} ms.`,
@@ -574,6 +581,7 @@ function pokazDiagnostyke() {
     `Największy wolny blok pamięci wewnętrznej: ${Math.round(stan.pamiecWewBlok / 1024)} KB. Bufory TLS w PSRAM: ${stan.tlsPsram ? 'tak' : 'nie'}. Wolny stos zadania pobierania: ${stan.stosPobierania > 0 ? Math.round(stan.stosPobierania / 1024) + ' KB' : 'jeszcze nie znany'}.`,
     `Pobrania danych od północy (czas Warszawy): ${(stan.pobraniaDzis || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200 nowy plik: ${(stan.pobraniaDzis || [])[0] || 0}, 304 bez zmian: ${(stan.pobraniaDzis || [])[1] || 0}, błąd: ${(stan.pobraniaDzis || [])[2] || 0}). Wczoraj: ${(stan.pobraniaWczoraj || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200: ${(stan.pobraniaWczoraj || [])[0] || 0}, 304: ${(stan.pobraniaWczoraj || [])[1] || 0}, błąd: ${(stan.pobraniaWczoraj || [])[2] || 0}). Liczone od uruchomienia tablicy, bez zapisu do pamięci.`,
     `Pamięć wewnętrzna przy ostatnim pobraniu: ${stan.pobranieSlad || 'brak'}. Alokacje bufory mbedTLS: ${stan.tlsAlokacje || 'brak danych'}.`,
+    `Kwarantanna automatu danych (wartość odrzucona jako podejrzany skok, tablica pokazuje ostatnią dobrą): ${opisKwarantanny()}`,
     `Przyczyna ostatniego nieudanego pobrania danych: ${stan.pobranieBladOpis || 'brak (ostatnie się udało albo jeszcze nie było)'}.`,
     `Adres tablicy: ${stan.ip ? 'http://' + stan.ip : 'brak (WiFi nie działa)'}. Siła WiFi: ${stan.rssi} dBm. WiFi nie działa od: ${stan.wifiBrakS > 0 ? czasTrwania(stan.wifiBrakS) : 'działa'}.`,
     `Rozłączenia WiFi od startu: ${stan.wifiRozlaczenia}` +

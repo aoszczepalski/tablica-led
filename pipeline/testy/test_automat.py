@@ -159,6 +159,8 @@ class Automat(unittest.TestCase):
         gieldy, fazy, _ = kalendarz(TERAZ.replace(day=30, hour=10, minute=0), 48)
         d["gieldy"] = [{"kod": k, "sesje_utc": v} for k, v in gieldy.items()]
         d["gpw_fazy_utc"] = fazy
+        # Najgorszy przypadek pola "kwarantanna": 8 pozycji (docs/03_dane.md).
+        d["kwarantanna"] = [{"poz": "STOPA TR", "wartosc": 123.4567, "od_utc": "2026-11-30T10:00:00Z"}] * 8
         self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 20)
         self.assertEqual(len(d["gieldy"]), 37)
         self.assertFalse(sprawdz_schemat(d))
@@ -761,6 +763,36 @@ class Kwarantanna(unittest.TestCase):
         self.assertIn("BRAK: ZLOTO (YAHOO), POKAZUJE 27.11", [o["tekst"] for o in d["ostrzezenia"]])
         # Reszta paska bez zmian.
         self.assertEqual(po_kodzie(d["pasek"], "nazwa")["SREBRO"]["wartosc"], self.pasek["SREBRO"]["wartosc"])
+
+    def test_kwarantanna_jest_widoczna_w_pliku(self):
+        # Pozycja, odrzucona wartość i od kiedy (Diagnostyka pilota); bez kwarantanny pola w pliku nie ma.
+        self.assertNotIn("kwarantanna", self.baza)
+        d, _, _ = self.przebieg({"GC=F?range": mnoz_yahoo(100)})
+        wpisy = d["kwarantanna"]
+        self.assertEqual([w["poz"] for w in wpisy], ["ZLOTO"])
+        self.assertAlmostEqual(wpisy[0]["wartosc"], self.pasek["ZLOTO"]["wartosc"] * 100, delta=self.pasek["ZLOTO"]["wartosc"])
+        self.assertEqual(wpisy[0]["od_utc"], self.PO.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        # Kolejny przebieg z tą samą odrzuconą wartością (ten sam stan) zachowuje pierwotne "od".
+        kopia = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, kopia, ignore_errors=True)
+        shutil.copytree(self.katalog / "stan", kopia / "stan")
+        for minuty in (0, 10):
+            _, d2, _, _ = uruchom(Podmiana((), {"GC=F?range": mnoz_yahoo(100)}), self.PO + timedelta(minutes=minuty), kopia / "stan")
+        self.assertEqual(d2["kwarantanna"][0]["od_utc"], wpisy[0]["od_utc"])
+
+    def test_nazwy_pozycji_w_kwarantannie(self):
+        from pipeline.skladanie import MAX_KWARANTANNA_W_PLIKU, pozycje_w_kwarantannie
+        stan = Stan()
+        for i, klucz in enumerate(("stopa_TR", "10y_PL", "pasek_SPX") + tuple(f"pasek_X{i}" for i in range(10))):
+            stan.dane.setdefault("kwarantanna", {})[klucz] = {"od": f"2026-11-29T{i:02d}:00:00Z", "wartosc": 1.23456789}
+        wpisy = pozycje_w_kwarantannie(stan)
+        self.assertEqual(len(wpisy), MAX_KWARANTANNA_W_PLIKU)
+        self.assertEqual([w["poz"] for w in wpisy[:3]], ["STOPA TR", "10Y PL", "SPX"])
+        self.assertEqual(wpisy[0]["wartosc"], 1.2346)
+        pelny = json.loads(json.dumps(self.baza))
+        pelny["kwarantanna"] = wpisy
+        self.assertFalse(sprawdz_schemat(pelny))
+        self.assertLess(len(json.dumps(wpisy)), 1000)  # budżet pliku: do 8 pozycji po ok. 70 B
 
     def test_ropa_podzielona_przez_100_jest_odrzucona(self):
         d, _, _ = self.przebieg({"BZ=F?range": mnoz_yahoo(0.01)}, awarie=("DCOILBRENTEU",))

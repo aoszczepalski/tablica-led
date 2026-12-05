@@ -108,6 +108,22 @@ TEST(pilot_polecenie_z_adresu) {
   CHECK(!commandFromArgs("reset", "", "", c) && !commandFromArgs("ekran", "-", "", c));
 }
 
+TEST(pilot_kwarantanna_w_diagnostyce) {
+  BoardData data;
+  CHECK(parseBoardData("{\"wersja\":2,\"stopy\":[],\"kwarantanna\":[{\"poz\":\"STOPA TR\",\"wartosc\":47.5,"
+                       "\"od_utc\":\"2026-12-05T10:30:00Z\"},{\"poz\":\"SPX\",\"wartosc\":\"x\"}]}", data) == ParseStatus::kOk);
+  PilotStatus status;
+  CHECK(contains(statusJson(status), "\"kwarantanna\":[]"));
+  status.quarantine = quarantineEntries(data);
+  CHECK(status.quarantine.size() == 2 && status.quarantine[1].sinceMs == 0 && !status.quarantine[1].hasValue);
+  const std::string json = statusJson(status);
+  CHECK(contains(json, "\"kwarantanna\":[{\"poz\":\"STOPA TR\",\"wartosc\":47.5000,\"od\":1796466600000},"
+                       "{\"poz\":\"SPX\",\"wartosc\":null,\"od\":0}]"));
+  // Obcy znak w nazwie nie psuje JSON-a.
+  status.quarantine[0].name = "A\"B";
+  CHECK(contains(statusJson(status), "\"poz\":\"AB\""));
+}
+
 TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   PilotStatus status;
   status.version = "abc1234\"x";  // cudzysłów jest usuwany

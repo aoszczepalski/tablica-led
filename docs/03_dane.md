@@ -173,7 +173,8 @@ Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. Schemat:
                       "wiatr": 2.1, "porywy": 4.5, "wiatr_250": 22.0, "aod": 0.07, "opad": 0.0, "kod": 0}]},
   "iss_tle": ["1 25544U ...", "2 25544 ..."],
   "voyager1": {"czas_utc": "2026-12-01T00:00:00Z", "km": 25961234567, "kms": 21.4},
-  "ostrzezenia": [{"poziom": "awaria", "tekst": "BRAK: 10Y PL (BONDSPOT), POKAZUJE 27.11", "kody": ["10Y_PL"]}]
+  "ostrzezenia": [{"poziom": "awaria", "tekst": "BRAK: 10Y PL (BONDSPOT), POKAZUJE 27.11", "kody": ["10Y_PL"]}],
+  "kwarantanna": [{"poz": "STOPA TR", "wartosc": 47.5, "od_utc": "2026-12-05T10:30:00Z"}]
 }
 ```
 
@@ -182,6 +183,7 @@ Zasady:
 - Godzina w `pogoda.noc` bez `czas_utc`, `T`, `Td`, `chm_n`, `chm_s` albo `chm_w` jest pomijana. `rh` jest opcjonalne (liczone z `T` i `Td`), tak samo `opad` (brak = 0) i `kod` (brak = bez burzy). Wiatr w m/s, chmury w procentach.
 - `pasek`: kolejność z pliku to kolejność na tablicy. Gwiazdka ATH, gdy `wartosc >= ath` albo `od_szczytu_proc >= 0`; waluty bez obu pól. Liczbę miejsc po przecinku zna rdzeń, można ją nadpisać polem `miejsca`.
 - `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kody` (albo pojedynczy `kod`) wskazują wartości do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Automat daje jeden komunikat na źródło, np. `BRAK: STOPY X36 (BIS), POKAZUJE OSTATNIE`; przy ponad 20 takich parach jeden na rodzaj (`ROZNE ZRODLA`). Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
+- `kwarantanna` (opcjonalne, tylko gdy jakaś pozycja jest wstrzymana; do 8 pozycji, najstarsze pierwsze): `poz` (`STOPA TR`, `10Y PL` albo nazwa z paska, np. `SPX`), `wartosc` odrzucona wartość, `od_utc` kiedy pierwszy raz ją odrzucono (zostaje do końca kwarantanny, także przy kolejnych przebiegach). Czyta to rdzeń (`BoardData::quarantine`), pokazuje wyłącznie sekcja Diagnostyka na stronie pilota (wiersz "Kwarantanna automatu danych"); żaden ekran tablicy tego nie rysuje, więc wzorce golden się nie zmieniają. Koszt w pliku: ok. 70 B na pozycję, najwyżej ok. 0,6 KB przy budżecie 28 KB (test `test_plik_w_dzien_roboczy_miesci_sie_w_budzecie` liczy najgorszy przypadek 8 pozycji).
 - Napisy wielkimi literami bez polskich znaków (znak spoza czcionki to spacja).
 - Liczby jako liczby. Formatowanie (miejsca po przecinku, separator tysięcy) robi rdzeń.
 - `rentownosci_10y`: `data` decyduje o wyglądzie (starsza niż ostatnia zakończona sesja giełdy kraju wg `gieldy[].zamkniecia` = żółta z datą; bez tych pól i dla bardzo starego pliku: więcej niż 2 dni robocze), `bez_benchmarku: true` = wartość miesięczna. `gieldy[].zamkniecia`: dwa zamknięcia UTC (ostatniej zakończonej i najbliższej sesji; dzień sesji = dzień UTC zamknięcia), tylko dla krajów z dziennym źródłem 10Y, liczy `pipeline/zrodla/kalendarze.py`.

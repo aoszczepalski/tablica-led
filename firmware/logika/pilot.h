@@ -6,6 +6,7 @@
 #include <vector>
 #include <string_view>
 
+#include "data_model.h"
 #include "remote.h"
 #include "licznik_pobran.h"
 #include "stosy.h"
@@ -71,6 +72,14 @@ class RefreshLimiter {
 // Polecenie z parametrów adresu (c, v, min). Puste v i min to 0. Zwraca false, gdy nazwa lub liczby są błędne.
 bool commandFromArgs(std::string_view name, std::string_view value, std::string_view minutes, Command& out);
 
+// Pozycja w kwarantannie automatu danych (pole "kwarantanna" w dane.json), do sekcji Diagnostyka.
+struct QuarantineEntry {
+  std::string name;           // np. "STOPA TR"
+  double value = 0;           // odrzucona wartość
+  bool hasValue = false;
+  int64_t sinceMs = 0;        // od kiedy (UTC), 0: nieznane
+};
+
 // Czas klatek jednego ekranu od startu (mikrosekundy): średnia i najdłuższa cała klatka oraz średnia część
 // "wyślij na panele" (przeliczenie koloru i zapis do bufora).
 struct ScreenTiming {
@@ -80,6 +89,9 @@ struct ScreenTiming {
   uint32_t maxUs = 0;
   uint32_t showAvgUs = 0;
 };
+
+// Kwarantanna z dane.json w postaci do Diagnostyki (brak liczby i czasu zostają jako "brak").
+std::vector<QuarantineEntry> quarantineEntries(const BoardData& data);
 
 struct PilotStatus {
   std::string version;
@@ -160,6 +172,7 @@ struct PilotStatus {
   uint32_t serverRestarts = 0;       // ile razy nadzór uruchomił serwer pilota od nowa
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
+  std::vector<QuarantineEntry> quarantine;  // kwarantanna automatu z ostatniego dane.json (do 8 pozycji)
   std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
   uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, nieudanym starcie)

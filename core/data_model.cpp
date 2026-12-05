@@ -260,6 +260,20 @@ void readWarnings(JsonReader& r, BoardData& data) {
   });
 }
 
+constexpr std::size_t kMaxQuarantine = 8;
+
+void readQuarantine(JsonReader& r, BoardData& data) {
+  r.array([&]() {
+    QuarantineItem item;
+    r.object([&](std::string_view key) {
+      if (key == "poz") readText(r, item.name);
+      else if (key == "wartosc") readNumber(r, item.value, -1e12, 1e12);
+      else if (key == "od_utc") readTime(r, item.sinceMs);
+    });
+    if (!item.name.empty() && data.quarantine.size() < kMaxQuarantine) data.quarantine.push_back(std::move(item));
+  });
+}
+
 }  // namespace
 
 bool parseUtc(std::string_view s, int64_t& outMs) {
@@ -329,6 +343,8 @@ ParseStatus parseBoardData(std::string_view json, BoardData& out) {
       });
     } else if (key == "ostrzezenia") {
       readWarnings(r, data);
+    } else if (key == "kwarantanna") {
+      readQuarantine(r, data);
     }
   });
   if (!r.ok() || !r.atEnd()) return ParseStatus::kBadJson;

@@ -1,6 +1,7 @@
 #include "pilot.h"
 #include "stosy.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -411,6 +412,21 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     putString(out, s.crashLog[i]);
   }
   out += ']';
+  putKey(out, "kwarantanna");
+  out += '[';
+  for (size_t i = 0; i < s.quarantine.size(); ++i) {
+    const QuarantineEntry& q = s.quarantine[i];
+    if (i > 0) out += ',';
+    out += "{\"poz\":";
+    putString(out, q.name);
+    out += ",\"wartosc\":";
+    if (q.hasValue && std::isfinite(q.value)) putFixed(out, q.value, 4);
+    else out += "null";
+    out += ",\"od\":";
+    put(out, q.sinceMs);
+    out += '}';
+  }
+  out += ']';
   const auto list = [&](const char* key, const std::vector<std::string>& v) {
     putKey(out, key);
     out += '[';
@@ -445,6 +461,19 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   putKey(out, "powrot");
   out += s.rolledBack ? "true" : "false";
   out += '}';
+}
+
+std::vector<QuarantineEntry> quarantineEntries(const BoardData& data) {
+  std::vector<QuarantineEntry> out;
+  for (const QuarantineItem& q : data.quarantine) {
+    QuarantineEntry entry;
+    entry.name = q.name;
+    entry.hasValue = std::isfinite(q.value);
+    entry.value = entry.hasValue ? q.value : 0;
+    entry.sinceMs = q.sinceMs == kNoTime ? 0 : q.sinceMs;
+    out.push_back(std::move(entry));
+  }
+  return out;
 }
 
 std::string taskStackLine(const char* name, int sizeBytes, uint32_t freeBytes) {

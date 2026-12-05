@@ -721,6 +721,7 @@ void loop() {
     status.f8Enabled = settings.f8Enabled;
     xSemaphoreTake(boardLock, portMAX_DELAY);
     status.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
+    status.quarantine = fw::quarantineEntries(board);
     status.accessDenied = board.accessDenied;
     status.fetchFailure = fetchFailureText;
     status.fetchTrace = fetchTraceText;

@@ -111,6 +111,22 @@ def _kontrola_skoku(pob, klucz, typ, dzien, wartosc, swiezy=True):
     raise BladZrodla(f"kwarantanna: skok {ostatnia['wartosc']} -> {wartosc} ponad limit typu {typ}")
 
 
+# Ile pozycji w kwarantannie pokazujemy w pliku (każda to ok. 70 B; budżet 28 KB, docs/03_dane.md).
+MAX_KWARANTANNA_W_PLIKU = 8
+
+
+def pozycje_w_kwarantannie(stan):
+    """Lista {"poz", "wartosc", "od_utc"} do dane.json (Diagnostyka pilota): pozycja, odrzucona wartość, od kiedy.
+    Najstarsze pierwsze; klucz stanu `stopa_TR` to `STOPA TR`, `10y_PL` to `10Y PL`, `pasek_BTC` to `BTC`."""
+    wpisy = sorted(stan.dane.get("kwarantanna", {}).items(), key=lambda kv: (kv[1]["od"], kv[0]))
+    wynik = []
+    for klucz, wpis in wpisy[:MAX_KWARANTANNA_W_PLIKU]:
+        rodzaj, _, nazwa = klucz.partition("_")
+        poz = nazwa if rodzaj == "pasek" else f"{rodzaj.upper()} {nazwa}"
+        wynik.append({"poz": poz, "wartosc": round(wpis["wartosc"], 4), "od_utc": wpis["od"]})
+    return wynik
+
+
 class Wynik:
     def __init__(self):
         self.awarie = []  # (kategoria, kod, etykieta, opis, data ostatniej wartości albo None)
@@ -508,6 +524,9 @@ def zloz(pob: Pobieracz, ustawienia=None):
         "pogoda": pogoda,
         "ostrzezenia": ostrzezenia(wynik.awarie),
     }
+    kwarantanna = pozycje_w_kwarantannie(pob.stan)
+    if kwarantanna:
+        dane["kwarantanna"] = kwarantanna
     if tle:
         dane["iss_tle"] = tle
     if voyager:
