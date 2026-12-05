@@ -6,13 +6,17 @@ Blad jednego zrodla nigdy nie psuje pliku: pozycja dostaje B/D (brak POP albo WY
 brakujacy YAML zostawia poprzedni plik (z gałęzi dane) i daje ostrzezenie.
 
 Pole `wartosc` pozycji YAML: "zrodlo:seria:tryb:format[:param]".
-  zrodlo  fred (seria = id FRED), eurostat (hicp, pkb, bezrobocie), ons (cpi, pkb), gus (id zmiennej BDL, tylko roczne)
+  zrodlo  fred (seria = id FRED), eurostat (hicp, pkb, bezrobocie), ons (cpi, pkb), gus (id zmiennej BDL, tylko roczne),
+          stopy (tylko tryb bank; seria = kod kraju z plan_zrodel.KRAJE: stopa z tego samego mechanizmu, ktory zasila
+          `stopy` w dane.json, czyli stan["ostatnie"]["stopa_KOD"])
   tryb    poziom (WYN = wartosc okresu, POP = poprzedniego), roznica, mm (zmiana % m/m), rr (zmiana % r/r),
           rewizja (POP = wartosc tego samego okresu przed publikacja, WYN po niej: PKB US i EZ),
-          bank (stopa: POP = ostatnia wartosc do dnia decyzji, WYN = wartosc od dnia decyzji plus `param` dni)
+          bank (decyzja banku centralnego, tylko zrodlo stopy; POP = stopa sprzed decyzji zamrozona w stan.json,
+          WYN = stopa z mechanizmu stop, gdy jej data odczytu dochodzi do dnia decyzji, patrz `oblicz_bank`)
   format  K (+100K), pct (+0.3%), pctb (3.0%, bez znaku), st (3.50)
   param   okres M (domyslnie: miesiac przed miesiacem zdarzenia) albo Q (kwartal przed kwartalem zdarzenia);
-          dla trybu bank liczba dni (domyslnie 1)
+          dla trybu bank liczba dni od decyzji do wejscia nowej stopy w zycie (Fed 1, EBC 6, reszta 0): do tego dnia
+          stopa rowna POP nie dowodzi braku zmiany, wiec WYN czeka (zmieniona stopa pojawia sie od razu)
 WYN pojawia sie dopiero po terminie publikacji i po tym, jak zrodlo ma wartosc dla okresu (rewizja: po aktualizacji
 zrodla). POP jest zamrazany w pamieci automatu przed publikacja ("ostatnia opublikowana wartosc"), bo po niej zrodla
 podaja juz skorygowane dane. Pole `termin` ("bea:fragment opisu") bierze date i godzine z iCal.
@@ -27,6 +31,7 @@ from pathlib import Path
 from . import kalendarz as kal
 from . import kalendarz_zrodla as zr
 from .pobieracz import Zrodlo
+from .serie import wartosc_przed
 from .siec import BladZrodla
 
 KATALOG = Path(__file__).resolve().parent
@@ -43,6 +48,11 @@ MAX_ZNAKOW = 7  # kCalValueMax w core/calendar_data.h
 Spec = namedtuple("Spec", "zrodlo seria tryb format param")
 TRYBY = ("poziom", "roznica", "mm", "rr", "rewizja", "bank")
 FORMATY = ("K", "pct", "pctb", "st")
+# Kontrola wsteczna decyzji bankow: seria FRED dla kraju (tylko ostrzezenie w raporcie, nie zmienia WYN).
+KONTROLA_FRED = {"US": "DFEDTARU", "DE": "ECBDFR"}
+OSTRZEZ_PO_H = 24  # tyle godzin po decyzji bez WYN daje ostrzezenie w raporcie
+OSTRZEZ_DO_DNI = 14
+TOLERANCJA_STOPY = 0.005
 CZAS = zr.CZAS
 
 
@@ -52,13 +62,18 @@ def parsuj_spec(tekst):
         raise ValueError("oczekiwano zrodlo:seria:tryb:format[:param]")
     zrodlo, seria, tryb, fmt = czesci[:4]
     param = czesci[4] if len(czesci) == 5 else None
-    if zrodlo not in ("fred", "eurostat", "ons", "gus") or tryb not in TRYBY or fmt not in FORMATY:
+    if zrodlo not in ("fred", "eurostat", "ons", "gus", "stopy") or tryb not in TRYBY or fmt not in FORMATY:
         raise ValueError(f"nieznane zrodlo, tryb albo format w {tekst!r}")
+    if (tryb == "bank") != (zrodlo == "stopy"):
+        raise ValueError("tryb bank dziala tylko ze zrodlem stopy (i odwrotnie)")
     if tryb == "bank":
-        param = int(param) if param else 1
+        from .plan_zrodel import KRAJE
+        if seria not in KRAJE:
+            raise ValueError(f"nieznany kraj {seria!r} w stopach")
+        param = int(param) if param else 0
     elif param not in (None, "M", "Q"):
         raise ValueError("param to M albo Q")
-    return Spec(zrodlo, seria, tryb, fmt, param or ("M" if tryb != "bank" else 1))
+    return Spec(zrodlo, seria, tryb, fmt, param if tryb == "bank" else (param or "M"))
 
 
 def czestotliwosc(spec):
@@ -96,7 +111,7 @@ def _roznica(a, b):
 
 
 def wartosci_surowe(spec, punkty, okres, dzien):
-    """(pop, wyn) jako liczby albo None. Dla trybu bank `okres` nie jest uzywany (liczy sie `dzien` decyzji)."""
+    """(pop, wyn) jako liczby albo None (tryby poza bank; bank liczy `oblicz_bank`)."""
     def v(n):
         return punkty.get(przesun(okres, n))
 
@@ -111,11 +126,7 @@ def wartosci_surowe(spec, punkty, okres, dzien):
         return _proc(v(-1), v(-1 - skok)), _proc(v(0), v(-skok))
     if spec.tryb == "rewizja":
         return v(0), v(0)  # POP przed publikacja i WYN po niej to ta sama komorka; rozdziela je zamrozenie
-    # bank: szereg dzienny
-    dzien_txt = dzien.isoformat()
-    do = [k for k in punkty if k <= dzien_txt]
-    od = [k for k in punkty if k >= (dzien + timedelta(days=spec.param)).isoformat()]
-    return (punkty[max(do)] if do else None), (punkty[max(od)] if od else None)
+    raise ValueError("tryb bank liczy oblicz_bank")
 
 
 def formatuj(x, fmt):
@@ -170,33 +181,101 @@ def _opublikowane(spec, seria, okres, utc, dzien, teraz):
 def oblicz_pozycje(spec, seria, p, utc, dzien, teraz, zamrozone):
     """{"pop": tekst, "wyn": tekst} (klucze tylko dla znanych wartosci). `zamrozone` to stan["kalendarz"]["pop"] (zmieniany)."""
     punkty = seria["punkty"]
-    okres = okres_docelowy(dzien, spec.param) if spec.tryb != "bank" else "bank"
+    okres = okres_docelowy(dzien, spec.param)
     pop, wyn = wartosci_surowe(spec, punkty, okres, dzien)
     publ = _opublikowane(spec, seria, okres, utc, dzien, teraz)
-    if spec.tryb == "bank":
-        publ = publ and wyn is not None
-    elif spec.tryb == "rewizja":
+    if spec.tryb == "rewizja":
         wyn = wyn if publ else None
     else:
         publ = publ and (okres in punkty)
         wyn = wyn if publ else None
     # POP: przed publikacja liczymy i zamrazamy, po niej bierzemy zamrozony (zrodla podaja juz skorygowane dane).
-    if spec.tryb != "bank":
-        wpis = zamrozone.get(p["id"])
-        if not publ:
-            if pop is not None:
-                zamrozone[p["id"]] = {"okres": okres, "pop": pop, "utc": utc.strftime(CZAS) if utc else None}
-        else:
-            if wpis and wpis.get("okres") == okres:
-                pop = wpis["pop"]
-            elif spec.tryb == "rewizja":
-                pop = None  # nie widzielismy odczytu sprzed publikacji
+    wpis = zamrozone.get(p["id"])
+    if not publ:
+        if pop is not None:
+            zamrozone[p["id"]] = {"okres": okres, "pop": pop, "utc": utc.strftime(CZAS) if utc else None}
+    else:
+        if wpis and wpis.get("okres") == okres:
+            pop = wpis["pop"]
+        elif spec.tryb == "rewizja":
+            pop = None  # nie widzielismy odczytu sprzed publikacji
     wynik = {}
     if formatuj(pop, spec.format):
         wynik["pop"] = formatuj(pop, spec.format)
     if publ and formatuj(wyn, spec.format):
         wynik["wyn"] = formatuj(wyn, spec.format)
     return wynik
+
+
+def oblicz_bank(spec, p, utc, dzien, teraz, stan, zamrozone):
+    """Decyzja banku centralnego: {"pop", "wyn"} (klucze tylko dla znanych wartosci) ze stop tablicy.
+
+    Zrodlo to `stan["ostatnie"]["stopa_KOD"]`, czyli dokladnie wartosc, ktora tablica pokazuje w `stopy` (ten sam lancuch
+    zrodel, brany od nowa po terminie decyzji, patrz zrodla_stop_w_oknie). POP: stopa sprzed decyzji, zamrazana przy kazdym
+    przebiegu przed terminem (po decyzji zostaje zamrozona; bez niej ostatni zapis historii sprzed dnia decyzji).
+    WYN tylko po terminie i tylko gdy data odczytu stopy dochodzi do dnia decyzji (inaczej to jeszcze stan sprzed decyzji:
+    brak WYN, nigdy stara wartosc). Gdy stopa rowna sie POP, zmiany nie wykluczymy do dnia wejscia w zycie (`param` dni
+    po decyzji, np. Fed 1, EBC 6): zrodlo moglo jeszcze nie odnotowac zmiany, wiec WYN czeka na odczyt z tego dnia."""
+    klucz = "stopa_" + spec.seria
+    wpis = stan.dane["ostatnie"].get(klucz)
+    termin = utc if utc is not None else datetime(dzien.year, dzien.month, dzien.day, tzinfo=timezone.utc)
+    przed = teraz < utc if utc is not None else teraz.date() < dzien
+    wynik = {}
+    if przed:
+        if wpis is not None:
+            zamrozone[p["id"]] = {"okres": "bank", "pop": wpis["wartosc"], "utc": termin.strftime(CZAS)}
+            if formatuj(wpis["wartosc"], spec.format):
+                wynik["pop"] = formatuj(wpis["wartosc"], spec.format)
+        return wynik
+    zapis = zamrozone.get(p["id"])
+    if zapis and zapis.get("okres") == "bank":
+        pop = zapis["pop"]
+    else:
+        pop = wartosc_przed(stan.dane["historia"].get(klucz, []), dzien - timedelta(days=1))
+    if pop is not None and formatuj(pop, spec.format):
+        wynik["pop"] = formatuj(pop, spec.format)
+    if wpis is not None and wpis["data"] >= dzien:
+        zmieniona = pop is not None and abs(wpis["wartosc"] - pop) > TOLERANCJA_STOPY
+        if zmieniona or wpis["data"] >= dzien + timedelta(days=spec.param):
+            if formatuj(wpis["wartosc"], spec.format):
+                wynik["wyn"] = formatuj(wpis["wartosc"], spec.format)
+    return wynik
+
+
+def zrodla_stop_w_oknie(teraz, plik_yaml=PLIK_YAML):
+    """Nazwy zrodel stop dla decyzji bankow, ktorych termin minal nie dawniej niz ODSWIEZ_PO_TERMINIE_H godzin temu:
+    pipeline/__main__.py bierze je od nowa (nie z pamieci), zanim zlozy `stopy` w dane.json. Blad listy daje pusta liste."""
+    try:
+        from .plan_zrodel import lancuch_stopy
+        dane = kal.czytaj_yaml(Path(plik_yaml).read_text(encoding="utf-8"))
+        nazwy = []
+        for p in dane.get("zdarzenia", []):
+            if not p.get("wartosc"):
+                continue
+            spec = parsuj_spec(p["wartosc"])
+            utc = kal.czas_utc_pozycji(p)
+            if spec.tryb == "bank" and utc is not None and utc <= teraz < utc + timedelta(hours=ODSWIEZ_PO_TERMINIE_H):
+                nazwy += [o.zrodlo.nazwa for o in lancuch_stopy(spec.seria) if o.zrodlo.nazwa not in nazwy]
+        return nazwy
+    except Exception:
+        return []
+
+
+def kontrola_fred(pob, spec, p, dzien, wyn, uwagi):
+    """Kontrola wsteczna WYN banku: gdy FRED ma juz odczyt z dnia wejscia nowej stopy w zycie i rozni sie od WYN ze stop,
+    ostrzezenie w raporcie (bez liczb, raport bywa publiczny). WYN sie nie zmienia. Bez klucza albo serii: bez kontroli."""
+    seria_id = KONTROLA_FRED.get(spec.seria)
+    if not seria_id or wyn is None or not zr.klucz_fred():
+        return
+    fred_spec = Spec("fred", seria_id, "bank", spec.format, spec.param)
+    try:
+        punkty = pob.wez(zrodlo_wartosci(fred_spec, pob.teraz))["punkty"]
+    except BladZrodla:
+        return
+    od = (dzien + timedelta(days=spec.param)).isoformat()
+    daty = [k for k in punkty if k >= od]
+    if daty and abs(punkty[max(daty)] - float(wyn)) > TOLERANCJA_STOPY:
+        uwagi.append(f"kalendarz: {p['id']}: FRED {seria_id} (odczyt {max(daty)}) rozni sie od WYN ze stop, sprawdz zrodlo stop")
 
 
 # ---------- iCal ----------
@@ -254,14 +333,15 @@ def terminy_publikacji(sciezka=PLIK_YAML):
 
 
 def serie_fred(plik_yaml=PLIK_YAML):
-    """Identyfikatory serii FRED z pola `wartosc` listy terminow, bez powtorzen, w kolejnosci pierwszego uzycia."""
+    """Identyfikatory serii FRED z listy terminow (pole `wartosc` i kontrola decyzji bankow), bez powtorzen."""
     dane = kal.czytaj_yaml(Path(plik_yaml).read_text(encoding="utf-8"))
     wynik = []
     for p in dane.get("zdarzenia", []):
         if p.get("wartosc"):
             spec = parsuj_spec(p["wartosc"])
-            if spec.zrodlo == "fred" and spec.seria not in wynik:
-                wynik.append(spec.seria)
+            seria = KONTROLA_FRED.get(spec.seria) if spec.zrodlo == "stopy" else (spec.seria if spec.zrodlo == "fred" else None)
+            if seria and seria not in wynik:
+                wynik.append(seria)
     return wynik
 
 
@@ -376,6 +456,21 @@ def uruchom(pob, wynik, katalog=None, wymus=False, plik_yaml=PLIK_YAML):
         dzien = (utc.astimezone(kal.WARSZAWA).date() if utc else date.fromisoformat(str(p["data"])))
         if not (dzis - timedelta(days=OKNO_WSTECZ_DNI) <= dzien <= dzis + timedelta(days=35)):
             continue
+        if spec.zrodlo == "stopy":
+            w = oblicz_bank(spec, p, utc, dzien, teraz, pob.stan, zamrozone)
+            if "wyn" in w:
+                kontrola_fred(pob, spec, p, dzien, float(w["wyn"]), uwagi)
+            else:
+                termin = utc or datetime(dzien.year, dzien.month, dzien.day, tzinfo=timezone.utc)
+                if timedelta(hours=OSTRZEZ_PO_H) < teraz - termin and (teraz.date() - dzien).days <= OSTRZEZ_DO_DNI:
+                    wpis = pob.stan.dane["ostatnie"].get("stopa_" + spec.seria)
+                    uwagi.append(f"kalendarz: {p['id']}: po decyzji brak swiezej stopy w stopach (odczyt "
+                                 f"{wpis['data'] if wpis else 'brak'}, zrodlo {wpis['zrodlo'] if wpis else 'brak'}), WYN = B/D")
+            if p.get("pop"):
+                w.pop("pop", None)  # stala z YAML wygrywa
+            if w:
+                wartosci[p["id"]] = w
+            continue
         if spec.zrodlo == "fred" and not zr.klucz_fred():
             brak_klucza = True
             continue
@@ -383,9 +478,8 @@ def uruchom(pob, wynik, katalog=None, wymus=False, plik_yaml=PLIK_YAML):
         seria = pobierz(zrodlo_wartosci(spec, teraz), wymus or w_oknie)
         if seria is None:
             continue
-        dzien_decyzji = dzien if spec.tryb == "bank" else (utc.astimezone(kal.WARSZAWA).date() if utc else dzien)
         try:
-            w = oblicz_pozycje(spec, seria, p, utc, dzien_decyzji, teraz, zamrozone)
+            w = oblicz_pozycje(spec, seria, p, utc, dzien, teraz, zamrozone)
         except (ValueError, KeyError, TypeError) as e:
             uwagi.append(f"kalendarz: {p['id']}: obliczenie nie powiodlo sie ({type(e).__name__})")
             continue

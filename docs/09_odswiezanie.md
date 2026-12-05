@@ -138,3 +138,7 @@ Tablica pobiera dwa pliki obok `dane.json`, z tego samego prywatnego repo i tym 
 ## Kalendarz (5.12.2026)
 
 Plik `kalendarz.json` liczy ten sam przebieg co `dane.json`, a wymuszone budowanie w minutach publikacji wyników (punkty +2, +7, +15 i +30 minut po terminie z `pipeline/kalendarz_terminy.yaml` plus szacowane opóźnienie źródła, `kalendarz_min` w `pipeline/opoznienia_publikacji.json`) daje `okno_kalendarz` w `strona.yml`. Przez 12 godzin po terminie publikacji źródła pozycji są pobierane od nowa przy każdym przebiegu. Opóźnienia źródeł (FRED, Eurostat, ONS) są szacunkiem bez pomiaru. Opis: `docs/03_dane.md`, "Automat kalendarza".
+
+### Decyzje banków centralnych (5.12.2026)
+
+Okna `kalendarz` dla pozycji `rodzaj: bank` z godziną (EBC, FOMC, BoE) wypadają w punktach +2, +7, +15 i +30 minut po terminie decyzji (opóźnienie `stopy` w `kalendarz_min` = 0), a wszystkie źródła stop kraju decyzji są w ciągu 12 godzin po terminie brane od nowa przy każdym przebiegu (przed złożeniem `stopy` w `dane.json`, `kalendarz_auto.zrodla_stop_w_oknie`). Dzięki temu stopa w `dane.json` i WYN w `kalendarz.json` powstają z tego samego odczytu. Wcześniej stopy nie miały własnych okien (tylko odstęp 1 h dla źródeł bezpośrednich, 6 h dla BIS, NY Fed i FRED). Kiedy źródło faktycznie ma nową stopę: `docs/03_dane.md`, "Decyzje banków w kalendarzu". Pozycje bez godziny (BoJ, RPP) nie mają okna. Nie sprawdzone na żywo: opóźnienia źródeł stop po decyzji.

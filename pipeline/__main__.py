@@ -61,6 +61,9 @@ def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymu
     swieze = [z.nazwa for i in PASEK for z in i.biezace] if wymus_pasek else []
     if wymus_10y:  # okno po terminie publikacji rentowności: dzienne źródła od nowa
         swieze += [z.nazwa for ogniwa in DZIENNE.values() for z in ogniwa]
+    if kalendarz:  # decyzje bankow w 12 h po terminie: zrodla stop od nowa, zanim zlozymy `stopy` (pipeline/kalendarz_auto.py)
+        from . import kalendarz_auto
+        swieze += kalendarz_auto.zrodla_stop_w_oknie(teraz)
     pob = Pobieracz(siec, stan, teraz, swieze)
     dane, wynik = zloz(pob)
     bledy = sprawdz_schemat(dane)

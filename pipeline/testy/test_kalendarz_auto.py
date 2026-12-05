@@ -265,15 +265,143 @@ class Fred(unittest.TestCase):
                          "2026-12-23T13:40:00Z", stan=Stan())
         self.assertNotIn("wyn", stary.zdarzenie("pkb"))
 
-    def test_bank_wyn_dopiero_po_dniu_decyzji(self):
-        fomc = poz("fomc", "2026-12-09", "14:00", "America/New_York", etykieta="FOMC", rodzaj="bank", wartosc="fred:DFEDTARU:bank:st:1")
-        do_decyzji = {"2026-12-07": 3.5, "2026-12-08": 3.5, "2026-12-09": 3.5}
-        po_decyzji = dict(do_decyzji, **{"2026-12-10": 3.25})
-        przed = Przebieg(self, [fomc], SiecFix(("series_id=DFEDTARU", fred_json(do_decyzji))), "2026-12-09T20:00:00Z")
+
+def stan_ze_stopa(kod, wartosc, dzien, zrodlo, stan=None, historia=None):
+    """Stan automatu z jedna stopa tablicy (to, co `skladanie.stopy` zapisuje w stan["ostatnie"] przed kalendarzem)."""
+    stan = stan or Stan()
+    stan.dane["ostatnie"]["stopa_" + kod] = {"wartosc": wartosc, "zmiana_1m": 0, "data": date.fromisoformat(dzien), "zrodlo": zrodlo}
+    if historia is not None:
+        stan.dane["historia"]["stopa_" + kod] = [[date.fromisoformat(d), v] for d, v in historia]
+    return stan
+
+
+EBC = poz("ebc", "2026-12-17", "14:15", "Europe/Berlin", kraj="EZ", etykieta="EBC", rodzaj="bank", wartosc="stopy:DE:bank:st:6")
+FOMC = poz("fomc", "2026-12-09", "14:00", "America/New_York", etykieta="FOMC", rodzaj="bank", wartosc="stopy:US:bank:st:1")
+
+
+class DecyzjeBankow(unittest.TestCase):
+    """WYN decyzji banku to stopa z mechanizmu stop tablicy (dane `stopy`), nie FRED; POP zamrozony przed decyzja."""
+
+    def przebieg(self, pozycja, teraz, stan, siec=None, klucz=""):
+        return Przebieg(self, [pozycja], siec or SiecFix(), teraz, stan=stan, klucz=klucz)
+
+    def test_ebc_zmieniona_stopa_wyn_w_pierwszym_przebiegu_po_decyzji(self):
+        # 17.12.2026 14:15 w Berlinie to 13:15Z. Przed decyzja: POP zamrozony, WYN brak.
+        stan = stan_ze_stopa("DE", 2.5, "2026-12-17", "ebc_stopa")
+        przed = self.przebieg(EBC, "2026-12-17T13:10:00Z", stan)
+        self.assertEqual(przed.zdarzenie("ebc")["pop"], "2.50")
+        self.assertNotIn("wyn", przed.zdarzenie("ebc"))
+        # Pierwszy przebieg po decyzji (okno +2 min): stopy juz po decyzji (stopa 2.25 w odczycie z dnia decyzji) -> WYN od razu.
+        stan_ze_stopa("DE", 2.25, "2026-12-17", "ebc_stopa", stan=stan)
+        po = self.przebieg(EBC, "2026-12-17T13:17:00Z", stan)
+        self.assertEqual((po.zdarzenie("ebc")["pop"], po.zdarzenie("ebc")["wyn"]), ("2.50", "2.25"))
+        # Nie po 6 dniach: ten sam wynik w tym samym dniu, bez czekania na wejscie w zycie.
+        self.assertEqual(po.zdarzenie("ebc")["dzien"], "2026-12-17")
+
+    def test_stopy_jeszcze_stare_po_terminie_brak_wyn(self):
+        stan = stan_ze_stopa("DE", 2.5, "2026-12-16", "ebc_stopa")
+        self.przebieg(EBC, "2026-12-17T13:10:00Z", stan)
+        # Termin minal, ale stopy maja odczyt sprzed dnia decyzji: to nie jest wynik, wiec brak WYN (nie stara wartosc).
+        po = self.przebieg(EBC, "2026-12-17T13:17:00Z", stan)
+        self.assertEqual(po.zdarzenie("ebc")["pop"], "2.50")
+        self.assertNotIn("wyn", po.zdarzenie("ebc"))
+        # Odczyt z dnia decyzji, ale ta sama stopa i przed dniem wejscia w zycie (6 dni): zmiany jeszcze nie wykluczymy.
+        stan_ze_stopa("DE", 2.5, "2026-12-17", "ebc_stopa", stan=stan)
+        self.assertNotIn("wyn", self.przebieg(EBC, "2026-12-17T14:00:00Z", stan).zdarzenie("ebc"))
+        # Ta sama stopa po dniu wejscia w zycie (odczyt z 23.12): brak zmiany jest pewny.
+        stan_ze_stopa("DE", 2.5, "2026-12-23", "ebc_stopa", stan=stan)
+        po_dniach = self.przebieg(EBC, "2026-12-23T08:00:00Z", stan)
+        self.assertEqual((po_dniach.zdarzenie("ebc")["pop"], po_dniach.zdarzenie("ebc")["wyn"]), ("2.50", "2.50"))
+
+    def test_fomc_wyn_ze_stop_a_nie_z_fred(self):
+        # 9.12.2026 14:00 w Nowym Jorku to 19:00Z. FRED w ogole nie jest pytany o WYN (brak tras w SiecFix).
+        stan = stan_ze_stopa("US", 3.5, "2026-12-08", "nyfed")
+        przed = self.przebieg(FOMC, "2026-12-09T18:55:00Z", stan)
         self.assertEqual(przed.zdarzenie("fomc")["pop"], "3.50")
-        self.assertNotIn("wyn", przed.zdarzenie("fomc"))
-        po = Przebieg(self, [fomc], SiecFix(("series_id=DFEDTARU", fred_json(po_decyzji))), "2026-12-10T10:00:00Z")
+        # Odczyt sprzed decyzji po terminie: brak WYN.
+        self.assertNotIn("wyn", self.przebieg(FOMC, "2026-12-09T19:05:00Z", stan).zdarzenie("fomc"))
+        # Stopy po decyzji: gorna granica 3.25 w odczycie z dnia wejscia w zycie (10.12).
+        stan_ze_stopa("US", 3.25, "2026-12-10", "nyfed", stan=stan)
+        po = self.przebieg(FOMC, "2026-12-10T14:05:00Z", stan)
         self.assertEqual((po.zdarzenie("fomc")["pop"], po.zdarzenie("fomc")["wyn"]), ("3.50", "3.25"))
+
+    def test_pop_zamrozony_nie_przechodzi_na_nowa_stope(self):
+        stan = stan_ze_stopa("DE", 2.5, "2026-12-17", "ebc_stopa")
+        self.przebieg(EBC, "2026-12-17T13:00:00Z", stan)
+        zam = stan.dane["kalendarz"]["pop"]["ebc"]
+        self.assertEqual((zam["okres"], zam["pop"]), ("bank", 2.5))
+        stan_ze_stopa("DE", 2.25, "2026-12-17", "ebc_stopa", stan=stan)
+        for teraz in ("2026-12-17T13:17:00Z", "2026-12-18T09:00:00Z"):
+            self.assertEqual(self.przebieg(EBC, teraz, stan).zdarzenie("ebc")["pop"], "2.50")
+
+    def test_pop_z_historii_gdy_nie_widzielismy_przebiegu_przed_decyzja(self):
+        stan = stan_ze_stopa("GB", 3.5, "2026-12-17", "boe_stopa", historia=[("2026-12-15", 3.75), ("2026-12-16", 3.75), ("2026-12-17", 3.5)])
+        boe = poz("boe", "2026-12-17", "12:00", "Europe/London", kraj="GB", etykieta="BOE", rodzaj="bank", wartosc="stopy:GB:bank:st:0")
+        po = self.przebieg(boe, "2026-12-17T12:05:00Z", stan)
+        self.assertEqual((po.zdarzenie("boe")["pop"], po.zdarzenie("boe")["wyn"]), ("3.75", "3.50"))
+
+    def test_bez_odczytu_stopy_brak_wartosci_i_ostrzezenie_po_dobie(self):
+        stan = stan_ze_stopa("DE", 2.5, "2026-12-16", "ebc_stopa")
+        self.przebieg(EBC, "2026-12-17T13:00:00Z", stan)
+        wczesnie = self.przebieg(EBC, "2026-12-17T13:30:00Z", stan)
+        self.assertFalse(any("brak swiezej stopy" in u for u in wczesnie.uwagi))
+        pozno = self.przebieg(EBC, "2026-12-18T14:00:00Z", stan)
+        self.assertNotIn("wyn", pozno.zdarzenie("ebc"))
+        self.assertTrue(any("ebc: po decyzji brak swiezej stopy" in u for u in pozno.uwagi))
+        self.assertFalse(any("2.5" in u for u in pozno.uwagi))  # bez liczb w raporcie
+
+    def test_fred_to_tylko_kontrola_wsteczna(self):
+        stan = stan_ze_stopa("DE", 2.5, "2026-12-17", "ebc_stopa")
+        self.przebieg(EBC, "2026-12-17T13:00:00Z", stan)
+        stan_ze_stopa("DE", 2.25, "2026-12-17", "ebc_stopa", stan=stan)
+        # FRED jeszcze nie ma odczytu z dnia wejscia w zycie (23.12): bez ostrzezenia, WYN bez zmian.
+        wczesnie = self.przebieg(EBC, "2026-12-17T13:17:00Z", stan, SiecFix(("series_id=ECBDFR", fred_json({"2026-12-17": 2.5}))), KLUCZ)
+        self.assertEqual(wczesnie.zdarzenie("ebc")["wyn"], "2.25")
+        self.assertFalse(any("FRED" in u for u in wczesnie.uwagi))
+        # FRED po czasie zgodny: cisza.
+        zgodny = self.przebieg(EBC, "2026-12-24T09:00:00Z", stan, SiecFix(("series_id=ECBDFR", fred_json({"2026-12-23": 2.25}))), KLUCZ)
+        self.assertEqual(zgodny.zdarzenie("ebc")["wyn"], "2.25")
+        self.assertFalse(any("FRED" in u for u in zgodny.uwagi))
+        # FRED po czasie inny niz WYN ze stop: ostrzezenie bez liczb, WYN dalej ze stop.
+        inny = self.przebieg(EBC, "2026-12-24T14:00:00Z", stan, SiecFix(("series_id=ECBDFR", fred_json({"2026-12-23": 2.0}))), KLUCZ)
+        self.assertEqual(inny.zdarzenie("ebc")["wyn"], "2.25")
+        ost = [u for u in inny.uwagi if "FRED ECBDFR" in u]
+        self.assertEqual(len(ost), 1)
+        self.assertNotRegex(ost[0], r"\d\.\d\d(?!-)")  # w tekscie tylko data odczytu, bez stop
+
+    def test_stala_pop_z_yaml_wygrywa_i_zle_specyfikacje(self):
+        stan = stan_ze_stopa("DE", 2.5, "2026-12-17", "ebc_stopa")
+        z_pop = dict(EBC, pop="B/D*")
+        self.przebieg(z_pop, "2026-12-17T13:00:00Z", stan)
+        self.assertEqual(self.przebieg(z_pop, "2026-12-17T13:17:00Z", stan).zdarzenie("ebc")["pop"], "B/D*")
+        for zle in ("fred:DFEDTARU:bank:st:1", "stopy:XX:bank:st:0", "stopy:DE:poziom:st"):
+            with self.assertRaises(ValueError):
+                auto.parsuj_spec(zle)
+
+    def test_okno_kalendarza_w_minutach_decyzji_i_zrodla_od_nowa(self):
+        p = self.przebieg(EBC, "2026-12-17T13:00:00Z", stan_ze_stopa("DE", 2.5, "2026-12-17", "ebc_stopa"))
+        # Okna: 13:15Z (14:15 CET) plus 2, 7, 15, 30 minut (bez opoznienia zrodla), jak okna paska i rentownosci.
+        self.assertEqual([(r, a.strftime("%H:%M")) for r, a in okna_otwarcia.publikacje_kalendarza(t("2026-12-17T13:50:00Z"), wstecz=timedelta(hours=1), plik=p.plik)],
+                         [("KAL ebc", "13:15")])
+        ok, opis, rodzaje = okna_otwarcia.potrzebne(t("2026-12-17T13:18:00Z"), t("2026-12-17T13:10:00Z"))
+        self.assertTrue(ok)
+        self.assertIn("kalendarz", rodzaje)
+        # Dane zbudowane po punkcie +2 nie wymuszaja nastepnego przed +7.
+        self.assertFalse(okna_otwarcia.potrzebne(t("2026-12-17T13:20:00Z"), t("2026-12-17T13:18:00Z"))[0]
+                         and "kalendarz" in okna_otwarcia.potrzebne(t("2026-12-17T13:20:00Z"), t("2026-12-17T13:18:00Z"))[2])
+        # Zrodla stop decyzji (lancuch EBC, potem BIS) sa brane od nowa w 12 h po terminie, przed i po nie.
+        self.assertEqual(auto.zrodla_stop_w_oknie(t("2026-12-17T13:17:00Z"), p.plik), ["ebc_stopa", "bis"])
+        self.assertEqual(auto.zrodla_stop_w_oknie(t("2026-12-17T13:10:00Z"), p.plik), [])
+        self.assertEqual(auto.zrodla_stop_w_oknie(t("2026-12-18T01:16:00Z"), p.plik), [])
+
+    def test_zrodla_stop_wchodza_do_swiezych_pobieracza(self):
+        # Przebieg `python -m pipeline`: zrodla decyzji nie ida z pamieci, wiec stopy w dane.json widza zmiane w oknie.
+        from pipeline import __main__ as glowny
+        with mock.patch.object(auto, "zrodla_stop_w_oknie", return_value=["ebc_stopa", "bis"]) as m, \
+                mock.patch.object(glowny, "zloz", side_effect=RuntimeError("stop")):
+            with self.assertRaises(RuntimeError):
+                glowny.uruchom(SiecFix(), t("2026-12-17T13:17:00Z"), kalendarz=True)
+        m.assert_called_once()
 
 
 class Zrodla(unittest.TestCase):
