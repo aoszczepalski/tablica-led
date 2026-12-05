@@ -437,3 +437,7 @@ Już w beżu (bez zmian): data na Notowaniach i Mapie, napisy Heat. Szare zostaj
 - Miejsca, gdzie czerwony i zielony nadal są głównym sygnałem, ale towarzyszy im znak lub słowo: kolor liczb zmian (znak + lub -), strzałki ruchu Księżyca i Słońca na niebie (kierunek strzałki i godzina), wartości ocen (znak 3x3). Heat: kafelki wzrost i spadek to niebieski i czerwony (etykieta ze znakiem), słaby wzrost `#34465e` i zero `#3c3048` są prawie nie do odróżnienia (audyt R7), do decyzji przy akceptacji makiety Heat; nie zmieniane.
 
 Wzorce golden: zmienione `dzien_*` (32), `niebo_*` (35), `uklad_*` (5). Beż w Niebie i Układzie oraz znaki ocen: `tools/podglad/odstepstwa.js`. Dzień to migawki rdzenia (`tools/golden/migawki.py`).
+
+## Znane ograniczenia (5.12.2026)
+
+- **Wschód i zachód Księżyca na ekranie nieba (F3):** różnią się od JPL Horizons do ok. 3,4 min (audyt E, 30 zdarzeń: najgorsze 3,36 min, średnio 1,21 min). Przyczyny: uproszczony wzór pozycji Księżyca (błąd do 0,21 st.) i próg 0,13 st. na wysokości geocentrycznej zamiast paralaksy. Do tego siatka wyszukiwania co 6 min może dołożyć do 6 min. Decyzja właściciela (5.12.2026): zostaje tak, paralaksy ani siatki nie poprawiamy. Faza Księżyca (napis w procentach) jest dokładna, do 0,18 punktu procentowego.
