@@ -14,8 +14,19 @@ constexpr const char* kF8SpareUrl = "https://api.airplanes.live/v2/point/52.215/
 constexpr const char* kF8RouteUrl = "https://api.adsbdb.com/v0/callsign/";
 constexpr int kF8PollSeconds = 10;
 constexpr std::size_t kF8MaxReply = 64 * 1024;
-constexpr std::size_t kF8MinFreeInternal = 30 * 1024;  // poniżej F8 na żywo się wyłącza
+// Pamięć wewnętrzna potrzebna do otwarcia połączenia TLS z samolotami (jedno połączenie kosztuje ok. 18 KB, 
+// docs/11_odpornosc.md, 5b). Liczy się BIEŻĄCA wolna pamięć i największy wolny blok, nie minimum od startu:
+// minimum nigdy nie rośnie, więc dawny próg 30 KB wobec minimum 27-28 KB wyłączał F8 na stałe (audyt C-01).
+constexpr std::size_t kF8MinFreeInternal = 36 * 1024;   // bieżąca wolna pamięć wewnętrzna
+constexpr std::size_t kF8MinBlockInternal = 20 * 1024;  // największy wolny blok
 constexpr int64_t kF8TrialMs = 5 * 60 * 1000;          // próba z portalu
+
+// Czy wolno teraz otworzyć nowe połączenie z samolotami. Gdy nie: nie otwierać, spróbować za chwilę
+// (pamięć wraca po zakończeniu pobierania danych), bez trwałego wyłączania F8. Przy już otwartym połączeniu
+// nie sprawdzać: jego bufory są już zajęte, więc wolna pamięć jest o koszt połączenia mniejsza.
+inline bool f8MemoryAllowsConnect(std::size_t freeNow, std::size_t largestBlock) {
+  return freeNow >= kF8MinFreeInternal && largestBlock >= kF8MinBlockInternal;
+}
 
 // Zapytania o samoloty w czasie jednego pokazu. Nigdy częściej niż co 10 s, także po błędzie.
 class F8PollPlan {

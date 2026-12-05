@@ -120,3 +120,16 @@ TEST(f8_formularz_portalu) {
   CHECK(applyForm(config, "dom_szer=&dom_dlug=").empty());
   CHECK(!config.settings.f8Enabled && !config.settings.homeShown);
 }
+
+TEST(f8_pamiec_decyduje_biezaca_wolna_i_najwiekszy_blok) {
+  // Odczyty z Diagnostyki (docs/00_stan.md): przed pobraniem 49 KB wolne, blok 30 KB, minimum od startu 27 KB.
+  // Dawny próg 30 KB wobec minimum od startu wyłączał F8 na stałe, teraz liczy się stan bieżący.
+  CHECK(f8MemoryAllowsConnect(49 * 1024, 30 * 1024));
+  CHECK(f8MemoryAllowsConnect(kF8MinFreeInternal, kF8MinBlockInternal));
+  CHECK(!f8MemoryAllowsConnect(kF8MinFreeInternal - 1, 30 * 1024));
+  CHECK(!f8MemoryAllowsConnect(49 * 1024, kF8MinBlockInternal - 1));
+  // Chwilowy brak pamięci nie jest trwały: po powrocie pamięci wolno znowu.
+  CHECK(!f8MemoryAllowsConnect(20 * 1024, 8 * 1024));
+  CHECK(f8MemoryAllowsConnect(40 * 1024, 24 * 1024));
+  CHECK(kF8MinFreeInternal == 36 * 1024 && kF8MinBlockInternal == 20 * 1024);
+}

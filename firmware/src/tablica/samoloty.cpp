@@ -109,7 +109,7 @@ void task(void*) {
   fw::F8PollPlan plan;
   fw::F8RouteBudget budget;
   esp_http_client_handle_t client = nullptr;
-  bool showing = false, onSpare = false, disabled = false;
+  bool showing = false, onSpare = false, memoryLow = false;
   uint32_t polls = 0;
   const auto close = [&client]() {
     if (client == nullptr) return;
@@ -120,7 +120,7 @@ void task(void*) {
     tlsUnlock();
   };
   for (;;) {
-    if (!wanted || disabled || utcNowMs() < 0) {
+    if (!wanted || utcNowMs() < 0) {
       if (showing) {
         close();
         wifiRelease();
@@ -142,11 +142,25 @@ void task(void*) {
       f8Clear(planes->traffic);
       xSemaphoreGive(lock);
     }
-    if (heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) < fw::kF8MinFreeInternal) {
-      disabled = true;  // do ponownego uruchomienia
-      Serial.printf("samoloty: za malo pamieci wewnetrznej (%u B), F8 na zywo wylaczone\n",
-                    static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
-      continue;
+    // Pamięć sprawdzamy tylko przed otwarciem nowego połączenia i według bieżących wartości (audyt C-01).
+    // Brak pamięci to czekanie, nie trwałe wyłączenie: po pobraniu danych pamięć wraca.
+    if (client == nullptr) {
+      const size_t freeNow = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+      const size_t blockNow = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+      const bool allowed = fw::f8MemoryAllowsConnect(freeNow, blockNow);
+      if (allowed == memoryLow) {  // zmiana stanu: jedna linia w dzienniku, nie co sekundę
+        memoryLow = !allowed;
+        if (memoryLow) {
+          Serial.printf("samoloty: za malo pamieci wewnetrznej (wolne %u B, blok %u B), czekam\n", static_cast<unsigned>(freeNow),
+                        static_cast<unsigned>(blockNow));
+        } else {
+          Serial.println("samoloty: pamiec wewnetrzna wrocila, F8 na zywo dziala");
+        }
+      }
+      if (memoryLow) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        continue;
+      }
     }
     const int64_t now = utcNowMs();
     if (plan.due(now)) {
