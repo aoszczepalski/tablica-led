@@ -53,6 +53,9 @@ KONTROLA_FRED = {"US": "DFEDTARU", "DE": "ECBDFR"}
 OSTRZEZ_PO_H = 24  # tyle godzin po decyzji bez WYN daje ostrzezenie w raporcie
 OSTRZEZ_DO_DNI = 14
 TOLERANCJA_STOPY = 0.005
+# Komunikat banku (pipeline/zrodla/komunikaty.py): stopa z niego musi mieszcic sie w tylu pp od biezacej (POP), inaczej odrzucona.
+ZAKRES_KOMUNIKATU_PP = 1.0
+KOMUNIKAT_INNY_DZIEN_PO_H = 1  # tyle godzin po terminie komunikat z innego dnia daje ostrzezenie (wczesniej: jeszcze nie wyszedl)
 CZAS = zr.CZAS
 
 
@@ -240,6 +243,63 @@ def oblicz_bank(spec, p, utc, dzien, teraz, stan, zamrozone):
             if formatuj(wpis["wartosc"], spec.format):
                 wynik["wyn"] = formatuj(wpis["wartosc"], spec.format)
     return wynik
+
+
+def odniesienie_stopy(spec, p, dzien, stan, zamrozone):
+    """Biezaca stopa sprzed decyzji (do sprawdzenia komunikatu): POP zamrozony, bez niego ostatni zapis historii sprzed dnia
+    decyzji, bez niego odczyt stop starszy niz dzien decyzji. None, gdy stopy nie znamy."""
+    zapis = zamrozone.get(p["id"])
+    if zapis and zapis.get("okres") == "bank" and zapis.get("pop") is not None:
+        return zapis["pop"]
+    klucz = "stopa_" + spec.seria
+    pop = wartosc_przed(stan.dane["historia"].get(klucz, []), dzien - timedelta(days=1))
+    if pop is not None:
+        return pop
+    wpis = stan.dane["ostatnie"].get(klucz)
+    return wpis["wartosc"] if wpis is not None and wpis["data"] < dzien else None
+
+
+def sprawdz_komunikat(odczyt, dzien_decyzji, odniesienie):
+    """(stopa, powod): stopa z komunikatu, gdy ma date dnia decyzji i miesci sie w +-1 pp od biezacej; inaczej (None, powod)
+    z powodem "inny dzien", "brak stopy odniesienia" albo "stopa poza zakresem" (bez liczb)."""
+    if odczyt.get("data") != dzien_decyzji.isoformat():
+        return None, "inny dzien"
+    if odniesienie is None:
+        return None, "brak stopy odniesienia"
+    if abs(odczyt["stopa"] - odniesienie) > ZAKRES_KOMUNIKATU_PP + 1e-9:
+        return None, "stopa poza zakresem"
+    return float(odczyt["stopa"]), None
+
+
+def zastosuj_komunikat(spec, p, utc, dzien, teraz, w, stan, zamrozone, pobierz, uwagi):
+    """Komunikat prasowy banku (Fed, EBC, BoE) jako zrodlo WYN w minucie decyzji; `w` to wynik `oblicz_bank`.
+    Zrodlo jest brane od nowa przy kazdym przebiegu od terminu do ODSWIEZ_PO_TERMINIE_H, dopoki komunikat nie zostanie
+    przyjety (przyjety WYN jest zapamietany w stan["kalendarz"]["komunikat"]). Brak zrodla, brak dopasowania, zly dzien albo
+    stopa poza +-1 pp: bez zmian (WYN ze stop jak dotad), przy odrzuceniu ostrzezenie bez liczb."""
+    from .plan_zrodel import KOMUNIKATY
+    zrodlo = KOMUNIKATY.get(spec.seria)
+    if zrodlo is None or utc is None or teraz < utc:
+        return w
+    kom = stan.dane.setdefault("kalendarz", {}).setdefault("komunikat", {})
+    przyjeta = kom.get(p["id"], {}).get("stopa")
+    if przyjeta is None:
+        if teraz >= utc + timedelta(hours=ODSWIEZ_PO_TERMINIE_H):
+            return w
+        odczyt = pobierz(zrodlo, True)
+        if odczyt is None:
+            return w
+        przyjeta, powod = sprawdz_komunikat(odczyt, date.fromisoformat(str(p["data"])),
+                                            odniesienie_stopy(spec, p, dzien, stan, zamrozone))
+        if przyjeta is None:
+            if powod != "inny dzien" or teraz >= utc + timedelta(hours=KOMUNIKAT_INNY_DZIEN_PO_H):
+                uwagi.append(f"kalendarz: {p['id']}: komunikat banku odrzucony ({powod}), zostaje mechanizm stop")
+            return w
+        kom[p["id"]] = {"stopa": przyjeta, "utc": utc.strftime(CZAS)}
+    ze_stop = w.get("wyn")
+    if ze_stop is not None and abs(float(ze_stop) - przyjeta) > TOLERANCJA_STOPY:
+        uwagi.append(f"kalendarz: {p['id']}: stopa ze stop rozni sie od komunikatu banku, sprawdz zrodlo stop")
+    tekst = formatuj(przyjeta, spec.format)
+    return dict(w, wyn=tekst) if tekst else w
 
 
 def zrodla_stop_w_oknie(teraz, plik_yaml=PLIK_YAML):
@@ -458,6 +518,7 @@ def uruchom(pob, wynik, katalog=None, wymus=False, plik_yaml=PLIK_YAML):
             continue
         if spec.zrodlo == "stopy":
             w = oblicz_bank(spec, p, utc, dzien, teraz, pob.stan, zamrozone)
+            w = zastosuj_komunikat(spec, p, utc, dzien, teraz, w, pob.stan, zamrozone, pobierz, uwagi)
             if "wyn" in w:
                 kontrola_fred(pob, spec, p, dzien, float(w["wyn"]), uwagi)
             else:
@@ -491,6 +552,9 @@ def uruchom(pob, wynik, katalog=None, wymus=False, plik_yaml=PLIK_YAML):
         uwagi.append("kalendarz: brak FRED_API_KEY, wartosci z FRED (POP i WYN) maja B/D")
     for k in [k for k, v in zamrozone.items() if v.get("utc") and (teraz - _czas(v["utc"])).days > ZAMROZONE_DNI]:
         del zamrozone[k]
+    przyjete = stan.get("komunikat", {})
+    for k in [k for k, v in przyjete.items() if v.get("utc") and (teraz - _czas(v["utc"])).days > ZAMROZONE_DNI]:
+        del przyjete[k]
 
     dane = kal.zbuduj(dict(yaml_dane, zdarzenia=pozycje), wartosci, teraz)
     od, do = dzis - timedelta(days=OKNO_WSTECZ_DNI), dzis + timedelta(days=OKNO_NAPRZOD_DNI)

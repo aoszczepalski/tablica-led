@@ -29,6 +29,9 @@ from .zrodla.kalendarze import GIELDY as GIELDY_KRAJOW, sesje
 # Londyn (ropa Brent). Bez GPW: indeksy GPW są dostępne dopiero po sesji.
 GIELDY = ("XETR", "XNYS", "XTKS", "XKRX", "XLON")
 PUNKTY_MIN = (2, 7, 15, 30)
+# Decyzje banków z godziną (komunikaty prasowe, pipeline/zrodla/komunikaty.py): dodatkowo co 5 minut od 5 minut przed
+# terminem do 30 minut po nim, żeby komunikat trafił do kalendarza w minucie publikacji.
+PUNKTY_BANKOW_MIN = tuple(range(-5, 31, 5))
 OKNO_MIN = 45  # punkt starszy niż tyle minut już nie wymusza odświeżenia
 CZAS = "%Y-%m-%dT%H:%M:%SZ"
 NOWY_JORK = ZoneInfo("America/New_York")
@@ -100,6 +103,20 @@ def publikacje_kalendarza(teraz, wstecz=timedelta(hours=2), plik=None):
     return wynik
 
 
+def cykl_bankow(teraz, plik=None):
+    """Punkty cykliczne decyzji banków (pozycje `rodzaj: bank` z godziną, źródło `stopy`): (rynek, czas, "kalendarz")."""
+    from . import kalendarz_auto
+    wynik = []
+    for id_, utc, zrodlo in kalendarz_auto.terminy_publikacji(*([plik] if plik else [])):
+        if zrodlo != "stopy":
+            continue
+        for minuty in PUNKTY_BANKOW_MIN:
+            p = utc + timedelta(minutes=minuty)
+            if p <= teraz and teraz - p <= timedelta(minutes=OKNO_MIN):
+                wynik.append(("BANK " + id_, p, "kalendarz"))
+    return wynik
+
+
 def punkty_odswiezenia(teraz):
     """Punkty (rynek, czas, rodzaj), które już minęły i są nie starsze niż OKNO_MIN minut."""
     wynik = []
@@ -111,7 +128,7 @@ def punkty_odswiezenia(teraz):
             p = a + timedelta(minutes=minuty)
             if p <= teraz and teraz - p <= timedelta(minutes=OKNO_MIN):
                 wynik.append((rynek, p, rodzaj))
-    return wynik
+    return wynik + cykl_bankow(teraz)
 
 
 def potrzebne(teraz, wygenerowano):

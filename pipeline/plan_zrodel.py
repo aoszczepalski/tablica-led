@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .pobieracz import Zrodlo
+from .zrodla import komunikaty as k
 from .zrodla import rentownosci as r
 from .zrodla import rynki as m
 from .zrodla import stopy as s
@@ -51,6 +52,16 @@ STOPY_Z_BANKU = {
     "DK": Zrodlo("dk_stopa", "DANMARKS NATIONALBANK", s.dania, co_ile_h=1),
     "CH": Zrodlo("snb_stopa", "SNB", s.szwajcaria, co_ile_h=1),
     "GB": Zrodlo("boe_stopa", "BANK OF ENGLAND", s.wielka_brytania, co_ile_h=1),
+}
+
+
+# Komunikaty prasowe o decyzji (kalendarz: WYN w minucie decyzji, docs/03_dane.md "Komunikaty banków"). Odstęp w pamięci
+# krótki, a w oknie decyzji źródło i tak jest brane od nowa (pipeline/kalendarz_auto.py). BoJ (tylko PDF) i RPP (strony
+# NBP blokują automaty) bez komunikatu: zostaje mechanizm stop.
+KOMUNIKATY = {
+    "US": Zrodlo("komunikat_fed", "FED", k.fed, co_ile_h=0.05),
+    "DE": Zrodlo("komunikat_ebc", "EBC", k.ebc, co_ile_h=0.05),
+    "GB": Zrodlo("komunikat_boe", "BANK OF ENGLAND", k.boe, co_ile_h=0.05),
 }
 
 
