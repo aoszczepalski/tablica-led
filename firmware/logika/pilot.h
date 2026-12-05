@@ -129,6 +129,12 @@ struct PilotStatus {
   bool blank = false;
   int palette = 0;
   int heatBoard = -1;  // plansza heat map: -1 rotacja, 0-3 konkretna
+  // Wybór ekranu (core/screen_choice): wiersz tabeli, -1 brak (NOTOWANIA); stan przycisków (ChoiceStatus) w kolejności
+  // tabeli; powód cofnięcia wyboru do NOTOWAN (ChoiceStatus, 0: nie cofnięto) i który wiersz cofnięto.
+  int choice = -1;
+  int choiceLost = 0;
+  int choiceLostEntry = -1;
+  int choiceState[kChoiceEntries] = {};
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)
   int64_t lastFetchMs = 0;      // 0: jeszcze nie było próby

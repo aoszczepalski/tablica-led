@@ -6,6 +6,7 @@
 
 #include "light.h"
 #include "scheduler.h"
+#include "screen_choice.h"
 #include "settings.h"
 
 namespace tablica {
@@ -57,6 +58,10 @@ struct Remote {
   int64_t tickerUntilMs = 0;  // do kiedy trwa pauza albo inne tempo paska
   int64_t showStartMs = 0;    // pokaz wszystkich ekranów: początek, 0 gdy wyłączony
   int64_t showUntilMs = 0;    // koniec pokazu (godzina bez poleceń)
+  int choice = -1;            // wybrany ekran (wiersz tabeli w screen_choice), -1 brak; zostaje do zmiany, bez wygasania
+  int64_t choiceSinceMs = 0;  // od kiedy (zegar animacji ekranu), 0 po restarcie
+  int choiceLost = 0;         // ChoiceStatus, dla którego wybór został cofnięty do NOTOWAN (0: nie cofnięto)
+  int choiceLostEntry = -1;   // który wiersz tabeli został cofnięty
   int changeColors = -1;      // kolory zmian: -1 według ustawień, 0 zielony/czerwony, 1 cyjan/pomarańcz (trwałe, nie wraca z planem)
 };
 
@@ -86,6 +91,7 @@ enum class CommandKind : uint8_t {
   kTickerSpeed,    // value: 0 = 0,5x, 1 = 1x, 2 = 2x; na kPinMin minut
   kShow,           // value: 1 pokaz wszystkich ekranów po kShowSlotMs przez kShowMin minut, 0 koniec
   kHeatBoard,      // value: plansza heat map 0-3 albo -1 rotacja; pokazuje ekran heat map na minutes minut (0: do odwołania)
+  kPinScreen,      // value: wiersz tabeli wyboru (screen_choice); 0 (NOTOWANIA) czyści wybór. Nieaktywny wiersz: false
 };
 
 struct Command {
@@ -109,6 +115,7 @@ struct Shown {
   bool cinema = false;     // tryb kino ogranicza jasność
   bool sliderOn = false;   // jasność pochodzi z suwaka pilota
   bool show = false;       // trwa pokaz wszystkich ekranów
+  bool pinned = false;     // ekran z wyboru w pilocie (stały, bez końca), gdy nic go nie nadpisuje
 };
 
 // Ekrany dostępne dla "następny" i "poprzedni": bez wzornika, świąteczny tylko w sezonie, F8 tylko przy f8Enabled.
@@ -116,14 +123,27 @@ struct Shown {
 int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out);
 
 // Wykonuje polecenie. Zwraca false, gdy polecenie jest błędne (stan bez zmian).
-bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const Settings& settings);
+// avail: co tablica ma teraz (heat mapy); tylko kPinScreen z niego korzysta. Domyślnie "nic", więc wybór ekranu
+// zależnego od danych jest odrzucony, dopóki wywołujący nie poda stanu danych.
+bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const Settings& settings,
+                  const ChoiceAvailability& avail = ChoiceAvailability());
+
+// Po starcie: odtwarza wybór ekranu zapisany w ustawieniach (bez sprawdzania danych: zrobi to validateChoice).
+void restoreChoice(Remote& remote, const Settings& settings);
+
+// Cofa wybór do NOTOWAN, gdy ekran stracił dane albo został wyłączony w ustawieniach (zapamiętuje powód w
+// choiceLost). Brak wiedzy o danych (kWaiting) niczego nie cofa. Zwraca true, gdy wybór został cofnięty:
+// wołający zapisuje wtedy pusty wybór w pamięci nieulotnej.
+bool validateChoice(Remote& remote, const Settings& settings, const ChoiceAvailability& avail);
 
 // Kończy nadpisanie, którego czas minął. Wołać przed resolve.
 void expireRemote(Remote& remote, int64_t nowMs);
 
 // light: automatyczna jasność z czujnika (core/light); gdy valid i włączona w ustawieniach, zastępuje jasność
 // z planu (wygaszenie na brzegach odcinka zostaje). Jasność ręczna i wygaszenie działają jak dotąd.
-Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light = AutoLight());
+// avail: tylko wybrany ekran zależy od danych; wybór bez dostępnego ekranu nie jest pokazywany (plan zamiast pustego ekranu).
+Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light = AutoLight(),
+              const ChoiceAvailability& avail = ChoiceAvailability());
 
 // Czas, który pokazują ekrany: wirtualny przy maszynie czasu, inaczej nowMs. Stoi na granicach kTimeMinMs i kTimeMaxMs.
 int64_t viewTimeMs(const Remote& remote, int64_t nowMs);
@@ -141,7 +161,7 @@ bool sunBrightnessOn(const Remote& remote, const Settings& settings);
 // Ustawienia z paletą z pilota.
 Settings withRemote(const Settings& settings, const Remote& remote);
 
-// Polecenie z nazwy (adres pilota): ekran, plan, nastepny, poprzedni, jasniej, ciemniej, wygas, wlacz, paleta, f8.
+// Polecenie z nazwy (adres pilota): ekran, plan, nastepny, poprzedni, jasniej, ciemniej, wygas, wlacz, paleta, f8, wybor.
 bool parseCommand(std::string_view name, int value, int minutes, Command& out);
 
 }  // namespace tablica

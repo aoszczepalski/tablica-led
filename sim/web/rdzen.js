@@ -99,6 +99,16 @@ export async function wczytajRdzen(bajty) {
       return x.tl_remote(rodzaj, wartosc, minuty, teraz) === 1;
     },
 
+    // Wybór ekranu z pilota (wiersz tabeli core/screen_choice, 0 = NOTOWANIA czyści wybór). true: przyjęty.
+    wybierzEkran(wiersz, teraz = Date.now()) {
+      return x.tl_choice(wiersz, teraz) === 1;
+    },
+
+    // Status wiersza tabeli wyboru: 0 dostępny, 1 niezaprogramowany, 2 wyłączony w ustawieniach, 3 brak danych.
+    dostepnoscWyboru(wiersz) {
+      return x.tl_choice_status(wiersz);
+    },
+
     rysuj({ teraz, naEkranie = 0, ekran = -1, trybJasnosci = 0, wygladPanelu = true }) {
       x.tl_render(teraz, naEkranie, ekran, trybJasnosci, wygladPanelu ? 1 : 0);
       const [pokazany, wedlugPlanu, noc, poczatek, koniec, jasnosc, ampery, rok, miesiac, dzien, godzina, minuta,

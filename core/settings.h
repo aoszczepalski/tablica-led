@@ -41,6 +41,11 @@ struct Settings {
   bool tickerPaused = false;  // pilot: pasek notowań stoi
   int tickerSpeed = 1;        // pilot: tempo paska, 0 = 0,5x, 1 = 1x, 2 = 2x
   bool timeShifted = false;
+  // Wybór ekranu w pilocie (core/screen_choice): grupa i widok, -1 i -1 to brak wyboru (plan doby). To jest stan
+  // trwały (zapis w pamięci nieulotnej), niezależny od czasowego nadpisania ekranu w Remote. Wybrany ekran zostaje
+  // do zmiany przez właściciela; po starcie Remote odtwarza go z tych pól (restoreChoice).
+  int pinnedGroup = -1;
+  int pinnedView = -1;
   int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
   // Klatki, które wzięłyby więcej, są automatycznie przyciemniane (ampery przy 5 V).
   double powerLimitAmps = 3.5;

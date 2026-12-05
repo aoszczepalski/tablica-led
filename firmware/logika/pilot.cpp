@@ -297,6 +297,19 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.palette);
   putKey(out, "heat");
   put(out, s.heatBoard);
+  putKey(out, "wybor");
+  put(out, s.choice);
+  putKey(out, "wyborBrak");
+  put(out, s.choiceLost);
+  putKey(out, "wyborBrakWiersz");
+  put(out, s.choiceLostEntry);
+  putKey(out, "wyborDost");
+  out += "[";
+  for (int i = 0; i < kChoiceEntries; ++i) {
+    if (i > 0) out += ",";
+    put(out, s.choiceState[i]);
+  }
+  out += "]";
   putKey(out, "teraz");
   put(out, s.nowMs);
   putKey(out, "daneZ");

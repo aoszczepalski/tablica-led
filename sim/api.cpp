@@ -188,6 +188,20 @@ int tl_remote(int kind, int value, int minutes, double nowMs) {
   return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings) ? 1 : 0;
 }
 
+// Wybór ekranu z pilota (core/screen_choice): numer wiersza tabeli, 0 (NOTOWANIA) czyści wybór. Zwraca 1, gdy przyjęty;
+// nieaktywny wiersz (brak ekranu, dane, ustawienie) zwraca 0 i niczego nie zmienia.
+TL_EXPORT(tl_choice)
+int tl_choice(int entry, double nowMs) {
+  const Command command{CommandKind::kPinScreen, entry, 0};
+  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, choiceAvailability(board, true)) ? 1 : 0;
+}
+
+// Status wiersza tabeli wyboru (ChoiceStatus: 0 dostępny, 1 niezaprogramowany, 2 wyłączony, 3 brak danych, 4 czekam).
+TL_EXPORT(tl_choice_status)
+int tl_choice_status(int entry) {
+  return static_cast<int>(choiceStatus(entry, settings, choiceAvailability(board, true)));
+}
+
 // screen: -1 ekran z planu albo z pilota (tl_remote), inaczej wymuszony numer ekranu (testy).
 // brightnessMode: 0 jasność z planu i pilota, 1 dzień, 2 noc.
 // panelLook: 1 = podgląd z gammą i jasnością, 0 = surowe kolory z makiet.
@@ -201,7 +215,7 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
     lightController.update(now, lightLux, estimateSelfLux(frame, lastShownBrightness, settings), settings);
   }
   const AutoLight autoLight = lightController.state(now, settings);
-  Shown shown = resolve(remote, now, settings, autoLight);
+  Shown shown = resolve(remote, now, settings, autoLight, choiceAvailability(board, true));
   if (forced) {  // wymuszenie z testów: jasność pory doby bez wygaszenia na brzegach planu
     shown.screen = static_cast<Screen>(screen);
     double base = segment.night ? settings.brightnessNight : settings.brightnessDay;
