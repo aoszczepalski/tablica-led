@@ -135,7 +135,8 @@ def _fred(nazwa, seria, gielda, indeks=True):
 
 
 def _yahoo(nazwa, symbol, gielda, indeks, zapas_fred=None):
-    biezace = [Zrodlo("yahoo_" + symbol, "YAHOO", m.yahoo_biezace(symbol), co_ile_h=0.4)]
+    kontrakt = not indeks  # złoto, srebro, ropa: kontrakty terminowe (rolowanie, docs/03_dane.md)
+    biezace = [Zrodlo("yahoo_" + symbol, "YAHOO", m.yahoo_biezace(symbol, kontrakt), co_ile_h=0.4)]
     if zapas_fred:
         biezace.append(Zrodlo("fred_" + zapas_fred, "FRED", m.fred_biezace(zapas_fred), co_ile_h=2))
     return Instrument(nazwa, biezace, Zrodlo("szczyt_" + symbol, "YAHOO", m.yahoo_szczyt(symbol), co_ile_h=20),

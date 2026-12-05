@@ -861,6 +861,91 @@ class Kwarantanna(unittest.TestCase):
         self.assertNotIn("pasek_BTC", stan.dane["kwarantanna"])
 
 
+def zmien_meta_yahoo(**pola):
+    def g(t):
+        d = json.loads(t)
+        d["chart"]["result"][0]["meta"].update(pola)
+        return json.dumps(d)
+    return g
+
+
+class Rolowanie(unittest.TestCase):
+    """Audyt 12.2026, A1 (wariant tani, M6): po rolowaniu kontraktu M i W złota, srebra i ropy są ukryte (B/D)."""
+    PRZED = Kwarantanna.PRZED
+    PO = Kwarantanna.PO
+
+    @classmethod
+    def setUpClass(cls):
+        cls.katalog = Path(tempfile.mkdtemp())
+        kod, cls.baza, _, _ = uruchom(Podmiana(), cls.PRZED, cls.katalog / "stan")
+        assert kod == 0
+        cls.pasek = po_kodzie(cls.baza["pasek"], "nazwa")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.katalog, ignore_errors=True)
+
+    def przebieg(self, zamiany, teraz=None):
+        kopia = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, kopia, ignore_errors=True)
+        shutil.copytree(self.katalog / "stan", kopia / "stan")
+        kod, d, w, pob = uruchom(Podmiana(zamiany=zamiany), teraz or self.PO, kopia / "stan")
+        self.assertEqual(kod, 0)
+        return po_kodzie(d["pasek"], "nazwa"), w, pob
+
+    def test_bez_rolowania_m_i_w_sa(self):
+        for nazwa in ("ZLOTO", "SREBRO", "ROPA"):
+            self.assertIn("zmiana_proc_1m", self.pasek[nazwa])
+            self.assertIn("zmiana_proc_1w", self.pasek[nazwa])
+
+    def test_zmiana_nazwy_kontraktu_ukrywa_m_i_w(self):
+        pasek, w, pob = self.przebieg({"GC=F?range": zmien_meta_yahoo(shortName="Gold Apr 27")})
+        zloto = pasek["ZLOTO"]
+        self.assertNotIn("zmiana_proc_1m", zloto)
+        self.assertNotIn("zmiana_proc_1w", zloto)
+        self.assertIn("zmiana_proc_1d", zloto)  # D jest liczone przez Yahoo względem tego samego kontraktu
+        self.assertEqual(zloto["wartosc"], self.pasek["ZLOTO"]["wartosc"])
+        self.assertTrue(any("rolowanie" in u and "Gold Feb 27 -> Gold Apr 27" in u for u in w.uwagi))
+        self.assertIn("zmiana_proc_1m", pasek["SREBRO"])  # inne pozycje bez zmian
+        self.assertEqual(pob.stan.dane["rolowanie"]["ZLOTO"], date(2026, 11, 27))
+
+    def test_rozjazd_zmiany_dziennej_wykrywa_rolowanie_ropy(self):
+        # Ropa nie ma nazwy kontraktu w odpowiedzi Yahoo: wykrycie po rozjeździe zmiany dziennej. Poprzednia świeca
+        # musi być z poprzedniego dnia roboczego (w nagraniu przed 27.11 jest święto, więc sprawdzamy funkcję).
+        from pipeline.pobieracz import Pobieracz
+        from pipeline.plan_zrodel import PASEK
+        from pipeline.skladanie import Wynik, _rolowanie, _rolowanie_aktywne
+        ropa = next(i for i in PASEK if i.nazwa == "ROPA")
+
+        def wykryto(d_poprzedni, d_ostatni, v_poprzedni, v_ostatni, zmiana_zrodla):
+            stan = Stan()
+            pob = Pobieracz(None, stan, datetime.combine(d_ostatni, datetime.min.time(), timezone.utc))
+            szereg = [(d_poprzedni, v_poprzedni), (d_ostatni, v_ostatni)]
+            _rolowanie(pob, Wynik(), ropa, d_ostatni, szereg, None, zmiana_zrodla, None)
+            return _rolowanie_aktywne(pob, ropa)
+        # Czwartek -> piątek: nasza zmiana +5,0%, Yahoo +0,9% (inny kontrakt w poprzedniej świecy): rolowanie.
+        self.assertTrue(wykryto(date(2026, 11, 19), date(2026, 11, 20), 90.0, 94.5, 0.9))
+        # Zgodne zmiany (zaokrąglenia): nic.
+        self.assertFalse(wykryto(date(2026, 11, 19), date(2026, 11, 20), 90.0, 94.5, 5.0))
+        # Piątek -> poniedziałek jest ciągły (weekend), rozjazd to rolowanie.
+        self.assertTrue(wykryto(date(2026, 11, 20), date(2026, 11, 23), 90.0, 94.5, 0.9))
+        # Dziura po święcie (czwartek -> piątek z pominiętym dniem): rozjazd jest zwykły, bez wykrycia.
+        self.assertFalse(wykryto(date(2026, 11, 25), date(2026, 11, 27), 90.0, 94.5, 0.9))
+
+    def test_ukrycie_trwa_tylko_kilka_dni(self):
+        from pipeline.pobieracz import Pobieracz
+        from pipeline.plan_zrodel import PASEK
+        from pipeline.skladanie import ROLOWANIE_UKRYJ_DNI, _rolowanie_aktywne
+        zloto = next(i for i in PASEK if i.nazwa == "ZLOTO")
+        stan = Stan()
+        stan.dane["rolowanie"] = {"ZLOTO": date(2026, 11, 27)}
+        at = lambda dni: _rolowanie_aktywne(Pobieracz(None, stan, datetime(2026, 11, 27, 12, tzinfo=timezone.utc)
+                                                      + timedelta(days=dni)), zloto)
+        self.assertTrue(at(0))
+        self.assertTrue(at(ROLOWANIE_UKRYJ_DNI - 1))
+        self.assertFalse(at(ROLOWANIE_UKRYJ_DNI))
+
+
 class Czesci(unittest.TestCase):
     def test_benchmark_dziesiecioletni(self):
         seria = {"DS1033": 5.69, "DS1035": 6.01, "DS0436": 6.05, "WZ1138": 4.0, "PS0731": 5.0}

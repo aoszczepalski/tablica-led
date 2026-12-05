@@ -66,11 +66,16 @@ def _yahoo(siec, symbol, params):
         raise BladZrodla("Yahoo: zła odpowiedź dla " + symbol) from e
     # Zmiana dzienna liczona przez Yahoo względem rozliczenia poprzedniej sesji. Świece kontraktów
     # miewają dziury (np. po święcie), więc własne dzielenie dałoby zmianę z dwóch dni.
-    return uporzadkuj(punkty), liczba(meta.get("regularMarketChangePercent"))
+    return uporzadkuj(punkty), liczba(meta.get("regularMarketChangePercent")), meta.get("shortName")
 
 
-def yahoo_biezace(symbol):
-    return lambda siec, dzis: _yahoo(siec, symbol, {"range": "3mo", "interval": "1d"})
+def yahoo_biezace(symbol, kontrakt=False):
+    """Dla kontraktów trzeci element wyniku to nazwa kontraktu (np. "Gold Feb 27"; ropa jej nie ma): zmiana
+    nazwy oznacza rolowanie (docs/03_dane.md, M6)."""
+    def czytaj(siec, dzis):
+        szereg, zmiana, nazwa = _yahoo(siec, symbol, {"range": "3mo", "interval": "1d"})
+        return (szereg, zmiana, nazwa) if kontrakt else (szereg, zmiana)
+    return czytaj
 
 
 def yahoo_szczyt(symbol):

@@ -44,6 +44,14 @@ LIMITY_SKOKU = {
 KWARANTANNA = timedelta(hours=24)
 # Poprzednia wartość starsza niż tyle dni nie jest już punktem odniesienia.
 MAX_ODNIESIENIE_DNI = 45
+# Rolowanie kontraktów (audyt 12.2026, A1, wariant tani): po wykryciu skoku między kontraktami zmiany M i W
+# pozycji są ukryte (B/D) przez tyle dni kalendarzowych (7 dni to okno W, ok. 5 sesji).
+ROLOWANIE_UKRYJ_DNI = 7
+# Różnica między zmianą dzienną z naszego szeregu a zmianą z Yahoo (punkty procentowe), od której uznajemy,
+# że poprzednia świeca pochodzi z innego kontraktu. Złoto: kontango ok. 0,8 pp, a zaokrąglenia dają poniżej 0,05 pp.
+ROLOWANIE_PROG_PP = 0.3
+
+
 @lru_cache(maxsize=1)
 def _walidator(nazwa):
     schemat = json.loads((KATALOG / "schemat.json").read_text(encoding="utf-8"))
@@ -241,8 +249,10 @@ def pasek(pob, wynik):
             try:
                 odpowiedz = pob.wez(z)
                 szereg, zmiana = odpowiedz[0], odpowiedz[1]
+                kontrakt = odpowiedz[2] if len(odpowiedz) > 2 else None  # nazwa kontraktu (złoto, srebro)
                 d, v = szereg[-1]
                 _sprawdz(szereg, dzis, (1e-9, 1e9), MAX_WIEK_DNI["pasek"])
+                zmiana_zrodla = zmiana
                 if zmiana is None:
                     if len(szereg) < 2:
                         raise BladZrodla("brak poprzedniego zamknięcia")
@@ -265,6 +275,8 @@ def pasek(pob, wynik):
                 wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
                 wpis = None
                 continue
+            if instrument.typ == "kontrakt":
+                _rolowanie(pob, wynik, instrument, d, szereg, zmiana, zmiana_zrodla, kontrakt)
             pob.stan.zapamietaj(klucz, wpis)
             break
         if wpis is None:
@@ -278,8 +290,9 @@ def pasek(pob, wynik):
         if wpis:
             pozycja.update(wartosc=wpis["wartosc"], zmiana_proc_1d=wpis["zmiana_proc_1d"],
                            data=wpis["data"].isoformat(), zrodlo=wpis["zrodlo"])
+            ukryj = _rolowanie_aktywne(pob, instrument)
             for pole in ("zmiana_proc_1m", "zmiana_proc_1w"):
-                if pole in wpis:
+                if pole in wpis and not ukryj:
                     pozycja[pole] = wpis[pole]
             if opozniony(instrument, wpis["data"], pob.teraz, wynik):
                 pozycja["opozniony"] = True
@@ -301,6 +314,34 @@ def pasek(pob, wynik):
             pozycja.update(ath=ath, ath_data=kiedy.isoformat(), od_szczytu_proc=od)
         lista.append(pozycja)
     return lista
+
+
+def _rolowanie(pob, wynik, instrument, d, szereg, zmiana, zmiana_zrodla, kontrakt):
+    """Wykrywa rolowanie kontraktu (zmiana nazwy kontraktu albo rozjazd naszej zmiany dziennej ze zmianą Yahoo)
+    i zapisuje datę wykrycia w stanie. Wariant tani z audytu 12.2026 (A1): zmiany M i W są wtedy ukryte."""
+    stan = pob.stan.dane
+    powod = None
+    if kontrakt:
+        poprzedni = stan.setdefault("kontrakty", {}).get(instrument.nazwa)
+        if poprzedni and poprzedni != kontrakt:
+            powod = f"kontrakt {poprzedni} -> {kontrakt}"
+        stan["kontrakty"][instrument.nazwa] = kontrakt
+    # Rozjazd zmiany dziennej: tylko gdy poprzednia świeca jest z poprzedniego dnia roboczego (weekend dozwolony),
+    # bo przy dziurze po święcie nasza zmiana obejmuje kilka dni i też by się rozjechała.
+    if powod is None and zmiana_zrodla is not None and len(szereg) >= 2:
+        przerwa = (d - szereg[-2][0]).days
+        if przerwa == 1 or (przerwa == 3 and d.weekday() == 0):
+            nasza = (szereg[-1][1] / szereg[-2][1] - 1) * 100
+            if abs(nasza - zmiana_zrodla) > ROLOWANIE_PROG_PP:
+                powod = f"zmiana dzienna z szeregu {nasza:.2f}% a ze źródła {zmiana_zrodla:.2f}%"
+    if powod:
+        stan.setdefault("rolowanie", {})[instrument.nazwa] = d
+        wynik.uwagi.append(f"{instrument.nazwa}: wykryto rolowanie kontraktu ({powod}), M i W ukryte na {ROLOWANIE_UKRYJ_DNI} dni")
+
+
+def _rolowanie_aktywne(pob, instrument):
+    wykryte = pob.stan.dane.get("rolowanie", {}).get(instrument.nazwa)
+    return bool(wykryte) and 0 <= (pob.teraz.date() - wykryte).days < ROLOWANIE_UKRYJ_DNI
 
 
 def _pierwsza_cena(pob, nazwa, wpis):
