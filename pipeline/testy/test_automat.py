@@ -976,8 +976,11 @@ class ResetSzczytu(unittest.TestCase):
         stan.zapisz()
         kod, opis = reset(Podmiana(), self.PRZED, self.stan, "spx")
         self.assertEqual(kod, 0)
-        self.assertIn("reset szczytu SPX: stary 99999.0 (2026-01-02), nowy ", opis)
-        self.assertIn(f"{self.spx['ath']}", opis)
+        self.assertIn("reset szczytu SPX: zmieniony", opis)
+        self.assertNotIn("99999", opis)  # wartości nie trafiają do publicznego dziennika
+        self.assertNotIn(f"{self.spx['ath']}", opis)
+        wpis = json.loads((Path(self.stan) / "stan.json").read_text(encoding="utf-8"))["resety_szczytow"][-1]
+        self.assertEqual((wpis["poz"], wpis["stary"][0]), ("SPX", 99999.0))
         szczyty = self.wczytaj()
         self.assertEqual((round(szczyty["SPX"][0], 4), szczyty["SPX"][1].isoformat()), (self.spx["ath"], self.spx["ath_data"]))
         self.assertEqual(szczyty["NASDAQ"], [1.0, date(2026, 1, 2)])  # inne pozycje nietknięte

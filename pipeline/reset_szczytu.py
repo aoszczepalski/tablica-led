@@ -45,6 +45,10 @@ def reset_szczytu(siec, teraz, stan_katalog, pozycja):
     if ostatnia and ostatnia["wartosc"] > nowy[0]:  # jak w _szczyt: bieżąca dobra wartość podnosi szczyt
         nowy = [ostatnia["wartosc"], ostatnia["data"]]
     stan.dane["szczyty"][instrument.nazwa] = nowy
+    # Wartości stary/nowy tylko w pamięci automatu (po N1 prywatnej), nie w dzienniku Actions.
+    stan.dane.setdefault("resety_szczytow", []).append(
+        {"poz": instrument.nazwa, "stary": stary, "nowy": nowy, "kiedy_utc": teraz.strftime("%Y-%m-%dT%H:%MZ")})
+    stan.dane["resety_szczytow"] = stan.dane["resety_szczytow"][-20:]
     stan.zapisz()
     return stary, nowy, instrument.nazwa
 
@@ -56,4 +60,4 @@ def uruchom(siec, teraz, stan_katalog, pozycja):
     except BladResetu as e:
         return 1, f"reset szczytu NIE WYKONANY: {e}"
     zmiana = "bez zmiany" if stary and list(stary) == list(nowy) else "zmieniony"
-    return 0, f"reset szczytu {nazwa}: stary {_opis(stary)}, nowy {_opis(nowy)} ({zmiana})"
+    return 0, f"reset szczytu {nazwa}: {zmiana} (wartości stary i nowy tylko w pamięci automatu)"
