@@ -1,8 +1,11 @@
 """Składa dane.json: wybiera wartości, sprawdza zakresy, pilnuje ostatnich dobrych i pisze ostrzeżenia."""
 import json
+from functools import lru_cache
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import jsonschema
 
 from . import plan_zrodel as plan
 from .pobieracz import CZAS, Pobieracz, Zrodlo
@@ -23,6 +26,60 @@ MAX_WIEK_DNI = {"stopa": 60, "dzienne": 10, "miesieczne": 125, "pasek": 10}
 MAX_KOMUNIKATOW = 20
 # Po tylu dniach ostatnia dobra wartość przestaje być pokazywana.
 WYGASA_DNI = 125
+
+
+# Kwarantanna pojedynczej pozycji (audyt 12.2026, B1, B2, B4). Wartość, która względem poprzedniej zmieniła się
+# bardziej niż dopuszcza limit typu, nie trafia do pliku: zostaje ostatnia dobra wartość z ostrzeżeniem. Gdy ta sama
+# (w granicach limitu) wartość utrzymuje się dłużej niż KWARANTANNA, uznajemy zmianę za prawdziwą. Limity to
+# propozycja, do poprawienia po obserwacji ostrzeżeń: ("proc", x) zmiana względna w procentach, ("pp", x) bezwzględna
+# w punktach procentowych.
+LIMITY_SKOKU = {
+    "stopa": ("pp", 2.5),
+    "10y": ("pp", 1.5),
+    "indeks": ("proc", 25),
+    "krypto": ("proc", 40),
+    "waluta": ("proc", 10),
+    "kontrakt": ("proc", 30),
+}
+KWARANTANNA = timedelta(hours=24)
+# Poprzednia wartość starsza niż tyle dni nie jest już punktem odniesienia.
+MAX_ODNIESIENIE_DNI = 45
+@lru_cache(maxsize=1)
+def _walidator(nazwa):
+    schemat = json.loads((KATALOG / "schemat.json").read_text(encoding="utf-8"))
+    return jsonschema.Draft202012Validator({"$ref": f"#/$defs/{nazwa}", "$defs": schemat["$defs"]})
+
+
+def _blad_schematu(nazwa, pozycja):
+    """Opis pierwszego błędu pozycji względem definicji `$defs/<nazwa>` w schemacie albo None."""
+    bledy = list(_walidator(nazwa).iter_errors(pozycja))
+    return f"{'/'.join(map(str, bledy[0].absolute_path))}: {bledy[0].message}"[:120] if bledy else None
+
+
+def _poza_limitem(typ, stara, nowa):
+    rodzaj, limit = LIMITY_SKOKU[typ]
+    if rodzaj == "pp":
+        return abs(nowa - stara) > limit
+    return nowa <= 0 or stara <= 0 or abs(nowa / stara - 1) * 100 > limit
+
+
+def _kontrola_skoku(pob, klucz, typ, dzien, wartosc):
+    """BladZrodla, gdy wartość skoczyła ponad limit typu względem ostatniej dobrej i nie minęła kwarantanna."""
+    ostatnia = pob.stan.dane["ostatnie"].get(klucz)
+    kwarantanna = pob.stan.dane.setdefault("kwarantanna", {})
+    if (not ostatnia or (dzien - ostatnia["data"]).days > MAX_ODNIESIENIE_DNI
+            or not _poza_limitem(typ, ostatnia["wartosc"], wartosc)):
+        kwarantanna.pop(klucz, None)
+        return
+    wpis = kwarantanna.get(klucz)
+    teraz = pob.teraz.strftime(CZAS)
+    if wpis and not _poza_limitem(typ, wpis["wartosc"], wartosc):
+        if pob.teraz - datetime.strptime(wpis["od"], CZAS).replace(tzinfo=timezone.utc) >= KWARANTANNA:
+            del kwarantanna[klucz]  # utrzymuje się dłużej niż doba: uznajemy za prawdziwą zmianę
+            return
+    else:
+        kwarantanna[klucz] = {"od": teraz, "wartosc": wartosc}
+    raise BladZrodla(f"kwarantanna: skok {ostatnia['wartosc']} -> {wartosc} ponad limit typu {typ}")
 
 
 class Wynik:
@@ -48,8 +105,8 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
     zakres = ZAKRES_STOPY if rodzaj == "stopa" else ZAKRES_10Y
     ostatnia = pob.stan.dane["ostatnie"].get(klucz)
     kandydat = None
-    starsze = False  # źródło odpowiedziało, ale datą starszą niż to, co już pokazujemy
-    for ogniwo in lancuch:
+    starsze_glowne = False  # główne źródło odpowiedziało, ale datą starszą niż to, co już pokazujemy
+    for numer, ogniwo in enumerate(lancuch):
         z = ogniwo.zrodlo
         try:
             szereg = pob.wez(z)
@@ -59,51 +116,58 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
                 szereg = szereg[ogniwo.kod]
             wiek = "stopa" if rodzaj == "stopa" else "miesieczne" if z.miesieczne else "dzienne"
             _sprawdz(szereg, dzis, zakres, MAX_WIEK_DNI[wiek])
+            if ostatnia and szereg[-1][0] < ostatnia["data"]:
+                # Cofnięcie daty (zapas, niekompletna odpowiedź OECD) nie zastępuje nowszej wartości i nie
+                # ustawia "nowe_od" (fałszywa nowość w rotacji, audyt 12.2026, A2). Ta sama data przechodzi (korekta).
+                starsze_glowne = starsze_glowne or numer == 0
+                raise BladZrodla(f"data {szereg[-1][0]} starsza niż pokazywana {ostatnia['data']}, pominięte")
+            # Kwarantanna pojedynczej pozycji: skok względem poprzedniej wartości ponad limit typu (audyt B2).
+            _kontrola_skoku(pob, klucz, rodzaj, szereg[-1][0], szereg[-1][1])
+            wpis = _wpis_wartosci(pob, klucz, rodzaj, z, szereg, ostatnia)
         except BladZrodla as e:
             wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
             continue
-        if ostatnia and szereg[-1][0] < ostatnia["data"]:
-            # Cofnięcie daty (zapas, niekompletna odpowiedź OECD) nie zastępuje nowszej wartości i nie
-            # ustawia "nowe_od" (fałszywa nowość w rotacji, audyt 12.2026, A2). Ta sama data przechodzi (korekta).
-            wynik.uwagi.append(f"{klucz}: {z.nazwa}: data {szereg[-1][0]} starsza niż pokazywana {ostatnia['data']}, pominięte"[:200])
-            starsze = True
-            continue
-        kandydat = (z, szereg)
+        kandydat = (z, wpis)
         break
 
-    if kandydat is None and starsze:
-        return dict(ostatnia)
     if kandydat:
-        z, szereg = kandydat
-        # Średnia miesięczna nie zastępuje nowszej wartości dziennej: lepiej pokazać tamtą z datą.
-        podmiana = z.miesieczne and not lancuch[0].zrodlo.miesieczne and ostatnia and ostatnia["data"] > szereg[-1][0]
-        if not podmiana:
-            d, v = szereg[-1]
-            zmiana = zmiana_miesieczna(szereg, z.miesieczne, rodzaj == "stopa")
-            if zmiana is None:
-                dawna = wartosc_przed(pob.stan.dane["historia"].get(klucz, []), miesiac_wstecz(d))
-                zmiana = v - dawna if dawna is not None else (ostatnia or {}).get("zmiana_1m", 0)
-            wpis = {"wartosc": round(v, 3), "zmiana_1m": round(zmiana, 3) + 0.0, "data": d, "zrodlo": z.nazwa}
-            # Kiedy ta wartość (data) pierwszy raz dotarła do pliku: rotacja krajów na tablicy daje takim krajom
-            # krótki boost. Przy pierwszym uruchomieniu (brak poprzedniego wpisu) nieznane.
-            if ostatnia and ostatnia["data"] == d:
-                if ostatnia.get("nowe_od"):
-                    wpis["nowe_od"] = ostatnia["nowe_od"]
-            elif ostatnia:
-                wpis["nowe_od"] = pob.teraz.strftime("%Y-%m-%dT%H:%M:%SZ")
-            pob.stan.zapamietaj(klucz, wpis)
-            if z is not lancuch[0].zrodlo:
-                wynik.uwagi.append(f"{klucz}: użyte źródło zapasowe {z.nazwa}")
-            return wpis
+        z, wpis = kandydat
+        pob.stan.zapamietaj(klucz, wpis)
+        if z is not lancuch[0].zrodlo:
+            wynik.uwagi.append(f"{klucz}: użyte źródło zapasowe {z.nazwa}")
+        return wpis
 
     if not lancuch:
         return None
+    if starsze_glowne:
+        return dict(ostatnia)  # źródło działa, tylko jeszcze nie ma nowszej daty: bez awarii
     etykieta = lancuch[0].zrodlo.etykieta
     if ostatnia and (dzis - ostatnia["data"]).days <= WYGASA_DNI:
         wynik.awarie.append((kategoria, f"{kategoria}_{kod}", etykieta, f"{kategoria} {kod}", ostatnia["data"]))
         return dict(ostatnia)
     wynik.awarie.append((kategoria, f"{kategoria}_{kod}", etykieta, f"{kategoria} {kod}", None))
     return None
+
+
+def _wpis_wartosci(pob, klucz, rodzaj, z, szereg, ostatnia):
+    d, v = szereg[-1]
+    zmiana = zmiana_miesieczna(szereg, z.miesieczne, rodzaj == "stopa")
+    if zmiana is None:
+        dawna = wartosc_przed(pob.stan.dane["historia"].get(klucz, []), miesiac_wstecz(d))
+        zmiana = v - dawna if dawna is not None else (ostatnia or {}).get("zmiana_1m", 0)
+    wpis = {"wartosc": round(v, 3), "zmiana_1m": round(zmiana, 3) + 0.0, "data": d, "zrodlo": z.nazwa}
+    blad = _blad_schematu("stopa" if rodzaj == "stopa" else "rentownosc",
+                          {"kod": "XX", "wartosc": wpis["wartosc"], "zmiana_1m": wpis["zmiana_1m"], "data": d.isoformat()})
+    if blad:
+        raise BladZrodla("pozycja nie przechodzi schematu: " + blad)
+    # Kiedy ta wartość (data) pierwszy raz dotarła do pliku: rotacja krajów na tablicy daje takim krajom
+    # krótki boost. Przy pierwszym uruchomieniu (brak poprzedniego wpisu) nieznane.
+    if ostatnia and ostatnia["data"] == d:
+        if ostatnia.get("nowe_od"):
+            wpis["nowe_od"] = ostatnia["nowe_od"]
+    elif ostatnia:
+        wpis["nowe_od"] = pob.teraz.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return wpis
 
 
 def _json_wartosci(kod, wpis):
@@ -175,7 +239,8 @@ def pasek(pob, wynik):
         wpis = None
         for z in instrument.biezace:
             try:
-                szereg, zmiana = pob.wez(z)
+                odpowiedz = pob.wez(z)
+                szereg, zmiana = odpowiedz[0], odpowiedz[1]
                 d, v = szereg[-1]
                 _sprawdz(szereg, dzis, (1e-9, 1e9), MAX_WIEK_DNI["pasek"])
                 if zmiana is None:
@@ -184,15 +249,22 @@ def pasek(pob, wynik):
                     zmiana = (v / szereg[-2][1] - 1) * 100
                 if instrument.indeks and abs(zmiana) > 15:
                     raise BladZrodla(f"skok dzienny {zmiana:.1f}% poza zakresem")
+                _kontrola_skoku(pob, klucz, instrument.typ, d, v)  # kwarantanna pojedynczej pozycji (audyt B1)
+                wpis = {"wartosc": round(v, 4), "zmiana_proc_1d": round(zmiana, 2) + 0.0, "data": d, "zrodlo": z.nazwa}
+                # M: od zamknięcia sprzed miesiąca kalendarzowego (od daty notowania), W: sprzed 7 dni kalendarzowych.
+                for pole, granica in (("zmiana_proc_1m", miesiac_wstecz(d)), ("zmiana_proc_1w", d - timedelta(days=7))):
+                    pct = zmiana_proc_od(szereg, granica)
+                    if pct is not None:
+                        wpis[pole] = round(pct, 2) + 0.0
+                # Jedna wadliwa pozycja nie może zatrzymać całego pliku (audyt B4): sprawdzamy ją schematem przed zapisem.
+                blad = _blad_schematu("notowanie", {"nazwa": instrument.nazwa, **{k: (x.isoformat() if k == "data" else x)
+                                                                                 for k, x in wpis.items() if k != "zrodlo"}})
+                if blad:
+                    raise BladZrodla("pozycja nie przechodzi schematu: " + blad)
             except (BladZrodla, ZeroDivisionError) as e:
                 wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
+                wpis = None
                 continue
-            wpis = {"wartosc": round(v, 4), "zmiana_proc_1d": round(zmiana, 2) + 0.0, "data": d, "zrodlo": z.nazwa}
-            # M: od zamknięcia sprzed miesiąca kalendarzowego (od daty notowania), W: sprzed 7 dni kalendarzowych.
-            for pole, granica in (("zmiana_proc_1m", miesiac_wstecz(d)), ("zmiana_proc_1w", d - timedelta(days=7))):
-                pct = zmiana_proc_od(szereg, granica)
-                if pct is not None:
-                    wpis[pole] = round(pct, 2) + 0.0
             pob.stan.zapamietaj(klucz, wpis)
             break
         if wpis is None:

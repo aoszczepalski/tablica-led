@@ -15,8 +15,28 @@ def _dni(szereg):
     return szereg, None
 
 
+# Świeca wyższa niż tyle razy od mediany sąsiednich sesji to błąd źródła, nie szczyt (audyt 12.2026, B1:
+# jedna świeca x50 ustawiała trwały ATH). Mediana z OKNO_ODSTAJACYCH sesji przed i po świecy, bez niej samej.
+PROG_ODSTAJACYCH = 3
+OKNO_ODSTAJACYCH = 10
+
+
+def bez_odstajacych(szereg):
+    """Szereg bez świec wyższych niż PROG_ODSTAJACYCH razy mediana sąsiednich sesji (okno po obu stronach)."""
+    wynik = []
+    for i, (d, v) in enumerate(szereg):
+        sasiedzi = sorted(x for _, x in szereg[max(0, i - OKNO_ODSTAJACYCH):i] + szereg[i + 1:i + 1 + OKNO_ODSTAJACYCH])
+        if len(sasiedzi) >= 5:
+            mediana = (sasiedzi[(len(sasiedzi) - 1) // 2] + sasiedzi[len(sasiedzi) // 2]) / 2
+            if mediana > 0 and v > PROG_ODSTAJACYCH * mediana:
+                continue
+        wynik.append((d, v))
+    return wynik or list(szereg)
+
+
 def najwyzsza(szereg):
-    d, v = max(szereg, key=lambda p: p[1])
+    """Najwyższe zamknięcie z pominięciem odstających świec."""
+    d, v = max(bez_odstajacych(szereg), key=lambda p: p[1])
     return v, d
 
 
