@@ -37,6 +37,7 @@ struct Remote {
   int brightnessDelta = 0;  // punkty procentowe dodane do jasności z planu, -100..100
   bool blank = false;       // tablica wygaszona
   int palette = -1;         // paleta Mandelbrota, -1 według ustawień
+  int heatBoard = -2;       // plansza heat map: -2 według ustawień, -1 rotacja, 0-3 konkretna
   int sunMode = -1;         // jasność według Słońca: -1 według ustawień, 0 wyłączona (plan godzinowy), 1 włączona
   int64_t blankUntilMs = 0;   // koniec wygaszenia z czasem, 0 albo kUntilCancelled: wygaszenie bez końca (gdy blank)
   int64_t cinemaUntilMs = 0;  // koniec trybu kino, 0: wyłączony
@@ -84,6 +85,7 @@ enum class CommandKind : uint8_t {
   kTickerPause,    // value: 1 pasek stoi, 0 rusza; na kPinMin minut
   kTickerSpeed,    // value: 0 = 0,5x, 1 = 1x, 2 = 2x; na kPinMin minut
   kShow,           // value: 1 pokaz wszystkich ekranów po kShowSlotMs przez kShowMin minut, 0 koniec
+  kHeatBoard,      // value: plansza heat map 0-3 albo -1 rotacja; pokazuje ekran heat map na minutes minut (0: do odwołania)
 };
 
 struct Command {
@@ -103,6 +105,7 @@ struct Shown {
   double brightness = 0;          // procent po jasności ręcznej i wygaszeniu, przed ogranicznikiem prądu
   bool blank = false;
   int palette = 0;
+  int heatBoard = -1;      // plansza heat map z pilota albo ustawień: -1 rotacja, 0-3 konkretna
   bool cinema = false;     // tryb kino ogranicza jasność
   bool sliderOn = false;   // jasność pochodzi z suwaka pilota
   bool show = false;       // trwa pokaz wszystkich ekranów

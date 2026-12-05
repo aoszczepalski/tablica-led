@@ -114,6 +114,7 @@ struct PilotStatus {
   int brightnessDelta = 0;
   bool blank = false;
   int palette = 0;
+  int heatBoard = -1;  // plansza heat map: -1 rotacja, 0-3 konkretna
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)
   int64_t lastFetchMs = 0;      // 0: jeszcze nie było próby

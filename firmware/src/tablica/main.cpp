@@ -597,6 +597,7 @@ void loop() {
     }
     status.blank = shown.blank;
     status.palette = shown.palette;
+    status.heatBoard = shown.heatBoard;
     status.lastFetchMs = lastFetchMs;
     status.lastFetchState = lastFetchState;
     status.fetchErrorMs = lastFetchErrorMs;

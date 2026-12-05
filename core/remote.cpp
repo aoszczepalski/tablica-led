@@ -95,6 +95,7 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.timeDirection = 0;
       remote.timeUntilMs = 0;
       remote.sunMode = -1;
+      remote.heatBoard = -2;
       return true;
     case CommandKind::kNext:
     case CommandKind::kPrevious: {
@@ -130,6 +131,11 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
     case CommandKind::kUnblank:
       remote.blank = false;
       remote.blankUntilMs = 0;
+      return true;
+    case CommandKind::kHeatBoard:
+      if (command.value < -1 || command.value > 3 || command.minutes > kMaxManualMin) return false;
+      remote.heatBoard = command.value;
+      startOverride(Screen::kHeat, command.minutes);
       return true;
     case CommandKind::kPalette:
       if (command.value < 0 || command.value > 2) return false;
@@ -325,12 +331,14 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   shown.blank = remote.blank;
   if (remote.blank) shown.brightness = 0;
   shown.palette = remote.palette >= 0 ? remote.palette : settings.mandelbrotPalette;
+  shown.heatBoard = remote.heatBoard >= -1 ? remote.heatBoard : settings.heatBoard;
   return shown;
 }
 
 Settings withRemote(const Settings& settings, const Remote& remote) {
   Settings s = settings;
   if (remote.palette >= 0) s.mandelbrotPalette = clampInt(remote.palette, 0, 2);
+  if (remote.heatBoard >= -1) s.heatBoard = clampInt(remote.heatBoard, -1, 3);
   if (remote.changeColors >= 0) s.changePalette = clampInt(remote.changeColors, 0, 1);
   s.timeShifted = remote.timeShifted;
   s.pinnedCountry = remote.pinCountry;
@@ -347,7 +355,7 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
   static constexpr Entry kEntries[] = {
       {"ekran", CommandKind::kShowScreen}, {"plan", CommandKind::kResume},      {"nastepny", CommandKind::kNext},
       {"poprzedni", CommandKind::kPrevious}, {"jasniej", CommandKind::kBrighter}, {"ciemniej", CommandKind::kDimmer},
-      {"wygas", CommandKind::kBlank},        {"wlacz", CommandKind::kUnblank},    {"paleta", CommandKind::kPalette},
+      {"wygas", CommandKind::kBlank},        {"wlacz", CommandKind::kUnblank},    {"paleta", CommandKind::kPalette}, {"heat", CommandKind::kHeatBoard},
       {"f8", CommandKind::kF8Trial},         {"slonce", CommandKind::kSunBrightness},
       {"kino", CommandKind::kCinema},        {"jasnosc", CommandKind::kSetBrightness},
       {"odblokuj", CommandKind::kUnlockBrightness}, {"kolory", CommandKind::kChangeColors},

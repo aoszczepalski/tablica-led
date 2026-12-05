@@ -293,6 +293,8 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   out += s.blank ? "true" : "false";
   putKey(out, "paleta");
   put(out, s.palette);
+  putKey(out, "heat");
+  put(out, s.heatBoard);
   putKey(out, "teraz");
   put(out, s.nowMs);
   putKey(out, "daneZ");

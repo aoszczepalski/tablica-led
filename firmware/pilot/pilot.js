@@ -1,7 +1,7 @@
 // Pilot tablicy. Strona nie liczy niczego sama: wysyła polecenia i pokazuje stan oraz klatkę z tablicy.
 'use strict';
 const $ = (id) => document.getElementById(id);
-const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami'];
+const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy'];
 const STANY_POBRANIA = ['błąd pobierania', 'nowe dane', 'bez zmian (dane aktualne)', 'token odrzucony: dane mogą być stare'];
 const godzina = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
 const dzien = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' });
@@ -10,6 +10,7 @@ let sparowany = false;
 let czasKlatki = 0;
 let ostatniEkran = null;
 let ostatniaPaleta = null;
+let ostatniaHeat = null;
 let suwakAktywny = false;
 const TEMPA = ['minuta/s', 'godzina/s', 'dzień/s', 'tydzień/s', 'miesiąc/s', 'rok/s'];
 const MAX_WIDOKOW = 10;
@@ -149,6 +150,10 @@ async function odswiezStan() {
   if (stan.paleta !== ostatniaPaleta) {
     ostatniaPaleta = stan.paleta;
     $('paleta').value = String(stan.paleta);
+  }
+  if (stan.heat !== undefined && stan.heat !== ostatniaHeat) {
+    ostatniaHeat = stan.heat;
+    $('heat').value = String(stan.heat);
   }
   $('dane-opis').textContent = `Dane z godziny ${opisGodziny(stan.daneZ)}. Ostatnie sprawdzenie ${opisGodziny(stan.pobranie)}` +
     (stan.pobranieStan >= 0 ? `: ${STANY_POBRANIA[stan.pobranieStan]}` : '') + '.';
@@ -322,7 +327,7 @@ function opisKodu(kod) {
   return kod === -1 ? 'brak połączenia' : `HTTP ${kod}`;
 }
 
-const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa'];
+const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy'];
 
 function czasyEkranow() {
   const lista = stan.klatkiEkranow || [];
@@ -477,6 +482,7 @@ function start() {
   for (const b of document.querySelectorAll('[data-kolory]')) b.addEventListener('click', () => polecenie('kolory', Number(b.dataset.kolory)).catch(() => {}));
   $('slonce').addEventListener('click', () => polecenie('slonce', stan?.slonce ? 0 : 1).catch(() => {}));
   $('pokaz').addEventListener('click', () => polecenie('ekran', Number($('ekran').value), Number($('czas').value)).catch(() => {}));
+  $('heat').addEventListener('change', () => polecenie('heat', Number($('heat').value), Number($('czas').value)).catch(() => {}));
   $('paleta').addEventListener('change', () => polecenie('paleta', Number($('paleta').value)).catch(() => {}));
   $('odswiez').addEventListener('click', async () => {
     $('dane-opis').textContent = 'Pobieram dane...';
