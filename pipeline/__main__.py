@@ -15,7 +15,7 @@ from pathlib import Path
 
 import jsonschema
 
-from .plan_zrodel import PASEK, wszystkie_zrodla
+from .plan_zrodel import DZIENNE, PASEK, wszystkie_zrodla
 from .pobieracz import CZAS, Pobieracz
 from .przycinanie import obetnij_do, przytnij
 from .siec import Nagrywanie, Odtwarzanie, Siec
@@ -52,10 +52,12 @@ def raport(dane, wynik, pob, rozmiar):
     return "\n".join(linie) + "\n"
 
 
-def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymus_pasek=False):
+def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymus_pasek=False, wymus_10y=False):
     stan = Stan(stan_katalog)
     # Okno po otwarciu rynku: bieżące kursy paska bierzemy od nowa, nie z pamięci sprzed kilkunastu minut.
-    swieze = [z.nazwa for i in PASEK for z in i.biezace] if wymus_pasek else ()
+    swieze = [z.nazwa for i in PASEK for z in i.biezace] if wymus_pasek else []
+    if wymus_10y:  # okno po terminie publikacji rentowności: dzienne źródła od nowa
+        swieze += [z.nazwa for ogniwa in DZIENNE.values() for z in ogniwa]
     pob = Pobieracz(siec, stan, teraz, swieze)
     dane, wynik = zloz(pob)
     bledy = sprawdz_schemat(dane)
@@ -79,7 +81,8 @@ def main():
     p.add_argument("--wyjscie", default="build/dane.json")
     p.add_argument("--stan", help="katalog z pamięcią między uruchomieniami")
     p.add_argument("--raport", help="plik Markdown, do którego dopisać raport")
-    p.add_argument("--wymus-pasek", action="store_true", help="kursy paska zawsze od nowa (okno po otwarciu rynku)")
+    p.add_argument("--wymus-pasek", action="store_true", help="kursy paska zawsze od nowa (okno po otwarciu rynku albo fixingu)")
+    p.add_argument("--wymus-10y", action="store_true", help="dzienne rentowności zawsze od nowa (okno po terminie publikacji)")
     p.add_argument("--teraz", help="udawana chwila UTC, np. 2026-11-29T19:00:00Z")
     grupa = p.add_mutually_exclusive_group()
     grupa.add_argument("--nagraj", help="zapisz odpowiedzi źródeł do katalogu")
@@ -94,7 +97,7 @@ def main():
                            if a.teraz else przytnij)
     else:
         siec = Siec()
-    kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport, a.wymus_pasek)
+    kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport, a.wymus_pasek, a.wymus_10y)
     if a.nagraj:
         # Także źródła zapasowe, żeby testy mogły udawać awarie głównych.
         for z in wszystkie_zrodla() + zrodla_orbity():

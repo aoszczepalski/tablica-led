@@ -42,6 +42,9 @@ constexpr int kRotationCountries = 36;
 // w Warszawie). Dane przykładowe nie starzeją się: liczone są względem chwili ich wygenerowania. Bez daty: false.
 bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs);
 
+// Rentowność o jedną sesję w tyle (szara): minął termin kolejnej publikacji, a nowej wartości jeszcze nie ma.
+bool yieldIsBehind(const BoardData& data, const CountryData& country, int64_t nowMs);
+
 // Kraj z bieżącą, dzienną rentownością (częściej pokazywany w rotacji).
 bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t nowMs);
 
@@ -52,7 +55,8 @@ struct RotationPair {
 };
 RotationPair rotationPair(const BoardData& data, int64_t nowMs);
 
-// Czy cena na pasku pochodzi z dzisiejszej sesji (biała), a nie z poprzedniego zamknięcia (przygaszona).
+// Czy cena na pasku jest z bieżącej sesji (biała), a nie o sesję w tyle (ciepła szarość): wg `szara_od_utc` z pliku,
+// bez niego wg dnia notowania. Kryptowaluty: młodsze niż godzina.
 bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t nowMs);
 
 // Ustawienia ekranu Notowania z pilota (Settings): kolory zmian, kraj przypięty, pasek (pauza i tempo).

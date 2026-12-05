@@ -84,7 +84,7 @@ Tabela (separator `SEP` w y8 i y52; w y8 w fazie `NOTOWANIA` pasek minuty):
   - stopa banku centralnego F5 AMBER, prawa krawędź 53, strzałka zmiany stopy (5x3) w (55, y+2),
   - rentowność 10Y F5 WHITE, prawa krawędź 87, strzałka zmiany 1M w (89, y+2),
   - zmiana 1M F5 ze znakiem, prawa krawędź 127, zielona gdy > 0, czerwona gdy < 0, szara gdy 0.
-- **Rentowność opóźniona** (od 5.12.2026: starsza niż ostatnia zakończona sesja giełdy kraju, czyli biała tylko wartość z tej sesji; w sobotę dla USA to piątek, w poniedziałek po zamknięciu giełdy poprzednia wartość robi się żółta do czasu publikacji nowej; zamknięcia daje plik w `gieldy[].zamkniecia`, a kraj bez nich oraz stary plik używa reguły z 29.11: więcej niż 2 dni robocze: liczone są dni od poniedziałku do piątku po dacie wartości aż do dzisiaj włącznie, czas Warszawy, świąt tablica nie zna; więc dane z czwartku są białe jeszcze w poniedziałek, z piątku we wtorek; próg ustawia `kFreshYieldMaxBusinessDays` w `core/screens/day_screen.h`, po zmianie `python tools/golden/generuj.py`): wartość 10Y na żółto, w miejscu strzałki data odczytu `dd.mm` F3 na żółto od x90, zmiana 1M małą czcionką F3 przy prawej 127 w zwykłych kolorach. Dotyczy też PL i US.
+- **Rentowność opóźniona** (od 5.12.2026 wg reguły świeżości z sekcji "Świeżość wartości" na końcu tego pliku; dla kraju bez terminów w pliku i dla starego pliku: więcej niż 2 dni robocze, liczone od poniedziałku do piątku po dacie wartości aż do dzisiaj włącznie, czas Warszawy, świąt tablica nie zna; próg ustawia `kFreshYieldMaxBusinessDays` w `core/screens/day_screen.h`, po zmianie `python tools/golden/generuj.py`): wartość 10Y na żółto, w miejscu strzałki data odczytu `dd.mm` F3 na żółto od x90, zmiana 1M małą czcionką F3 przy prawej 127 w zwykłych kolorach. Dotyczy też PL i US.
 - **Kraje bez dziennego benchmarku** (EE, LV, LT, LU, CR; w danych `bez_benchmarku`): wartość miesięczna na żółto, data F3 od x90, w kolumnie zmiany zmiana za ostatni miesiąc (ostatnia wartość miesięczna minus poprzednia) F3 w zwykłych kolorach zmian (od 3.12.2026 zamiast napisu `MIES.`).
 - Stopy banków centralnych nie mają oznaczenia opóźnienia.
   - Strzałki: w górę zielona, w dół czerwona, płasko szara kreska `#4a4a4a` (próg 0,004).
@@ -382,3 +382,26 @@ Dawny ocean był gradientem szerokości (`ocean_t` do `ocean_p`) z jasnym pasem 
 ### Noc na mapie, światła miast (5.12.2026, decyzja właściciela)
 
 Po obejrzeniu obrazków: świeci tylko górne ok. 5% diod lądu nocą według jasności z Black Marble 2016 (169 z 3366 diod lądu), reszta lądu ciemna, bez brązowej mgły. Poziom 1 ciepły pomarańcz #b06a18 (większość świecących), 2 jasny złoty #f0a830 (górna czwarta świecących), 3 ciepła biel #ffe6b0 tylko dla 17 największych metropolii (Londyn, Paryż, Moskwa, Kair, Delhi, Mumbaj, Pekin, Szanghaj, Tokio, Seul, Nowy Jork, Los Angeles, Meksyk, São Paulo, Buenos Aires, Stambuł, Dżakarta). Generator: `tools/mapy/noc.py` (UDZIAL_SWIECACYCH, METROPOLIE), kolory: `kCityLight` w `core/screens/map_screen.cpp`. Obrazek przed i po: `docs/img/mapa_noc_przed_po_5_12.png`.
+
+## Świeżość wartości (5.12.2026, decyzja właściciela)
+
+Jedna reguła dla paska notowań i rentowności 10Y, wg kalendarza rynku danej wartości. Pipeline liczy chwile i wpisuje je do
+`dane.json` (`szara_od_utc`, dla rentowności także `zolta_od_utc`; `pipeline/swiezosc.py`), a tablica porównuje z nimi swój
+zegar, więc kolor zmienia się o właściwej porze także między odświeżeniami pliku.
+
+- **Biała:** wartość z ostatniej zakończonej sesji (albo bieżąca w trakcie sesji); trzyma się do początku następnej sesji.
+  NASDAQ po zamknięciu w piątek jest biały przez noc, sobotę i niedzielę, aż do otwarcia w poniedziałek 15:30.
+- **Szara (ciepła, `#b0a690`, `color::kWarmGray`):** następna sesja się zaczęła (albo minęła pora następnej publikacji),
+  a nowej wartości jeszcze nie ma: o jedną sesję w tyle.
+- **Żółta z datą F3 (tylko rentowności):** o dwie sesje w tyle lub więcej. Wartości miesięczne bez zmian: żółte z datą.
+- **Moment przejścia na szaro:** indeksy i kontrakty: otwarcie następnej sesji giełdy (kalendarz świąt i czas letni z
+  `exchange_calendars`); kursy NBP: fixing ok. 12:00 następnego dnia roboczego GPW, EBC: ok. 16:00 następnego dnia
+  roboczego Xetra; rentowności: zamknięcie następnej sesji kraju plus typowe opóźnienie publikacji źródła
+  (`pipeline/opoznienia_publikacji.json`, mediana pomiarów z historii automatu 29.11-5.12.2026, próbki krótkie, do
+  poprawienia po dłuższym pomiarze; źródła publikujące następnego dnia roboczego mają termin przesunięty z weekendu
+  i świąt na następny dzień sesji). Kryptowaluty: biała, gdy dane młodsze niż godzina, inaczej szara.
+- Kolory zmian M, W, D bez zmian. Żółty kolor awarii źródła ma pierwszeństwo. Bez pól `szara_od_utc` (dane przykładowe,
+  stary plik, kraje miesięczne) działają dawne reguły (dzień notowania dla paska, 2 dni robocze dla rentowności).
+- **Okna odświeżania:** automat odświeża dane tuż po otwarciu każdej sesji rynku z paska (punkty +2, +7, +15, +30 minut),
+  po każdym fixingu (NBP, EBC) i po typowej godzinie publikacji rentowności każdego kraju z dziennym źródłem
+  (`pipeline/okna_otwarcia.py`, `docs/09_odswiezanie.md`).

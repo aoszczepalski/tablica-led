@@ -6,6 +6,11 @@ minut, więc w pierwszych 35 minutach po otwarciu każdego rynku z paska dane bu
 (święta, zmiany czasu), kontrakty na złoto, srebro i ropę: niedziela-czwartek 18:00 czasu Nowego Jorku (święta
 CME pomijamy, w święto okno tylko niepotrzebnie odświeży dane).
 
+Te same punkty obowiązują po każdym fixingu kursów (NBP ok. 12:00 czasu warszawskiego, EBC ok. 16:00 czasu
+frankfurckiego, w dni robocze giełd) oraz po typowej godzinie publikacji rentowności każdego kraju z dziennym źródłem
+(pipeline/swiezosc.py, pipeline/opoznienia_publikacji.json). Rodzaje okien: "pasek" (kursy paska od nowa) i "10y"
+(źródła dziennych rentowności od nowa).
+
     python -m pipeline.okna_otwarcia --teraz 2026-12-04T08:05:00Z --wygenerowano 2026-12-04T07:50:00Z
 drukuje "okno=true" albo "okno=false" (do GITHUB_OUTPUT).
 """
@@ -13,10 +18,12 @@ import argparse
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .zrodla.kalendarze import sesje
+from . import swiezosc
+from .plan_zrodel import DZIENNE
+from .zrodla.kalendarze import GIELDY as GIELDY_KRAJOW, sesje
 
-# Giełdy rynków z paska: GPW, Xetra (DAX, MDAX, STOXX600), Nowy Jork, Tokio, Seul.
-GIELDY = ("XWAR", "XETR", "XNYS", "XTKS", "XKRX")
+# Giełdy rynków z paska: GPW, Xetra (DAX, MDAX, STOXX600), Nowy Jork, Tokio, Seul, Londyn (ropa Brent).
+GIELDY = ("XWAR", "XETR", "XNYS", "XTKS", "XKRX", "XLON")
 PUNKTY_MIN = (2, 7, 15, 30)
 OKNO_MIN = 45  # punkt starszy niż tyle minut już nie wymusza odświeżenia
 CZAS = "%Y-%m-%dT%H:%M:%SZ"
@@ -47,24 +54,56 @@ def otwarcia(teraz, wstecz=timedelta(hours=2)):
     return wynik
 
 
-def punkty_odswiezenia(teraz):
-    """Punkty (rynek, czas), które już minęły i są nie starsze niż OKNO_MIN minut."""
+def fixingi(teraz, wstecz=timedelta(hours=2)):
+    """Fixingi kursów między `teraz - wstecz` a `teraz`: NBP ok. 12:00 Warszawa (dni robocze GPW), EBC ok. 16:00 Frankfurt."""
     wynik = []
-    for rynek, a in otwarcia(teraz):
+    for nazwa, kalendarz, godzina, strefa in (("NBP", "XWAR", swiezosc.FIXING_NBP, swiezosc.WARSZAWA),
+                                               ("EBC", "XETR", swiezosc.FIXING_EBC, swiezosc.FRANKFURT)):
+        for dzien, _, _ in swiezosc.dni_sesji(kalendarz, teraz.date()):
+            a = datetime.combine(dzien, godzina, tzinfo=strefa).astimezone(timezone.utc)
+            if teraz - wstecz <= a <= teraz:
+                wynik.append(("FIXING " + nazwa, a))
+    return wynik
+
+
+def publikacje_10y(teraz, wstecz=timedelta(hours=2)):
+    """Terminy publikacji dziennych rentowności (zamknięcie sesji kraju + typowe opóźnienie źródła) w oknie wstecz."""
+    wynik = []
+    for kod, ogniwa in DZIENNE.items():
+        nazwa = GIELDY_KRAJOW.get(kod)
+        for zrodlo in ogniwa[:1]:  # tylko główne źródło kraju
+            pomiar = swiezosc.LAGI.get(zrodlo.nazwa)
+            if pomiar is None or nazwa is None:
+                continue
+            dni = swiezosc.dni_sesji(nazwa, teraz.date())
+            for i in range(len(dni)):
+                a = swiezosc.termin_publikacji(dni, i, pomiar["lag_h"])
+                if teraz - wstecz <= a <= teraz:
+                    wynik.append(("10Y " + kod, a))
+    return wynik
+
+
+def punkty_odswiezenia(teraz):
+    """Punkty (rynek, czas, rodzaj), które już minęły i są nie starsze niż OKNO_MIN minut."""
+    wynik = []
+    zdarzenia = ([(r, a, "pasek") for r, a in otwarcia(teraz)] + [(r, a, "pasek") for r, a in fixingi(teraz)]
+                 + [(r, a, "10y") for r, a in publikacje_10y(teraz)])
+    for rynek, a, rodzaj in zdarzenia:
         for minuty in PUNKTY_MIN:
             p = a + timedelta(minutes=minuty)
             if p <= teraz and teraz - p <= timedelta(minutes=OKNO_MIN):
-                wynik.append((rynek, p))
+                wynik.append((rynek, p, rodzaj))
     return wynik
 
 
 def potrzebne(teraz, wygenerowano):
-    """True, gdy od ostatniego zbudowania danych minął punkt odświeżenia jakiegoś rynku. Drugi element to opis."""
-    nowe = [(r, p) for r, p in punkty_odswiezenia(teraz) if wygenerowano is None or wygenerowano < p]
+    """(True, opis, rodzaje), gdy od ostatniego zbudowania danych minął punkt odświeżenia: otwarcie rynku, fixing
+    albo termin publikacji rentowności. `rodzaje` to zbiór {"pasek", "10y"} źródeł do pobrania od nowa."""
+    nowe = [(r, p, k) for r, p, k in punkty_odswiezenia(teraz) if wygenerowano is None or wygenerowano < p]
     if not nowe:
-        return False, ""
-    rynek, p = max(nowe, key=lambda x: x[1])
-    return True, f"{rynek}: punkt {p.strftime(CZAS)}"
+        return False, "", set()
+    rynek, p, _ = max(nowe, key=lambda x: x[1])
+    return True, f"{rynek}: punkt {p.strftime(CZAS)}", {k for _, _, k in nowe}
 
 
 def main():
@@ -74,8 +113,10 @@ def main():
     a = a.parse_args()
     czas = lambda t: datetime.strptime(t, CZAS).replace(tzinfo=timezone.utc)
     teraz = czas(a.teraz) if a.teraz else datetime.now(timezone.utc)
-    trzeba, opis = potrzebne(teraz, czas(a.wygenerowano) if a.wygenerowano else None)
+    trzeba, opis, rodzaje = potrzebne(teraz, czas(a.wygenerowano) if a.wygenerowano else None)
     print("okno=" + ("true" if trzeba else "false"))
+    print("okno_pasek=" + ("true" if "pasek" in rodzaje else "false"))
+    print("okno_10y=" + ("true" if "10y" in rodzaje else "false"))
     if opis:
         print("okno_opis=" + opis)
 

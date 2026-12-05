@@ -108,3 +108,13 @@ Kontrakty nie mają okna po stronie tablicy (zwykły odstęp).
 
 Kiedy faktycznie pojawia się pierwsza cena sesji, pokaże raport przebiegu (sekcja "Pierwsza cena dnia");
 pomiar zacznie się przy najbliższych otwarciach. Raport ma sekcję "Pierwsza cena dnia" (przebieg, w którym cena z dzisiejszą datą pojawiła się pierwszy raz).
+
+## Okna po fixingach i publikacjach rentowności (5.12.2026)
+
+Te same punkty +2, +7, +15 i +30 minut obowiązują po fixingu NBP (ok. 12:00 czasu warszawskiego, dni robocze GPW), po fixingu EBC
+(ok. 16:00 czasu frankfurckiego, dni robocze Xetra) i po typowej godzinie publikacji dziennych rentowności każdego kraju
+(zamknięcie sesji kraju plus opóźnienie źródła z `pipeline/opoznienia_publikacji.json`). Okno otwarcia obejmuje też Londyn
+(ropa Brent). Okna mają rodzaje: `pasek` (kursy paska od nowa, flaga `--wymus-pasek`) i `10y` (dzienne źródła rentowności
+od nowa, `--wymus-10y`); `strona.yml` ustawia je z wyjść `okno_pasek` i `okno_10y`. Tablica sama pyta o plik wg własnego
+harmonogramu (`minutesToNextFetchNearOpens`, tylko otwarcia): po fixingach i terminach rentowności zobaczy nowe dane przy
+najbliższym zwykłym pobraniu.

@@ -79,7 +79,7 @@ bool readValues(JsonReader& r, BoardData& data, bool yields) {
     double value = kNoValue, change = 0;
     DataDate date;
     bool noBenchmark = false;
-    int64_t arrivedMs = kNoTime;
+    int64_t arrivedMs = kNoTime, greyMs = kNoTime, yellowMs = kNoTime;
     r.object([&](std::string_view key) {
       if (key == "kod") readText(r, code);
       else if (key == "wartosc") readNumber(r, value, -20, 200);
@@ -87,6 +87,8 @@ bool readValues(JsonReader& r, BoardData& data, bool yields) {
       else if (key == "data") readDate(r, date);
       else if (key == "bez_benchmarku") r.boolean(noBenchmark);
       else if (key == "nowe_od_utc") readTime(r, arrivedMs);
+      else if (key == "szara_od_utc") readTime(r, greyMs);
+      else if (key == "zolta_od_utc") readTime(r, yellowMs);
     });
     CountryData* c = countryFor(data, code);
     if (c == nullptr) return;
@@ -95,6 +97,8 @@ bool readValues(JsonReader& r, BoardData& data, bool yields) {
       c->yieldChange = change;
       c->yieldDate = date;
       c->yieldNewMs = arrivedMs;
+      c->yieldGreyFromMs = greyMs;
+      c->yieldYellowFromMs = yellowMs;
       c->noBenchmark = noBenchmark;
     } else {
       c->rate = value;
@@ -119,6 +123,7 @@ void readTicker(JsonReader& r, BoardData& data) {
       else if (key == "miejsca") readNumber(r, decimals, 0, 6);
       else if (key == "data") readDate(r, item.date);
       else if (key == "opozniony") r.boolean(item.delayed);
+      else if (key == "szara_od_utc") readTime(r, item.greyFromMs);
     });
     item.decimals = static_cast<int>(decimals);
     if (!item.name.empty() && data.ticker.size() < kMaxTicker) data.ticker.push_back(item);
@@ -129,7 +134,6 @@ void readSessions(JsonReader& r, BoardData& data) {
   r.array([&]() {
     std::string code;
     std::vector<Interval> sessions;
-    std::vector<SessionClose> closes;
     bool listed = false;
     r.object([&](std::string_view key) {
       if (key == "kod") {
@@ -146,22 +150,10 @@ void readSessions(JsonReader& r, BoardData& data) {
             sessions.push_back({edge[0], edge[1]});
           }
         });
-      } else if (key == "zamkniecia") {
-        // Zamknięcia sesji (UTC); dzień sesji to dzień UTC zamknięcia (pipeline sprawdza, że tak jest).
-        r.array([&]() {
-          int64_t closeMs = kNoTime;
-          readTime(r, closeMs);
-          if (closeMs == kNoTime || closes.size() >= 4) return;
-          int year = 0, month = 0, day = 0;
-          civilFromDays(closeMs / kDayMs, year, month, day);
-          closes.push_back({{month, day, year}, closeMs});
-        });
       }
     });
     CountryData* c = countryFor(data, code);
-    if (c == nullptr) return;
-    c->closes = std::move(closes);
-    if (!listed) return;
+    if (c == nullptr || !listed) return;
     c->hasCalendar = true;
     c->sessions = std::move(sessions);
   });

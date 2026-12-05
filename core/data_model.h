@@ -27,12 +27,6 @@ struct DataDate {
   int year = 0;
 };
 
-// Zakończona albo najbliższa sesja giełdy kraju: dzień sesji i jej zamknięcie (UTC).
-struct SessionClose {
-  DataDate date;
-  int64_t closeMs = kNoTime;
-};
-
 struct CountryData {
   std::string code;  // dwie wielkie litery
   double rate = kNoValue;
@@ -42,10 +36,11 @@ struct CountryData {
   double yieldChange = 0;
   DataDate yieldDate;
   int64_t yieldNewMs = kNoTime;  // kiedy ta wartość dotarła do pliku (UTC), kNoTime: nieznane
+  int64_t yieldGreyFromMs = kNoTime;    // od tej chwili wartość jest o jedną sesję w tyle (szara), kNoTime: nieznane
+  int64_t yieldYellowFromMs = kNoTime;  // od tej chwili o dwie sesje i więcej (żółta z datą)
   bool noBenchmark = false;  // kraj bez dziennego benchmarku 10Y: wartość jest miesięczna
   bool hasCalendar = false;  // czy plik zawiera sesje tej giełdy
   std::vector<Interval> sessions;
-  std::vector<SessionClose> closes;  // rosnąco: ostatnia zakończona sesja i najbliższe; puste: brak w pliku
 };
 
 struct TickerItem {
@@ -59,6 +54,7 @@ struct TickerItem {
   int decimals = -1;  // -1 = według nazwy
   DataDate date;      // dzień notowania
   bool delayed = false;  // rynek ma już nowszą sesję: tablica pokazuje datę
+  int64_t greyFromMs = kNoTime;  // od tej chwili cena jest o jedną sesję w tyle (szara), kNoTime: reguła dnia notowania
 };
 
 enum class GpwPhase : uint8_t { kClosed = 0, kPreOpen, kTrading, kPreClose, kAfterHours };

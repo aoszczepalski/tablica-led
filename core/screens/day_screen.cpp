@@ -162,7 +162,8 @@ void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardD
   }
   // Bez dostępu do nowego pliku każda wartość wygląda jak przy awarii źródła: żółta, z datą.
   const bool broken = data.accessDenied || hasFailure(data, "10Y_", code);
-  drawTextRight(frame, 87, y, fmt2(c->yield), kF5, broken ? color::kYellow : color::kWhite);
+  const Rgb valueColor = broken ? color::kYellow : yieldIsBehind(data, *c, nowMs) ? color::kWarmGray : color::kWhite;
+  drawTextRight(frame, 87, y, fmt2(c->yield), kF5, valueColor);
   drawArrow(frame, 89, y + 2, c->yieldChange, gChangeUp, gChangeDown, kFlat);
   if (broken) {
     drawTextRight(frame, 127, y + 2, "Z " + shortDate(c->yieldDate), kF3, color::kYellow);
@@ -300,7 +301,7 @@ void drawFlamingAth(Canvas& frame, int x, int y, int width, uint32_t item, int64
 // notowania w pliku, porównywany z dzisiejszym dniem warszawskim: przed otwarciem giełdy, w weekend i w święto cena ma
 // wczorajszą datę, więc jest szara; kursy walut (NBP, EBC) zbielają po dzisiejszej publikacji. Kryptowaluty handlują całą
 // dobę: biała, dopóki dane nie są starsze niż godzina.
-constexpr Rgb kPreviousClose = rgb(0xa0a0a0);
+constexpr Rgb kPreviousClose = color::kWarmGray;
 constexpr int64_t kCryptoFreshMs = 60 * kMinuteMs;
 
 bool isCurrentSessionPrice(const BoardData& data, const TickerItem& item, int64_t nowMs) {
@@ -308,6 +309,9 @@ bool isCurrentSessionPrice(const BoardData& data, const TickerItem& item, int64_
     return !item.delayed && data.generatedMs != kNoTime && nowMs - data.generatedMs <= kCryptoFreshMs;
   }
   if (item.date.month == 0) return true;  // bez daty (stare pliki): bez przygaszania
+  // Reguła rynku (pipeline liczy chwilę, od której cena jest o sesję w tyle): biała do otwarcia następnej sesji
+  // (kursy NBP i EBC: do następnego fixingu), potem ciepła szarość aż do nowej ceny.
+  if (item.greyFromMs != kNoTime) return nowMs < item.greyFromMs;
   const LocalTime today = toWarsaw(nowMs);
   return item.date.year == today.year && item.date.month == today.month && item.date.day == today.day;
 }
@@ -416,20 +420,22 @@ bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t 
   if (d.year == 0) return false;
   const int64_t now = data.mock && data.generatedMs != kNoTime ? data.generatedMs : nowMs;
   const LocalTime today = toWarsaw(now);
-  const int64_t valueDay = daysFromCivil(d.year, d.month, d.day);
-  // Reguła dwóch dni roboczych (kraje bez kalendarza w pliku) zostaje też jako bezpiecznik, gdy plik jest bardzo stary.
-  if (weekdaysAfter(valueDay, daysFromCivil(today.year, today.month, today.day)) > kFreshYieldMaxBusinessDays) return true;
-  // Biała tylko wartość z ostatniej zakończonej sesji giełdy kraju (docs/01_ekrany.md); starsza jest żółta z datą.
-  const SessionClose* last = nullptr;
-  for (const SessionClose& close : country.closes) {
-    if (close.closeMs <= now) last = &close;
-  }
-  return last != nullptr && valueDay < daysFromCivil(last->date.year, last->date.month, last->date.day);
+  // Reguła rynku (docs/01_ekrany.md): pipeline liczy chwilę, od której wartość jest o dwie sesje w tyle lub więcej
+  // (kolejna sesja kraju plus typowe opóźnienie publikacji źródła). Bez niej (stare pliki, dane przykładowe,
+  // kraje miesięczne): więcej niż kFreshYieldMaxBusinessDays dni roboczych od daty wartości.
+  if (country.yieldYellowFromMs != kNoTime) return now >= country.yieldYellowFromMs;
+  return weekdaysAfter(daysFromCivil(d.year, d.month, d.day),
+                       daysFromCivil(today.year, today.month, today.day)) > kFreshYieldMaxBusinessDays;
+}
+
+bool yieldIsBehind(const BoardData& data, const CountryData& country, int64_t nowMs) {
+  const int64_t now = data.mock && data.generatedMs != kNoTime ? data.generatedMs : nowMs;
+  return country.yieldGreyFromMs != kNoTime && now >= country.yieldGreyFromMs;
 }
 
 bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t nowMs) {
   return country != nullptr && !std::isnan(country->yield) && !country->noBenchmark &&
-         !yieldIsOutdated(data, *country, nowMs);
+         !yieldIsOutdated(data, *country, nowMs) && !yieldIsBehind(data, *country, nowMs);
 }
 
 namespace {
