@@ -2,6 +2,8 @@
 
 #include <cstdio>
 
+#include "calendar_data.h"
+
 namespace tablica {
 namespace fw {
 
@@ -54,6 +56,13 @@ int minutesToNextFetchNearOpens(int regularMinutes, int64_t nowMs, const BoardDa
   for (const CountryData& country : data.countries) {
     consider(country.yieldGreyFromMs);
     consider(country.yieldYellowFromMs);
+  }
+  // Decyzje banków centralnych z kalendarz.json (rodzaj bank, ważność 2-3, z godziną): ta sama reguła okna. Bez wczytanego
+  // kalendarza albo bez godziny zdarzenia nic się nie zmienia. Okna z różnych źródeł się nie sumują: wynik to minimum.
+  if (data.calendar != nullptr) {
+    for (const CalEvent& e : data.calendar->events) {
+      if (e.bank && !e.session && e.importance >= kBankDecisionMinImportance) consider(e.utcMs);
+    }
   }
   return minutes < 1 ? 1 : minutes;
 }

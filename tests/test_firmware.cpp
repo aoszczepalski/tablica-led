@@ -8,6 +8,7 @@
 #include "data_model.h"
 #include "ekrany_pomocnicze.h"
 #include "fonts/fonts_gen.h"
+#include "calendar_data.h"
 #include "konfiguracja.h"
 #include "pobieranie.h"
 #include "power_estimate.h"
@@ -273,4 +274,114 @@ TEST(pobieranie_wokol_terminow_swiezosci_z_pliku) {
   const int64_t us = utcMsFromCivil(2026, 12, 8, 0, 35);
   CHECK(minutesToNextFetchNearOpens(30, us + 2 * minute, data) == 5);     // termin publikacji 10Y USA
   CHECK(minutesToNextFetchNearOpens(30, utcMsFromCivil(2026, 12, 9, 0, 40), data) == 5);  // żółta od
+}
+
+namespace {
+
+std::string bankCalendarJson(const std::string& events) {
+  return "{\"wersja\":1,\"wygenerowano_utc\":\"2026-12-10T08:00:00Z\",\"zdarzenia\":[" + events + "]}";
+}
+
+std::string bankEvent(const std::string& day, const std::string& utc, int importance, const std::string& kind) {
+  std::string e = "{\"id\":\"b\",\"kraj\":\"EZ\",\"etykieta\":\"EBC\",\"waznosc\":" + std::to_string(importance) +
+                  ",\"rodzaj\":\"" + kind + "\",\"dzien\":\"" + day + "\"";
+  if (!utc.empty()) e += ",\"utc\":\"" + utc + "\"";
+  return e + "}";
+}
+
+// Kolejne pobrania od `from` do `to` (włącznie), jak w zadaniu pobierania: po każdym następne wg planu.
+std::vector<int64_t> simulateFetches(int64_t from, int64_t to, const BoardData& data) {
+  std::vector<int64_t> out;
+  int64_t now = from;
+  while (now <= to) {
+    out.push_back(now);
+    now += static_cast<int64_t>(minutesToNextFetchNearOpens(60, now, data)) * 60 * 1000;
+  }
+  return out;
+}
+
+}  // namespace
+
+TEST(pobieranie_okna_decyzji_bankow_z_kalendarza) {
+  const int64_t minute = 60 * 1000;
+  // EBC 17.12.2026 14:15 czasu warszawskiego (zima: 13:15 UTC).
+  const int64_t ebc = fromWarsaw(2026, 12, 17, 14, 15);
+  CHECK(ebc == utcMsFromCivil(2026, 12, 17, 13, 15));
+  CalendarData cal;
+  CHECK(parseCalendar(bankCalendarJson(bankEvent("2026-12-17", "2026-12-17T13:15:00Z", 3, "bank")), cal) ==
+        ParseStatus::kOk);
+  BoardData data;
+  data.calendar = &cal;
+  CHECK(minutesToNextFetchNearOpens(60, ebc - 60 * minute, data) == 55);  // budzenie na 5 minut przed
+  CHECK(minutesToNextFetchNearOpens(60, ebc - 5 * minute, data) == 5);
+  CHECK(minutesToNextFetchNearOpens(60, ebc + 34 * minute, data) == 5);
+  CHECK(minutesToNextFetchNearOpens(60, ebc + 35 * minute, data) == 60);
+  // Siatka: od 14:10 do 14:50 co 5 minut (dziewięć pobrań), potem zwykły odstęp.
+  const std::vector<int64_t> fetches = simulateFetches(ebc - 60 * minute, ebc + 120 * minute, data);
+  std::vector<int64_t> inWindow;
+  for (const int64_t t : fetches) {
+    if (t >= fromWarsaw(2026, 12, 17, 14, 0) && t <= fromWarsaw(2026, 12, 17, 15, 0)) inWindow.push_back(t);
+  }
+  CHECK(inWindow.size() == 9);
+  for (size_t i = 0; i < inWindow.size() && i < 9; ++i) {
+    CHECK(inWindow[i] == fromWarsaw(2026, 12, 17, 14, 10) + static_cast<int64_t>(i) * 5 * minute);
+  }
+  // Bez kalendarza, ze słabą ważnością, bez godziny, rodzaj inny niż bank: zwykły odstęp.
+  data.calendar = nullptr;
+  CHECK(minutesToNextFetchNearOpens(60, ebc, data) == 60);
+  CalendarData weak;
+  const std::string three = bankEvent("2026-12-17", "2026-12-17T13:15:00Z", 1, "bank") + "," +
+                            bankEvent("2026-12-17", "2026-12-17T13:15:00Z", 3, "dane") + "," +
+                            bankEvent("2026-12-17", "", 3, "bank");
+  CHECK(parseCalendar(bankCalendarJson(three), weak) == ParseStatus::kOk);
+  data.calendar = &weak;
+  CHECK(weak.events.size() == 3);
+  CHECK(minutesToNextFetchNearOpens(60, ebc, data) == 60);
+  CHECK(minutesToNextFetchNearOpens(60, ebc - 20 * minute, data) == 60);
+}
+
+TEST(pobieranie_okna_decyzji_kilka_bankow_doba_zmiana_czasu_i_otwarcia) {
+  const int64_t minute = 60 * 1000;
+  // Dwa banki tego samego dnia: dwa okna, między nimi zwykły odstęp.
+  CalendarData cal;
+  const std::string two = bankEvent("2026-12-17", "2026-12-17T10:00:00Z", 2, "bank") + "," +
+                          bankEvent("2026-12-17", "2026-12-17T13:15:00Z", 3, "bank");
+  CHECK(parseCalendar(bankCalendarJson(two), cal) == ParseStatus::kOk);
+  BoardData data;
+  data.calendar = &cal;
+  const int64_t first = utcMsFromCivil(2026, 12, 17, 10, 0);
+  const int64_t second = utcMsFromCivil(2026, 12, 17, 13, 15);
+  CHECK(minutesToNextFetchNearOpens(60, first + 10 * minute, data) == 5);
+  CHECK(minutesToNextFetchNearOpens(60, first + 60 * minute, data) == 60);
+  CHECK(minutesToNextFetchNearOpens(60, second - 30 * minute, data) == 25);
+  CHECK(minutesToNextFetchNearOpens(60, second + 10 * minute, data) == 5);
+  // Granica doby: decyzja o 00:10 UTC, pytanie z poprzedniego dnia budzi się o 00:05.
+  CalendarData night;
+  CHECK(parseCalendar(bankCalendarJson(bankEvent("2026-12-18", "2026-12-18T00:10:00Z", 3, "bank")), night) ==
+        ParseStatus::kOk);
+  data.calendar = &night;
+  CHECK(minutesToNextFetchNearOpens(60, utcMsFromCivil(2026, 12, 17, 23, 50), data) == 15);
+  CHECK(minutesToNextFetchNearOpens(60, utcMsFromCivil(2026, 12, 18, 0, 20), data) == 5);
+  // Zmiana czasu: ta sama godzina lokalna (14:15) to 13:15 UTC zimą i 12:15 UTC latem; okno idzie za chwilą UTC z pliku.
+  CalendarData summer;
+  CHECK(parseCalendar(bankCalendarJson(bankEvent("2026-04-30", "2026-04-30T12:15:00Z", 3, "bank")), summer) ==
+        ParseStatus::kOk);
+  data.calendar = &summer;
+  const int64_t summerEvent = fromWarsaw(2026, 4, 30, 14, 15);
+  CHECK(summerEvent == utcMsFromCivil(2026, 4, 30, 12, 15));
+  CHECK(minutesToNextFetchNearOpens(60, summerEvent - 5 * minute, data) == 5);
+  CHECK(minutesToNextFetchNearOpens(60, summerEvent + 36 * minute, data) == 60);
+  // Nie kumuluje się z oknem otwarcia: nakładające się okna dają jedno najbliższe pytanie (5 minut, nie mniej).
+  std::ifstream in("mock/dane.json", std::ios::binary);
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  BoardData board;
+  CHECK(parseBoardData(text, board) == ParseStatus::kOk);
+  const int64_t openPl = utcMsFromCivil(2026, 12, 1, 8, 0);
+  CalendarData overlap;
+  CHECK(parseCalendar(bankCalendarJson(bankEvent("2026-12-01", "2026-12-01T08:10:00Z", 3, "bank")), overlap) ==
+        ParseStatus::kOk);
+  board.calendar = &overlap;
+  CHECK(minutesToNextFetchNearOpens(60, openPl + 12 * minute, board) == 5);
+  CHECK(minutesToNextFetchNearOpens(60, openPl + 40 * minute, board) == 5);  // okno otwarcia skończone, decyzja trwa
+  CHECK(minutesToNextFetchNearOpens(60, openPl + 46 * minute, board) == 60);
 }
