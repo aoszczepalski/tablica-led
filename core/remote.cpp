@@ -55,6 +55,8 @@ int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
 
 bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const Settings& settings) {
   const auto startOverride = [&](Screen screen, int minutes) {
+    remote.showStartMs = 0;
+    remote.showUntilMs = 0;
     remote.screenSet = true;
     remote.screen = screen;
     remote.startMs = nowMs;
@@ -74,6 +76,8 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       return true;
     case CommandKind::kResume:
       remote.screenSet = false;
+      remote.showStartMs = 0;
+      remote.showUntilMs = 0;
       remote.brightnessDelta = 0;
       remote.blank = false;
       remote.blankUntilMs = 0;
@@ -98,6 +102,8 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       at = at < 0 ? (step == 1 ? 0 : count - 1) : (at + step) % count;
       // Trwające nadpisanie zachowuje swój koniec, inaczej startuje na kDefaultManualMin.
       const int64_t until = remote.screenSet ? remote.untilMs : nowMs + kDefaultManualMin * kMinuteMs;
+      remote.showStartMs = 0;
+      remote.showUntilMs = 0;
       remote.screenSet = true;
       remote.screen = list[at];
       remote.startMs = nowMs;
@@ -187,6 +193,12 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       reanchor(viewTimeMs(remote, nowMs));
       remote.timeRate = command.value;
       return true;
+    case CommandKind::kShow:
+      if (command.value != 0 && command.value != 1) return false;
+      remote.screenSet = false;
+      remote.showStartMs = command.value == 1 ? nowMs : 0;
+      remote.showUntilMs = command.value == 1 ? nowMs + static_cast<int64_t>(kShowMin) * kMinuteMs : 0;
+      return true;
     case CommandKind::kF8Trial:
       startOverride(Screen::kWarsaw, kF8TrialMin);
       return true;
@@ -195,6 +207,10 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
 }
 
 void expireRemote(Remote& remote, int64_t nowMs) {
+  if (remote.showStartMs != 0 && nowMs >= remote.showUntilMs) {
+    remote.showStartMs = 0;
+    remote.showUntilMs = 0;
+  }
   if (remote.screenSet && remote.untilMs != kUntilCancelled && nowMs >= remote.untilMs) remote.screenSet = false;
   if (remote.blank && remote.blankUntilMs != kUntilCancelled && remote.blankUntilMs != 0 && nowMs >= remote.blankUntilMs) {
     remote.blank = false;
@@ -242,6 +258,20 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   shown.screen = shown.manual ? remote.screen : segment.screen;
   shown.startMs = shown.manual ? remote.startMs : segment.startMs;
   shown.endMs = shown.manual ? remote.untilMs : segment.endMs;
+  // Pokaz: kolejne ekrany z listy, każdy kShowSlotMs; zegar animacji ekranu liczy się od początku jego okienka.
+  shown.show = !shown.manual && remote.showStartMs != 0 && nowMs >= remote.showStartMs && nowMs < remote.showUntilMs;
+  if (shown.show) {
+    Screen list[kScreenCount];
+    const int count = cycleScreens(nowMs, settings, list);
+    if (count > 0) {
+      const int64_t slot = (nowMs - remote.showStartMs) / kShowSlotMs;
+      shown.screen = list[slot % count];
+      shown.startMs = remote.showStartMs + slot * kShowSlotMs;
+      shown.endMs = shown.startMs + kShowSlotMs;
+    } else {
+      shown.show = false;
+    }
+  }
   // Z planu jasność ma wygaszenie na brzegach odcinka; nadpisany ekran dostaje jasność pory doby.
   double base = shown.manual ? (segment.night ? settings.brightnessNight : settings.brightnessDay)
                              : brightnessAt(segment, nowMs, settings);
@@ -290,6 +320,7 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
       {"odblokuj", CommandKind::kUnlockBrightness}, {"kolory", CommandKind::kChangeColors},
       {"czas", CommandKind::kTimeSet},       {"skok", CommandKind::kTimeJump},   {"teraz", CommandKind::kTimeNow},
       {"bieg", CommandKind::kTimeRun},       {"tempo", CommandKind::kTimeRate},
+      {"pokaz", CommandKind::kShow},
   };
   for (const Entry& e : kEntries) {
     if (e.name == name) {

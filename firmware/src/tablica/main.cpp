@@ -554,6 +554,7 @@ void loop() {
     status.changeColors = drawing.changePalette;
     status.blankUntilMs = remote.blank && remote.blankUntilMs != kUntilCancelled ? remote.blankUntilMs : 0;
     status.cinemaUntilMs = remote.cinemaUntilMs;
+    status.showUntilMs = shown.show ? remote.showUntilMs : 0;
     status.sliderPercent = remote.brightnessSet;
     status.sliderUntilMs = remote.brightnessSet >= 0 ? remote.brightnessUntilMs : 0;
     status.unlockUntilMs = remote.unlockUntilMs;

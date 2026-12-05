@@ -15,7 +15,14 @@ const TEMPA = ['minuta/s', 'godzina/s', 'dzień/s', 'tydzień/s', 'miesiąc/s', 
 const MAX_WIDOKOW = 10;
 
 // Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
-async function wyslij(adres, metoda = 'GET') {
+// Transport: polecenia (POST) idą jedno po drugim w kolejce (tablica obsługuje kilka połączeń, ale nie ma po co ich
+// mnożyć), błąd sieci ponawiamy po cichu (do 4 prób), a zapytania stanu i klatki pomijamy, gdy kolejka jest zajęta.
+let wKolejce = 0;
+let lancuch = Promise.resolve();
+let bledyZRzedu = 0;
+const CZEKANIA_PONOWIEN = [250, 600, 1200];
+
+async function wyslijRaz(adres, metoda) {
   const odpowiedz = await fetch(adres, {
     method: metoda,
     credentials: 'same-origin',
@@ -27,6 +34,40 @@ async function wyslij(adres, metoda = 'GET') {
     throw new Error('brak parowania');
   }
   return odpowiedz;
+}
+
+function polaczono(ok) {
+  if (ok) {
+    bledyZRzedu = 0;
+    if ($('laczenie')) $('laczenie').hidden = true;
+  } else {
+    bledyZRzedu++;
+    if ($('laczenie')) $('laczenie').hidden = false;  // stan "łączenie..." zamiast błędu
+  }
+}
+
+async function zPonowieniami(adres, metoda) {
+  for (let proba = 0; ; proba++) {
+    try {
+      const odpowiedz = await wyslijRaz(adres, metoda);
+      if (odpowiedz.status >= 500 && proba < CZEKANIA_PONOWIEN.length) throw new TypeError('tablica zajęta');
+      polaczono(true);
+      return odpowiedz;
+    } catch (blad) {
+      if (blad.message === 'brak parowania') throw blad;
+      polaczono(false);
+      if (proba >= CZEKANIA_PONOWIEN.length) throw blad;
+      await new Promise((r) => setTimeout(r, CZEKANIA_PONOWIEN[proba]));
+    }
+  }
+}
+
+function wyslij(adres, metoda = 'GET') {
+  if (metoda !== 'POST') return zPonowieniami(adres, metoda);
+  wKolejce++;
+  const wynik = lancuch.then(() => zPonowieniami(adres, metoda));
+  lancuch = wynik.then(() => {}, () => {}).then(() => { wKolejce--; });
+  return wynik;
 }
 
 function pokazParowanie() {
@@ -44,7 +85,14 @@ function pokazPilota() {
 async function polecenie(nazwa, wartosc = 0, minuty = 0) {
   const odpowiedz = await wyslij(`/api/polecenie?c=${nazwa}&v=${wartosc}&min=${minuty}`, 'POST');
   if (!odpowiedz.ok) komunikat('Tablica odrzuciła polecenie.');
-  await odswiezStan();
+  zaplanujStan();
+}
+
+// Po serii kliknięć jeden odczyt stanu, nie po jednym na każde.
+let stanZaplanowany = null;
+function zaplanujStan() {
+  clearTimeout(stanZaplanowany);
+  stanZaplanowany = setTimeout(odswiezStan, 300);
 }
 
 function komunikat(tekst) {
@@ -58,14 +106,15 @@ function opisGodziny(ms) {
 }
 
 async function odswiezStan() {
-  if (!sparowany || document.hidden) return;  // ukryta karta nie męczy tablicy zapytaniami
+  if (!sparowany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
   try {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
   } catch {
-    if (sparowany) komunikat('Brak połączenia z tablicą. Czy telefon jest w sieci domowej?');
+    if (sparowany && bledyZRzedu >= 6) komunikat('Brak połączenia z tablicą. Czy telefon jest w sieci domowej?');
     return;
   }
+  if (bledyZRzedu === 0 && $('alarm').textContent.startsWith('Brak połączenia')) komunikat('');
   komunikat(stan.brakDostepu ? 'Tablica nie ma dostępu do danych (token). Pokazuje ostatnie dane.' : '');
   $('s-ekran').textContent = EKRANY[stan.ekran] ?? '?';
   $('s-jasnosc').textContent = stan.wygaszona ? 'wygaszona' : `${Math.round(stan.jasnosc)}%`;
@@ -207,6 +256,7 @@ function pokazBaner() {
   if (stan.reczny) { nadpisania.push('ekran'); if (stan.recznyDo > 0) konce.push(stan.recznyDo); }
   if (stan.suwak >= 0) { nadpisania.push('jasność z suwaka'); konce.push(stan.suwakDo); }
   if (stan.czasPrzesuniety) { nadpisania.push('maszyna czasu'); konce.push(stan.czasDo); }
+  if (stan.pokazDo > teraz) { nadpisania.push('pokaz ekranów'); konce.push(stan.pokazDo); }
   if (stan.kinoDo > teraz) { nadpisania.push('tryb kino'); konce.push(stan.kinoDo); }
   if (stan.wygaszona) { nadpisania.push('wygaszona'); if (stan.wygaszoneDo > 0) konce.push(stan.wygaszoneDo); }
   $('baner').hidden = nadpisania.length === 0;
@@ -217,6 +267,9 @@ function pokazBaner() {
 }
 
 function pokazWygaszanieIKolory() {
+  const pokaz = stan.pokazDo > stan.teraz;
+  $('pokaz-wszystkie').setAttribute('aria-pressed', String(pokaz));
+  $('pokaz-wszystkie').textContent = pokaz ? `Pokaz trwa do ${godzina.format(stan.pokazDo)}: zakończ` : 'Pokaz wszystkich ekranów (po 20 s)';
   const kino = stan.kinoDo > stan.teraz;
   $('kino').setAttribute('aria-pressed', String(kino));
   $('kino').textContent = kino ? 'Tryb kino włączony: wyłącz' : 'Tryb kino (5% przez 2 godziny)';
@@ -290,7 +343,7 @@ function pokazDiagnostyke() {
 }
 
 async function odswiezKlatke() {
-  if (!sparowany || document.hidden || performance.now() - czasKlatki < 900) return;
+  if (!sparowany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
   czasKlatki = performance.now();
   try {
     const bajty = new Uint8Array(await (await wyslij('/api/klatka')).arrayBuffer());
@@ -382,6 +435,7 @@ function start() {
     polecenie('odblokuj', odblokowane ? 0 : 1).catch(() => {});
   });
   for (const b of document.querySelectorAll('[data-wygas]')) b.addEventListener('click', () => polecenie('wygas', 0, Number(b.dataset.wygas)).catch(() => {}));
+  $('pokaz-wszystkie').addEventListener('click', () => polecenie('pokaz', stan && stan.pokazDo > stan.teraz ? 0 : 1).catch(() => {}));
   $('kino').addEventListener('click', () => polecenie('kino', stan && stan.kinoDo > stan.teraz ? 0 : 1).catch(() => {}));
   for (const b of document.querySelectorAll('[data-kolory]')) b.addEventListener('click', () => polecenie('kolory', Number(b.dataset.kolory)).catch(() => {}));
   $('slonce').addEventListener('click', () => polecenie('slonce', stan?.slonce ? 0 : 1).catch(() => {}));

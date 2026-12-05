@@ -21,6 +21,8 @@ constexpr int kBrightnessSoftMax = 70;          // suwak jasności bez odblokowa
 constexpr int kBrightnessUnlockMin = 60;        // odblokowanie wyższej jasności wygasa po tylu minutach
 constexpr int kBrightnessOverrideMin = 60;      // jasność z suwaka wraca do planu po tylu minutach
 constexpr int kTimeMachineMin = 60;             // maszyna czasu wraca do "teraz" po tylu minutach od ostatniego polecenia
+constexpr int kShowSlotMs = 20000;                // pokaz: każdy ekran tyle milisekund
+constexpr int kShowMin = 60;                    // pokaz wraca do planu po tylu minutach
 constexpr int kTimeRates = 6;                   // tempa: minuta, godzina, dzień, tydzień, miesiąc, rok na sekundę
 constexpr int64_t kTimeRateSeconds[kTimeRates] = {60, 3600, 86400, 7 * 86400, 30 * 86400, 365 * 86400};
 constexpr int64_t kTimeMinMs = 946684800000LL;   // 2000-01-01 UTC: dalej wzory astronomiczne nie są sprawdzane
@@ -46,6 +48,8 @@ struct Remote {
   int timeDirection = 0;      // -1 wstecz, 0 stoi, 1 naprzód
   int timeRate = 2;           // indeks w kTimeRateSeconds (domyślnie dzień na sekundę)
   int64_t timeUntilMs = 0;    // kiedy maszyna czasu wraca do "teraz"
+  int64_t showStartMs = 0;    // pokaz wszystkich ekranów: początek, 0 gdy wyłączony
+  int64_t showUntilMs = 0;    // koniec pokazu (godzina bez poleceń)
   int changeColors = -1;      // kolory zmian: -1 według ustawień, 0 zielony/czerwony, 1 cyjan/pomarańcz (trwałe, nie wraca z planem)
 };
 
@@ -70,6 +74,7 @@ enum class CommandKind : uint8_t {
   kTimeNow,        // wróć do czasu rzeczywistego
   kTimeRun,        // value: -1 wstecz, 0 pauza, 1 naprzód
   kTimeRate,       // value: indeks tempa 0..kTimeRates-1
+  kShow,           // value: 1 pokaz wszystkich ekranów po kShowSlotMs przez kShowMin minut, 0 koniec
 };
 
 struct Command {
@@ -91,6 +96,7 @@ struct Shown {
   int palette = 0;
   bool cinema = false;     // tryb kino ogranicza jasność
   bool sliderOn = false;   // jasność pochodzi z suwaka pilota
+  bool show = false;       // trwa pokaz wszystkich ekranów
 };
 
 // Ekrany dostępne dla "następny" i "poprzedni": bez wzornika, świąteczny tylko w sezonie, F8 tylko przy f8Enabled.

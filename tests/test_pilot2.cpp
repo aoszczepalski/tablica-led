@@ -264,3 +264,37 @@ TEST(pilot2_uklad_sloneczny_przy_maszynie_czasu_pokazuje_date_zamiast_zegara) {
     }
   }
 }
+
+TEST(pilot2_pokaz_wszystkich_ekranow_po_20_s_i_powrot) {
+  const Settings s = baseSettings();
+  Remote remote;
+  const int64_t t0 = 1764851400000LL;  // 4.12.2026, dzień roboczy
+  Screen list[kScreenCount];
+  const int count = cycleScreens(t0, s, list);
+  CHECK(count >= 4);
+  CHECK(applyCommand(remote, cmd(CommandKind::kShow, 1), t0, s));
+  for (int i = 0; i < count + 2; ++i) {
+    const int64_t now = t0 + static_cast<int64_t>(i) * kShowSlotMs + 5000;
+    const Shown shown = resolve(remote, now, s);
+    CHECK(shown.show && !shown.manual);
+    CHECK(shown.screen == list[i % count]);
+    CHECK(shown.startMs == t0 + static_cast<int64_t>(i) * kShowSlotMs);  // zegar animacji od początku okienka
+    CHECK(shown.endMs == shown.startMs + kShowSlotMs);
+  }
+  // Ręczny wybór ekranu przerywa pokaz, "plan" też, a godzina bez poleceń kończy go sama.
+  Remote a = remote;
+  CHECK(applyCommand(a, cmd(CommandKind::kShowScreen, 2, 15), t0 + 1000, s));
+  CHECK(!resolve(a, t0 + 2000, s).show && resolve(a, t0 + 2000, s).manual);
+  Remote b = remote;
+  CHECK(applyCommand(b, cmd(CommandKind::kResume), t0 + 1000, s));
+  CHECK(!resolve(b, t0 + 2000, s).show);
+  Remote c = remote;
+  expireRemote(c, t0 + static_cast<int64_t>(kShowMin) * kMinuteMs + 1);
+  CHECK(!resolve(c, t0 + static_cast<int64_t>(kShowMin) * kMinuteMs + 2, s).show);
+  Remote d = remote;
+  CHECK(applyCommand(d, cmd(CommandKind::kShow, 0), t0 + 3000, s));
+  CHECK(!resolve(d, t0 + 4000, s).show);
+  CHECK(!applyCommand(d, cmd(CommandKind::kShow, 2), t0, s));
+  Command parsed;
+  CHECK(parseCommand("pokaz", 1, 0, parsed) && parsed.kind == CommandKind::kShow);
+}
