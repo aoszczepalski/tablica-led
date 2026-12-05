@@ -1,5 +1,5 @@
 {
- "_opis": "Typowe opóźnienie publikacji rentowności 10Y względem zamknięcia sesji giełdy kraju, w godzinach (mediana pierwszych pojawień wartości w pliku, 29.11-5.12.2026, zaokrąglona w górę do 0,5 h). Ujemne: źródło podaje wartość w trakcie sesji. Próbki są krótkie (probki): poprawiać po dłuższym pomiarze. Opóźnienie od 12 h oznacza publikację następnego dnia roboczego (termin przeskakuje weekend i święto giełdy).",
+ "_opis": "Typowe opóźnienie publikacji rentowności 10Y względem zamknięcia sesji giełdy kraju, w godzinach (mediana pierwszych pojawień wartości w pliku, 29.11-5.12.2026, zaokrąglona w górę do 0,5 h). Ujemne: źródło podaje wartość w trakcie sesji. BondSpot: +1,0 h od 5.12.2026 (szacunek z audytu A3: drugi fixing 0,0 do 2,0 h po zamknięciu, próbek jeszcze brak), bo automat bierze tylko drugi fixing (po 16:00 UTC, audyt A3, N4); dawne -5,5 h opisywało wstępny fixing rano. Próbki są krótkie (probki): poprawiać po dłuższym pomiarze. Opóźnienie od 12 h oznacza publikację następnego dnia roboczego (termin przeskakuje weekend i święto giełdy).",
  "zrodla": {
   "bcch": {
    "lag_h": 28.5,
@@ -14,8 +14,8 @@
    "probki": 4
   },
   "bondspot": {
-   "lag_h": -5.5,
-   "probki": 5
+   "lag_h": 1.0,
+   "probki": 0
   },
   "bundesbank": {
    "lag_h": -3.5,

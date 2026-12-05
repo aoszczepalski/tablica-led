@@ -323,6 +323,17 @@ TEST(swiezosc_rentownosci_biala_szara_zolta_wg_terminow_z_pliku) {
   CHECK(state(utcMs(2026, 12, 8, 0, 31)) == 1);   // po terminie, bez nowej wartości: szara
   CHECK(state(utcMs(2026, 12, 9, 0, 31)) == 2);   // dwie sesje w tyle: żółta z datą
   CHECK(!yieldIsFresh(data, &c, utcMs(2026, 12, 8, 1, 0)));
+  // PL 10Y (BondSpot, drugi fixing po 16:00 UTC, lag +1,0 h od 5.12.2026): wartość z piątku 4.12 jest biała przez cały
+  // poniedziałek do 17:05 UTC (dawniej lag -5,5 h szarzyła ją rano o 10:35, gdy drugiego fixingu jeszcze nie było).
+  BoardData pl;
+  const std::string plJson = yieldEntry("PL", "2026-12-04",
+                                        ",\"szara_od_utc\":\"2026-12-07T17:05:00Z\",\"zolta_od_utc\":\"2026-12-08T17:05:00Z\"");
+  CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + plJson + "]"), pl) == ParseStatus::kOk);
+  const CountryData& plc = *pl.country("PL");
+  CHECK(!yieldIsBehind(pl, plc, utcMs(2026, 12, 7, 10, 35)) && yieldIsFresh(pl, &plc, utcMs(2026, 12, 7, 10, 35)));
+  CHECK(!yieldIsBehind(pl, plc, utcMs(2026, 12, 7, 17, 4)));
+  CHECK(yieldIsBehind(pl, plc, utcMs(2026, 12, 7, 17, 6)) && !yieldIsOutdated(pl, plc, utcMs(2026, 12, 7, 17, 6)));
+  CHECK(yieldIsOutdated(pl, plc, utcMs(2026, 12, 8, 17, 6)));
   // Bez terminów w pliku (kraje miesięczne, stary plik, dane przykładowe): reguła dwóch dni roboczych, nigdy szara.
   BoardData old;
   CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("DE", "2026-11-27") + "]"), old) == ParseStatus::kOk);

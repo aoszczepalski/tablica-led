@@ -42,6 +42,18 @@ class Swiezosc(unittest.TestCase):
         self.assertEqual(szara[:10], "2026-12-07")
         self.assertEqual(zolta[:10], "2026-12-08")
 
+    def test_pl_szara_dopiero_po_drugim_fixingu_bondspot(self):
+        # Lag bondspot +1,0 h (było -5,5 h przy wstępnym fixingu, audyt A3 i N4): wartość z piątku 4.12 zostaje biała
+        # przez cały poniedziałek 7.12, szara od 17:05 UTC (zamknięcie GPW 16:00 UTC + 1 h + margines 5 min).
+        # Dawniej szarzała w poniedziałek o 10:35, zanim opublikowano drugi fixing (po 16:00 UTC).
+        szara, zolta = swiezosc.rentownosc("PL", "bondspot", date(2026, 12, 4), TERAZ)
+        self.assertEqual((szara, zolta), ("2026-12-07T17:05:00Z", "2026-12-08T17:05:00Z"))
+        self.assertGreater(t(szara), t("2026-12-07T16:00:00Z"))  # po zamknięciu sesji i drugim fixingu
+        # Czwartek 3.12: szara od piątku 4.12 17:05 UTC, nie wcześniej.
+        self.assertEqual(swiezosc.rentownosc("PL", "bondspot", date(2026, 12, 3), TERAZ)[0], "2026-12-04T17:05:00Z")
+        # Ten sam plik pomiarów: bondspot ma dodatni lag (drugi fixing po sesji), nie ujemny (wstępny w trakcie sesji).
+        self.assertEqual(swiezosc.LAGI["bondspot"]["lag_h"], 1.0)
+
     def test_zrodlo_bez_pomiaru_i_miesieczne_bez_terminow(self):
         self.assertIsNone(swiezosc.rentownosc("IT", "ebc_10y", date(2026, 10, 31), TERAZ))
         self.assertIsNone(swiezosc.rentownosc("CR", "oecd_10y", date(2026, 10, 31), TERAZ))

@@ -114,7 +114,7 @@ pomiar zacznie się przy najbliższych otwarciach. Raport ma sekcję "Pierwsza c
 
 Te same punkty +2, +7, +15 i +30 minut obowiązują po fixingu NBP (ok. 12:00 czasu warszawskiego, dni robocze GPW), po fixingu EBC
 (ok. 16:00 czasu frankfurckiego, dni robocze Xetra) i po typowej godzinie publikacji dziennych rentowności każdego kraju
-(zamknięcie sesji kraju plus opóźnienie źródła z `pipeline/opoznienia_publikacji.json`). Okno otwarcia obejmuje też Londyn
+(zamknięcie sesji kraju plus opóźnienie źródła z `pipeline/opoznienia_publikacji.json`). Dla Polski (BondSpot) punkt wypada ok. 1 h po zamknięciu GPW, czyli po drugim fixingu (do 5.12.2026 wypadał rano, po wstępnym; `lag_h` +1,0, próbki z drugiego fixingu do zebrania). Okno otwarcia obejmuje też Londyn
 (ropa Brent). Okna mają rodzaje: `pasek` (kursy paska od nowa, flaga `--wymus-pasek`) i `10y` (dzienne źródła rentowności
 od nowa, `--wymus-10y`); `strona.yml` ustawia je z wyjść `okno_pasek` i `okno_10y`. Tablica sama pyta o plik wg własnego
 harmonogramu (`minutesToNextFetchNearOpens`): oprócz otwarć rynków pyta też wokół każdej chwili z pliku (`szara_od_utc` pozycji

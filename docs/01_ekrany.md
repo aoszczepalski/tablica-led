@@ -406,7 +406,10 @@ zegar, więc kolor zmienia się o właściwej porze także między odświeżenia
   roboczego Xetra; rentowności: zamknięcie następnej sesji kraju plus typowe opóźnienie publikacji źródła
   (`pipeline/opoznienia_publikacji.json`, mediana pomiarów z historii automatu 29.11-5.12.2026, próbki krótkie, do
   poprawienia po dłuższym pomiarze; źródła publikujące następnego dnia roboczego mają termin przesunięty z weekendu
-  i świąt na następny dzień sesji). Kryptowaluty: biała, gdy dane młodsze niż godzina, inaczej szara.
+  i świąt na następny dzień sesji). PL (BondSpot, tylko drugi fixing po 16:00 UTC, audyt A3 i N4): opóźnienie +1,0 h od
+  zamknięcia GPW (dawniej -5,5 h, czyli pora wstępnego fixingu), więc rentowność Polski z piątku jest biała przez cały
+  poniedziałek do 17:05 UTC (18:05 czasu warszawskiego zimą), a nie do 10:35 UTC; test `pipeline/testy/test_swiezosc.py` i
+  `swiezosc_rentownosci_biala_szara_zolta_wg_terminow_z_pliku` w `tests/test_dane.cpp`. Kryptowaluty: biała, gdy dane młodsze niż godzina, inaczej szara.
 - Kolory zmian M, W, D bez zmian. Żółty kolor awarii źródła ma pierwszeństwo. Bez pól `szara_od_utc` (dane przykładowe,
   stary plik, kraje miesięczne) działają dawne reguły (dzień notowania dla paska, 2 dni robocze dla rentowności).
 - **Okna odświeżania:** automat odświeża dane tuż po otwarciu każdej sesji rynku z paska poza GPW (punkty +2, +7, +15, +30 minut),
