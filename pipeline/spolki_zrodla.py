@@ -59,6 +59,7 @@ def _data_z_komorki(wartosc, ctype, datemode, xlrd):
 
 
 KOLUMNY = (  # (pole, sprawdzenie znormalizowanej nazwy)
+    ("data", lambda n: n == "data"),
     ("nazwa", lambda n: n == "nazwa"),
     ("isin", lambda n: n in ("isin", "kodisin")),
     ("zamkniecie", lambda n: n.startswith("kurszamkniecia") or n == "zamkniecie"),
@@ -104,6 +105,18 @@ def parsuj_archiwum_xls(bajty, oczekiwana=None):
     if naglowek is None:
         opis = "; ".join(str(c.value)[:25] for c in arkusz.row(min(5, arkusz.nrows - 1))) if arkusz.nrows else "pusty"
         raise BladZrodla("archiwum GPW: nie rozpoznano naglowka (Nazwa, Kurs zamkniecia). Piaty wiersz: " + opis)
+    if dzien is None and "data" in kolumny:
+        # Prawdziwy plik GPW (sprawdzony 5.12.2026): kolumna "Data" w kazdym wierszu (tekst RRRR-MM-DD), bez tytulu nad tabela.
+        daty = set()
+        for i in range(naglowek + 1, arkusz.nrows):
+            c = arkusz.row(i)[kolumny["data"]] if kolumny["data"] < len(arkusz.row(i)) else None
+            d = _data_z_komorki(c.value, c.ctype, ksiazka.datemode, xlrd) if c is not None else None
+            if d:
+                daty.add(d)
+        if len(daty) > 1:
+            raise BladZrodla("archiwum GPW: wiele dat sesji w jednym pliku: " + ", ".join(sorted(x.isoformat() for x in daty)))
+        if daty:
+            dzien = next(iter(daty))
     if dzien is None:
         raise BladZrodla("archiwum GPW: brak daty sesji w pliku, nie zgadujemy")
     wiersze = []
