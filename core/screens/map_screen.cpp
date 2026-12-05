@@ -81,8 +81,9 @@ Rgbf nightColor(const Rgb& day, uint8_t cls, double moonLight) {
   }
 }
 
-// Słabsze światła miast (5.12.2026, uwaga właściciela do zdjęć przed i po): poziom 1 ledwo widoczny, 3 nie bieli.
-constexpr Rgbf kCityLight[4] = {{0, 0, 0}, {52, 29, 6}, {128, 74, 16}, {206, 150, 66}};
+// Światła miast (5.12.2026, decyzja właściciela): świeci tylko ok. 5% diod lądu, wyraźnie. 1 ciepły pomarańcz #b06a18
+// (większość), 2 jasny złoty #f0a830, 3 ciepła biel #ffe6b0 tylko dla największych metropolii (tools/mapy/noc.py).
+constexpr Rgbf kCityLight[4] = {{0, 0, 0}, {176, 106, 24}, {240, 168, 48}, {255, 230, 176}};
 
 // Granice płynnego zmierzchu (wysokość Słońca): dzień powyżej +1 stopnia, pełna noc poniżej -12 stopni.
 constexpr double kDuskStartDeg = 1.0;
@@ -261,7 +262,7 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
   }
 
   for (const Rect& b : blocks) frame.rect(b.x, b.y, b.w, b.h, kPanel);
-  drawText(frame, 1, 51, date, kF3, rgb(0x6a6a6a));
+  drawText(frame, 1, 51, date, kF3, color::kBeige);
   drawText(frame, 1, 57, hm, kF5, color::kBlue);
   drawText(frame, 1 + clockW + 2, 59, sec, kF3, color::kSeconds);
   int x = 128 - total + 1;

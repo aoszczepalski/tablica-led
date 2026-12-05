@@ -31,6 +31,7 @@ constexpr Rgb kRed = rgb(0xff3b2f);     // spadek, zamknięte, złe
 constexpr Rgb kYellow = rgb(0xffc400);  // ostrzeżenie, stare dane, fazy przejściowe
 constexpr Rgb kOrange = rgb(0xff9f43);  // zachód, "średnio słabe"
 constexpr Rgb kGray = rgb(0x7a7a7a);    // etykiety
+constexpr Rgb kBeige = rgb(0xb09a7a);   // ciepły beż: daty i pomocnicze napisy obok niebieskiego zegara (zamiast szarego)
 constexpr Rgb kSep = rgb(0x262626);     // linie podziału
 constexpr Rgb kGold = rgb(0xffd23f);    // ATH, Słońce
 }  // namespace color
