@@ -6,7 +6,7 @@ Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i 
 
 **Dane:** https://aoszczepalski.github.io/tablica-led/dane.json (odświeżane co pół godziny)
 
-**Stan:** ekrany działają w symulatorze na prawdziwych albo przykładowych danych. Firmware kompiluje się w GitHub Actions, ale na sprzęcie nie był jeszcze uruchamiany.
+**Stan:** ekrany działają w symulatorze na prawdziwych albo przykładowych danych. Firmware kompiluje się w GitHub Actions i działa na tablicy od grudnia 2026 (aktualna wersja i otwarte sprawy: `docs/00_stan.md`).
 
 ## Struktura
 
@@ -26,7 +26,7 @@ Domowa tablica 128x64 diody (4 panele P5 64x32) na ESP32-S3: stopy procentowe i 
 
 ## Automat danych
 
-Działa w GitHub Actions (przebieg „strona”): co pół godziny pobiera dane, sprawdza je i publikuje razem z symulatorem. Co się udało i które źródło zawiodło, widać w podsumowaniu przebiegu w zakładce „Actions”. Źródła i zasady: `docs/03_dane.md`. Automat budzi co 10 minut cron-job.org; co zrobić, gdy dane przestają się odświeżać: `docs/09_odswiezanie.md`. Prywatne repo z danymi i tokeny: `docs/10_prywatne_repo.md`. Wgrywanie programu na tablicę i pierwsze uruchomienie: `docs/INSTRUKCJA.md`.
+Działa w GitHub Actions (przebieg „strona”): co pół godziny pobiera dane, sprawdza je i publikuje razem z symulatorem. Co się udało i które źródło zawiodło, widać w podsumowaniu przebiegu w zakładce „Actions”. Źródła i zasady: `docs/03_dane.md`. Automat budzi co 5 minut cron-job.org; co zrobić, gdy dane przestają się odświeżać: `docs/09_odswiezanie.md`. Prywatne repo z danymi i tokeny: `docs/10_prywatne_repo.md`. Wgrywanie programu na tablicę i pierwsze uruchomienie: `docs/INSTRUKCJA.md`.
 
 Próba na własnym komputerze (zapisuje `build/dane.json`):
 

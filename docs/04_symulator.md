@@ -52,7 +52,7 @@ Strona w przeglądarce (również na telefonie), która pokazuje **dokładnie to
 
 ### Porównanie z wzorcami (Etap 3)
 
-- `tests/test_ekrany.cpp` rysuje wszystkie 78 przypadków czterech ekranów i porównuje dioda po diodzie. Dane z liczb makiet tworzy `tests/gen/ekrany.js`. Obie wersje obok siebie: `build/ekrany.png`.
+- `tests/test_ekrany.cpp` rysuje wszystkie 84 przypadki czterech ekranów (Dzień 32, Mapa 12, Księżyc i niebo 35, Układ 5) i porównuje dioda po diodzie. Dane z liczb makiet tworzy `tests/gen/ekrany.js`. Obie wersje obok siebie: `build/ekrany.png`.
 - `tests/test_swieta.cpp` robi to samo dla 33 przypadków ekranu świątecznego (niebo z kodu makiety, `tests/gen/swieta.js`) i sprawdza astronomię rdzenia oraz zachowania z punktu 14 `F5_niebo_geochron.md`.
 - `tests/test_mandelbrot.cpp` porównuje 15 przypadków Mandelbrota z makietą liczoną w float (`tools/podglad/makieta_f7.js`) i sprawdza podział na dwa rdzenie, postój oraz kolejność miejsc.
 - `tests/test_f8.cpp` porównuje 32 przypadki Warszawy z makietą (`tools/podglad/makieta_f8.js`), `tests/test_f8_ruch.cpp` sprawdza model samolotów na nagraniu i `oczekiwane.json`, `tests/test_f8_siec.cpp` zasady zapytań firmware. Symulator nie pobiera samolotów na żywo (CORS i CSP): odtwarza nagrania z `tests/f8`.

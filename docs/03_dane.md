@@ -21,7 +21,7 @@ Od 29.11.2026 automat zapisuje też kopię w prywatnym repo `tablica-led-dane`, 
 
 ## Harmonogram automatu
 
-- Wdrożone w Etapie 4: kod w `pipeline/`, przebieg `.github/workflows/strona.yml`. Uruchamia go zewnętrzny budzik (cron-job.org, co 10 min, `workflow_dispatch`), każdy push na `main` i przycisk ręczny. Przebieg z budzika kończy się od razu, gdy opublikowane dane są młodsze niż 25 min, więc dane odświeżają się mniej więcej co pół godziny. Ustawienie i naprawa: `09_odswiezanie.md`. Harmonogram GitHuba usunięty (29.11.2026). Tablica musi znosić spóźnienia.
+- Wdrożone w Etapie 4: kod w `pipeline/`, przebieg `.github/workflows/strona.yml`. Uruchamia go zewnętrzny budzik (cron-job.org, co 5 min, `workflow_dispatch`; odstępy przebiegów z 5.12.2026: mediana 5,0 min), każdy push na `main` i przycisk ręczny. Przebieg z budzika kończy się od razu, gdy opublikowane dane są młodsze niż 25 min, więc dane odświeżają się mniej więcej co pół godziny. Ustawienie i naprawa: `09_odswiezanie.md`. Harmonogram GitHuba usunięty (29.11.2026). Tablica musi znosić spóźnienia.
 - Każde źródło ma swój odstęp między pobraniami: bieżące notowania i pogoda przy każdym przebiegu, dzienne rentowności i kursy co 2 h, BIS i Fed co 6 h, miesięczne co 24 h, szczyty (pełna historia), TLE i Voyager raz na dobę.
 - Pamięć automatu (ostatnie dobre wartości, odpowiedzi źródeł, szczyty, `historia/RRRR.csv`) leży na gałęzi `dane`, nie na `main`.
 - Chwilowy błąd źródła: przez trzy odstępy (co najmniej 3 h) używana jest poprzednia odpowiedź bez ostrzeżenia. Potem źródło zapasowe, a gdy i ono zawiedzie, ostatnia dobra wartość z datą i ostrzeżenie `awaria` (najdłużej 125 dni).
@@ -119,7 +119,7 @@ Kostaryki BIS nie ma: `B/D`, można wpisać ręcznie w `pipeline/stopy_override.
 | Nazwa | Źródło | Zapas | Uwagi |
 |---|---|---|---|
 | SPX | Yahoo Finance `^GSPC` (decyzja właściciela, 29.11.2026) | FRED `SP500` | |
-| NASDAQ, NIKKEI | FRED | | zamknięcia, opóźnione o ok. 1 sesję |
+| NASDAQ, NIKKEI | Yahoo `^NDX`, `^N225` (od 4.12.2026, sekcja niżej) | FRED `NASDAQ100`, `NIKKEI225` | zamknięcia z Yahoo, FRED jest zapasem opóźnionym o ok. 1 sesję |
 | BTC | CoinGecko | FRED `CBBTCUSD` | ATH z FRED |
 | WIG | GPW Benchmark | | nieudokumentowany adres strony GPW Benchmark |
 | DAX, STOXX600, ZLOTO, SREBRO | Yahoo Finance (nieoficjalne, decyzja D2) | | złoto i srebro to kontrakty terminowe |
