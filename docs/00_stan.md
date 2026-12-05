@@ -16,6 +16,8 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Czeka na gałęziach
 - `firmware`: rdzenie ekranów SPÓŁKI (WIG20, MAG 7) i KALENDARZ (dzień, tydzień, miesiąc) w budowie; bez pipeline'u i pobierania pliku w firmware przyciski pokażą "brak danych".
 
+- `firmware` (5.12.2026): pobieranie `spolki.json` (2 razy na dobę po GPW i USA) i `kalendarz.json` (co 45 min i okna publikacji) w firmware, osobnymi połączeniami po `dane.json`, zgoda wg pamięci jak dla F8, przyciski WIG20, MAG 7 i KALENDARZ aktywne po wczytaniu pliku, wiersze w Diagnostyce. Testy komputerowe zielone, kompilacja i sprzęt niesprawdzone, brak automatu publikującego pliki i prywatnego repo z nimi (opis: `docs/09_odswiezanie.md`, sekcja "Pliki dodatkowe").
+
 ## Otwarte sprawy i decyzje
 - Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.
 - Heat mapy: akceptacja makiety `docs/img/heat_makieta.png`. Do rozstrzygnięcia: kryptowaluty ze stablecoinami, legalne źródło kapitalizacji, pokrycie etykiet STOXX.

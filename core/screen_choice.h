@@ -61,6 +61,9 @@ int choiceIndexFromId(std::string_view id);  // -1, gdy nieznany
 ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvailability& avail);
 // dataSettled: był już udany odczyt danych od startu (bez tego brak pliku heat map to jeszcze "nie wiadomo").
 ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled);
+// To samo z osobnym "rozstrzygnięciem" dla każdego pliku: spolki.json i kalendarz.json pobiera tablica osobno od dane.json
+// (firmware/logika/pliki_dodatkowe.h), więc "nie wiadomo" trwa do pierwszej odpowiedzi o tym właśnie pliku.
+ChoiceAvailability choiceAvailability(const BoardData& data, bool heatSettled, bool spolkiSettled, bool calendarSettled);
 
 // Zapis wyboru w pamięci nieulotnej: pusty napis (brak wyboru) albo "1:identyfikator". Wersja w napisie pozwala
 // zmienić format później; napis nieznany, uszkodzony albo z nieznanym identyfikatorem daje brak wyboru (-1).

@@ -67,25 +67,29 @@ ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvail
   return ChoiceStatus::kAvailable;
 }
 
-ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled) {
+ChoiceAvailability choiceAvailability(const BoardData& data, bool heatSettled, bool spolkiSettled, bool calendarSettled) {
   ChoiceAvailability a;
   if (data.heat != nullptr && !data.heat->boards.empty()) {
     a.heatBoards = static_cast<int>(data.heat->boards.size());
   } else {
-    a.heatBoards = dataSettled ? 0 : kBoardsUnknown;
+    a.heatBoards = heatSettled ? 0 : kBoardsUnknown;
   }
   if (data.spolki != nullptr) {
     a.spolkiWig20 = static_cast<int>(data.spolki->wig20.items.size());
     a.spolkiMag7 = static_cast<int>(data.spolki->mag7.items.size());
   } else {
-    a.spolkiWig20 = a.spolkiMag7 = dataSettled ? 0 : kBoardsUnknown;
+    a.spolkiWig20 = a.spolkiMag7 = spolkiSettled ? 0 : kBoardsUnknown;
   }
   if (data.calendar != nullptr && !data.calendar->events.empty()) {
     a.calendarEvents = static_cast<int>(data.calendar->events.size());
   } else {
-    a.calendarEvents = dataSettled ? 0 : kBoardsUnknown;
+    a.calendarEvents = calendarSettled ? 0 : kBoardsUnknown;
   }
   return a;
+}
+
+ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled) {
+  return choiceAvailability(data, dataSettled, dataSettled, dataSettled);
 }
 
 std::string pinnedChoiceText(int index) {

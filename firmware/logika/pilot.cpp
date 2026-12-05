@@ -1,5 +1,7 @@
 #include "pilot.h"
 #include "calendar_data.h"
+#include "pliki_dodatkowe.h"
+#include "spolki_data.h"
 #include "stosy.h"
 
 #include <cmath>
@@ -450,6 +452,49 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     putString(out, s.calendarUndated[i]);
   }
   out += ']';
+  const auto fileFetch = [&](const char* key, const FileFetchStatus& f) {
+    putKey(out, key);
+    out += "{\"wynik\":";
+    put(out, f.result);
+    out += ",\"kod\":";
+    put(out, f.httpStatus);
+    out += ",\"czas\":";
+    put(out, f.lastMs);
+    out += ",\"nowyCzas\":";
+    put(out, f.lastNewMs);
+    out += ",\"wygenerowano\":";
+    put(out, f.generatedMs);
+    out += ",\"nastepne\":";
+    put(out, f.nextMs);
+    out += ",\"rozmiar\":";
+    put(out, f.bytes);
+    out += ",\"odlozenia\":";
+    put(out, f.deferrals);
+    out += ",\"odlozWolne\":";
+    put(out, f.deferFreeBytes);
+    out += ",\"odlozBlok\":";
+    put(out, f.deferBlockBytes);
+    out += ",\"licz\":[";
+    put(out, f.ok);
+    out += ',';
+    put(out, f.notModified);
+    out += ',';
+    put(out, f.errors);
+    out += "],\"wczytany\":";
+    out += f.loaded ? "true" : "false";
+    out += '}';
+  };
+  fileFetch("spolkiPobranie", s.spolkiFetch);
+  fileFetch("kalendarzPobranie", s.calendarFetch);
+  putKey(out, "spolkiWczytane");
+  out += s.spolkiLoaded ? "true" : "false";
+  putKey(out, "spolkiDiag");
+  out += '[';
+  for (size_t i = 0; i < s.spolkiDiag.size(); ++i) {
+    if (i > 0) out += ',';
+    putString(out, s.spolkiDiag[i]);
+  }
+  out += ']';
   const auto list = [&](const char* key, const std::vector<std::string>& v) {
     putKey(out, key);
     out += '[';
@@ -497,6 +542,31 @@ std::vector<QuarantineEntry> quarantineEntries(const BoardData& data) {
     out.push_back(std::move(entry));
   }
   return out;
+}
+
+FileFetchStatus fileFetchStatus(const FileFetchInfo& info) {
+  FileFetchStatus f;
+  f.result = static_cast<int>(info.lastResult);
+  f.httpStatus = info.status;
+  f.lastMs = info.lastAttemptMs == kNoTime ? 0 : info.lastAttemptMs;
+  f.lastNewMs = info.lastNewMs == kNoTime ? 0 : info.lastNewMs;
+  f.generatedMs = info.generatedMs == kNoTime ? 0 : info.generatedMs;
+  f.nextMs = info.nextDueMs;
+  f.bytes = info.bytes;
+  f.deferrals = info.deferrals;
+  f.deferFreeBytes = info.deferFreeBytes;
+  f.deferBlockBytes = info.deferBlockBytes;
+  f.ok = info.ok;
+  f.notModified = info.notModified;
+  f.errors = info.errors;
+  f.loaded = info.loaded;
+  return f;
+}
+
+void fillSpolkiStatus(const BoardData& data, PilotStatus& status) {
+  status.spolkiLoaded = data.spolki != nullptr;
+  status.spolkiDiag.clear();
+  if (data.spolki != nullptr) status.spolkiDiag = spolkiDiagnostics(*data.spolki);
 }
 
 void fillCalendarStatus(const BoardData& data, PilotStatus& status) {

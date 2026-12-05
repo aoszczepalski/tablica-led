@@ -80,6 +80,27 @@ struct QuarantineEntry {
   int64_t sinceMs = 0;        // od kiedy (UTC), 0: nieznane
 };
 
+// Pobieranie pliku dodatkowego (spolki.json albo kalendarz.json) do sekcji Diagnostyka: ostatnia próba, wynik, rozmiar.
+// result: FileResult z pliki_dodatkowe.h (0 jeszcze nie było, 1 nowy 200, 2 bez zmian 304, 3 błąd, 4 odłożone z powodu
+// pamięci, 5 pliku nie ma (404), 6 odmowa dostępu, 7 plik uszkodzony, 8 plik starszy od posiadanego).
+struct FileFetchStatus {
+  int result = 0;
+  int httpStatus = 0;           // kod HTTP ostatniej odpowiedzi, <= 0: brak odpowiedzi
+  int64_t lastMs = 0;           // ostatnia próba (UTC), 0: nie było
+  int64_t lastNewMs = 0;        // ostatni przyjęty nowy plik (UTC), 0: nie było
+  int64_t generatedMs = 0;      // wygenerowano_utc pliku, który tablica ma, 0: brak pliku
+  int64_t nextMs = 0;           // następny termin (UTC), 0: nieznany
+  uint32_t bytes = 0;           // rozmiar ostatnio pobranej treści
+  uint32_t deferrals = 0;       // odłożenia z powodu pamięci od startu
+  uint32_t deferFreeBytes = 0;  // pamięć wewnętrzna wolna w chwili ostatniego odłożenia
+  uint32_t deferBlockBytes = 0; // największy wolny blok wtedy
+  uint32_t ok = 0, notModified = 0, errors = 0;  // od startu: 200, 304, reszta
+  bool loaded = false;
+};
+struct FileFetchInfo;
+// Przepisuje stan planisty (pliki_dodatkowe.h) do pól stanu pilota.
+FileFetchStatus fileFetchStatus(const FileFetchInfo& info);
+
 // Czas klatek jednego ekranu od startu (mikrosekundy): średnia i najdłuższa cała klatka oraz średnia część
 // "wyślij na panele" (przeliczenie koloru i zapis do bufora).
 struct ScreenTiming {
@@ -182,6 +203,10 @@ struct PilotStatus {
   // Kalendarz (kalendarz.json): czy plik jest wczytany i pozycje YAML bez daty ("KRAJ ETYKIETA"), do uzupełnienia na najbliższe 30 dni.
   bool calendarLoaded = false;
   std::vector<std::string> calendarUndated;
+  // Pobieranie dodatkowych plików (pliki_dodatkowe.h) i wpisy spolkiDiagnostics (zamrożone serie, B/D).
+  FileFetchStatus spolkiFetch, calendarFetch;
+  bool spolkiLoaded = false;
+  std::vector<std::string> spolkiDiag;
   std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
   uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, nieudanym starcie)
@@ -199,6 +224,9 @@ struct PilotStatus {
   bool networkReverted = false;  // po nieudanej zmianie sieci tablica wrocila do poprzedniej sieci WiFi
   bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
 };
+
+// Wpisuje do stanu wpisy Diagnostyki spółek (zamrożone serie i pozycje bez danych); brak pliku: spolkiLoaded false.
+void fillSpolkiStatus(const BoardData& data, PilotStatus& status);
 
 // Wpisuje do stanu przypomnienie o pozycjach kalendarza bez daty (brak pliku: calendarLoaded false).
 void fillCalendarStatus(const BoardData& data, PilotStatus& status);

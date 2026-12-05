@@ -26,6 +26,7 @@ struct Reply {
   std::string etag;
   int rateRemaining = -1;
   bool tooLong = false;
+  std::size_t maxBody = kMaxBody;
 };
 
 esp_err_t onEvent(esp_http_client_event_t* event) {
@@ -34,7 +35,7 @@ esp_err_t onEvent(esp_http_client_event_t* event) {
     if (strcasecmp(event->header_key, "etag") == 0) reply->etag = event->header_value;
     if (strcasecmp(event->header_key, "x-ratelimit-remaining") == 0) reply->rateRemaining = atoi(event->header_value);
   } else if (event->event_id == HTTP_EVENT_ON_DATA) {
-    if (reply->body.size() + static_cast<std::size_t>(event->data_len) > kMaxBody) reply->tooLong = true;
+    if (reply->body.size() + static_cast<std::size_t>(event->data_len) > reply->maxBody) reply->tooLong = true;
     else reply->body.append(static_cast<const char*>(event->data), static_cast<std::size_t>(event->data_len));
   }
   return ESP_OK;
@@ -144,6 +145,50 @@ Download downloadData(const std::string& token, const std::string& etag) {
       describe();
     }
     else result.body = std::move(reply.body), result.etag = std::move(reply.etag);
+  }
+  return result;
+}
+
+ExtraDownload downloadExtra(const char* url, const std::string& token, const std::string& etag) {
+  ExtraDownload result;
+  Reply reply;
+  reply.maxBody = fw::kExtraMaxBody;
+  esp_http_client_handle_t client = openClient(url, reply);
+  if (client == nullptr) {
+    result.failure = "nie udało się utworzyć klienta HTTP (brak pamięci)";
+    return result;
+  }
+  const std::string authorization = "Bearer " + token;  // tylko w nagłówku, nigdy w adresie ani dzienniku
+  esp_http_client_set_header(client, "Authorization", authorization.c_str());
+  esp_http_client_set_header(client, "Accept", "application/vnd.github.raw+json");
+  esp_http_client_set_header(client, "X-GitHub-Api-Version", "2026-03-10");
+  if (!etag.empty()) esp_http_client_set_header(client, "If-None-Match", etag.c_str());
+  const esp_err_t error = esp_http_client_perform(client);
+  result.status = esp_http_client_get_status_code(client);
+  const int errnoValue = esp_http_client_get_errno(client);
+  esp_http_client_cleanup(client);
+  fw::FetchFailure failure;
+  failure.status = result.status;
+  failure.error = static_cast<int>(error);
+  failure.errnoValue = errnoValue;
+  failure.freeInternal = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  failure.largestInternal = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  if (error != ESP_OK && result.status <= 0) {
+    result.result = fw::FileResult::kError;
+    result.failure = fw::describeFetchFailure(failure, esp_err_to_name(error), reply.body);
+    return result;
+  }
+  result.result = fw::classifyExtraResponse(result.status, reply.rateRemaining);
+  if (result.result == fw::FileResult::kNew) {
+    if (error != ESP_OK || reply.tooLong) {
+      result.result = fw::FileResult::kError;
+      result.failure = reply.tooLong ? "plik dłuższy niż 16 KB, odrzucony" : fw::describeFetchFailure(failure, esp_err_to_name(error), reply.body);
+    } else {
+      result.body = std::move(reply.body);
+      result.etag = std::move(reply.etag);
+    }
+  } else if (result.result != fw::FileResult::kNotModified) {
+    result.failure = fw::describeFetchFailure(failure, esp_err_to_name(error), reply.body);
   }
   return result;
 }

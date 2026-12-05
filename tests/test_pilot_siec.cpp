@@ -4,6 +4,8 @@
 #include "calendar_data.h"
 #include "konfiguracja.h"
 #include "pilot.h"
+#include "pliki_dodatkowe.h"
+#include "spolki_data.h"
 #include "testing.h"
 
 using namespace tablica;
@@ -274,4 +276,31 @@ TEST(diagnostyka_etykiety_stosow_zgodne_z_prawdziwymi_rozmiarami) {
   CHECK(taskStackLine("loopTask", kStackLoop, 5000) == "loopTask: stos 16384 B, wolne co najmniej 5000 B");
   CHECK(taskStackLine("pilot", kStackPilot, 900) == "pilot: stos 5120 B, wolne co najmniej 900 B");
   CHECK(taskStackLine("httpd", kStackHttpd, 2048) == "httpd: stos 7168 B, wolne co najmniej 2048 B");
+}
+
+TEST(pilot_diagnostyka_pobran_spolek_i_kalendarza) {
+  PilotStatus status;
+  ExtraFilePlanner planner;
+  const int64_t now = 1796466600000;
+  planner.deferred(ExtraFile::kSpolki, now, 30 * 1024, 14 * 1024);
+  planner.answered(ExtraFile::kCalendar, FileResult::kNew, 200, 5918, now, now - 60000, nullptr);
+  status.spolkiFetch = fileFetchStatus(planner.info(ExtraFile::kSpolki));
+  status.calendarFetch = fileFetchStatus(planner.info(ExtraFile::kCalendar));
+  const std::string json = statusJson(status);
+  CHECK(contains(json, "\"spolkiPobranie\":{\"wynik\":4,\"kod\":0,\"czas\":1796466600000,"));
+  CHECK(contains(json, "\"odlozenia\":1,\"odlozWolne\":30720,\"odlozBlok\":14336,\"licz\":[0,0,0],\"wczytany\":false}"));
+  CHECK(contains(json, "\"kalendarzPobranie\":{\"wynik\":1,\"kod\":200,\"czas\":1796466600000,\"nowyCzas\":1796466600000,"
+                       "\"wygenerowano\":1796466540000,"));
+  CHECK(contains(json, "\"rozmiar\":5918,"));
+  CHECK(contains(json, "\"spolkiWczytane\":false,\"spolkiDiag\":[]"));
+  // Wpisy spolkiDiagnostics idą do stanu.
+  BoardData data;
+  SpolkiData spolki;
+  CHECK(parseSpolki("{\"wersja\":1,\"wig20\":{\"spolki\":[{\"t\":\"PKN\",\"waga\":9,\"zam\":true,\"kurs\":10,\"zm\":{\"D\":1}},"
+                    "{\"t\":\"ALE\",\"waga\":8}]}}", spolki) == ParseStatus::kOk);
+  data.spolki = &spolki;
+  fillSpolkiStatus(data, status);
+  CHECK(status.spolkiLoaded && status.spolkiDiag.size() == 2);
+  CHECK(contains(statusJson(status), "\"spolkiWczytane\":true,\"spolkiDiag\":[\"WIG20 PKN: seria zamrozona (wolumen 0), B/D\","
+                                      "\"WIG20 ALE: brak danych, B/D\"]"));
 }
