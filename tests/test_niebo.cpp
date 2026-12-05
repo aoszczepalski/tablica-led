@@ -127,6 +127,43 @@ TEST(noc_na_mapie_wokol_rownonocy) {
   CHECK(night > 3200 && night < 4096 && twilight > 200);
 }
 
+// Regresja (5.12.2026, decyzja właściciela): znacznik Słońca i linia nocy na mapie liczone z sunPosition, z równaniem czasu.
+// Dawny wzór (deklinacja z cosinusa, długość ze średniego Słońca) mylił się do 4,11 st. (1,46 diody) na długości.
+// Referencja: JPL Horizons (API publiczne), Słońce (COMMAND=10), obserwator w środku Ziemi (500@399), pozorne
+// R.A. i Dec (QUANTITIES=2) o 12:00 UTC 15. dnia każdego miesiąca 2027. Długość podsłoneczna = R.A. minus GMST,
+// GMST z IAU 1982 (280,46061837 + 360,98564736629 d + 0,000387933 T^2 - T^3/38710000), liczone poza kodem rdzenia.
+// Wartości pobrane i przeliczone 5.12.2026.
+TEST(mapa_slonce_zgodne_z_horizons_z_rownaniem_czasu) {
+  struct Ref {
+    int month;
+    double lonDeg, decDeg;
+  };
+  static const Ref refs[12] = {{1, 2.3335, -21.11164},  {2, 3.5291, -12.65769},  {3, 2.2460, -2.11484},
+                               {4, 0.0272, 9.78804},    {5, -0.9055, 18.88141},  {6, 0.1214, 23.30945},
+                               {7, 1.5019, 21.50958},   {8, 1.1401, 14.02653},   {9, -1.1745, 3.00211},
+                               {10, -3.5417, -8.53478}, {11, -3.8627, -18.49224}, {12, -1.2485, -23.26584}};
+  static FrameBuffer frame;
+  double worstLon = 0, worstLat = 0;
+  for (const Ref& r : refs) {
+    const int64_t t = utcMsFromCivil(2027, r.month, 15, 12);
+    const SubsolarPoint p = subsolarPoint(t);
+    worstLon = std::fmax(worstLon, std::fabs(p.lonDeg - r.lonDeg));
+    worstLat = std::fmax(worstLat, std::fabs(p.latDeg - r.decDeg));
+    CHECK(std::fabs(p.lonDeg - r.lonDeg) < 0.1);
+    CHECK(std::fabs(p.latDeg - r.decDeg) < 0.1);
+    // Na ekranie: kwadrat 3x3 złoty w diodzie, w której leży punkt z referencji (jedyna możliwa różnica to sąsiednia dioda).
+    drawMapScreen(frame, t, 0, nullptr);
+    const MapPoint m = projectToMap(r.lonDeg, r.decDeg);
+    const int cx = static_cast<int>(std::floor(m.x)), cy = static_cast<int>(std::floor(m.y));
+    int gold = 0;
+    for (int dy = -1; dy <= 1; ++dy)
+      for (int dx = -1; dx <= 1; ++dx) gold += frame.get(cx + dx, cy + dy) == color::kGold ? 1 : 0;
+    CHECK(gold >= 4);
+  }
+  std::printf("  slonce na mapie, najgorszy blad wzgledem Horizons: dlugosc %.4f st., szerokosc %.4f st.\n", worstLon,
+              worstLat);
+}
+
 TEST(mapa_bez_animacji_startowej) {
   static FrameBuffer a, b;
   const int64_t now = fromWarsaw(2026, 12, 1, 12, 0);
