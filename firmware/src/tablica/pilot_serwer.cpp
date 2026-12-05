@@ -2,9 +2,8 @@
 
 #include <Arduino.h>
 #include <ESPmDNS.h>
-#include <WebServer.h>
 #include <WiFi.h>
-#include <WiFiClient.h>
+#include <esp_http_server.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <esp_system.h>
@@ -54,7 +53,8 @@ fw::RefreshLimiter refreshLimiter;
 const fw::DeviceConfig* config = nullptr;
 const FrameBuffer* frameSource = nullptr;
 void (*refreshHook)() = nullptr;
-WebServer* server = nullptr;
+httpd_handle_t httpServer = nullptr;  // esp_http_server: kilka połączeń naraz, najstarsze nieużywane zamykane (lru_purge)
+httpd_req_t* req = nullptr;           // zapytanie obsługiwane teraz; wszystkie obsługuje jedno zadanie serwera
 volatile bool mdnsRunning = false;
 fw::LinkSupervisor supervisor;  // używany w zadaniu nadzoru; odczyt w handleStatus pod blokadą
 // Zadanie serwera zwiększa licznik obiegów, nadzór patrzy, czy rośnie (bez żadnych zapytań HTTP do siebie).
@@ -72,25 +72,107 @@ struct Guard {
 };
 
 void securityHeaders(bool page) {
-  server->sendHeader("Cache-Control", "no-store");
-  server->sendHeader("X-Content-Type-Options", "nosniff");
-  server->sendHeader("Referrer-Policy", "no-referrer");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
+  httpd_resp_set_hdr(req, "Referrer-Policy", "no-referrer");
   if (page) {
-    server->sendHeader("Content-Security-Policy",
+    httpd_resp_set_hdr(req, "Content-Security-Policy",
                        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
                        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   }
 }
 
-// Pamięć wewnętrzna wokół obsługi zapytań (Diagnostyka): ile zapytań, ostatnia zmiana, największy spadek, suma.
+const char* statusLine(int code) {
+  switch (code) {
+    case 200: return "200 OK";
+    case 400: return "400 Bad Request";
+    case 401: return "401 Unauthorized";
+    case 403: return "403 Forbidden";
+    case 404: return "404 Not Found";
+    case 410: return "410 Gone";
+    case 421: return "421 Misdirected Request";
+    case 429: return "429 Too Many Requests";
+    case 503: return "503 Service Unavailable";
+    default: return "500 Internal Server Error";
+  }
+}
+
+// Nagłówek zapytania (pusty, gdy go nie ma albo jest podejrzanie długi).
+std::string headerValue(const char* name) {
+  const size_t length = httpd_req_get_hdr_value_len(req, name);
+  if (length == 0 || length > 700) return {};
+  std::string value(length + 1, '\0');
+  if (httpd_req_get_hdr_value_str(req, name, &value[0], length + 1) != ESP_OK) return {};
+  value.resize(length);
+  return value;
+}
+
+bool hasHeader(const char* name) { return httpd_req_get_hdr_value_len(req, name) > 0; }
+
+// Parametr z adresu (?c=...&v=...); wartości pilota to nazwy, liczby i PIN, więc bez dekodowania znaków %.
+std::string queryArg(const char* key) {
+  char query[200];
+  if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) return {};
+  char value[80];
+  if (httpd_query_key_value(query, key, value, sizeof value) != ESP_OK) return {};
+  return value;
+}
+
+// Pamięć wewnętrzna wokół obsługi zapytań (Diagnostyka). Mierzymy stan netto: po serii zapytań i pauzie
+// kPauseMs, a nie w trakcie (w trakcie zajęte są bufory gniazd, które po zapytaniu wracają).
+constexpr uint32_t kPauseMs = 2000;
 struct RequestMemory {
-  uint32_t count = 0;
-  int32_t lastDelta = 0;  // bajty: wolne po minus wolne przed (ujemne: zajęło)
-  int32_t worstDrop = 0;  // największe zajęcie w jednym zapytaniu (bajty, dodatnie)
-  int64_t sum = 0;        // suma zmian od startu: stała, gdy zapytania nic nie zostawiają
+  uint32_t count = 0;           // zapytań od startu
+  uint32_t bursts = 0;          // zakończonych serii (zapytania rozdzielone pauzą)
+  int32_t lastNet = 0;          // bajty: wolne po pauzie minus wolne przed serią (ujemne: zajęło)
+  int32_t worstNet = 0;         // największe zajęcie netto po serii (bajty, dodatnie)
+  int32_t sinceStartNet = 0;    // wolne po ostatniej pauzie minus wolne przed pierwszym zapytaniem
+  int32_t worstDrop = 0;        // największe zajęcie w trakcie jednego zapytania (bajty)
   uint32_t worstBlockLoss = 0;  // największy spadek największego wolnego bloku w jednym zapytaniu
+  uint32_t stackFree = 0xffffffffu;  // najmniej wolnego stosu zadania serwera (bajty)
 };
 RequestMemory requestMemory;
+bool burstOpen = false;
+bool startFreeKnown = false;
+uint32_t burstStartFree = 0, startFree = 0, burstLastMs = 0, requestFree = 0, requestBlock = 0;
+
+void noteRequestStart() {
+  requestFree = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  requestBlock = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  if (!burstOpen) {
+    burstOpen = true;
+    burstStartFree = requestFree;
+    if (!startFreeKnown) {
+      startFreeKnown = true;
+      startFree = requestFree;
+    }
+  }
+}
+
+void noteRequestEnd() {
+  const uint32_t freeNow = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  const uint32_t blockNow = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  requestMemory.count = requestMemory.count + 1;
+  const int32_t drop = static_cast<int32_t>(requestFree) - static_cast<int32_t>(freeNow);
+  if (drop > requestMemory.worstDrop) requestMemory.worstDrop = drop;
+  if (requestBlock > blockNow && requestBlock - blockNow > requestMemory.worstBlockLoss) {
+    requestMemory.worstBlockLoss = requestBlock - blockNow;
+  }
+  const uint32_t stack = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
+  if (stack < requestMemory.stackFree) requestMemory.stackFree = stack;
+  burstLastMs = millis();
+}
+
+// Wołane z zadania pilota co 50 ms: po pauzie bez zapytań zamyka serię i liczy stan netto.
+void noteQuietPeriod() {
+  if (!burstOpen || millis() - burstLastMs < kPauseMs) return;
+  burstOpen = false;
+  const int32_t freeNow = static_cast<int32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  requestMemory.bursts = requestMemory.bursts + 1;
+  requestMemory.lastNet = freeNow - static_cast<int32_t>(burstStartFree);
+  if (-requestMemory.lastNet > requestMemory.worstNet) requestMemory.worstNet = -requestMemory.lastNet;
+  requestMemory.sinceStartNet = freeNow - static_cast<int32_t>(startFree);
+}
 std::string startStages[6];  // pamięć wewnętrzna na kolejnych etapach startu pilota
 int startStageCount = 0;
 
@@ -106,18 +188,18 @@ void markStart(const char* name) {
 
 // Odpowiedź wysyłana kawałkami po 1 KB (kodowanie chunked), bez kopii całości w pamięci wewnętrznej.
 void sendText(int code, const char* type, const std::string& body, bool page = false) {
+  httpd_resp_set_status(req, statusLine(code));
+  httpd_resp_set_type(req, type);
   securityHeaders(page);
   constexpr size_t kChunk = 1024;
   if (body.size() <= kChunk) {
-    server->send(code, type, body.c_str());
+    httpd_resp_send(req, body.data(), static_cast<ssize_t>(body.size()));
     return;
   }
-  server->setContentLength(CONTENT_LENGTH_UNKNOWN);
-  server->send(code, type, "");
   for (size_t at = 0; at < body.size(); at += kChunk) {
-    server->sendContent(body.data() + at, body.size() - at < kChunk ? body.size() - at : kChunk);
+    if (httpd_resp_send_chunk(req, body.data() + at, static_cast<ssize_t>(body.size() - at < kChunk ? body.size() - at : kChunk)) != ESP_OK) return;
   }
-  server->sendContent("");
+  httpd_resp_send_chunk(req, nullptr, 0);
 }
 
 void sendJson(int code, const std::string& body) { sendText(code, "application/json; charset=utf-8", body); }
@@ -125,13 +207,13 @@ void sendJson(int code, const std::string& body) { sendText(code, "application/j
 // Adres i, dla poleceń, nagłówki przeciw cudzym stronom. false: odpowiedź już wysłana.
 bool checkRequest(bool post) {
   requestsHandled = requestsHandled + 1;
-  if (!fw::hostAllowed(server->hostHeader().c_str())) {
+  const std::string host = headerValue("Host");
+  if (!fw::hostAllowed(host.c_str())) {
     sendJson(421, "{\"blad\":\"zly adres\"}");
     return false;
   }
   if (post) {
-    const std::string host = server->hostHeader().c_str();
-    if (!server->hasHeader("X-Pilot") || !fw::originAllowed(server->header("Origin").c_str(), host)) {
+    if (!hasHeader("X-Pilot") || !fw::originAllowed(headerValue("Origin").c_str(), host)) {
       sendJson(403, "{\"blad\":\"odrzucone\"}");
       return false;
     }
@@ -143,7 +225,7 @@ bool checkAuthorized() {
   bool ok = false;
   {
     Guard guard;
-    ok = auth.authorized(server->header("Cookie").c_str());
+    ok = auth.authorized(headerValue("Cookie").c_str());
   }
   if (!ok) sendJson(401, "{\"blad\":\"nie sparowano\"}");
   return ok;
@@ -193,12 +275,15 @@ void handleStatus() {
   status.pilotMemory.clear();
   for (int i = 0; i < startStageCount; ++i) status.pilotMemory.push_back(startStages[i]);
   {
-    char text[200];
+    char text[280];
     snprintf(text, sizeof text,
-             "zapytania %u, ostatnie zmieniło wolną pamięć o %d B, największe zajęcie %d B, największy spadek bloku %u B, suma zmian %lld B",
-             static_cast<unsigned>(requestMemory.count), static_cast<int>(requestMemory.lastDelta),
-             static_cast<int>(requestMemory.worstDrop), static_cast<unsigned>(requestMemory.worstBlockLoss),
-             static_cast<long long>(requestMemory.sum));
+             "zapytania %u w %u seriach; netto po pauzie 2 s: ostatnia seria %d B, od pierwszego zapytania %d B, najgorsza seria %d B; "
+             "w trakcie zapytania najwięcej %d B, spadek bloku %u B; stos serwera wolny min %u B",
+             static_cast<unsigned>(requestMemory.count), static_cast<unsigned>(requestMemory.bursts),
+             static_cast<int>(requestMemory.lastNet), static_cast<int>(requestMemory.sinceStartNet),
+             static_cast<int>(requestMemory.worstNet), static_cast<int>(requestMemory.worstDrop),
+             static_cast<unsigned>(requestMemory.worstBlockLoss),
+             static_cast<unsigned>(requestMemory.stackFree == 0xffffffffu ? 0 : requestMemory.stackFree));
     status.pilotMemory.push_back(text);
   }  status.uptimeS = esp_timer_get_time() / 1000000;
   status.resetReason = resetReasonName(esp_reset_reason());
@@ -214,7 +299,7 @@ void handleStatus() {
 void handleCommand() {
   if (!checkRequest(true) || !checkAuthorized()) return;
   Command command;
-  if (!fw::commandFromArgs(server->arg("c").c_str(), server->arg("v").c_str(), server->arg("min").c_str(), command)) {
+  if (!fw::commandFromArgs(queryArg("c").c_str(), queryArg("v").c_str(), queryArg("min").c_str(), command)) {
     sendJson(400, "{\"blad\":\"zle polecenie\"}");
     return;
   }
@@ -233,9 +318,9 @@ void handleFrame() {
     sendJson(503, "{\"blad\":\"brak klatki\"}");
     return;
   }
+  httpd_resp_set_type(req, "application/octet-stream");
   securityHeaders(false);
-  server->send_P(200, "application/octet-stream", reinterpret_cast<const char*>(frameSource->data()),
-                 static_cast<size_t>(kWidth) * kHeight * 3);
+  httpd_resp_send(req, reinterpret_cast<const char*>(frameSource->data()), static_cast<ssize_t>(kWidth) * kHeight * 3);
 }
 
 void handleRefresh() {
@@ -276,15 +361,19 @@ void handlePair() {
   std::string saved;
   {
     Guard guard;
-    result = auth.tryPin(server->arg("pin").c_str(), monotonicMs(), random, token);
+    result = auth.tryPin(queryArg("pin").c_str(), monotonicMs(), random, token);
     if (result == fw::PairResult::kOk) saved = auth.serialize();
   }
   switch (result) {
     case fw::PairResult::kOk:
       savePilotTokens(saved);
-      securityHeaders(false);
-      server->sendHeader("Set-Cookie", fw::cookieHeaderValue(token).c_str());
-      server->send(200, "application/json; charset=utf-8", "{\"ok\":true}");
+      {
+        const std::string cookie = fw::cookieHeaderValue(token);  // musi żyć do końca wysyłania
+        httpd_resp_set_type(req, "application/json; charset=utf-8");
+        securityHeaders(false);
+        httpd_resp_set_hdr(req, "Set-Cookie", cookie.c_str());
+        httpd_resp_send(req, "{\"ok\":true}", HTTPD_RESP_USE_STRLEN);
+      }
       Serial.println("pilot: sparowano telefon");
       return;
     case fw::PairResult::kWrongPin: sendJson(403, "{\"blad\":\"zly pin\"}"); return;
@@ -305,8 +394,85 @@ void handleLogoutAll() {
 
 void servePage(const char* type, const char* body, bool page) {
   if (!checkRequest(false)) return;
+  httpd_resp_set_type(req, type);
   securityHeaders(page);
-  server->send_P(200, type, body);
+  httpd_resp_send(req, body, HTTPD_RESP_USE_STRLEN);
+}
+
+void handlePage() { servePage("text/html; charset=utf-8", kPilotIndex, true); }
+void handleCss() { servePage("text/css; charset=utf-8", kPilotCss, false); }
+void handleJs() { servePage("text/javascript; charset=utf-8", kPilotJs, false); }
+void handleManifest() { servePage("application/manifest+json; charset=utf-8", kPilotManifest, false); }
+void handleIcon() {
+  if (!checkRequest(false)) return;
+  httpd_resp_set_type(req, "image/png");
+  securityHeaders(false);
+  httpd_resp_send(req, reinterpret_cast<const char*>(kPilotIcon), static_cast<ssize_t>(kPilotIconSize));
+}
+
+// Jedno zadanie serwera obsługuje wszystkie połączenia po kolei, więc zapytanie bieżące jest zmienną globalną.
+using Handler = void (*)();
+
+esp_err_t dispatch(httpd_req_t* request) {
+  req = request;
+  noteRequestStart();
+  reinterpret_cast<Handler>(request->user_ctx)();
+  noteRequestEnd();
+  return ESP_OK;
+}
+
+esp_err_t notFound(httpd_req_t* request, httpd_err_code_t) {
+  req = request;
+  noteRequestStart();
+  sendJson(404, "{\"blad\":\"nie ma\"}");
+  noteRequestEnd();
+  return ESP_OK;
+}
+
+bool startHttpServer() {
+  httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+  cfg.server_port = 80;
+  cfg.stack_size = 7168;
+  cfg.task_priority = 1;
+  cfg.core_id = 0;
+  cfg.max_open_sockets = 4;      // zapas na gniazda pobierania danych i samolotów (LWIP_MAX_SOCKETS 10)
+  cfg.max_uri_handlers = 16;
+  cfg.lru_purge_enable = true;   // pełna tablica gniazd: zamyka najdawniej używane zamiast odrzucać nowe
+  cfg.recv_wait_timeout = 4;
+  cfg.send_wait_timeout = 4;
+  if (httpd_start(&httpServer, &cfg) != ESP_OK) {
+    httpServer = nullptr;
+    return false;
+  }
+  struct Route {
+    const char* uri;
+    httpd_method_t method;
+    Handler handler;
+  };
+  static const Route kRoutes[] = {
+      {"/", HTTP_GET, handlePage},
+      {"/pilot.css", HTTP_GET, handleCss},
+      {"/pilot.js", HTTP_GET, handleJs},
+      {"/manifest.webmanifest", HTTP_GET, handleManifest},
+      {"/ikona.png", HTTP_GET, handleIcon},
+      {"/api/stan", HTTP_GET, handleStatus},
+      {"/api/klatka", HTTP_GET, handleFrame},
+      {"/api/polecenie", HTTP_POST, handleCommand},
+      {"/api/odswiez", HTTP_POST, handleRefresh},
+      {"/api/pin", HTTP_POST, handleShowPin},
+      {"/api/paruj", HTTP_POST, handlePair},
+      {"/api/wyloguj", HTTP_POST, handleLogoutAll},
+  };
+  for (const Route& route : kRoutes) {
+    httpd_uri_t uri = {};
+    uri.uri = route.uri;
+    uri.method = route.method;
+    uri.handler = dispatch;
+    uri.user_ctx = reinterpret_cast<void*>(route.handler);
+    httpd_register_uri_handler(httpServer, &uri);
+  }
+  httpd_register_err_handler(httpServer, HTTPD_404_NOT_FOUND, notFound);
+  return true;
 }
 
 bool startMdns() {
@@ -317,9 +483,10 @@ bool startMdns() {
   return mdnsRunning;
 }
 
-void restartServer() {  // woła tylko zadanie serwera
-  server->close();
-  server->begin();
+void restartServer() {  // woła tylko zadanie pilota
+  if (httpServer != nullptr) httpd_stop(httpServer);
+  httpServer = nullptr;
+  startHttpServer();
   Serial.println("pilot: serwer uruchomiony od nowa przez nadzor");
 }
 
@@ -342,55 +509,25 @@ void pilotTask(void*) {
   WiFi.setSleep(WIFI_PS_MIN_MODEM);
   Serial.printf("pilot: http://tablica.local albo http://%s\n", wifiIpText().c_str());
 
-  server = new WebServer(80);
-  static const char* headers[] = {"Cookie", "Origin", "X-Pilot"};
-  server->collectHeaders(headers, 3);
-  server->on("/", HTTP_GET, []() { servePage("text/html; charset=utf-8", kPilotIndex, true); });
-  server->on("/pilot.css", HTTP_GET, []() { servePage("text/css; charset=utf-8", kPilotCss, false); });
-  server->on("/pilot.js", HTTP_GET, []() { servePage("text/javascript; charset=utf-8", kPilotJs, false); });
-  server->on("/manifest.webmanifest", HTTP_GET,
-             []() { servePage("application/manifest+json; charset=utf-8", kPilotManifest, false); });
-  server->on("/ikona.png", HTTP_GET, []() {
-    if (!checkRequest(false)) return;
-    securityHeaders(false);
-    server->send_P(200, "image/png", reinterpret_cast<const char*>(kPilotIcon), kPilotIconSize);
-  });
-  server->on("/api/stan", HTTP_GET, handleStatus);
-  server->on("/api/klatka", HTTP_GET, handleFrame);
-  server->on("/api/polecenie", HTTP_POST, handleCommand);
-  server->on("/api/odswiez", HTTP_POST, handleRefresh);
-  server->on("/api/pin", HTTP_POST, handleShowPin);
-  server->on("/api/paruj", HTTP_POST, handlePair);
-  server->on("/api/wyloguj", HTTP_POST, handleLogoutAll);
-  server->onNotFound([]() { sendJson(404, "{\"blad\":\"nie ma\"}"); });
-  server->begin();  // mDNS startuje w pierwszym obiegu nadzoru
-  markStart("pilot: po serwerze HTTP");
+  if (!startHttpServer()) Serial.println("pilot: serwer HTTP sie nie uruchomil");
+  // mDNS startuje w pierwszym obiegu nadzoru
+  {
+    char note[72];
+    snprintf(note, sizeof note, "pilot: po serwerze HTTP (naglowki zapytan do %d B)", static_cast<int>(CONFIG_HTTPD_MAX_REQ_HDR_LEN));
+    markStart(note);
+  }
   savedIp = config->lastIp;
   xTaskCreatePinnedToCore(supervisorTask, "nadzor", 6144, nullptr, 1, nullptr, 0);
   markStart("pilot: po zadaniu nadzoru");
 
   for (;;) {
-    const uint32_t requestsBefore = requestsHandled;
-    const size_t freeBefore = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-    const size_t blockBefore = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-    server->handleClient();
-    if (requestsHandled != requestsBefore) {  // zapytanie obsłużone w tym obiegu
-      const int32_t delta = static_cast<int32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) - static_cast<int32_t>(freeBefore);
-      const size_t blockAfter = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-      requestMemory.count = requestMemory.count + 1;
-      requestMemory.lastDelta = delta;
-      requestMemory.sum += delta;
-      if (-delta > requestMemory.worstDrop) requestMemory.worstDrop = -delta;
-      if (blockBefore > blockAfter && blockBefore - blockAfter > requestMemory.worstBlockLoss) {
-        requestMemory.worstBlockLoss = static_cast<uint32_t>(blockBefore - blockAfter);
-      }
-    }
+    noteQuietPeriod();
     serverHeartbeat = serverHeartbeat + 1;
     if (serverRestartRequested) {
       serverRestartRequested = false;
       restartServer();
     }
-    vTaskDelay(pdMS_TO_TICKS(5));
+    vTaskDelay(pdMS_TO_TICKS(50));
   }
 }
 
@@ -408,7 +545,7 @@ void supervisorTask(void*) {
       Guard guard;
       actions = supervisor.step(now, up, wifiIpValue(), mdnsRunning);
       actionReason = supervisor.reason();
-      serverAction = supervisor.checkServer(now, serverHeartbeat, requestsHandled, server != nullptr);
+      serverAction = supervisor.checkServer(now, serverHeartbeat, requestsHandled, httpServer != nullptr);
       serverReason = supervisor.reason();
     }
     applyLinkActions(actions);
@@ -454,7 +591,7 @@ bool beginPilot(const fw::DeviceConfig& deviceConfig, const FrameBuffer* frame, 
   frameSource = frame;
   refreshHook = refreshData;
   auth.load(loadPilotTokens());
-  return xTaskCreatePinnedToCore(pilotTask, "pilot", 10240, nullptr, 1, nullptr, 0) == pdPASS;
+  return xTaskCreatePinnedToCore(pilotTask, "pilot", 5120, nullptr, 1, nullptr, 0) == pdPASS;
 }
 
 void pilotReport(const fw::PilotStatus& status) {
