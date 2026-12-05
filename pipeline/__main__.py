@@ -3,6 +3,7 @@
     python -m pipeline --stan build/stan --wyjscie build/dane.json
     python -m pipeline --nagraj KATALOG ...      zapisuje odpowiedzi źródeł (do testów)
     python -m pipeline --odtworz KATALOG --teraz 2026-11-29T19:00:00Z ...   bez sieci, z nagrań
+    python -m pipeline --reset-szczytu SPX --stan build/stan   przelicza ATH jednej pozycji od nowa (pipeline/reset_szczytu.py)
 
 Błąd pojedynczego źródła nie przerywa pracy: trafia do ostrzeżeń i raportu. Kod wyjścia różny od zera
 oznacza, że plik nie przeszedł sprawdzenia schematem i nie został zapisany.
@@ -84,6 +85,8 @@ def main():
     p.add_argument("--wymus-pasek", action="store_true", help="kursy paska zawsze od nowa (okno po otwarciu rynku albo fixingu)")
     p.add_argument("--wymus-10y", action="store_true", help="dzienne rentowności zawsze od nowa (okno po terminie publikacji)")
     p.add_argument("--teraz", help="udawana chwila UTC, np. 2026-11-29T19:00:00Z")
+    p.add_argument("--reset-szczytu", metavar="POZYCJA",
+                   help="przelicz szczyt (ATH) pozycji paska od nowa z historii źródła (bez świec odstających) i nic więcej nie rób")
     grupa = p.add_mutually_exclusive_group()
     grupa.add_argument("--nagraj", help="zapisz odpowiedzi źródeł do katalogu")
     grupa.add_argument("--odtworz", help="zamiast sieci użyj nagrań z katalogu")
@@ -97,6 +100,11 @@ def main():
                            if a.teraz else przytnij)
     else:
         siec = Siec()
+    if a.reset_szczytu:
+        from .reset_szczytu import uruchom as reset
+        kod, opis = reset(siec, teraz, a.stan, a.reset_szczytu)
+        print(opis, file=sys.stderr if kod else sys.stdout)
+        sys.exit(kod)
     kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport, a.wymus_pasek, a.wymus_10y)
     if a.nagraj:
         # Także źródła zapasowe, żeby testy mogły udawać awarie głównych.

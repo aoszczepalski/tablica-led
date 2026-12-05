@@ -953,6 +953,79 @@ class Kwarantanna(unittest.TestCase):
         self.assertNotIn("stopa_TR", stan.dane["kwarantanna"])
 
 
+class ResetSzczytu(unittest.TestCase):
+    """`python -m pipeline --reset-szczytu POZYCJA`: ATH jednej pozycji od nowa z historii, bez świec odstających."""
+    PRZED = Kwarantanna.PRZED
+
+    def setUp(self):
+        self.katalog = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.katalog, ignore_errors=True)
+        kod, self.baza, _, _ = uruchom(Podmiana(), self.PRZED, self.katalog / "stan")
+        self.assertEqual(kod, 0)
+        self.stan = self.katalog / "stan"
+        self.spx = po_kodzie(self.baza["pasek"], "nazwa")["SPX"]
+
+    def wczytaj(self):
+        return Stan(self.stan).dane["szczyty"]
+
+    def test_blednie_wysoki_szczyt_wraca_do_prawdziwego(self):
+        from pipeline.reset_szczytu import uruchom as reset
+        stan = Stan(self.stan)
+        stan.dane["szczyty"]["SPX"] = [99999.0, date(2026, 1, 2)]  # błędny, tylko rosnący szczyt
+        stan.dane["szczyty"]["NASDAQ"] = [1.0, date(2026, 1, 2)]
+        stan.zapisz()
+        kod, opis = reset(Podmiana(), self.PRZED, self.stan, "spx")
+        self.assertEqual(kod, 0)
+        self.assertIn("reset szczytu SPX: stary 99999.0 (2026-01-02), nowy ", opis)
+        self.assertIn(f"{self.spx['ath']}", opis)
+        szczyty = self.wczytaj()
+        self.assertEqual((round(szczyty["SPX"][0], 4), szczyty["SPX"][1].isoformat()), (self.spx["ath"], self.spx["ath_data"]))
+        self.assertEqual(szczyty["NASDAQ"], [1.0, date(2026, 1, 2)])  # inne pozycje nietknięte
+
+    def test_swieca_odstajaca_nie_ustawia_szczytu_przy_resecie(self):
+        from pipeline.reset_szczytu import uruchom as reset
+
+        def swieca(t):
+            d = json.loads(t)
+            zamkniecia = d["chart"]["result"][0]["indicators"]["quote"][0]["close"]
+            zamkniecia[len(zamkniecia) // 2] *= 50
+            return json.dumps(d)
+        kod, _ = reset(Podmiana(zamiany={"^GSPC?period1": swieca}), self.PRZED, self.stan, "SPX")
+        self.assertEqual(kod, 0)
+        self.assertEqual(round(self.wczytaj()["SPX"][0], 4), self.spx["ath"])
+
+    def test_bledy_nie_zmieniaja_stanu(self):
+        from pipeline.reset_szczytu import uruchom as reset
+        przed = self.wczytaj()
+        self.assertEqual(reset(Podmiana(), self.PRZED, self.stan, "EURUSD")[0], 1)  # waluta bez ATH
+        self.assertEqual(reset(Podmiana(), self.PRZED, self.stan, "XYZ")[0], 1)
+        self.assertEqual(reset(Podmiana(), self.PRZED, self.katalog / "brak", "SPX")[0], 1)
+        kod, opis = reset(Podmiana(awarie=("GSPC",)), self.PRZED, self.stan, "SPX")
+        self.assertEqual(kod, 1, opis)  # źródło historii nie odpowiada: nie wolno zostać bez szczytu
+        self.assertEqual(self.wczytaj(), przed)
+
+    def test_workflow_reset_szczytu_skladnia_i_bezpieczenstwo(self):
+        # Przebiegu w Actions nie uruchamiano: sprawdzamy tylko, co da się sprawdzić tekstem.
+        tekst = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "reset-szczytu.yml").read_text(encoding="utf-8")
+        for fragment in ("workflow_dispatch:", "pozycja:", "required: true", "group: pages", "cancel-in-progress: false",
+                         'POZYCJA: ${{ inputs.pozycja }}', 'python -m pipeline --reset-szczytu "$POZYCJA" --stan build/stan',
+                         "grep -q \"pobierz\" tools/prywatne_repo.py", "tools/prywatne_repo.py pobierz",
+                         "tools/prywatne_repo.py zapisz", "github.ref == 'refs/heads/main'"):
+            self.assertIn(fragment, tekst)
+        self.assertNotIn("run: python -m pipeline --reset-szczytu ${{", tekst)  # pole nigdy w tekście polecenia
+        self.assertNotIn("schedule:", tekst)
+        self.assertNotIn("	", tekst)
+
+    def test_cli(self):
+        import subprocess
+        import sys
+        wynik = subprocess.run([sys.executable, "-W", "ignore", "-m", "pipeline", "--reset-szczytu", "NIEMA",
+                                "--stan", str(self.stan), "--odtworz", str(NAGRANIA)], capture_output=True, text=True,
+                               cwd=Path(__file__).resolve().parents[2])
+        self.assertEqual(wynik.returncode, 1)
+        self.assertIn("NIE WYKONANY", wynik.stderr)
+
+
 def zmien_meta_yahoo(**pola):
     def g(t):
         d = json.loads(t)
