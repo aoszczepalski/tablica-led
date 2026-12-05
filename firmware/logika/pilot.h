@@ -9,6 +9,7 @@
 #include "data_model.h"
 #include "remote.h"
 #include "licznik_pobran.h"
+#include "linie.h"
 #include "stosy.h"
 
 namespace tablica {
@@ -20,6 +21,7 @@ constexpr int kMaxPinTries = 5;                  // błędnych prób, po któryc
 constexpr int64_t kPinCooldownMs = 60 * 1000;    // przerwa przed następnym PIN-em po zbyt wielu próbach
 constexpr int kMaxPaired = 4;                    // sparowanych telefonów naraz (najstarszy wypada)
 constexpr int kTokenHexChars = 32;               // 128 bitów
+constexpr size_t kStatusJsonCapacity = 16384;      // stały bufor odpowiedzi /api/stan (jeden blok, ponad progiem PSRAM)
 constexpr int64_t kRefreshCooldownMs = 30 * 1000;  // "odśwież dane teraz" najczęściej co 30 s
 
 enum class PairResult : uint8_t { kOk, kWrongPin, kNoPin, kLocked };
@@ -202,28 +204,33 @@ struct PilotStatus {
   std::vector<QuarantineEntry> quarantine;  // kwarantanna automatu z ostatniego dane.json (do 8 pozycji)
   // Kalendarz (kalendarz.json): czy plik jest wczytany i pozycje YAML bez daty ("KRAJ ETYKIETA"), do uzupełnienia na najbliższe 30 dni.
   bool calendarLoaded = false;
-  std::vector<std::string> calendarUndated;
-  std::vector<std::string> calendarLate;  // decyzje banków bez WYN dłużej niż 30 min po terminie (calendarDiagnostics)
+  LineList calendarUndated;
+  LineList calendarLate;  // decyzje banków bez WYN dłużej niż 30 min po terminie (calendarDiagnostics)
   // Pobieranie dodatkowych plików (pliki_dodatkowe.h) i wpisy spolkiDiagnostics (zamrożone serie, B/D).
   FileFetchStatus spolkiFetch, calendarFetch;
   bool spolkiLoaded = false;
-  std::vector<std::string> spolkiDiag;
-  std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
+  LineList spolkiDiag;
+  LineList crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
   uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, nieudanym starcie)
   std::string panelMode;                  // tryb pamięci paneli: bity, bufory, zajęta pamięć DMA
-  std::vector<std::string> memStages;     // pamięć wewnętrzna w kolejnych punktach startu (rozkład: co zjadło ile)
-  std::vector<std::string> memHistory;    // pamięć wewnętrzna co 10 minut (do 18 ostatnich): wolne, blok, liczby bloków
-  std::vector<std::string> taskStacks;    // zadania: rozmiar stosu i najmniejszy wolny zapas
-  std::vector<std::string> pilotMemory;  // pamięć wewnętrzna przy starcie pilota i przy obsłudze zapytań
-  std::vector<std::string> stalls;        // do 5 ostatnich klatek dłuższych niż 1 s, z podziałem na etapy
+  LineList memStages;     // pamięć wewnętrzna w kolejnych punktach startu (rozkład: co zjadło ile)
+  LineList memHistory;    // pamięć wewnętrzna co 10 minut (do 18 ostatnich): wolne, blok, liczby bloków
+  LineList taskStacks;    // zadania: rozmiar stosu i najmniejszy wolny zapas
+  LineList pilotMemory;  // pamięć wewnętrzna przy starcie pilota i przy obsłudze zapytań
+  LineList stalls;        // do 5 ostatnich klatek dłuższych niż 1 s, z podziałem na etapy
   uint32_t stallCount = 0;                // ile takich klatek od startu
-  std::vector<std::string> fetchHistory;  // do 5 ostatnich pobrań: czasy etapów i pamięć po każdym
+  LineList fetchHistory;  // do 5 ostatnich pobrań: czasy etapów i pamięć po każdym
   uint32_t panelDrawUs = 0;               // ostatnie rysowanie na panele (tylko zmienione diody)
   uint32_t panelFlipUs = 0;               // ostatnia zamiana buforów
   uint32_t panelChanged = 0;              // ile diod zmieniło się w ostatniej klatce
   bool networkReverted = false;  // po nieudanej zmianie sieci tablica wrocila do poprzedniej sieci WiFi
   bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
+
+  // Przygotowuje obiekt do ponownego wypelnienia w nastepnym obiegu: liczby wracaja do domyslnych, napisy i listy
+  // sa puste, ale zachowuja pojemnosc (nic nie jest zwalniane ani alokowane). Kwarantanna, spolkiDiag i
+  // calendarUndated zostaja bez zmian: odswieza je wolajacy rzadziej.
+  void recycle();
 };
 
 // Wpisuje do stanu wpisy Diagnostyki spółek (zamrożone serie i pozycje bez danych); brak pliku: spolkiLoaded false.
