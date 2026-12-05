@@ -135,3 +135,6 @@ Tablica pobiera dwa pliki obok `dane.json`, z tego samego prywatnego repo i tym 
 - **Co tablica robi bez pliku.** Przyciski WIG20, MAG 7 i KALENDARZ w pilocie są nieaktywne ("brak danych") do wczytania pliku, a do pierwszej odpowiedzi serwera o danym pliku "czekam" (`choiceAvailability` z osobnym rozstrzygnięciem dla każdego pliku; odmowa dostępu rozstrzyga od razu). Świeżość na ekranach liczy rdzeń z pól `szara_od_utc` i `zolta_od_utc`: stary plik zostaje i szarzeje, potem żółknie.
 - **Licznik C-07 (pobrania na dobę) liczy tylko `dane.json`.** Pliki dodatkowe mają własne liczniki od startu (200, 304, błąd, odłożone) w Diagnostyce.
 
+## Kalendarz (5.12.2026)
+
+Plik `kalendarz.json` liczy ten sam przebieg co `dane.json`, a wymuszone budowanie w minutach publikacji wyników (punkty +2, +7, +15 i +30 minut po terminie z `pipeline/kalendarz_terminy.yaml` plus szacowane opóźnienie źródła, `kalendarz_min` w `pipeline/opoznienia_publikacji.json`) daje `okno_kalendarz` w `strona.yml`. Przez 12 godzin po terminie publikacji źródła pozycji są pobierane od nowa przy każdym przebiegu. Opóźnienia źródeł (FRED, Eurostat, ONS) są szacunkiem bez pomiaru. Opis: `docs/03_dane.md`, "Automat kalendarza".

@@ -83,5 +83,12 @@
   "nbp": 10,
   "ebc": 5
  },
- "margines_min": 5
+ "margines_min": 5,
+ "kalendarz_min": {
+  "_opis": "Szacunek (bez pomiaru, probki 0) opoznienia zrodel wartosci kalendarza wzgledem terminu publikacji, w minutach: okno odswiezania zaczyna sie w terminie plus ta liczba, potem punkty +2, +7, +15, +30 min (pipeline/okna_otwarcia.py). Do zmierzenia po pierwszych publikacjach.",
+  "fred": 10,
+  "eurostat": 0,
+  "ons": 0,
+  "gus": 5
+ }
 }

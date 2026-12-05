@@ -36,7 +36,7 @@ def dekoduj(x):
 class Stan:
     def __init__(self, katalog=None):
         self.katalog = Path(katalog) if katalog else None
-        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}, "wstrzymane": {}}
+        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}, "wstrzymane": {}, "kalendarz": {}}
         self.nowe_wiersze = []
         self.uwagi = []  # do raportu: co się stało przy wczytaniu
         self.pusty_po_uszkodzeniu = False  # uszkodzony plik i brak poprzedniej kopii: zaczynamy od zera
@@ -58,6 +58,7 @@ class Stan:
             nowe.update(dekoduj(wczytane))
             # Stare pliki nie mają pamięci odmów (pole dodane 12.2026): schemat wersji 1 bez zmian.
             nowe.setdefault("wstrzymane", {})
+            nowe.setdefault("kalendarz", {})  # zamrozone POP kalendarza (pipeline/kalendarz_auto.py), pole z 12.2026
             self.dane = nowe
 
     def _odzyskaj(self):
@@ -69,7 +70,7 @@ class Stan:
             return
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
             pass
-        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}, "wstrzymane": {}}
+        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}, "wstrzymane": {}, "kalendarz": {}}
         self.pusty_po_uszkodzeniu = True
         self.uwagi.append("brak poprzedniej kopii stanu: start od pustego stanu")
 

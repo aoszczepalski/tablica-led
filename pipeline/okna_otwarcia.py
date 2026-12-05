@@ -10,8 +10,9 @@ CME pomijamy, w święto okno tylko niepotrzebnie odświeży dane).
 
 Te same punkty obowiązują po każdym fixingu kursów (NBP ok. 12:00 czasu warszawskiego, EBC ok. 16:00 czasu
 frankfurckiego, w dni robocze giełd) oraz po typowej godzinie publikacji rentowności każdego kraju z dziennym źródłem
-(pipeline/swiezosc.py, pipeline/opoznienia_publikacji.json). Rodzaje okien: "pasek" (kursy paska od nowa) i "10y"
-(źródła dziennych rentowności od nowa).
+(pipeline/swiezosc.py, pipeline/opoznienia_publikacji.json). Rodzaje okien: "pasek" (kursy paska od nowa), "10y"
+(źródła dziennych rentowności od nowa) i "kalendarz" (terminy publikacji wyników z kalendarz_terminy.yaml: wartości
+kalendarza od nowa, `--wymus-kalendarz`).
 
     python -m pipeline.okna_otwarcia --teraz 2026-12-04T08:05:00Z --wygenerowano 2026-12-04T07:50:00Z
 drukuje "okno=true" albo "okno=false" (do GITHUB_OUTPUT).
@@ -86,11 +87,25 @@ def publikacje_10y(teraz, wstecz=timedelta(hours=2)):
     return wynik
 
 
+def publikacje_kalendarza(teraz, wstecz=timedelta(hours=2), plik=None):
+    """Terminy publikacji pozycji kalendarza z polem `wartosc` (pipeline/kalendarz_terminy.yaml): termin plus szacowane
+    opoznienie zrodla (`kalendarz_min` w opoznienia_publikacji.json). Termin z YAML, bez poprawek z iCal."""
+    from . import kalendarz_auto
+    lag = swiezosc._POMIARY.get("kalendarz_min", {})
+    wynik = []
+    for id_, utc, zrodlo in kalendarz_auto.terminy_publikacji(*([plik] if plik else [])):
+        a = utc + timedelta(minutes=lag.get(zrodlo, 0))
+        if teraz - wstecz <= a <= teraz:
+            wynik.append(("KAL " + id_, a))
+    return wynik
+
+
 def punkty_odswiezenia(teraz):
     """Punkty (rynek, czas, rodzaj), które już minęły i są nie starsze niż OKNO_MIN minut."""
     wynik = []
     zdarzenia = ([(r, a, "pasek") for r, a in otwarcia(teraz)] + [(r, a, "pasek") for r, a in fixingi(teraz)]
-                 + [(r, a, "10y") for r, a in publikacje_10y(teraz)])
+                 + [(r, a, "10y") for r, a in publikacje_10y(teraz)]
+                 + [(r, a, "kalendarz") for r, a in publikacje_kalendarza(teraz)])
     for rynek, a, rodzaj in zdarzenia:
         for minuty in PUNKTY_MIN:
             p = a + timedelta(minutes=minuty)
@@ -100,8 +115,8 @@ def punkty_odswiezenia(teraz):
 
 
 def potrzebne(teraz, wygenerowano):
-    """(True, opis, rodzaje), gdy od ostatniego zbudowania danych minął punkt odświeżenia: otwarcie rynku, fixing
-    albo termin publikacji rentowności. `rodzaje` to zbiór {"pasek", "10y"} źródeł do pobrania od nowa."""
+    """(True, opis, rodzaje), gdy od ostatniego zbudowania danych minął punkt odświeżenia: otwarcie rynku, fixing,
+    termin publikacji rentowności albo wyniku w kalendarzu. `rodzaje` to zbiór {"pasek", "10y", "kalendarz"} źródeł do pobrania od nowa."""
     nowe = [(r, p, k) for r, p, k in punkty_odswiezenia(teraz) if wygenerowano is None or wygenerowano < p]
     if not nowe:
         return False, "", set()
@@ -120,6 +135,7 @@ def main():
     print("okno=" + ("true" if trzeba else "false"))
     print("okno_pasek=" + ("true" if "pasek" in rodzaje else "false"))
     print("okno_10y=" + ("true" if "10y" in rodzaje else "false"))
+    print("okno_kalendarz=" + ("true" if "kalendarz" in rodzaje else "false"))
     if opis:
         print("okno_opis=" + opis)
 
