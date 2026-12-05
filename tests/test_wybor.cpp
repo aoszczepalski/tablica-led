@@ -69,6 +69,28 @@ TEST(wybor_tabela_grupy_widoki_i_kolejnosc_plansz_heat) {
   }
 }
 
+TEST(wybor_strona_pilota_ma_ta_sama_tabele_co_rdzen) {
+  const std::string js = readFile("firmware/pilot/pilot.js");
+  const size_t at = js.find("const WYBOR = [");
+  CHECK(at != std::string::npos);
+  const size_t end = js.find("];", at);
+  size_t pos = at;
+  int count = 0;
+  // Wiersz: ['identyfikator', numer grupy, 'napis'].
+  while (true) {
+    const size_t open = js.find("['", pos);
+    if (open == std::string::npos || open > end) break;
+    const size_t close = js.find('\'', open + 2);
+    const std::string id = js.substr(open + 2, close - open - 2);
+    CHECK(count < kChoiceEntries && id == choiceEntry(count).id);
+    const int group = std::stoi(js.substr(js.find(',', close) + 1));
+    CHECK(group == static_cast<int>(choiceEntry(count).group));
+    pos = js.find(']', open) + 1;
+    ++count;
+  }
+  CHECK(count == kChoiceEntries);
+}
+
 TEST(wybor_przyciski_nieaktywne_z_powodem_i_nie_przelaczaja) {
   const Settings off = sanitized(Settings());  // heatEnabled domyślnie false
   const Settings on = heatOn();

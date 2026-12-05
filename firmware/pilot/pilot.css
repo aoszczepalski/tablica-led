@@ -21,4 +21,11 @@ button.ostrozny { color: var(--zly); }
 .stan dd { margin: 2px 0 0; font-weight: 600; }
 .opis { color: var(--przygaszony); font-size: .85rem; }
 ul.opis { padding-left: 1.1rem; margin: .3rem 0 1rem; }
+.siatka { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.siatka button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 3.2rem; margin-top: 0; border: 4px solid #2b3744; }
+.siatka button.aktywny { border: 4px solid #ffffff; box-shadow: 0 0 0 2px var(--akcent); font-weight: 700; }
+.siatka button.nieaktywny { border: 4px dashed #3a4654; color: var(--przygaszony); background: transparent; cursor: not-allowed; }
+.siatka button.otwarta { outline: 3px dotted var(--akcent); outline-offset: 2px; }
+.siatka .znacznik { font-size: .7rem; letter-spacing: .08em; }
+.siatka .powod { font-size: .72rem; font-weight: 400; }
 .komunikat { background: #3a1f1a; color: var(--zly); padding: 10px; border-radius: 8px; }

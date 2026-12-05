@@ -40,7 +40,15 @@
       <div><dt>Dane z godziny</dt><dd id="s-dane">-</dd></div>
     </dl>
 
-    <h2>Ekran</h2>
+    <h2>Ekrany</h2>
+    <p class="opis">Wybrany ekran zostaje na tablicy, aż go zmienisz (także po restarcie). Nic się nie przełącza samo.</p>
+    <div id="wybor-grupy" class="siatka" role="group" aria-label="Grupy ekranów"></div>
+    <div id="wybor-widoki" class="siatka" role="group" aria-label="Widoki w wybranej grupie"></div>
+    <p id="wybor-opis" class="opis" role="status"></p>
+    <p id="wybor-utrata" class="komunikat" role="status" hidden></p>
+    <button type="button" id="wybor-notowania">Wróć do NOTOWAŃ</button>
+
+    <h2>Ekran na czas</h2>
     <div class="wiersz">
       <button type="button" data-pilot="poprzedni">&laquo; Poprzedni</button>
       <button type="button" data-pilot="nastepny">Następny &raquo;</button>
