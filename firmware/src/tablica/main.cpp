@@ -7,6 +7,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <esp_ota_ops.h>
+#include <esp_system.h>
+#include <esp_timer.h>
 
 #include <memory>
 #include <new>
@@ -18,6 +20,7 @@
 #include "fonts/fonts_gen.h"
 #include "f8_traffic.h"
 #include "lacze.h"
+#include "nadzor_petli.h"
 #include "light.h"
 #include "portal.h"
 #include "pilot_serwer.h"
@@ -92,6 +95,21 @@ bool panelsStarted = false;
 bool rolledBack = false;              // poprzednia aktualizacja odrzucona (byl powrot do starszej wersji)
 bool updatePending = false;           // ten program czeka na potwierdzenie (po aktualizacji OTA)
 uint32_t framesDrawn = 0;
+volatile uint32_t loopBeats = 0;  // początek każdego obiegu loop(): nadzór pętli (nadzor_petli.h)
+// Pamięć RTC przeżywa esp_restart() (nie jest zerowana przy restarcie programowym): ślad restartu nadzoru pętli.
+RTC_NOINIT_ATTR uint32_t stallMagic;
+RTC_NOINIT_ATTR uint32_t stallSeconds;
+
+// Co sekundę w zadaniu esp_timer (bez własnego stosu): gdy pętla stoi 30 s, zapisuje ślad w RTC i restartuje.
+// Niczego nie potwierdza, więc wersja "do sprawdzenia" po restarcie wraca do poprzedniej (docs/11_odpornosc.md).
+void loopWatchdogTick(void*) {
+  static fw::LoopWatchdog watchdog;
+  const uint32_t now = millis();
+  if (!watchdog.stalled(loopBeats, now)) return;
+  stallSeconds = watchdog.stalledMs(now) / 1000;
+  stallMagic = fw::kLoopStallMagic;
+  esp_restart();
+}
 struct ScreenStats {
   volatile uint32_t frames = 0;
   volatile uint64_t totalUs = 0, showUs = 0;
@@ -348,6 +366,9 @@ void setup() {
   memMark("start");
   Serial.begin(115200);
   pilotLogEvent("start");  // dziennik awarii: powod ostatniego restartu, pamiec i czas pracy
+  const bool stallRestart = esp_reset_reason() == ESP_RST_SW && stallMagic == fw::kLoopStallMagic;
+  const uint32_t stalledSeconds = stallSeconds;
+  stallMagic = 0;
   tlsExternal = tlsUseExternalMemory();
   Serial.printf("TLS: bufory mbedTLS w PSRAM: %s\n", tlsExternal ? "tak" : "nie (domyslny alokator)");
   // UART0 nie wstrzymuje programu, gdy nikt nie słucha (inaczej niż natywne USB CDC)
@@ -411,9 +432,20 @@ void setup() {
     Serial.println("BLAD: pilot sie nie uruchomil");
   }
   memMark("po starcie pilota");
+  if (stallRestart) pilotLogEvent(fw::loopStallLogText(stalledSeconds, rolledBack).c_str());
+  // Nadzór pętli rysowania startuje dopiero tutaj (portal i start paneli mają własne długie operacje),
+  // a liczy dopiero od pierwszego obiegu loop().
+  {
+    static esp_timer_handle_t timer = nullptr;
+    const esp_timer_create_args_t args = {loopWatchdogTick, nullptr, ESP_TIMER_TASK, "nadzor_petli", false};
+    if (esp_timer_create(&args, &timer) != ESP_OK || esp_timer_start_periodic(timer, 1000000) != ESP_OK) {
+      Serial.println("BLAD: nadzor petli rysowania nie wystartowal");
+    }
+  }
 }
 
 void loop() {
+  loopBeats = loopBeats + 1;
   uint32_t started = millis();
   uint32_t startedUs = micros();
   if (button.poll() == Press::kLong) {

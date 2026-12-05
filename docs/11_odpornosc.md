@@ -130,6 +130,13 @@ Po wydaniu d02acd5 sprawdzanie serwera zapytaniem do samego siebie samo zawodzi�
 - Ekran "szukam WiFi" pojawia się tylko, gdy czas systemowy jest nieustawiony, czyli po prawdziwym restarcie (dlatego poranne zdarzenie to był reset; powód zapisze dziennik).
 - Test sprzętowy do zrobienia: 2 godziny z pilotem otwieranym co minutę, oczekiwane 0 restartów serwera i czas klatki jak w b5d7e5c (40-54 ms).
 
+## Nadzór pętli rysowania (5.12.2026, audyt C-03)
+
+- Pętla `loop()` zwiększa licznik na początku każdego obiegu (także wtedy, gdy czeka na czas z sieci i nie rysuje klatek). Zegar `esp_timer` co sekundę wywołuje `LoopWatchdog` (`firmware/logika/nadzor_petli`, testy `tests/test_nadzor_petli.cpp`): gdy licznik stoi 30 s, zapisuje ślad w pamięci RTC i robi `esp_restart()`. Po starcie program dopisuje do dziennika awarii wpis "restart nadzoru: petla rysowania stala N s". Nadzór startuje na końcu `setup()` i liczy dopiero od pierwszego obiegu pętli, więc portal ustawień i start paneli go nie uruchamiają.
+- **Zgodność z powrotem po aktualizacji OTA:** nadzór niczego nie potwierdza. Restart wersji "do sprawdzenia" kończy się powrotem bootloadera do poprzedniej wersji, jak każdy inny restart; zawieszona pętla nie zwiększa też licznika klatek, więc nie spełni warunku potwierdzenia (`tests/test_nadzor_petli.cpp`). Wpis w dzienniku mówi, czy był powrót.
+- **Dlaczego nie twardy TWDT na pętli:** pobieranie TLS (do 15 s na połączenie plus 15 s na zegar), zapis pliku danych i zapisy do pamięci nieulotnej mogą trwać długo i wstrzymują zadania; TWDT z krótkim progiem dałby fałszywe restarty, z długim niczym by się nie różnił od tego nadzoru. Celowe czekania w pętli (6 s adres pilota, 8 s komunikat o sieci) są krótsze niż 30 s. Pobieranie działa na osobnym rdzeniu i nie blokuje pętli.
+- Ograniczenia: nadzór nie obejmuje zawieszenia w `setup()` (przed pierwszym obiegiem) ani zawieszenia z wyłączonymi przerwaniami (tam nie zadziała też zegar). Na sprzęcie niesprawdzone: wpis "restart nadzoru" w Diagnostyce pojawi się tylko po prawdziwym zawieszeniu pętli, którego dziś nikt nie zaobserwował; sprawna praca potwierdza się brakiem takich wpisów po dobie.
+
 ## Co wymaga sprzętu
 
 1. Powrót WiFi po dłuższym zaniku routera (punkt 1).
