@@ -22,6 +22,7 @@ constexpr int kChoiceEntries = 10;  // liczba wierszy tabeli (strona pilota ma t
 enum class ChoiceNeed : uint8_t {
   kNothing,
   kHeatBoard,  // heatEnabled w ustawieniach i wczytana plansza o numerze `board`
+  kCalendarData,  // wczytany kalendarz.json z co najmniej jednym wpisem
 };
 
 // Kody są częścią odpowiedzi /api/stan (wyborDost), strona pilota ma do nich teksty.
@@ -47,6 +48,7 @@ struct ChoiceEntry {
 constexpr int kBoardsUnknown = -1;
 struct ChoiceAvailability {
   int heatBoards = 0;  // liczba plansz w wczytanym heatmapy.json, kBoardsUnknown: jeszcze nie wiadomo
+  int calendarEvents = 0;  // liczba wpisów w wczytanym kalendarz.json, kBoardsUnknown: jeszcze nie wiadomo
 };
 
 const ChoiceEntry& choiceEntry(int index);   // index 0..kChoiceEntries-1

@@ -29,6 +29,7 @@ WifiIconSpot wifiIconSpot(Screen screen, const BoardData* data) {
     case Screen::kMandelbrot: return {90, 57};  // między podpisem a zegarem
     case Screen::kWarsaw: return {1, 1};      // lewy górny róg miasta
     case Screen::kHeat: return {112, 22};     // wolna kolumna między mapą a skalą
+    case Screen::kCalendar: return {84, 1};   // między widokiem a zegarem
     default: return {1, 1};
   }
 }

@@ -79,6 +79,22 @@ for (const [g, m, ekran] of plan) {
   r.polecenie('plan', 0, 0, t0);
 }
 
+// Kalendarz: bez pliku przyciski nieaktywne, z plikiem wybór widoku zostaje bez końca (ekran 9).
+{
+  const t0 = czas(12, 10);
+  assert.equal(r.dostepnoscWyboru(7), 3, 'kalendarz bez wczytanego pliku: brak danych');
+  assert.equal(r.wybierzEkran(7, t0), false);
+  assert.equal(r.wczytajKalendarz(fs.readFileSync('mock/kalendarz.json', 'utf8')), 32);
+  assert.equal(r.dostepnoscWyboru(9), 0);
+  for (const wiersz of [7, 8, 9]) {
+    assert.equal(r.wybierzEkran(wiersz, t0), true);
+    assert.equal(r.rysuj({ teraz: t0 }).pokazany, 9);
+    assert.ok(r.klatka().some((v) => v > 0));
+  }
+  assert.equal(r.wybierzEkran(0, t0), true);
+  r.polecenie('plan', 0, 0, t0);
+}
+
 // Wybór ręczny, jasność i surowe kolory.
 const dzien = r.rysuj({ teraz: czas(12, 10), ekran: 4 });
 assert.equal(dzien.pokazany, 4);

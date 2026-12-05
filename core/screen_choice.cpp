@@ -1,6 +1,7 @@
 #include "screen_choice.h"
 
 #include "data_model.h"
+#include "calendar_data.h"
 #include "heat_data.h"
 
 namespace tablica {
@@ -17,9 +18,10 @@ constexpr ChoiceEntry kEntries[kChoiceEntries] = {
     // OMOWIENIA i KALENDARZ: są tylko makiety, ekranów w rdzeniu jeszcze nie ma (screen to wartość pusta).
     {ChoiceGroup::kDiscussions, 0, "omowienia.wig20", false, Screen::kDay, -1, ChoiceNeed::kNothing},
     {ChoiceGroup::kDiscussions, 1, "omowienia.mag7", false, Screen::kDay, -1, ChoiceNeed::kNothing},
-    {ChoiceGroup::kCalendar, 0, "kalendarz.dzien", false, Screen::kDay, -1, ChoiceNeed::kNothing},
-    {ChoiceGroup::kCalendar, 1, "kalendarz.tydzien", false, Screen::kDay, -1, ChoiceNeed::kNothing},
-    {ChoiceGroup::kCalendar, 2, "kalendarz.miesiac", false, Screen::kDay, -1, ChoiceNeed::kNothing},
+    // KALENDARZ: widok w grupie to Settings::calendarView (core/remote.cpp, withRemote); potrzebny wczytany kalendarz.json.
+    {ChoiceGroup::kCalendar, 0, "kalendarz.dzien", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
+    {ChoiceGroup::kCalendar, 1, "kalendarz.tydzien", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
+    {ChoiceGroup::kCalendar, 2, "kalendarz.miesiac", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
 };
 
 constexpr std::string_view kVersionPrefix = "1:";
@@ -51,6 +53,10 @@ ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvail
     if (avail.heatBoards == kBoardsUnknown) return ChoiceStatus::kWaiting;
     if (e.board >= avail.heatBoards) return ChoiceStatus::kNoData;
   }
+  if (e.need == ChoiceNeed::kCalendarData) {
+    if (avail.calendarEvents == kBoardsUnknown) return ChoiceStatus::kWaiting;
+    if (avail.calendarEvents <= 0) return ChoiceStatus::kNoData;
+  }
   return ChoiceStatus::kAvailable;
 }
 
@@ -60,6 +66,11 @@ ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled) {
     a.heatBoards = static_cast<int>(data.heat->boards.size());
   } else {
     a.heatBoards = dataSettled ? 0 : kBoardsUnknown;
+  }
+  if (data.calendar != nullptr && !data.calendar->events.empty()) {
+    a.calendarEvents = static_cast<int>(data.calendar->events.size());
+  } else {
+    a.calendarEvents = dataSettled ? 0 : kBoardsUnknown;
   }
   return a;
 }

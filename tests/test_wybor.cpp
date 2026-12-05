@@ -63,9 +63,14 @@ TEST(wybor_tabela_grupy_widoki_i_kolejnosc_plansz_heat) {
     CHECK(choiceEntry(entry(ids[b])).board == b && choiceEntry(entry(ids[b])).screen == Screen::kHeat);
     CHECK(heat.boards[static_cast<size_t>(b)].name == names[b]);
   }
-  // OMOWIENIA i KALENDARZ nie mają jeszcze ekranów w rdzeniu.
-  for (const char* id : {"omowienia.wig20", "omowienia.mag7", "kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac"}) {
+  // OMOWIENIA nie mają jeszcze ekranów w rdzeniu, KALENDARZ ma (widok to numer w grupie).
+  for (const char* id : {"omowienia.wig20", "omowienia.mag7"}) {
     CHECK(entry(id) >= 0 && !choiceEntry(entry(id)).programmed);
+  }
+  for (int v = 0; v < 3; ++v) {
+    const char* id = v == 0 ? "kalendarz.dzien" : v == 1 ? "kalendarz.tydzien" : "kalendarz.miesiac";
+    CHECK(entry(id) >= 0 && choiceEntry(entry(id)).programmed && choiceEntry(entry(id)).screen == Screen::kCalendar);
+    CHECK(choiceEntry(entry(id)).view == v);
   }
 }
 
@@ -282,10 +287,10 @@ TEST(wybor_trwalosc_po_restarcie_zapis_i_stare_ustawienia) {
   // Zapisany wybór nieistniejącego jeszcze ekranu (np. ręcznie podmieniony) nie daje przełączenia na pusty ekran.
   Remote stale;
   Settings old = heatOn();
-  old.pinnedGroup = 3;
+  old.pinnedGroup = 2;  // OMOWIENIA: ekranu jeszcze nie ma
   old.pinnedView = 1;
   restoreChoice(stale, sanitized(old));
-  CHECK(stale.choice == entry("kalendarz.tydzien"));
+  CHECK(stale.choice == entry("omowienia.mag7"));
   CHECK(!resolve(stale, t0, s, AutoLight(), boards(4)).pinned);
   CHECK(validateChoice(stale, s, boards(4)) && stale.choiceLost == static_cast<int>(ChoiceStatus::kNotProgrammed));
 }
@@ -304,6 +309,6 @@ TEST(wybor_polecenie_z_adresu_i_stan_dla_strony_pilota) {
   const std::string json = fw::statusJson(status);
   CHECK(json.find("\"wybor\":2,") != std::string::npos);
   CHECK(json.find("\"wyborBrak\":3,\"wyborBrakWiersz\":4,") != std::string::npos);
-  // notowania dostępne, S&P i WIG dostępne, STOXX i KRYPTO bez danych, pięć niezaprogramowanych.
-  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,1,1,1,1,1]") != std::string::npos);
+  // notowania dostępne, S&P i WIG dostępne, STOXX i KRYPTO bez danych, dwa niezaprogramowane, trzy widoki kalendarza bez danych.
+  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,1,1,3,3,3]") != std::string::npos);
 }

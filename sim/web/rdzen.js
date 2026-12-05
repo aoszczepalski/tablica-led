@@ -1,7 +1,7 @@
 // Ładuje rdzeń C++ (WebAssembly) i daje stronie wygodne funkcje. Używa go też test w Node.
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
-export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy'];
+export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'Kalendarz'];
 const PIKSELE = 128 * 64;
 // Kolejność jak CommandKind w core/remote.h.
 const POLECENIA = ['ekran', 'plan', 'nastepny', 'poprzedni', 'jasniej', 'ciemniej', 'wygas', 'wlacz', 'paleta', 'f8'];
@@ -63,6 +63,13 @@ export async function wczytajRdzen(bajty) {
       return liczby(1)[0];
     },
 
+    // Kalendarz: treść kalendarz.json. Zwraca liczbę wpisów.
+    wczytajKalendarz(tekst) {
+      wpisz(tekst);
+      if (x.tl_calendar_data(dlugosc(tekst)) !== 1) throw new Error('to nie jest poprawny kalendarz.json');
+      return liczby(1)[0];
+    },
+
     bezDanych() {
       x.tl_data_clear();
     },
@@ -76,6 +83,7 @@ export async function wczytajRdzen(bajty) {
       x.tl_settings(u.poczatekDnia, u.poczatekNocy, u.jasnoscDzien, u.jasnoscNoc, u.bity, u.wygaszenieMs,
         u.ogranicznik === false ? 0 : 1, u.watyCzarny ?? 0, u.watySzary ?? 0, u.paleta ?? 0);
       x.tl_heat_board(u.heatPlansza ?? -1);
+      x.tl_calendar_view(u.kalendarzWidok ?? 0);
     },
 
     // Automatyczna jasność: włącznik i odczyt czujnika w luksach (suwak "światło w pokoju").
