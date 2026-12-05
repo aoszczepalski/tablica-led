@@ -13,6 +13,8 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Czeka na gałęziach
 - `pilot2` / `firmware`: C3 (pokaz, przypięty kraj, pasek), makieta heat map, poprawka stanu paska w golden `dzien_*` (testy lokalnie OK, do wypchnięcia i sprawdzenia w CI).
 
+- `pilot2`: wybór ekranów w pilocie (sekcja Ekrany: NOTOWANIA, HEAT MAPY, OMOWIENIA, KALENDARZ; wybór zostaje do zmiany i po restarcie; OMOWIENIA i KALENDARZ nieaktywne do czasu ekranów). Testy komputerowe zielone, firmware i strona na telefonie niesprawdzone (opis: `docs/01_ekrany.md`, sekcja "Wybór ekranów w pilocie").
+
 ## Otwarte sprawy i decyzje
 - Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.
 - Heat mapy: akceptacja makiety `docs/img/heat_makieta.png`. Do rozstrzygnięcia: kryptowaluty ze stablecoinami, legalne źródło kapitalizacji, pokrycie etykiet STOXX.
