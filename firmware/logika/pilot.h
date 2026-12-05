@@ -89,6 +89,11 @@ struct PilotStatus {
   int sunMode = -1;              // nadpisanie z pilota: -1 brak, 0 wyłączona, 1 włączona
   int changeColors = 0;          // kolory zmian na ekranie Dzień: 0 zielony/czerwony, 1 cyjan/pomarańcz
   int64_t blankUntilMs = 0;      // koniec wygaszenia z czasem (UTC), 0: bez czasu albo niewygaszona
+  int pinnedCountry = -1;        // kraj przypięty w rotacji (indeks), -1 brak
+  int64_t pinUntilMs = 0;        // do kiedy (UTC), 0: nie przypięty
+  bool tickerPaused = false;
+  int tickerSpeed = 1;
+  int64_t tickerUntilMs = 0;     // do kiedy pauza albo inne tempo paska, 0: normalnie
   int64_t showUntilMs = 0;       // koniec pokazu wszystkich ekranów (UTC), 0: wyłączony
   int64_t cinemaUntilMs = 0;     // koniec trybu kino (UTC), 0: wyłączony
   int sliderPercent = -1;        // jasność z suwaka pilota, -1: według planu

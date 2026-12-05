@@ -568,6 +568,11 @@ void loop() {
     status.blankUntilMs = remote.blank && remote.blankUntilMs != kUntilCancelled ? remote.blankUntilMs : 0;
     status.cinemaUntilMs = remote.cinemaUntilMs;
     status.showUntilMs = shown.show ? remote.showUntilMs : 0;
+    status.pinnedCountry = remote.pinCountry;
+    status.pinUntilMs = remote.pinCountry >= 0 ? remote.pinUntilMs : 0;
+    status.tickerPaused = remote.tickerPaused;
+    status.tickerSpeed = remote.tickerSpeed;
+    status.tickerUntilMs = remote.tickerUntilMs;
     status.sliderPercent = remote.brightnessSet;
     status.sliderUntilMs = remote.brightnessSet >= 0 ? remote.brightnessUntilMs : 0;
     status.unlockUntilMs = remote.unlockUntilMs;

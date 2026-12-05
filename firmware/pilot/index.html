@@ -88,6 +88,19 @@
     <div class="wiersz">
       <button type="button" id="odblokuj" aria-pressed="false">Odblokuj wyższą jasność</button>
     </div>
+    <h2>Notowania: kraj i pasek</h2>
+    <label>Kraj w pierwszym wierszu rotacji
+      <select id="kraj"></select>
+    </label>
+    <div class="wiersz">
+      <button type="button" id="tasma-pauza" aria-pressed="false">Zatrzymaj pasek</button>
+    </div>
+    <div class="wiersz">
+      <button type="button" data-tasma="0">Pasek 0,5x</button>
+      <button type="button" data-tasma="1">1x</button>
+      <button type="button" data-tasma="2">2x</button>
+    </div>
+    <p id="tasma-opis" class="opis"></p>
     <h2>Pobór prądu i koszt</h2>
     <label>Cena prądu (zł za kWh):
       <input type="text" inputmode="decimal" id="cena-kwh" placeholder="np. 1,10" aria-describedby="prad-opis" style="letter-spacing:0;font-size:1rem">

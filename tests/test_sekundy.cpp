@@ -203,7 +203,7 @@ TEST(dzien_data_sekundnik_i_pasek_zawsze) {
   const int64_t moments[2] = {fromWarsaw(2026, 12, 5, 12, 0), fromWarsaw(2026, 12, 2, 20, 30)};
   for (const int64_t now : moments) {
     renderScreen(a, Screen::kDay, now + 11000, 0, data, Settings{}), renderScreen(b, Screen::kDay, now + 12000, 0, data, Settings{});
-    CHECK(has(a, 0, 10, 31, 14, color::kGray));                         // data z dniem tygodnia w (0,10)
+    CHECK(has(a, 0, 10, 31, 14, color::kBeige));                        // data z dniem tygodnia w (0,10), ciepły beż (5.12.2026)
     CHECK(has(a, 30, 2, 45, 6, rgb(0x38709e)));                          // sekundnik :SS
     bool differ = false;
     for (int x = 30; x < 46; ++x) {

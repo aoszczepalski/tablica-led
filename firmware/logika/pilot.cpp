@@ -245,6 +245,16 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.changeColors);
   putKey(out, "wygaszoneDo");
   put(out, s.blankUntilMs);
+  putKey(out, "krajPrzypiety");
+  put(out, s.pinnedCountry);
+  putKey(out, "krajDo");
+  put(out, s.pinUntilMs);
+  putKey(out, "tasmaPauza");
+  out += s.tickerPaused ? "true" : "false";
+  putKey(out, "tasmaTempo");
+  put(out, s.tickerSpeed);
+  putKey(out, "tasmaDo");
+  put(out, s.tickerUntilMs);
   putKey(out, "pokazDo");
   put(out, s.showUntilMs);
   putKey(out, "kinoDo");

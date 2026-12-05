@@ -21,6 +21,7 @@ constexpr int kBrightnessSoftMax = 70;          // suwak jasności bez odblokowa
 constexpr int kBrightnessUnlockMin = 60;        // odblokowanie wyższej jasności wygasa po tylu minutach
 constexpr int kBrightnessOverrideMin = 60;      // jasność z suwaka wraca do planu po tylu minutach
 constexpr int kTimeMachineMin = 60;             // maszyna czasu wraca do "teraz" po tylu minutach od ostatniego polecenia
+constexpr int kPinMin = 60;                     // przypięty kraj i ustawienia paska wracają do rotacji po tylu minutach
 constexpr int kShowSlotMs = 20000;                // pokaz: każdy ekran tyle milisekund
 constexpr int kShowMin = 60;                    // pokaz wraca do planu po tylu minutach
 constexpr int kTimeRates = 6;                   // tempa: minuta, godzina, dzień, tydzień, miesiąc, rok na sekundę
@@ -48,6 +49,11 @@ struct Remote {
   int timeDirection = 0;      // -1 wstecz, 0 stoi, 1 naprzód
   int timeRate = 2;           // indeks w kTimeRateSeconds (domyślnie dzień na sekundę)
   int64_t timeUntilMs = 0;    // kiedy maszyna czasu wraca do "teraz"
+  int pinCountry = -1;        // kraj przypięty w rotacji (indeks), -1 brak
+  int64_t pinUntilMs = 0;     // do kiedy kraj jest przypięty
+  bool tickerPaused = false;  // pasek notowań stoi
+  int tickerSpeed = 1;        // 0 = 0,5x, 1 = 1x, 2 = 2x
+  int64_t tickerUntilMs = 0;  // do kiedy trwa pauza albo inne tempo paska
   int64_t showStartMs = 0;    // pokaz wszystkich ekranów: początek, 0 gdy wyłączony
   int64_t showUntilMs = 0;    // koniec pokazu (godzina bez poleceń)
   int changeColors = -1;      // kolory zmian: -1 według ustawień, 0 zielony/czerwony, 1 cyjan/pomarańcz (trwałe, nie wraca z planem)
@@ -74,6 +80,9 @@ enum class CommandKind : uint8_t {
   kTimeNow,        // wróć do czasu rzeczywistego
   kTimeRun,        // value: -1 wstecz, 0 pauza, 1 naprzód
   kTimeRate,       // value: indeks tempa 0..kTimeRates-1
+  kPinCountry,     // value: indeks kraju z rotacji (rotationCountryCode), -1 odpina; na kPinMin minut
+  kTickerPause,    // value: 1 pasek stoi, 0 rusza; na kPinMin minut
+  kTickerSpeed,    // value: 0 = 0,5x, 1 = 1x, 2 = 2x; na kPinMin minut
   kShow,           // value: 1 pokaz wszystkich ekranów po kShowSlotMs przez kShowMin minut, 0 koniec
 };
 

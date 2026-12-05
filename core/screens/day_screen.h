@@ -54,6 +54,18 @@ RotationPair rotationPair(const BoardData& data, int64_t nowMs);
 // Czy cena na pasku pochodzi z dzisiejszej sesji (biała), a nie z poprzedniego zamknięcia (przygaszona).
 bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t nowMs);
 
+// Ustawienia ekranu Notowania z pilota (Settings): kolory zmian, kraj przypięty, pasek (pauza i tempo).
+struct DayOptions {
+  int changePalette = 0;    // 0 zielony i czerwony, 1 cyjan i pomarańcz
+  int pinnedCountry = -1;   // indeks kraju z rotacji pokazywany stale w pierwszym wierszu rotacji, -1 brak
+  bool tickerPaused = false;
+  int tickerSpeed = 1;      // 0 = 0,5x, 1 = 1x, 2 = 2x
+};
+void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, const DayOptions& options);
+
+// Kod kraju z rotacji o danym indeksie (nullptr poza zakresem) i liczba krajów rotacji.
+const char* rotationCountryCode(int index);
+
 // changePalette: kolory zmian (Settings::changePalette): 0 zielony i czerwony, 1 cyjan i pomarańcz.
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, int changePalette = 0);
 

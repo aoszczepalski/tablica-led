@@ -37,6 +37,9 @@ struct Settings {
   // odróżniających czerwień i zieleń). Stan i otwarcie rynku zostają zielone i czerwone.
   int changePalette = 0;
   // Maszyna czasu pilota: ekrany pokazują czas inny niż bieżący, więc zamiast zegara jest data (ustawia withRemote, nie zapisuje się).
+  int pinnedCountry = -1;     // pilot: kraj przypięty w pierwszym wierszu rotacji (indeks kRotation), -1 brak
+  bool tickerPaused = false;  // pilot: pasek notowań stoi
+  int tickerSpeed = 1;        // pilot: tempo paska, 0 = 0,5x, 1 = 1x, 2 = 2x
   bool timeShifted = false;
   int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
   // Klatki, które wzięłyby więcej, są automatycznie przyciemniane (ampery przy 5 V).

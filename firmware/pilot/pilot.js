@@ -13,6 +13,9 @@ let ostatniaPaleta = null;
 let suwakAktywny = false;
 const TEMPA = ['minuta/s', 'godzina/s', 'dzień/s', 'tydzień/s', 'miesiąc/s', 'rok/s'];
 const MAX_WIDOKOW = 10;
+// Kraje rotacji w kolejności rdzenia (core/screens/day_screen.cpp, kRotation); test_pilot2 sprawdza zgodność.
+const KRAJE = ['DE', 'GB', 'JP', 'FR', 'IT', 'ES', 'NL', 'CH', 'SE', 'NO', 'DK', 'FI', 'AT', 'BE', 'IE', 'PT', 'GR', 'CZ', 'HU', 'SK', 'SI', 'EE', 'LV', 'LT', 'LU', 'CA', 'MX', 'CL', 'CO', 'CR', 'AU', 'NZ', 'KR', 'IL', 'TR', 'IS'];
+const TEMPA_PASKA = ['0,5x', '1x', '2x'];
 
 // Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
 // Transport: polecenia (POST) idą jedno po drugim w kolejce (tablica obsługuje kilka połączeń, ale nie ma po co ich
@@ -129,6 +132,7 @@ async function odswiezStan() {
     : 'Obowiązuje plan godzinowy.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '');
   pokazJasnosc();
   pokazPrad();
+  pokazKrajIPasek();
   pokazWygaszanieIKolory();
   pokazCzas();
   pokazBaner();
@@ -257,6 +261,8 @@ function pokazBaner() {
   if (stan.suwak >= 0) { nadpisania.push('jasność z suwaka'); konce.push(stan.suwakDo); }
   if (stan.czasPrzesuniety) { nadpisania.push('maszyna czasu'); konce.push(stan.czasDo); }
   if (stan.pokazDo > teraz) { nadpisania.push('pokaz ekranów'); konce.push(stan.pokazDo); }
+  if (stan.krajDo > teraz) { nadpisania.push('kraj przypięty'); konce.push(stan.krajDo); }
+  if (stan.tasmaDo > teraz) { nadpisania.push('pasek notowań'); konce.push(stan.tasmaDo); }
   if (stan.kinoDo > teraz) { nadpisania.push('tryb kino'); konce.push(stan.kinoDo); }
   if (stan.wygaszona) { nadpisania.push('wygaszona'); if (stan.wygaszoneDo > 0) konce.push(stan.wygaszoneDo); }
   $('baner').hidden = nadpisania.length === 0;
@@ -264,6 +270,34 @@ function pokazBaner() {
   const najblizszy = konce.length ? Math.min(...konce) : 0;
   $('baner-tekst').textContent = `Ręczne sterowanie: ${nadpisania.join(', ')}.` +
     (najblizszy > teraz ? ` Najbliższy powrót samoczynny za ${Math.max(1, Math.round((najblizszy - teraz) / 60000))} min.` : ' Bez samoczynnego powrotu.');
+}
+
+function pokazKrajIPasek() {
+  const lista = $('kraj');
+  if (lista.options.length === 0) {
+    const brak = document.createElement('option');
+    brak.value = '-1';
+    brak.textContent = 'rotacja (bez przypinania)';
+    lista.appendChild(brak);
+    KRAJE.forEach((kod, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = kod;
+      lista.appendChild(o);
+    });
+  }
+  const przypiety = stan.krajDo > stan.teraz ? stan.krajPrzypiety : -1;
+  if (document.activeElement !== lista) lista.value = String(przypiety);
+  const pauza = stan.tasmaDo > stan.teraz && stan.tasmaPauza;
+  $('tasma-pauza').setAttribute('aria-pressed', String(pauza));
+  $('tasma-pauza').textContent = pauza ? 'Pasek stoi: ruszaj' : 'Zatrzymaj pasek';
+  const tempo = stan.tasmaDo > stan.teraz ? stan.tasmaTempo : 1;
+  for (const b of document.querySelectorAll('[data-tasma]')) b.setAttribute('aria-pressed', String(Number(b.dataset.tasma) === tempo));
+  const opis = [];
+  if (przypiety >= 0) opis.push(`Kraj ${KRAJE[przypiety]} przypięty do ${godzina.format(stan.krajDo)}.`);
+  if (pauza) opis.push(`Pasek zatrzymany do ${godzina.format(stan.tasmaDo)}.`);
+  else if (tempo !== 1) opis.push(`Pasek ${TEMPA_PASKA[tempo]} do ${godzina.format(stan.tasmaDo)}.`);
+  $('tasma-opis').textContent = opis.join(' ');
 }
 
 function pokazWygaszanieIKolory() {
@@ -435,6 +469,9 @@ function start() {
     polecenie('odblokuj', odblokowane ? 0 : 1).catch(() => {});
   });
   for (const b of document.querySelectorAll('[data-wygas]')) b.addEventListener('click', () => polecenie('wygas', 0, Number(b.dataset.wygas)).catch(() => {}));
+  $('kraj').addEventListener('change', () => polecenie('kraj', Number($('kraj').value)).catch(() => {}));
+  $('tasma-pauza').addEventListener('click', () => polecenie('tasma', stan && stan.tasmaDo > stan.teraz && stan.tasmaPauza ? 0 : 1).catch(() => {}));
+  for (const b of document.querySelectorAll('[data-tasma]')) b.addEventListener('click', () => polecenie('tasmatempo', Number(b.dataset.tasma)).catch(() => {}));
   $('pokaz-wszystkie').addEventListener('click', () => polecenie('pokaz', stan && stan.pokazDo > stan.teraz ? 0 : 1).catch(() => {}));
   $('kino').addEventListener('click', () => polecenie('kino', stan && stan.kinoDo > stan.teraz ? 0 : 1).catch(() => {}));
   for (const b of document.querySelectorAll('[data-kolory]')) b.addEventListener('click', () => polecenie('kolory', Number(b.dataset.kolory)).catch(() => {}));

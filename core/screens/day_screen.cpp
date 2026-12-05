@@ -373,14 +373,35 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
   return x - origin;
 }
 
+// Przesunięcie paska względem wzoru bez pauzy i zmian tempa (diody, ułamek): rośnie przy tempie 2x, maleje przy
+// 0,5x i przy pauzie, więc pasek nie skacze przy przełączaniu. Rysowanie jest jednowątkowe.
+double gTickerShift = 0;
+int64_t gTickerLastMs = -1;
+bool gTickerPaused = false;
+int gTickerSpeed = 1;
+
+void advanceTickerShift(int64_t nowMs) {
+  const int64_t dt = gTickerLastMs < 0 || nowMs < gTickerLastMs ? 0 : nowMs - gTickerLastMs;
+  gTickerLastMs = nowMs;
+  const double base = dt > 2000 ? 0 : static_cast<double>(dt) * kTickerSpeed / 1000.0;  // diody przy tempie 1x
+  if (gTickerPaused) gTickerShift -= base;
+  else if (gTickerSpeed == 0) gTickerShift -= base / 2;
+  else if (gTickerSpeed == 2) gTickerShift += base;
+}
+
 void drawTicker(Canvas& frame, int64_t screenMs, int64_t nowMs, const std::vector<Warning>& warnings,
                 const BoardData& data) {
+  advanceTickerShift(nowMs);
   // Długość paska: próbny przebieg daleko poza ekranem, gdzie nic się nie rysuje.
   constexpr int kOffScreen = 100000;
   const int length = drawStrip(frame, kOffScreen, warnings, data, 0, nowMs);
   if (length <= 2) return;
   const int64_t elapsed = screenMs > 0 ? screenMs : 0;
-  const int offset = static_cast<int>(elapsed % (static_cast<int64_t>(length) * 1000) * kTickerSpeed / 1000 % length);
+  int offset = static_cast<int>(elapsed % (static_cast<int64_t>(length) * 1000) * kTickerSpeed / 1000 % length);
+  if (gTickerShift != 0) {
+    const long shifted = static_cast<long>(offset) + static_cast<long>(std::floor(gTickerShift));
+    offset = static_cast<int>(((shifted % length) + length) % length);
+  }
   for (int origin = -offset; origin < kWidth; origin += length) drawStrip(frame, origin, warnings, data, elapsed, nowMs);
 }
 
@@ -521,7 +542,18 @@ bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t
   return isCurrentSessionPrice(data, item, nowMs);
 }
 
+const char* rotationCountryCode(int index) { return index >= 0 && index < kRotationCountries ? kRotation[index] : nullptr; }
+
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, int changePalette) {
+  DayOptions options;
+  options.changePalette = changePalette;
+  drawDayScreen(frame, nowMs, screenMs, data, options);
+}
+
+void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, const DayOptions& options) {
+  const int changePalette = options.changePalette;
+  gTickerPaused = options.tickerPaused;
+  gTickerSpeed = options.tickerSpeed;
   gChangeUp = changePalette == 1 ? kChangeUpAlt : color::kGreen;
   gChangeDown = changePalette == 1 ? kChangeDownAlt : color::kRed;
   const LocalTime t = toWarsaw(nowMs);
@@ -531,7 +563,13 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   if (!warnings.empty()) frame.rect(126, 0, 2, 2, warnings.front().failure ? color::kRed : color::kYellow);
   drawMinuteBar(frame, nowMs, isLive(data, nowMs) ? 1.0 : gOffSessionDim);
 
-  const RotationPair pair = rotationPair(data, nowMs);
+  RotationPair pair = rotationPair(data, nowMs);
+  if (options.pinnedCountry >= 0 && options.pinnedCountry < kRotationCountries) {
+    // Przypięty kraj zajmuje pierwszy wiersz rotacji; drugi nadal się zmienia (bez powtórzenia przypiętego).
+    const char* pinned = kRotation[options.pinnedCountry];
+    if (pair.second == pinned) pair.second = pair.first;
+    pair.first = pinned;
+  }
   drawTextRight(frame, 53, 10, "STOPA", kF3, color::kGray);
   // Data z dniem tygodnia (jak na F5) w miejscu dawnego licznika; bez dnia tygodnia, gdy zbliża się do STOPA (min 2 diody odstępu).
   {
@@ -540,7 +578,7 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
                                        static_cast<char>('0' + t.month / 10), static_cast<char>('0' + t.month % 10)};
     const std::string full = std::string(weekdays[t.weekday]) + " " + dm;
     const int limit = 53 - textWidth("STOPA", kF3) + 1 - 2;
-    drawText(frame, 0, 10, textWidth(full, kF3) <= limit ? full : dm, kF3, color::kGray);
+    drawText(frame, 0, 10, textWidth(full, kF3) <= limit ? full : dm, kF3, color::kBeige);
   }
   drawTextRight(frame, 87, 10, "10Y", kF3, color::kGray);
   drawTextRight(frame, 127, 10, "ZM. 1M", kF3, color::kGray);

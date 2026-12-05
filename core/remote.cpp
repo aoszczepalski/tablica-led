@@ -75,6 +75,11 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       startOverride(static_cast<Screen>(command.value), command.minutes);
       return true;
     case CommandKind::kResume:
+      remote.pinCountry = -1;
+      remote.pinUntilMs = 0;
+      remote.tickerPaused = false;
+      remote.tickerSpeed = 1;
+      remote.tickerUntilMs = 0;
       remote.screenSet = false;
       remote.showStartMs = 0;
       remote.showUntilMs = 0;
@@ -193,6 +198,21 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       reanchor(viewTimeMs(remote, nowMs));
       remote.timeRate = command.value;
       return true;
+    case CommandKind::kPinCountry:
+      if (command.value < -1 || command.value >= 36) return false;  // 36: liczba krajów rotacji (kRotationCountries)
+      remote.pinCountry = command.value;
+      remote.pinUntilMs = command.value >= 0 ? nowMs + static_cast<int64_t>(kPinMin) * kMinuteMs : 0;
+      return true;
+    case CommandKind::kTickerPause:
+      if (command.value != 0 && command.value != 1) return false;
+      remote.tickerPaused = command.value == 1;
+      remote.tickerUntilMs = nowMs + static_cast<int64_t>(kPinMin) * kMinuteMs;
+      return true;
+    case CommandKind::kTickerSpeed:
+      if (command.value < 0 || command.value > 2) return false;
+      remote.tickerSpeed = command.value;
+      remote.tickerUntilMs = nowMs + static_cast<int64_t>(kPinMin) * kMinuteMs;
+      return true;
     case CommandKind::kShow:
       if (command.value != 0 && command.value != 1) return false;
       remote.screenSet = false;
@@ -207,6 +227,15 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
 }
 
 void expireRemote(Remote& remote, int64_t nowMs) {
+  if (remote.pinCountry >= 0 && nowMs >= remote.pinUntilMs) {
+    remote.pinCountry = -1;
+    remote.pinUntilMs = 0;
+  }
+  if (remote.tickerUntilMs != 0 && nowMs >= remote.tickerUntilMs) {
+    remote.tickerPaused = false;
+    remote.tickerSpeed = 1;
+    remote.tickerUntilMs = 0;
+  }
   if (remote.showStartMs != 0 && nowMs >= remote.showUntilMs) {
     remote.showStartMs = 0;
     remote.showUntilMs = 0;
@@ -303,6 +332,9 @@ Settings withRemote(const Settings& settings, const Remote& remote) {
   if (remote.palette >= 0) s.mandelbrotPalette = clampInt(remote.palette, 0, 2);
   if (remote.changeColors >= 0) s.changePalette = clampInt(remote.changeColors, 0, 1);
   s.timeShifted = remote.timeShifted;
+  s.pinnedCountry = remote.pinCountry;
+  s.tickerPaused = remote.tickerPaused;
+  s.tickerSpeed = remote.tickerSpeed;
   return s;
 }
 
@@ -320,7 +352,8 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
       {"odblokuj", CommandKind::kUnlockBrightness}, {"kolory", CommandKind::kChangeColors},
       {"czas", CommandKind::kTimeSet},       {"skok", CommandKind::kTimeJump},   {"teraz", CommandKind::kTimeNow},
       {"bieg", CommandKind::kTimeRun},       {"tempo", CommandKind::kTimeRate},
-      {"pokaz", CommandKind::kShow},
+      {"pokaz", CommandKind::kShow},       {"kraj", CommandKind::kPinCountry},
+      {"tasma", CommandKind::kTickerPause}, {"tasmatempo", CommandKind::kTickerSpeed},
   };
   for (const Entry& e : kEntries) {
     if (e.name == name) {
