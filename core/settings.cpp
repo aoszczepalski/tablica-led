@@ -1,5 +1,7 @@
 #include "settings.h"
 
+#include "screen_choice.h"
+
 namespace tablica {
 namespace {
 int clampInt(int v, int low, int high) { return v < low ? low : (v > high ? high : v); }
@@ -31,6 +33,11 @@ Settings sanitized(const Settings& in) {
   s.changePalette = clampInt(s.changePalette, 0, 1);
   s.pinnedCountry = s.pinnedCountry < 0 || s.pinnedCountry >= 36 ? -1 : s.pinnedCountry;
   s.tickerSpeed = clampInt(s.tickerSpeed, 0, 2);
+  // Wybór ekranu: tylko para z tabeli i nie grupa NOTOWANIA (to brak wyboru), inaczej brak wyboru.
+  {
+    const int choice = choiceIndex(s.pinnedGroup, s.pinnedView);
+    if (choice < 0 || choiceEntry(choice).group == ChoiceGroup::kQuotes) s.pinnedGroup = s.pinnedView = -1;
+  }
   if (!(s.homeLatitude >= -89 && s.homeLatitude <= 89 && s.homeLongitude >= -180 && s.homeLongitude <= 180)) {
     s.homeShown = false;
     s.homeLatitude = s.homeLongitude = 0;

@@ -54,7 +54,8 @@ int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
   return count;
 }
 
-bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const Settings& settings) {
+bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const Settings& settings,
+                  const ChoiceAvailability& avail) {
   const auto startOverride = [&](Screen screen, int minutes) {
     remote.showStartMs = 0;
     remote.showUntilMs = 0;
@@ -98,13 +99,17 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.timeUntilMs = 0;
       remote.sunMode = -1;
       remote.heatBoard = -2;
+      remote.choice = -1;  // "wróć do planu" kończy też wybór ekranu z pilota
+      remote.choiceSinceMs = 0;
+      remote.choiceLost = 0;
+      remote.choiceLostEntry = -1;
       return true;
     case CommandKind::kNext:
     case CommandKind::kPrevious: {
       Screen list[kScreenCount];
       const int count = cycleScreens(nowMs, settings, list);
       if (count == 0) return false;
-      const Screen current = resolve(remote, nowMs, settings).screen;
+      const Screen current = resolve(remote, nowMs, settings, AutoLight(), avail).screen;
       int at = indexIn(list, count, current);
       const int step = command.kind == CommandKind::kNext ? 1 : count - 1;
       // Ekran spoza listy (np. wzornik): "następny" idzie od początku, "poprzedni" od końca.
@@ -140,6 +145,28 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.heatBoard = command.value;
       startOverride(Screen::kHeat, command.minutes);
       return true;
+    case CommandKind::kPinScreen: {
+      if (command.value < 0 || command.value >= kChoiceEntries) return false;
+      const ChoiceEntry& entry = choiceEntry(command.value);
+      // Nieaktywny przycisk nie przełącza (brak ekranu, dane albo ustawienie): stan bez zmian.
+      if (entry.group != ChoiceGroup::kQuotes && choiceStatus(command.value, settings, avail) != ChoiceStatus::kAvailable) {
+        return false;
+      }
+      // Wybór zastępuje czasowe nadpisanie i pokaz (właściciel wybrał to właśnie teraz). NOTOWANIA czyści wybór.
+      remote.screenSet = false;
+      remote.showStartMs = 0;
+      remote.showUntilMs = 0;
+      remote.choiceLost = 0;
+      remote.choiceLostEntry = -1;
+      if (entry.group == ChoiceGroup::kQuotes) {
+        remote.choice = -1;
+        remote.choiceSinceMs = 0;
+      } else {
+        remote.choice = command.value;
+        remote.choiceSinceMs = nowMs;
+      }
+      return true;
+    }
     case CommandKind::kPalette:
       if (command.value < 0 || command.value > 2) return false;
       remote.palette = command.value;
@@ -236,6 +263,24 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
   return false;
 }
 
+void restoreChoice(Remote& remote, const Settings& settings) {
+  remote.choice = choiceIndex(settings.pinnedGroup, settings.pinnedView);
+  remote.choiceSinceMs = 0;
+  remote.choiceLost = 0;
+  remote.choiceLostEntry = -1;
+}
+
+bool validateChoice(Remote& remote, const Settings& settings, const ChoiceAvailability& avail) {
+  if (remote.choice < 0) return false;
+  const ChoiceStatus status = choiceStatus(remote.choice, settings, avail);
+  if (status == ChoiceStatus::kAvailable || status == ChoiceStatus::kWaiting) return false;
+  remote.choiceLostEntry = remote.choice;
+  remote.choiceLost = static_cast<int>(status);
+  remote.choice = -1;
+  remote.choiceSinceMs = 0;
+  return true;
+}
+
 void expireRemote(Remote& remote, int64_t nowMs) {
   if (remote.pinCountry >= 0 && nowMs >= remote.pinUntilMs) {
     remote.pinCountry = -1;
@@ -288,7 +333,8 @@ bool sunBrightnessOn(const Remote& remote, const Settings& settings) {
   return remote.sunMode >= 0 ? remote.sunMode != 0 : settings.sunBrightness;
 }
 
-Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light) {
+Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light,
+              const ChoiceAvailability& avail) {
   const Segment segment = segmentAt(nowMs, settings.schedule);
   Shown shown;
   shown.planned = segment.screen;
@@ -311,17 +357,28 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
       shown.show = false;
     }
   }
+  // Wybór ekranu w pilocie: pod czasowym nadpisaniem i pokazem, nad planem. Bez dostępnego ekranu (dane, ustawienie)
+  // zostaje plan, nigdy pusty ekran.
+  const bool pinned = !shown.manual && !shown.show && remote.choice >= 0 &&
+                      choiceStatus(remote.choice, settings, avail) == ChoiceStatus::kAvailable;
+  shown.pinned = pinned;
+  if (pinned) {
+    shown.screen = choiceEntry(remote.choice).screen;
+    shown.startMs = remote.choiceSinceMs;
+    shown.endMs = kUntilCancelled;
+  }
   // Z planu jasność ma wygaszenie na brzegach odcinka; nadpisany ekran dostaje jasność pory doby.
-  double base = shown.manual ? (segment.night ? settings.brightnessNight : settings.brightnessDay)
+  const bool fixedScreen = shown.manual || shown.pinned;  // bez wygaszenia na brzegach odcinka planu
+  double base = fixedScreen ? (segment.night ? settings.brightnessNight : settings.brightnessDay)
                              : brightnessAt(segment, nowMs, settings);
   if (sunBrightnessOn(remote, settings)) {
     const double planBase = segment.night ? settings.brightnessNight : settings.brightnessDay;
-    const double edge = !shown.manual && planBase > 0 ? brightnessAt(segment, nowMs, settings) / planBase : 1;
+    const double edge = !fixedScreen && planBase > 0 ? brightnessAt(segment, nowMs, settings) / planBase : 1;
     base = sunBrightnessPercent(nowMs, settings) * edge;
   }
   if (settings.autoBrightness && light.valid) {
     const double planBase = segment.night ? settings.brightnessNight : settings.brightnessDay;
-    const double edge = !shown.manual && planBase > 0 ? brightnessAt(segment, nowMs, settings) / planBase : 1;
+    const double edge = !fixedScreen && planBase > 0 ? brightnessAt(segment, nowMs, settings) / planBase : 1;
     base = light.percent * edge;
   }
   // Suwak pilota zastępuje jasność z planu, Słońca i czujnika do "Wróć do planu" albo do upływu godziny.
@@ -335,6 +392,7 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   if (remote.blank) shown.brightness = 0;
   shown.palette = remote.palette >= 0 ? remote.palette : settings.mandelbrotPalette;
   shown.heatBoard = remote.heatBoard >= -1 ? remote.heatBoard : settings.heatBoard;
+  if (shown.pinned && choiceEntry(remote.choice).board >= 0) shown.heatBoard = choiceEntry(remote.choice).board;
   return shown;
 }
 
@@ -342,6 +400,10 @@ Settings withRemote(const Settings& settings, const Remote& remote) {
   Settings s = settings;
   if (remote.palette >= 0) s.mandelbrotPalette = clampInt(remote.palette, 0, 2);
   if (remote.heatBoard >= -1) s.heatBoard = clampInt(remote.heatBoard, -1, 3);
+  // Wybrana plansza heat map wygrywa z planszą z dawnego nadpisania, o ile nic czasowego nie jest teraz ustawione.
+  if (remote.choice >= 0 && !remote.screenSet && choiceEntry(remote.choice).board >= 0) {
+    s.heatBoard = clampInt(choiceEntry(remote.choice).board, -1, 3);
+  }
   if (remote.changeColors >= 0) s.changePalette = clampInt(remote.changeColors, 0, 1);
   s.timeShifted = remote.timeShifted;
   s.pinnedCountry = remote.pinCountry;
@@ -366,6 +428,7 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
       {"bieg", CommandKind::kTimeRun},       {"tempo", CommandKind::kTimeRate},
       {"pokaz", CommandKind::kShow},       {"kraj", CommandKind::kPinCountry},
       {"tasma", CommandKind::kTickerPause}, {"tasmatempo", CommandKind::kTickerSpeed},
+      {"wybor", CommandKind::kPinScreen},
   };
   for (const Entry& e : kEntries) {
     if (e.name == name) {

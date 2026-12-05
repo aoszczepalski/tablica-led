@@ -18,6 +18,26 @@ const MAX_WIDOKOW = 10;
 const KRAJE = ['DE', 'GB', 'JP', 'FR', 'IT', 'ES', 'NL', 'CH', 'SE', 'NO', 'DK', 'FI', 'AT', 'BE', 'IE', 'PT', 'GR', 'CZ', 'HU', 'SK', 'SI', 'EE', 'LV', 'LT', 'LU', 'CA', 'MX', 'CL', 'CO', 'CR', 'AU', 'NZ', 'KR', 'IL', 'TR', 'IS'];
 const TEMPA_PASKA = ['0,5x', '1x', '2x'];
 
+// Wybór ekranów: grupy i widoki. Wiersze (identyfikator, numer grupy, napis) są w tej samej kolejności co tabela
+// w rdzeniu (core/screen_choice.cpp); tests/test_wybor.cpp sprawdza zgodność. Dostępność każdego przycisku
+// przychodzi z tablicy (stan.wyborDost, kody ChoiceStatus), strona niczego sama nie ocenia.
+const GRUPY_WYBORU = ['NOTOWANIA', 'HEAT MAPY', 'OMOWIENIA', 'KALENDARZ'];
+const WYBOR = [
+  ['notowania', 0, 'NOTOWANIA'],
+  ['heat.sp500', 1, 'S&P 500'],
+  ['heat.wig', 1, 'WIG'],
+  ['heat.stoxx600', 1, 'STOXX 600'],
+  ['heat.krypto', 1, 'KRYPTO'],
+  ['omowienia.wig20', 2, 'WIG20'],
+  ['omowienia.mag7', 2, 'MAG 7'],
+  ['kalendarz.dzien', 3, 'DZIEŃ'],
+  ['kalendarz.tydzien', 3, 'TYDZIEŃ'],
+  ['kalendarz.miesiac', 3, 'MIESIĄC'],
+];
+const POWODY_WYBORU = ['', 'ekran jeszcze nie zaprogramowany', 'wyłączone w ustawieniach', 'brak danych', 'czekam na dane z sieci'];
+let otwartaGrupa = null;  // grupa, której widoki widać (null: grupa wybranego ekranu)
+let ostatniOpisWyboru = '';
+
 // Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
 // Transport: polecenia (POST) idą jedno po drugim w kolejce (tablica obsługuje kilka połączeń, ale nie ma po co ich
 // mnożyć), błąd sieci ponawiamy po cichu (do 4 prób), a zapytania stanu i klatki pomijamy, gdy kolejka jest zajęta.
@@ -72,6 +92,90 @@ function wyslij(adres, metoda = 'GET') {
   const wynik = lancuch.then(() => zPonowieniami(adres, metoda));
   lancuch = wynik.then(() => {}, () => {}).then(() => { wKolejce--; });
   return wynik;
+}
+
+// Co pokazać w sekcji Ekrany (czysta funkcja, testowana w tests/pilot_js/wybor.test.js).
+function kodWyboru(s, indeks) {
+  return indeks === 0 ? 0 : (s && s.wyborDost && s.wyborDost[indeks] !== undefined ? s.wyborDost[indeks] : 4);
+}
+
+function opisUtratyWyboru(s) {
+  if (!s || !(s.wyborBrak > 0) || !WYBOR[s.wyborBrakWiersz]) return '';
+  const w = WYBOR[s.wyborBrakWiersz];
+  return `Ekran ${GRUPY_WYBORU[w[1]]}: ${w[2]} przestał być dostępny (${POWODY_WYBORU[s.wyborBrak] ?? 'niedostępny'}). Tablica wróciła do NOTOWAŃ.`;
+}
+
+function opisWyboru(s, otwarta) {
+  const aktywny = s && s.wybor > 0 && WYBOR[s.wybor] ? s.wybor : 0;
+  const grupaAktywna = WYBOR[aktywny][1];
+  const grupaOtwarta = otwarta === null || otwarta === undefined ? grupaAktywna : otwarta;
+  return {
+    grupy: GRUPY_WYBORU.map((nazwa, nr) => ({ nr, nazwa, aktywna: nr === grupaAktywna, otwarta: nr === grupaOtwarta })),
+    widoki: WYBOR.map((w, indeks) => ({ indeks, grupa: w[1], napis: w[2], aktywny: indeks === aktywny, powod: POWODY_WYBORU[kodWyboru(s, indeks)] ?? 'niedostępny' }))
+      .filter((w) => w.grupa === grupaOtwarta),
+    utrata: opisUtratyWyboru(s),
+    opis: aktywny === 0
+      ? 'Na tablicy: NOTOWANIA (plan doby).'
+      : `Na tablicy: ${GRUPY_WYBORU[grupaAktywna]} / ${WYBOR[aktywny][2]}. Zostaje do zmiany.` +
+        (s.reczny || s.pokazDo > s.teraz ? ' Teraz czasowo pokazywany jest inny ekran, wybrany wróci po jego końcu.' : ''),
+  };
+}
+
+// Nieaktywny przycisk niczego nie wysyła (tablica też by odrzuciła, ale telefon nawet nie pyta).
+function wybierz(indeks) {
+  if (kodWyboru(stan, indeks) !== 0) return Promise.resolve(false);
+  return polecenie('wybor', indeks).then(() => true);
+}
+
+function przyciskWyboru(napis, aktywny, powod) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  const tekst = document.createElement('span');
+  tekst.textContent = napis;
+  b.append(tekst);
+  if (aktywny) {
+    const znacznik = document.createElement('span');
+    znacznik.className = 'znacznik';
+    znacznik.textContent = 'AKTYWNY';
+    b.append(znacznik);
+  }
+  if (powod) {
+    const opis = document.createElement('span');
+    opis.className = 'powod';
+    opis.textContent = powod;
+    b.append(opis);
+  }
+  b.disabled = Boolean(powod);
+  b.setAttribute('aria-pressed', String(aktywny));
+  b.setAttribute('aria-disabled', String(Boolean(powod)));
+  b.className = (aktywny ? 'aktywny ' : '') + (powod ? 'nieaktywny' : '');
+  return b;
+}
+
+function pokazWybor() {
+  const o = opisWyboru(stan, otwartaGrupa);
+  const slad = JSON.stringify(o);
+  if (slad !== ostatniOpisWyboru) {  // bez przebudowy przycisków, gdy nic się nie zmieniło (klik w trakcie odświeżenia)
+    ostatniOpisWyboru = slad;
+    $('wybor-grupy').replaceChildren(...o.grupy.map((g) => {
+      const b = przyciskWyboru(g.nazwa, g.aktywna, '');
+      if (g.otwarta && g.nr !== 0) b.className += ' otwarta';
+      b.addEventListener('click', () => {
+        if (g.nr === 0) { otwartaGrupa = null; wybierz(0).catch(() => {}); return; }
+        otwartaGrupa = g.nr;
+        pokazWybor();
+      });
+      return b;
+    }));
+    $('wybor-widoki').replaceChildren(...o.widoki.map((w) => {
+      const b = przyciskWyboru(w.napis, w.aktywny, w.powod);
+      b.addEventListener('click', () => { wybierz(w.indeks).catch(() => {}); });
+      return b;
+    }));
+  }
+  $('wybor-opis').textContent = o.opis;
+  $('wybor-utrata').textContent = o.utrata;
+  $('wybor-utrata').hidden = !o.utrata;
 }
 
 function pokazParowanie() {
@@ -131,6 +235,7 @@ async function odswiezStan() {
   $('slonce-opis').textContent = stan.slonce
     ? 'Płynnie w zmierzchu cywilnym, według wysokości Słońca dla lokalizacji z ustawień.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '')
     : 'Obowiązuje plan godzinowy.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '');
+  pokazWybor();
   pokazJasnosc();
   pokazPrad();
   pokazKrajIPasek();
@@ -263,6 +368,7 @@ function pokazBaner() {
   const nadpisania = [];
   const konce = [];
   if (stan.reczny) { nadpisania.push('ekran'); if (stan.recznyDo > 0) konce.push(stan.recznyDo); }
+  if (stan.wybor > 0) nadpisania.push('wybrany ekran (zostaje do zmiany)');
   if (stan.suwak >= 0) { nadpisania.push('jasność z suwaka'); konce.push(stan.suwakDo); }
   if (stan.czasPrzesuniety) { nadpisania.push('maszyna czasu'); konce.push(stan.czasDo); }
   if (stan.pokazDo > teraz) { nadpisania.push('pokaz ekranów'); konce.push(stan.pokazDo); }
@@ -490,6 +596,7 @@ function start() {
   $('kino').addEventListener('click', () => polecenie('kino', stan && stan.kinoDo > stan.teraz ? 0 : 1).catch(() => {}));
   for (const b of document.querySelectorAll('[data-kolory]')) b.addEventListener('click', () => polecenie('kolory', Number(b.dataset.kolory)).catch(() => {}));
   $('slonce').addEventListener('click', () => polecenie('slonce', stan?.slonce ? 0 : 1).catch(() => {}));
+  $('wybor-notowania').addEventListener('click', () => { otwartaGrupa = null; polecenie('wybor', 0).catch(() => {}); });
   $('pokaz').addEventListener('click', () => polecenie('ekran', Number($('ekran').value), Number($('czas').value)).catch(() => {}));
   $('heat').addEventListener('change', () => polecenie('heat', Number($('heat').value), Number($('czas').value)).catch(() => {}));
   $('paleta').addEventListener('change', () => polecenie('paleta', Number($('paleta').value)).catch(() => {}));

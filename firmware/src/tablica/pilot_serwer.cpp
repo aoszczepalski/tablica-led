@@ -47,6 +47,7 @@ const char* resetReasonName(esp_reset_reason_t reason) {
 
 SemaphoreHandle_t lock = nullptr;  // chroni stan sterowania, stan do pokazania i parowanie
 Remote remote;
+ChoiceAvailability choiceAvail;  // pod Guard; ustawiane z pętli rysowania (remoteSetAvailability)
 fw::PilotStatus reported;
 fw::PilotAuth auth;
 fw::RefreshLimiter refreshLimiter;
@@ -310,6 +311,8 @@ void handleCommand() {
     return;
   }
   if (command.kind == CommandKind::kChangeColors) saveChangePalette(command.value);  // wybór kolorów jest trwały
+  // Wybór ekranu jest trwały (zostaje po restarcie); "wróć do planu" też go kończy.
+  if (command.kind == CommandKind::kPinScreen || command.kind == CommandKind::kResume) remoteSaveChoice();
   sendJson(200, "{\"ok\":true}");
 }
 
@@ -577,7 +580,31 @@ bool beginRemote() {
 
 bool remoteApply(const Command& command, int64_t nowMs, const Settings& settings) {
   Guard guard;
-  return applyCommand(remote, command, nowMs, settings);
+  return applyCommand(remote, command, nowMs, settings, choiceAvail);
+}
+
+void remoteSetAvailability(const ChoiceAvailability& avail) {
+  Guard guard;
+  choiceAvail = avail;
+}
+
+void remoteRestoreChoice(const Settings& settings) {
+  Guard guard;
+  restoreChoice(remote, settings);
+}
+
+bool remoteValidateChoice(const Settings& settings) {
+  Guard guard;
+  return validateChoice(remote, settings, choiceAvail);
+}
+
+void remoteSaveChoice() {
+  int choice = -1;
+  {
+    Guard guard;
+    choice = remote.choice;
+  }
+  savePinnedChoice(pinnedChoiceText(choice));  // zapis do pamięci nieulotnej poza blokadą stanu
 }
 
 Remote remoteGet(int64_t nowMs) {

@@ -62,6 +62,23 @@ for (const [g, m, ekran] of plan) {
   r.polecenie('plan', 0, 0, t0);
 }
 
+// Wybór ekranu z pilota (core/screen_choice): bez danych heat przycisk nieaktywny, z danymi ekran zostaje bez końca.
+{
+  const t0 = czas(12, 10);
+  assert.equal(r.dostepnoscWyboru(2), 3, 'heat bez wczytanego pliku: brak danych');
+  assert.equal(r.wybierzEkran(2, t0), false, 'nieaktywny wiersz nie przełącza');
+  assert.notEqual(r.rysuj({ teraz: t0 }).pokazany, 8);
+  assert.equal(r.wczytajHeat(fs.readFileSync('mock/heatmapy.json', 'utf8')), 4);
+  assert.equal(r.dostepnoscWyboru(2), 0);
+  assert.equal(r.dostepnoscWyboru(5), 1, 'OMOWIENIA: ekran jeszcze nie zaprogramowany');
+  assert.equal(r.wybierzEkran(5, t0), false);
+  assert.equal(r.wybierzEkran(2, t0), true);
+  for (const dni of [0, 1, 9]) assert.equal(r.rysuj({ teraz: t0 + dni * 86400000 }).pokazany, 8, 'heat zostaje bez wygasania');
+  assert.equal(r.wybierzEkran(0, t0), true, 'NOTOWANIA czyści wybór');
+  assert.notEqual(r.rysuj({ teraz: t0 }).pokazany, 8);
+  r.polecenie('plan', 0, 0, t0);
+}
+
 // Wybór ręczny, jasność i surowe kolory.
 const dzien = r.rysuj({ teraz: czas(12, 10), ekran: 4 });
 assert.equal(dzien.pokazany, 4);

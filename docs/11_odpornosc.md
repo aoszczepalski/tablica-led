@@ -137,6 +137,10 @@ Po wydaniu d02acd5 sprawdzanie serwera zapytaniem do samego siebie samo zawodzi�
 - **Dlaczego nie twardy TWDT na pętli:** pobieranie TLS (do 15 s na połączenie plus 15 s na zegar), zapis pliku danych i zapisy do pamięci nieulotnej mogą trwać długo i wstrzymują zadania; TWDT z krótkim progiem dałby fałszywe restarty, z długim niczym by się nie różnił od tego nadzoru. Celowe czekania w pętli (6 s adres pilota, 8 s komunikat o sieci) są krótsze niż 30 s. Pobieranie działa na osobnym rdzeniu i nie blokuje pętli.
 - Ograniczenia: nadzór nie obejmuje zawieszenia w `setup()` (przed pierwszym obiegiem) ani zawieszenia z wyłączonymi przerwaniami (tam nie zadziała też zegar). Na sprzęcie niesprawdzone: wpis "restart nadzoru" w Diagnostyce pojawi się tylko po prawdziwym zawieszeniu pętli, którego dziś nikt nie zaobserwował; sprawna praca potwierdza się brakiem takich wpisów po dobie.
 
+## Wybór ekranu w pilocie: zapis i cofanie (5.12.2026)
+
+Wybrany w pilocie ekran jest zapisany w pamięci nieulotnej pod jednym kluczem `wybor` (tekst `1:identyfikator`). Jeden klucz to jeden zapis, więc przerwany zapis daje starą albo nową wartość, nigdy pół wyboru. Zapis ustawień z portalu go nie rusza. Uszkodzony, pusty albo nieznany tekst daje NOTOWANIA. Wybór nie wygasa po czasie, ale gdy ekran traci dane albo zostaje wyłączony w ustawieniach, tablica wraca do NOTOWAŃ i kasuje zapis; przed pierwszym udanym odczytem danych po starcie nic nie kasuje. Szczegóły: `docs/01_ekrany.md`, sekcja "Wybór ekranów w pilocie". Na sprzęcie nieuruchomione: test w Etapie 6 to wybór widoku, wyłączenie i włączenie tablicy oraz sprawdzenie, czy ten sam widok wrócił.
+
 ## Co wymaga sprzętu
 
 1. Powrót WiFi po dłuższym zaniku routera (punkt 1).

@@ -1,0 +1,64 @@
+#pragma once
+// Wybór ekranów w pilocie: grupa (NOTOWANIA, HEAT MAPY, OMOWIENIA, KALENDARZ) i widok w grupie. Jedna tabela
+// opisuje wszystkie przyciski: dodanie ekranu to zmiana wpisu (programmed, screen, board), bez zmian w pilocie
+// i w poleceniach. Wybrany ekran zostaje na tablicy do zmiany przez właściciela i przeżywa restart
+// (Settings::pinnedGroup i pinnedView, zapis w pamięci nieulotnej). Opis wyboru: docs/01_ekrany.md.
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include "scheduler.h"
+#include "settings.h"
+
+namespace tablica {
+
+struct BoardData;
+
+enum class ChoiceGroup : uint8_t { kQuotes = 0, kHeat = 1, kDiscussions = 2, kCalendar = 3 };
+constexpr int kChoiceGroups = 4;
+constexpr int kChoiceEntries = 10;  // liczba wierszy tabeli (strona pilota ma tę samą listę, pilnuje tego test)
+
+// Czego wpis potrzebuje, żeby jego przycisk działał (poza tym, że ekran jest zaprogramowany).
+enum class ChoiceNeed : uint8_t {
+  kNothing,
+  kHeatBoard,  // heatEnabled w ustawieniach i wczytana plansza o numerze `board`
+};
+
+// Kody są częścią odpowiedzi /api/stan (wyborDost), strona pilota ma do nich teksty.
+enum class ChoiceStatus : uint8_t {
+  kAvailable = 0,
+  kNotProgrammed = 1,  // ekran jeszcze nie istnieje w rdzeniu
+  kDisabled = 2,       // wyłączone w ustawieniach
+  kNoData = 3,         // brak danych (plik albo plansza)
+  kWaiting = 4,        // dane jeszcze nie pobrane od startu: nie wiadomo, czy są
+};
+
+struct ChoiceEntry {
+  ChoiceGroup group;
+  int view;         // numer widoku w grupie (kolejność przycisków)
+  const char* id;   // trwały identyfikator (zapis w pamięci nieulotnej), nie zmieniać po wydaniu
+  bool programmed;  // false: ekranu jeszcze nie ma w rdzeniu, przycisk nieaktywny
+  Screen screen;    // ekran do pokazania (ważne, gdy programmed)
+  int board;        // plansza heat map albo -1
+  ChoiceNeed need;
+};
+
+// Co tablica ma teraz do pokazania. Domyślnie nic (przycisk zależny od danych jest wtedy nieaktywny).
+constexpr int kBoardsUnknown = -1;
+struct ChoiceAvailability {
+  int heatBoards = 0;  // liczba plansz w wczytanym heatmapy.json, kBoardsUnknown: jeszcze nie wiadomo
+};
+
+const ChoiceEntry& choiceEntry(int index);   // index 0..kChoiceEntries-1
+int choiceIndex(int group, int view);        // -1, gdy w tabeli nie ma takiej pary
+int choiceIndexFromId(std::string_view id);  // -1, gdy nieznany
+ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvailability& avail);
+// dataSettled: był już udany odczyt danych od startu (bez tego brak pliku heat map to jeszcze "nie wiadomo").
+ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled);
+
+// Zapis wyboru w pamięci nieulotnej: pusty napis (brak wyboru) albo "1:identyfikator". Wersja w napisie pozwala
+// zmienić format później; napis nieznany, uszkodzony albo z nieznanym identyfikatorem daje brak wyboru (-1).
+std::string pinnedChoiceText(int index);
+int pinnedChoiceFromText(std::string_view text);
+
+}  // namespace tablica
