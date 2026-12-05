@@ -1,0 +1,34 @@
+name: kopie-n1
+
+# N1, etap 1: jednorazowe, bezpieczne kopie w prywatnym repo przed przeniesieniem stanu automatu.
+# Tylko ręcznie (Run workflow). Niczego nie nadpisuje (bez --force), nie dotyka main prywatnego repo
+# ani gałęzi dane. Klucz: sekret DANE_DEPLOY_KEY (ten sam co w strona.yml). Opis: tools/kopie_n1.py.
+# Każdy błąd kończy przebieg na czerwono. Wynik jest w podsumowaniu zadania.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages  # nie w tym samym czasie co strona.yml, żeby origin/dane nie zmieniało się w trakcie
+  cancel-in-progress: false
+
+jobs:
+  kopie:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # pełna historia wszystkich gałęzi (origin/dane, origin/main)
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Kopie w prywatnym repo
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
+        run: >
+          python tools/kopie_n1.py kopie
+          --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
