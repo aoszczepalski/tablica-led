@@ -2,6 +2,7 @@
 #include <string>
 
 #include "calendar_data.h"
+#include "civil_time.h"
 #include "konfiguracja.h"
 #include "pilot.h"
 #include "pliki_dodatkowe.h"
@@ -130,15 +131,31 @@ TEST(pilot_kwarantanna_w_diagnostyce) {
 TEST(pilot_kalendarz_przypomina_o_pozycjach_bez_daty) {
   BoardData data;
   PilotStatus status;
-  fillCalendarStatus(data, status);  // bez pliku kalendarz.json
+  fillCalendarStatus(data, status, -1);  // bez pliku kalendarz.json
   CHECK(!status.calendarLoaded);
   CHECK(contains(statusJson(status), "\"kalendarzWczytany\":false,\"kalendarzBezDaty\":[]"));
   CalendarData cal;
   CHECK(parseCalendar("{\"wersja\":1,\"zdarzenia\":[],\"bez_daty\":[[\"PL\",\"PKB\"],[\"EZ\",\"BEZROBOCIE\"]]}", cal) == ParseStatus::kOk);
   data.calendar = &cal;
-  fillCalendarStatus(data, status);
+  fillCalendarStatus(data, status, -1);
   CHECK(status.calendarLoaded && status.calendarUndated.size() == 2);
-  CHECK(contains(statusJson(status), "\"kalendarzWczytany\":true,\"kalendarzBezDaty\":[\"PL PKB\",\"EZ BEZROBOCIE\"]"));
+  CHECK(contains(statusJson(status), "\"kalendarzWczytany\":true,\"kalendarzBezDaty\":[\"PL PKB\",\"EZ BEZROBOCIE\"],\"kalendarzBezWyn\":[]"));
+}
+
+TEST(pilot_kalendarz_ostrzega_o_decyzji_banku_bez_wyn) {
+  CalendarData cal;
+  CHECK(parseCalendar("{\"wersja\":1,\"zdarzenia\":[{\"id\":\"f\",\"kraj\":\"US\",\"etykieta\":\"FOMC\",\"waznosc\":3,\"rodzaj\":\"bank\","
+                      "\"dzien\":\"2026-12-09\",\"utc\":\"2026-12-09T19:00:00Z\",\"godzina_status\":\"zwyczajowa\"}]}", cal) == ParseStatus::kOk);
+  BoardData data;
+  data.calendar = &cal;
+  PilotStatus status;
+  fillCalendarStatus(data, status, tablica::utcMsFromCivil(2026, 12, 9, 19, 29));
+  CHECK(status.calendarLate.empty());
+  fillCalendarStatus(data, status, tablica::utcMsFromCivil(2026, 12, 9, 19, 47));
+  CHECK(status.calendarLate.size() == 1);
+  CHECK(contains(statusJson(status), "\"kalendarzBezWyn\":[\"US FOMC: decyzja 20:00 (09.12), brak WYN 47 min po terminie\"]"));
+  fillCalendarStatus(data, status, tablica::utcMsFromCivil(2026, 12, 24, 19, 0));  // po 14 dniach
+  CHECK(status.calendarLate.empty());
 }
 
 TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {

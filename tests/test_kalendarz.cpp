@@ -263,3 +263,56 @@ TEST(kalendarz_mock_ma_32_wpisy_i_8_pozycji_bez_daty) {
   BoardData empty;
   renderScreen(frame, Screen::kCalendar, fromWarsaw(2026, 12, 9, 13, 22), 0, empty, settings);  // bez danych: komunikat, nie awaria
 }
+
+namespace {
+
+// Decyzje banków: FOMC 9.12 14:00 ET (19:00Z), EBC 17.12 z WYN, BoJ i RPP bez godziny, bank o ważności 1, NBP KONF z polem bez_zrodla.
+const char* const kBanks =
+    "{\"wersja\":1,\"zdarzenia\":["
+    "{\"id\":\"f\",\"kraj\":\"US\",\"etykieta\":\"FOMC\",\"waznosc\":3,\"rodzaj\":\"bank\",\"dzien\":\"2026-12-09\","
+    "\"utc\":\"2026-12-09T19:00:00Z\",\"godzina_status\":\"zwyczajowa\",\"pop\":\"3.75\"},"
+    "{\"id\":\"e\",\"kraj\":\"EZ\",\"etykieta\":\"EBC\",\"waznosc\":3,\"rodzaj\":\"bank\",\"dzien\":\"2026-12-17\","
+    "\"utc\":\"2026-12-17T13:15:00Z\",\"godzina_status\":\"zwyczajowa\",\"pop\":\"2.00\",\"wyn\":\"2.00\"},"
+    "{\"id\":\"j\",\"kraj\":\"JP\",\"etykieta\":\"BOJ\",\"waznosc\":3,\"rodzaj\":\"bank\",\"dzien\":\"2026-12-18\",\"godzina_status\":\"brak\"},"
+    "{\"id\":\"r\",\"kraj\":\"PL\",\"etykieta\":\"RPP\",\"waznosc\":3,\"rodzaj\":\"bank\",\"dzien\":\"2026-12-02\",\"godzina_status\":\"brak\"},"
+    "{\"id\":\"w\",\"kraj\":\"GB\",\"etykieta\":\"BANK1\",\"waznosc\":1,\"rodzaj\":\"bank\",\"dzien\":\"2026-12-09\","
+    "\"utc\":\"2026-12-09T19:00:00Z\",\"godzina_status\":\"zwyczajowa\"},"
+    "{\"id\":\"n\",\"kraj\":\"PL\",\"etykieta\":\"NBP KONF\",\"waznosc\":3,\"rodzaj\":\"bank\",\"dzien\":\"2026-12-09\","
+    "\"utc\":\"2026-12-09T14:00:00Z\",\"godzina_status\":\"zwyczajowa\",\"bez_zrodla\":1}],\"sesje\":[],\"bez_daty\":[]}";
+
+}  // namespace
+
+TEST(kalendarz_diagnostyka_decyzji_bankow_ostrzega_po_30_minutach_bez_wyn) {
+  CalendarData cal;
+  CHECK(parseCalendar(kBanks, cal) == ParseStatus::kOk);
+  const int64_t fomc = utcMsFromCivil(2026, 12, 9, 19, 0);
+  // Przed terminem i dokładnie 30 minut po: brak ostrzeżenia.
+  CHECK(calendarDiagnostics(cal, fomc - 5 * kMinuteMs).empty());
+  CHECK(calendarDiagnostics(cal, fomc + 30 * kMinuteMs).empty());
+  // 31 minut po terminie: jedna linia z bankiem, godziną decyzji w Warszawie (20:00) i minutami po terminie.
+  const std::vector<std::string> late = calendarDiagnostics(cal, fomc + 31 * kMinuteMs);
+  CHECK(late.size() == 1);
+  CHECK(late[0] == "US FOMC: decyzja 20:00 (09.12), brak WYN 31 min po terminie");
+  // Ostrzeżenie rośnie z czasem, dopóki WYN się nie pojawi.
+  CHECK(calendarDiagnostics(cal, fomc + 3 * kDayMs + 5 * kMinuteMs)[0].find("brak WYN 4325 min") != std::string::npos);
+  // Po 14 dniach znika (dokładnie 14 dni: już brak; bez 1 minuty: jeszcze jest).
+  CHECK(calendarDiagnostics(cal, fomc + 14 * kDayMs - kMinuteMs).size() == 1);
+  CHECK(calendarDiagnostics(cal, fomc + 14 * kDayMs).empty());
+  // Czas nieznany: brak ostrzeżeń.
+  CHECK(calendarDiagnostics(cal, -1).empty());
+}
+
+TEST(kalendarz_diagnostyka_pomija_decyzje_z_wyn_bez_godziny_i_bez_zrodla_wyn) {
+  CalendarData cal;
+  CHECK(parseCalendar(kBanks, cal) == ParseStatus::kOk);
+  // 17.12 po terminie EBC (13:15Z): EBC ma WYN, BoJ i RPP nie mają godziny, bank o ważności 1 i NBP KONF (bez_zrodla) pomijane;
+  // FOMC z 9.12 (minęło 8 dni) nadal bez WYN.
+  const std::vector<std::string> late = calendarDiagnostics(cal, utcMsFromCivil(2026, 12, 17, 14, 0));
+  CHECK(late.size() == 1);
+  CHECK(late[0].find("US FOMC") == 0);
+  // Po pojawieniu się WYN ostrzeżenie znika.
+  for (CalEvent& e : cal.events) {
+    if (std::string(e.label) == "FOMC") std::snprintf(e.actual, sizeof e.actual, "%s", "3.75");
+  }
+  CHECK(calendarDiagnostics(cal, utcMsFromCivil(2026, 12, 17, 14, 0)).empty());
+}

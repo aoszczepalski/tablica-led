@@ -28,6 +28,7 @@ struct CalEvent {
   bool star = false;             // data przykładowa: gwiazdka przy etykiecie
   bool session = false;          // dzień giełdy (zamknięty albo skrócony)
   bool closed = false;           // sesja: zamknięta cały dzień
+  bool noResult = false;         // bank bez źródła WYN (pole bez_zrodla): nie ostrzegamy o braku WYN
   char country[3] = {};
   char label[kCalLabelMax + 1] = {};
   char week[kCalWeekMax + 1] = {};
@@ -52,6 +53,15 @@ ParseStatus parseCalendar(std::string_view json, CalendarData& out);
 // Zdarzenia jednego dnia w kolejności z makiety: według godziny (bez godziny na końcu), potem ważność malejąco;
 // remis zostaje w kolejności pliku. `monthOnly`: tylko zdarzenia z etykietą miesiąca.
 std::vector<const CalEvent*> calendarDay(const CalendarData& data, int32_t day, bool monthOnly = false);
+
+// Diagnostyka decyzji banków: zdarzenie rodzaju bank z godziną i ważnością >= 2, bez WYN, którego termin minął o więcej niż
+// kBankLateAfterMs i mniej niż kBankLateUntilMs temu, daje jedną linię "KRAJ ETYKIETA: decyzja GG:MM (DD.MM), brak WYN N min po
+// terminie" (czas warszawski). Znika po pojawieniu się WYN albo po 14 dniach. Pozycje bez godziny (BoJ, RPP) i z polem bez_zrodla
+// (np. konferencja NBP, która nie ma źródła WYN) nie dają ostrzeżenia. nowMs < 0 (czas nieznany): brak linii.
+constexpr int64_t kBankLateAfterMs = 30 * 60 * 1000;
+constexpr int64_t kBankLateUntilMs = 14LL * 24 * 60 * 60 * 1000;
+constexpr int kCalMaxLate = 6;
+std::vector<std::string> calendarDiagnostics(const CalendarData& data, int64_t nowMs);
 
 // Minuta od 1.01.1970 (UTC), w której zdarzenie się zaczyna, albo -1.
 int64_t calendarEventMinute(const CalEvent& e);

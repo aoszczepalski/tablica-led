@@ -49,6 +49,10 @@ def raport(dane, wynik, pob, rozmiar):
     if pierwsze:
         linie += ["", "### Pierwsza cena dnia (czas warszawski, pierwszy przebieg z dzisiejszą ceną)", ""]
         linie += [f"- {n}: {p['godzina']} ({p['dzien']})" for n, p in sorted(pierwsze.items(), key=lambda x: x[1]["godzina"])]
+    from .kalendarz_auto import linie_decyzji
+    decyzje = linie_decyzji(pob.stan.dane, pob.teraz)
+    if decyzje:
+        linie += ["", "### Decyzje banków (dziennik, docs/16_zywe_sprawdziany_decyzji.md)", ""] + [f"- {d}" for d in decyzje]
     if wynik.uwagi:
         linie += ["", "### Uwagi", ""] + [f"- {u}" for u in wynik.uwagi]
     return "\n".join(linie) + "\n"

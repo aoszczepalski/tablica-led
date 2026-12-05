@@ -203,6 +203,7 @@ struct PilotStatus {
   // Kalendarz (kalendarz.json): czy plik jest wczytany i pozycje YAML bez daty ("KRAJ ETYKIETA"), do uzupełnienia na najbliższe 30 dni.
   bool calendarLoaded = false;
   std::vector<std::string> calendarUndated;
+  std::vector<std::string> calendarLate;  // decyzje banków bez WYN dłużej niż 30 min po terminie (calendarDiagnostics)
   // Pobieranie dodatkowych plików (pliki_dodatkowe.h) i wpisy spolkiDiagnostics (zamrożone serie, B/D).
   FileFetchStatus spolkiFetch, calendarFetch;
   bool spolkiLoaded = false;
@@ -228,8 +229,9 @@ struct PilotStatus {
 // Wpisuje do stanu wpisy Diagnostyki spółek (zamrożone serie i pozycje bez danych); brak pliku: spolkiLoaded false.
 void fillSpolkiStatus(const BoardData& data, PilotStatus& status);
 
-// Wpisuje do stanu przypomnienie o pozycjach kalendarza bez daty (brak pliku: calendarLoaded false).
-void fillCalendarStatus(const BoardData& data, PilotStatus& status);
+// Wpisuje do stanu przypomnienie o pozycjach kalendarza bez daty i ostrzeżenia o decyzjach banków bez WYN (brak pliku:
+// calendarLoaded false). nowMs: czas UTC w ms, ujemny gdy nieznany.
+void fillCalendarStatus(const BoardData& data, PilotStatus& status, int64_t nowMs);
 
 // Stan jako JSON (adres /api/stan).
 std::string statusJson(const PilotStatus& status);

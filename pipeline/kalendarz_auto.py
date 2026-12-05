@@ -57,6 +57,7 @@ TOLERANCJA_STOPY = 0.005
 ZAKRES_KOMUNIKATU_PP = 1.0
 KOMUNIKAT_INNY_DZIEN_PO_H = 1  # tyle godzin po terminie komunikat z innego dnia daje ostrzezenie (wczesniej: jeszcze nie wyszedl)
 CZAS = zr.CZAS
+BRAK_WYN_PO_MIN = 30  # tyle minut po decyzji bez WYN daje ostrzezenie "BRAK WYN" w przebiegu
 
 
 def parsuj_spec(tekst):
@@ -286,6 +287,7 @@ def zastosuj_komunikat(spec, p, utc, dzien, teraz, w, stan, zamrozone, pobierz, 
         if teraz >= utc + timedelta(hours=ODSWIEZ_PO_TERMINIE_H):
             return w
         odczyt = pobierz(zrodlo, True)
+        zapisz_probe(stan, p, utc, teraz, getattr(pobierz, "opis", lambda nazwa: None)(zrodlo.nazwa), odczyt)
         if odczyt is None:
             return w
         przyjeta, powod = sprawdz_komunikat(odczyt, date.fromisoformat(str(p["data"])),
@@ -300,6 +302,83 @@ def zastosuj_komunikat(spec, p, utc, dzien, teraz, w, stan, zamrozone, pobierz, 
         uwagi.append(f"kalendarz: {p['id']}: stopa ze stop rozni sie od komunikatu banku, sprawdz zrodlo stop")
     tekst = formatuj(przyjeta, spec.format)
     return dict(w, wyn=tekst) if tekst else w
+
+
+# ---------- dziennik decyzji bankow (stan["kalendarz"]["dziennik"], docs/16_zywe_sprawdziany_decyzji.md) ----------
+
+def _wpis_dziennika(stan, p, utc):
+    """Wpis dziennika decyzji (tylko minuty i liczniki odpowiedzi zrodla, bez wartosci stop; stan.json bywa publiczny)."""
+    dz = stan.dane.setdefault("kalendarz", {}).setdefault("dziennik", {})
+    return dz.setdefault(p["id"], {"decyzja": utc.strftime(CZAS), "proby": {"ok": 0, "blokada": 0, "blad": 0}})
+
+
+def klasa_pobrania(opis):
+    """Wynik pobrania zrodla komunikatu wg opisu z Pobieracza (`pob.dziennik`): "ok" (serwer odpowiedzial, 200), "blokada"
+    (403, 429, timeout albo wstrzymanie po nich), "blad" (inny blad sieci lub HTTP) albo None (bez proby: z pamieci, brak opisu)."""
+    if not opis or opis.startswith("z pamięci"):
+        return None
+    if opis == "pobrane":
+        return "ok"
+    tekst = re.sub(r"^BŁĄD(, użyta odpowiedź sprzed [\d.]+ h)?: ", "", opis)
+    if re.match(r"HTTP (403|429)\b|\w*Timeout\b|wstrzymane do|pominięty", tekst):
+        return "blokada"
+    if re.match(r"HTTP \d+|\w*(Error|Exception)\b", tekst):
+        return "blad"
+    return "ok"  # serwer odpowiedzial, ale uklad odpowiedzi nie pasuje (to nie blokada)
+
+
+def zapisz_probe(stan, p, utc, teraz, opis, odczyt):
+    """Dziennik: wynik jednej proby pobrania komunikatu i chwila, gdy komunikat z dnia decyzji pierwszy raz byl widoczny w kanale
+    (pierwszy przebieg, ktory go zobaczyl, wiec gorna granica z rozdzielczoscia okna)."""
+    wpis = _wpis_dziennika(stan, p, utc)
+    klasa = klasa_pobrania(opis)
+    if klasa:
+        wpis["proby"][klasa] += 1
+    if odczyt is not None and "rss" not in wpis and odczyt.get("data") == str(p["data"]):
+        wpis["rss"] = teraz.strftime(CZAS)
+
+
+def zapisz_wyn(stan, p, utc, teraz, w, uwagi):
+    """Dziennik: chwila przyjecia WYN (przebieg, ktory go wpisal) i jego zrodlo (komunikat albo stopy). Bez WYN dluzej niz
+    BRAK_WYN_PO_MIN minut po decyzji (do konca okna odswiezania) dodaje uwage "BRAK WYN po 30 min" (ostrzezenie przebiegu)."""
+    if utc is None or teraz < utc:
+        return
+    wpis = _wpis_dziennika(stan, p, utc)
+    if "wyn" in w:
+        if "wyn" not in wpis:
+            wpis["wyn"] = teraz.strftime(CZAS)
+            wpis["wyn_zrodlo"] = "komunikat" if p["id"] in stan.dane["kalendarz"].get("komunikat", {}) else "stopy"
+    elif timedelta(minutes=BRAK_WYN_PO_MIN) < teraz - utc < timedelta(hours=ODSWIEZ_PO_TERMINIE_H):
+        uwagi.append(f"kalendarz: BRAK WYN po {BRAK_WYN_PO_MIN} min: {p['id']}: {_opis_wpisu(wpis, utc)}")
+
+
+def werdykt_zrodla(proby):
+    if proby.get("blokada"):
+        return "BLOKADA"
+    if proby.get("ok"):
+        return "OK"
+    return "BLAD" if proby.get("blad") else "bez prob"
+
+
+def _minuty(chwila, utc):
+    return int((_czas(chwila) - utc).total_seconds() // 60)
+
+
+def _opis_wpisu(wpis, utc):
+    def punkt(klucz, nazwa):
+        if klucz not in wpis:
+            return f"{nazwa} brak"
+        return f"{nazwa} {_czas(wpis[klucz]):%H:%M}Z (+{_minuty(wpis[klucz], utc)} min)"
+    return f"decyzja {utc:%H:%M}Z, {punkt('rss', 'RSS')}, {punkt('wyn', 'WYN')}, zrodlo {werdykt_zrodla(wpis['proby'])}"
+
+
+def linie_decyzji(stan_dane, teraz):
+    """Linie "DECYZJA id: ..." dla decyzji, ktorych WYN przyjal ten przebieg (po jednej na decyzje, bez liczb stop)."""
+    wynik = []
+    for id_, wpis in sorted(stan_dane.get("kalendarz", {}).get("dziennik", {}).items()):
+        if wpis.get("wyn") == teraz.strftime(CZAS):
+            wynik.append(f"DECYZJA {id_}: {_opis_wpisu(wpis, _czas(wpis['decyzja']))}")
+    return wynik
 
 
 def zrodla_stop_w_oknie(teraz, plik_yaml=PLIK_YAML):
@@ -490,6 +569,8 @@ def uruchom(pob, wynik, katalog=None, wymus=False, plik_yaml=PLIK_YAML):
             uwagi.append(f"kalendarz: {z.etykieta} {z.nazwa}: {str(e)[:150]}")
             return None
 
+    pobierz.opis = pob.dziennik.get  # wynik pobrania zrodla wg Pobieracza (dziennik decyzji, `zapisz_probe`)
+
     # Terminy z iCal (BEA; BLS tylko jesli pozycja ma `termin: "bls:..."`, patrz docs/03_dane.md).
     ical = {}
     for i, p in enumerate(pozycje):
@@ -519,6 +600,7 @@ def uruchom(pob, wynik, katalog=None, wymus=False, plik_yaml=PLIK_YAML):
         if spec.zrodlo == "stopy":
             w = oblicz_bank(spec, p, utc, dzien, teraz, pob.stan, zamrozone)
             w = zastosuj_komunikat(spec, p, utc, dzien, teraz, w, pob.stan, zamrozone, pobierz, uwagi)
+            zapisz_wyn(pob.stan, p, utc, teraz, w, uwagi)
             if "wyn" in w:
                 kontrola_fred(pob, spec, p, dzien, float(w["wyn"]), uwagi)
             else:
@@ -552,6 +634,8 @@ def uruchom(pob, wynik, katalog=None, wymus=False, plik_yaml=PLIK_YAML):
         uwagi.append("kalendarz: brak FRED_API_KEY, wartosci z FRED (POP i WYN) maja B/D")
     for k in [k for k, v in zamrozone.items() if v.get("utc") and (teraz - _czas(v["utc"])).days > ZAMROZONE_DNI]:
         del zamrozone[k]
+    for k in [k for k, v in stan.get("dziennik", {}).items() if (teraz - _czas(v["decyzja"])).days > ZAMROZONE_DNI]:
+        del stan["dziennik"][k]
     przyjete = stan.get("komunikat", {})
     for k in [k for k, v in przyjete.items() if v.get("utc") and (teraz - _czas(v["utc"])).days > ZAMROZONE_DNI]:
         del przyjete[k]

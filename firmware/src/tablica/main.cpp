@@ -912,7 +912,7 @@ void loop() {
     xSemaphoreTake(boardLock, portMAX_DELAY);
     status.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
     status.quarantine = fw::quarantineEntries(board);
-    fw::fillCalendarStatus(board, status);
+    fw::fillCalendarStatus(board, status, utcNowMs());
     fw::fillSpolkiStatus(board, status);
     status.spolkiFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kSpolki));
     status.calendarFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kCalendar));

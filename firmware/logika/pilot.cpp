@@ -452,6 +452,13 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     putString(out, s.calendarUndated[i]);
   }
   out += ']';
+  putKey(out, "kalendarzBezWyn");
+  out += '[';
+  for (size_t i = 0; i < s.calendarLate.size(); ++i) {
+    if (i > 0) out += ',';
+    putString(out, s.calendarLate[i]);
+  }
+  out += ']';
   const auto fileFetch = [&](const char* key, const FileFetchStatus& f) {
     putKey(out, key);
     out += "{\"wynik\":";
@@ -569,10 +576,13 @@ void fillSpolkiStatus(const BoardData& data, PilotStatus& status) {
   if (data.spolki != nullptr) status.spolkiDiag = spolkiDiagnostics(*data.spolki);
 }
 
-void fillCalendarStatus(const BoardData& data, PilotStatus& status) {
+void fillCalendarStatus(const BoardData& data, PilotStatus& status, int64_t nowMs) {
   status.calendarLoaded = data.calendar != nullptr;
   status.calendarUndated.clear();
-  if (data.calendar != nullptr) status.calendarUndated = data.calendar->undated;
+  status.calendarLate.clear();
+  if (data.calendar == nullptr) return;
+  status.calendarUndated = data.calendar->undated;
+  status.calendarLate = calendarDiagnostics(*data.calendar, nowMs);
 }
 
 std::string taskStackLine(const char* name, int sizeBytes, uint32_t freeBytes) {
