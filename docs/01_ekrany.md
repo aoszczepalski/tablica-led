@@ -283,7 +283,7 @@ Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 32 wzorce golden `f8_*` (14 sameg
 
 **Pilot 2.0 (5.12.2026, decyzje właściciela; szczegóły i stan: `docs/pilot2/ocena.md`):** nowe polecenia w `core/remote`: `jasnosc` (suwak 0-100%, bez odblokowania do 70%), `odblokuj`, `kino`, `wygas` z czasem, `kolory`, `czas`, `skok`, `teraz`, `bieg`, `tempo` (maszyna czasu: mapa, niebo, układ i ekran świąteczny liczą datę z czasu wirtualnego, Układ pokazuje datę zamiast zegara), `pokaz` (wszystkie ekrany po 20 s), `kraj`, `tasma`, `tasmatempo` (ekran Notowania: kraj przypięty w pierwszym wierszu rotacji, pauza i tempo paska, na godzinę). Twardy sufit prądu paneli 4,0 A (`kHardCurrentLimitAmps`) działa bez względu na ustawienia i suwak. Pobór prądu i koszt liczy telefon z modelu tablicy i ceny kWh wpisanej przez właściciela.
 
-**Daty i pomocnicze napisy obok niebieskiego zegara w ciepłym beżu (5.12.2026, decyzja właściciela):** `color::kBeige` (#b09a7a) zamiast szarego: data na Mapie i data z dniem tygodnia na Notowaniach. Pozostałe szare etykiety (STOPA, 10Y, ZM. 1M) bez zmian.
+**Daty i pomocnicze napisy obok niebieskiego zegara w ciepłym beżu (5.12.2026, decyzja właściciela):** `color::kBeige` (#b09a7a) zamiast szarego: data na Mapie i data z dniem tygodnia na Notowaniach. Rozszerzone 5.12.2026 na wszystkie szare napisy obok niebieskiego, patrz sekcja "Kolory dla osoby słabo rozróżniającej barwy" na końcu.
 
 ## Odświeżanie
 
@@ -409,3 +409,29 @@ zegar, więc kolor zmienia się o właściwej porze także między odświeżenia
 - **Okna odświeżania:** automat odświeża dane tuż po otwarciu każdej sesji rynku z paska (punkty +2, +7, +15, +30 minut),
   po każdym fixingu (NBP, EBC) i po typowej godzinie publikacji rentowności każdego kraju z dziennym źródłem
   (`pipeline/okna_otwarcia.py`, `docs/09_odswiezanie.md`).
+
+## Kolory dla osoby słabo rozróżniającej barwy (5.12.2026, decyzja właściciela, odstępstwo od makiet)
+
+Powód: czerwony i zielony zlewają się, a szary obok niebieskiego wygląda jak niebieski. Szary `#7a7a7a` (luminancja względna Y 0,195) i sekundy `#3a7fc0` (Y 0,199) mają tę samą jasność. Podgląd przed i po (diody, jasność 100%, noc 25% z 6 bitami, symulacja deuteranopii): `docs/img/kolory_przed_*.png`, `docs/img/kolory_po_*.png`, `docs/img/kolory_po_deutan.png` (skrypt `tools/podglad/kolory_przed_po.py`). To symulacja, wygląd na panelach do sprawdzenia na sprzęcie.
+
+**Beż zamiast szarego** (`color::kBeige` `#b09a7a`, Y 0,337: 1,7 raza jaśniejszy od sekund, ΔE CIELAB do sekund 62 wobec 40 dla szarego; od głównego błękitu `#5ab4ff`, Y 0,420, różni się odcieniem, nie jasnością):
+
+| Miejsce | Było | Jest |
+|---|---|---|
+| Notowania: `STOPA`, `10Y`, `ZM. 1M` (`day_screen.cpp`, drawDayScreen) | `#7a7a7a` | `#b09a7a` |
+| Notowania: litery `M W D`, zmiana zerowa, `ATH -x%` w pasku | `#7a7a7a` | `#b09a7a` |
+| Notowania: napis z dwóch kresek i kropka fazy przed pierwszym pobraniem | `#7a7a7a` | `#b09a7a` |
+| Niebo: etykiety CHMURY, WILGOTN., PKT ROSY, SEEING, PRZEJRZ., napis z dwóch kresek, `BRAK DANYCH` (`sky_screen.cpp`) | `#7a7a7a` | `#b09a7a` |
+| Niebo: `NOC ASTR.`, `CIEMNE NIEBO`, napis z dwóch kresek | `#7a7a7a` | `#b09a7a` |
+| Układ: `VOYAGER 1`, `WIDAC:`, `BRAK PLANET` (`solar_screen.cpp`) | `#7a7a7a` | `#b09a7a` |
+
+Już w beżu (bez zmian): data na Notowaniach i Mapie, napisy Heat. Szare zostają tam, gdzie obok nie ma niebieskiego: `B/D` w wierszach krajów, kropka braku danych F8, `MANDELBROT`, płaskie strzałki i `BRAK 10Y` (`#4a4a4a`). Uwaga: beż jest bliski ciepłej szarości ceny sprzed jednej sesji (`#b0a690`, ΔE 8,7), więc litery M W D obok takiej ceny mają podobny odcień.
+
+**Kształt obok koloru:**
+
+- Kropka giełdy przy kraju (Notowania, wiersze PL, US i rotacja): 3x3 (x 22-24, te same wiersze). Otwarta: pełny kwadrat (zielony), zamknięta: krzyżyk z 5 diod (czerwony), brak kalendarza: kreska w środku (szara). Stany w kodzie są trzy, osobnej przerwy nie ma. Kropka fazy GPW w nagłówku ma obok napis, bez zmian.
+- Oceny nieba (CHMURY, WILGOTN., PKT ROSY, SEEING, PRZEJRZ.): znak 3x3 w kolumnie x 72-74, między etykietą a wartością: zielony pełny kwadrat, żółty kreska, czerwony krzyżyk. Werdykt słowny (SWIETNE ... ZLE) i `n/10` bez zmian, bo niosą sens słowem.
+- Strzałki zmian (stopa, 10Y) już mają kształt: trójkąt w górę, w dół, kreska dla zera; liczby mają znak. Domyślna paleta zmian zostaje zielony i czerwony (kształt wystarcza). Paleta "cyjan i pomarańcz" (`changePalette` 1, pilot) ma dużo lepszy kontrast dla deuteranopii (audyt: ΔE 92 kontra 25), ale zmienia charakter ekranu, więc włączenie to decyzja właściciela.
+- Miejsca, gdzie czerwony i zielony nadal są głównym sygnałem, ale towarzyszy im znak lub słowo: kolor liczb zmian (znak + lub -), strzałki ruchu Księżyca i Słońca na niebie (kierunek strzałki i godzina), wartości ocen (znak 3x3). Heat: kafelki wzrost i spadek to niebieski i czerwony (etykieta ze znakiem), słaby wzrost `#34465e` i zero `#3c3048` są prawie nie do odróżnienia (audyt R7), do decyzji przy akceptacji makiety Heat; nie zmieniane.
+
+Wzorce golden: zmienione `dzien_*` (32), `niebo_*` (35), `uklad_*` (5). Beż w Niebie i Układzie oraz znaki ocen: `tools/podglad/odstepstwa.js`. Dzień to migawki rdzenia (`tools/golden/migawki.py`).

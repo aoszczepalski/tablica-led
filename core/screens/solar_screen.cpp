@@ -154,7 +154,7 @@ std::string groupedKm(double km) {
 // Zwraca kolumnę, w której zacząłby się następny napis listy.
 int drawVisible(Canvas& frame, int64_t afternoonMs, const Heliocentric (&positions)[kPlanetCount], double lat,
                  double lon) {
-  int x = drawText(frame, 0, 59, "WIDAC:", kF3, color::kGray) + 3;
+  int x = drawText(frame, 0, 59, "WIDAC:", kF3, color::kBeige) + 3;
   bool any = false;
   const Heliocentric& earth = positions[static_cast<int>(Planet::kEarth)];
   for (int i = 0; i < kPlanetCount; ++i) {
@@ -170,7 +170,7 @@ int drawVisible(Canvas& frame, int64_t afternoonMs, const Heliocentric (&positio
       }
     }
   }
-  if (!any) x += drawText(frame, x, 59, "BRAK PLANET", kF3, color::kGray);
+  if (!any) x += drawText(frame, x, 59, "BRAK PLANET", kF3, color::kBeige);
   return x;
 }
 
@@ -219,7 +219,7 @@ int drawSolarEvening(Canvas& frame, int64_t evening, const Settings& settings) {
 
   Heliocentric positions[kPlanetCount];
   drawSystem(frame, planetsAt, positions);
-  drawText(frame, 0, 0, "VOYAGER 1", kF3, color::kGray);
+  drawText(frame, 0, 0, "VOYAGER 1", kF3, color::kBeige);
   return drawVisible(frame, utcMsFromCivil(day.year, day.month, day.day, 14), positions, settings.latitude,
                      settings.longitude);
 }
