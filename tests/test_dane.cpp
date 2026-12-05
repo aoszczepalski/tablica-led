@@ -254,6 +254,7 @@ TEST(fazy_gpw_i_sesje_z_danych) {
 }
 
 namespace {
+int64_t utcMs(int y, int m, int d, int h, int mi) { return utcMsFromCivil(y, m, d, h, mi); }
 std::string yieldEntry(const char* code, const char* date, const std::string& extra = "") {
   return std::string("{\"kod\":\"") + code + "\",\"wartosc\":3.5,\"zmiana_1m\":0.1,\"data\":\"" + date + "\"" +
          extra + "}";
@@ -287,28 +288,53 @@ TEST(swiezosc_rentownosci_liczona_w_dniach) {
   CHECK(!yieldIsOutdated(data, de, warsaw(20, 12, 0)));
 }
 
-TEST(swiezosc_rentownosci_wedlug_zamkniecia_sesji) {
+TEST(swiezosc_rentownosci_biala_szara_zolta_wg_terminow_z_pliku) {
   BoardData data;
-  // USA: ostatnia zakończona sesja piątek 27.11, najbliższa poniedziałek 30.11 (zamknięcie 21:00 UTC).
-  const std::string closes = "{\"kod\":\"US\",\"sesje_utc\":[],\"zamkniecia\":[\"2026-11-27T21:00:00Z\",\"2026-11-30T21:00:00Z\"]}";
-  CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("US", "2026-11-27") + "]," + "\"gieldy\":[" + closes + "]"),
-                       data) == ParseStatus::kOk);
-  CountryData us = *data.country("US");
-  CHECK(us.closes.size() == 2 && us.closes[0].date.day == 27 && us.closes[1].closeMs > us.closes[0].closeMs);
-  // Wartość z piątku jest biała przez weekend i w poniedziałek do zamknięcia giełdy (22:00 w Warszawie), potem żółta
-  // aż do publikacji wartości z poniedziałku.
-  CHECK(!yieldIsOutdated(data, us, warsaw(-2, 12, 0)));   // sobota 28.11
-  CHECK(!yieldIsOutdated(data, us, warsaw(0, 21, 59)));   // poniedziałek przed zamknięciem
-  CHECK(yieldIsOutdated(data, us, warsaw(0, 22, 1)));     // poniedziałek po zamknięciu, wartości z 30.11 jeszcze nie ma
-  us.yieldDate = {11, 30, 2026};
-  CHECK(!yieldIsOutdated(data, us, warsaw(0, 23, 0)));    // wartość z poniedziałku jest już biała
-  // Wartość z czwartku 26.11 jest żółta już w sobotę (reguła dwóch dni uznałaby ją jeszcze za świeżą).
-  us.yieldDate = {11, 26, 2026};
-  CHECK(yieldIsOutdated(data, us, warsaw(-2, 12, 0)));
-  // Kraj bez zamknięć w pliku: dotychczasowa reguła dwóch dni roboczych.
-  CountryData nocal = us;
-  nocal.closes.clear();
-  CHECK(!yieldIsOutdated(data, nocal, warsaw(-2, 12, 0)));
+  // US 10Y z piątku 4.12: kolejna publikacja (poniedziałek) wg pliku we wtorek 00:30 UTC, dwie sesje w tyle od środy 00:30.
+  const std::string us = yieldEntry("US", "2026-12-04",
+                                    ",\"szara_od_utc\":\"2026-12-08T00:30:00Z\",\"zolta_od_utc\":\"2026-12-09T00:30:00Z\"");
+  CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + us + "]"), data) == ParseStatus::kOk);
+  const CountryData& c = *data.country("US");
+  CHECK(c.yieldGreyFromMs == utcMs(2026, 12, 8, 0, 30) && c.yieldYellowFromMs == utcMs(2026, 12, 9, 0, 30));
+  const auto state = [&](int64_t t) { return yieldIsOutdated(data, c, t) ? 2 : yieldIsBehind(data, c, t) ? 1 : 0; };
+  CHECK(state(utcMs(2026, 12, 5, 9, 0)) == 0);    // sobota: biała
+  CHECK(state(utcMs(2026, 12, 7, 23, 0)) == 0);   // poniedziałek wieczór, przed terminem publikacji
+  CHECK(state(utcMs(2026, 12, 8, 0, 31)) == 1);   // po terminie, bez nowej wartości: szara
+  CHECK(state(utcMs(2026, 12, 9, 0, 31)) == 2);   // dwie sesje w tyle: żółta z datą
+  CHECK(!yieldIsFresh(data, &c, utcMs(2026, 12, 8, 1, 0)));
+  // Bez terminów w pliku (kraje miesięczne, stary plik, dane przykładowe): reguła dwóch dni roboczych, nigdy szara.
+  BoardData old;
+  CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("DE", "2026-11-27") + "]"), old) == ParseStatus::kOk);
+  const CountryData& de = *old.country("DE");
+  CHECK(!yieldIsBehind(old, de, utcMs(2026, 12, 8, 12, 0)) && yieldIsOutdated(old, de, utcMs(2026, 12, 8, 12, 0)));
+}
+
+namespace {
+TickerItem tickerItem(const char* name, const char* date, const char* grey) {
+  BoardData data;
+  const std::string json = std::string("\"pasek\":[{\"nazwa\":\"") + name + "\",\"wartosc\":1.5,\"zmiana_proc_1d\":0.1,\"data\":\"" +
+                           date + "\",\"szara_od_utc\":\"" + grey + "\"}]";
+  CHECK(parseBoardData(wrap(json), data) == ParseStatus::kOk);
+  return data.ticker.at(0);
+}
+}  // namespace
+
+TEST(swiezosc_paska_biala_do_otwarcia_nastepnej_sesji) {
+  BoardData data;
+  // NASDAQ: cena z piątku 4.12 jest biała do otwarcia w poniedziałek 15:30 (14:30 UTC), potem szara aż do nowej ceny.
+  const TickerItem friday = tickerItem("NASDAQ", "2026-12-04", "2026-12-07T14:30:00Z");
+  CHECK(tickerPriceIsCurrent(data, friday, warsaw(4, 22, 30)));  // piątek 22:30
+  CHECK(tickerPriceIsCurrent(data, friday, warsaw(5, 12, 0)));   // sobota
+  CHECK(tickerPriceIsCurrent(data, friday, warsaw(7, 15, 0)));    // poniedziałek 15:00
+  CHECK(!tickerPriceIsCurrent(data, friday, warsaw(7, 15, 40)));  // 15:40 bez nowej ceny: szara
+  // Z ceną z poniedziałku (wtorkowe otwarcie za dobę) pozostaje biała.
+  const TickerItem monday = tickerItem("NASDAQ", "2026-12-07", "2026-12-08T14:30:00Z");
+  CHECK(tickerPriceIsCurrent(data, monday, warsaw(7, 15, 40)));
+  // USDPLN: kurs NBP z piątku jest biały do poniedziałkowego fixingu 12:00; po nim szary, aż pojawi się nowy.
+  const TickerItem usd = tickerItem("USDPLN", "2026-12-04", "2026-12-07T11:00:00Z");
+  CHECK(tickerPriceIsCurrent(data, usd, warsaw(7, 11, 59)));
+  CHECK(!tickerPriceIsCurrent(data, usd, warsaw(7, 12, 1)));
+  CHECK(tickerPriceIsCurrent(data, tickerItem("USDPLN", "2026-12-07", "2026-12-08T11:00:00Z"), warsaw(7, 12, 1)));
 }
 
 namespace {

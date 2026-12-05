@@ -1,6 +1,6 @@
 """Składa dane.json: wybiera wartości, sprawdza zakresy, pilnuje ostatnich dobrych i pisze ostrzeżenia."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -9,7 +9,8 @@ from .pobieracz import CZAS, Pobieracz, Zrodlo
 from .serie import data_iso, miesiac_wstecz, wartosc_przed, zmiana_miesieczna, zmiana_proc_od
 from .siec import BladZrodla
 from .zrodla import niebo
-from .zrodla.kalendarze import kalendarz, ostatnia_sesja, zamkniecia
+from . import swiezosc
+from .zrodla.kalendarze import kalendarz, ostatnia_sesja
 
 KATALOG = Path(__file__).resolve().parent
 WARSZAWA = ZoneInfo("Europe/Warsaw")
@@ -125,6 +126,14 @@ def rentownosci(pob, wynik):
         pozycja = _json_wartosci(kod, _wartosc(pob, wynik, "10y_" + kod, plan.lancuch_10y(kod), "10y"))
         if kod in plan.BEZ_BENCHMARKU:
             pozycja["bez_benchmarku"] = True
+        elif pozycja.get("data"):
+            try:
+                terminy = swiezosc.rentownosc(kod, pozycja["zrodlo"], date.fromisoformat(pozycja["data"]), pob.teraz)
+            except Exception as e:  # kalendarz nie może zatrzymać automatu: bez terminów tablica użyje reguły dni roboczych
+                wynik.uwagi.append(f"świeżość 10Y {kod}: {type(e).__name__}: {e}"[:200])
+                terminy = None
+            if terminy:
+                pozycja["szara_od_utc"], pozycja["zolta_od_utc"] = terminy
         lista.append(pozycja)
     return lista
 
@@ -193,6 +202,13 @@ def pasek(pob, wynik):
                     pozycja[pole] = wpis[pole]
             if opozniony(instrument, wpis["data"], pob.teraz, wynik):
                 pozycja["opozniony"] = True
+            try:
+                szara = swiezosc.pasek(instrument.gielda, wpis["zrodlo"], wpis["data"], pob.teraz)
+            except Exception as e:
+                wynik.uwagi.append(f"świeżość {instrument.nazwa}: {type(e).__name__}: {e}"[:200])
+                szara = None
+            if szara:
+                pozycja["szara_od_utc"] = szara
         szczyt = _szczyt(pob, wynik, instrument, wpis["wartosc"] if wpis else None,
                          wpis["data"] if wpis else None)
         if szczyt and wpis:
@@ -324,7 +340,6 @@ def zloz(pob: Pobieracz, ustawienia=None):
     lista_10y = rentownosci(pob, wynik)
     notowania = pasek(pob, wynik)
     gieldy, fazy, bledy = kalendarz(pob.teraz, GODZIN_KALENDARZA)
-    zam = zamkniecia(pob.teraz, set(plan.DZIENNE))
     wynik.uwagi += ["kalendarz: " + b for b in bledy]
     if "PL" not in gieldy:
         wynik.awarie.append(("KALENDARZ", "KALENDARZ_GPW", "XWAR", "KALENDARZ GPW", None))
@@ -337,7 +352,7 @@ def zloz(pob: Pobieracz, ustawienia=None):
         "stopy": lista_stop,
         "rentownosci_10y": lista_10y,
         "pasek": notowania,
-        "gieldy": [{"kod": k, "sesje_utc": v, **({"zamkniecia": zam[k]} if k in zam else {})} for k, v in gieldy.items()],
+        "gieldy": [{"kod": k, "sesje_utc": v} for k, v in gieldy.items()],
         "gpw_fazy_utc": fazy,
         "pogoda": pogoda,
         "ostrzezenia": ostrzezenia(wynik.awarie),

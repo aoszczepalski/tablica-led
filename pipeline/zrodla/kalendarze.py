@@ -60,31 +60,6 @@ def ostatnia_sesja(nazwa, teraz, zapas=timedelta(hours=2)):
     return None
 
 
-def zamkniecia(teraz, kody=None):
-    """{kod: [zamknięcie ostatniej zakończonej sesji, zamknięcie najbliższej]} jako napisy UTC (tylko dla `kody`,
-    domyślnie wszystkie giełdy). Dzień sesji to dzień UTC zamknięcia (sprawdzane: inaczej kraju nie ma w wyniku).
-    Tablica porównuje z nimi datę rentowności: biała tylko z ostatniej zakończonej sesji rynku kraju.
-    Dwa wpisy, bo plik ma mieścić się w budżecie rozmiaru (test w pipeline/testy)."""
-    wynik = {}
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        for kod, nazwa in GIELDY.items():
-            if kody is not None and kod not in kody:
-                continue
-            try:
-                poczatek = max((teraz - timedelta(days=30)).strftime("%Y-%m-%d"), NAJWCZESNIEJ.get(nazwa, "0000-00-00"))
-                kal = _kalendarz(nazwa, poczatek, (teraz + timedelta(days=14)).strftime("%Y-%m-%d"))
-                pary = [(d.date(), kal.session_close(d).to_pydatetime().astimezone(timezone.utc)) for d in kal.sessions]
-            except Exception:  # jedna giełda nie psuje reszty; bez wpisu tablica użyje reguły dwóch dni roboczych
-                continue
-            zakonczone = [p for p in pary if p[1] <= teraz]
-            przyszle = [p for p in pary if p[1] > teraz][:1]
-            wybrane = zakonczone[-1:] + przyszle
-            if zakonczone and len(wybrane) == 2 and all(c.date() == d for d, c in wybrane):
-                wynik[kod] = [zapis(c) for _, c in wybrane]
-    return wynik
-
-
 def fazy_gpw(sesje_gpw):
     """Fazy z godzin sesji GPW: 30 min przed otwarciem, 10 min przed zamknięciem, 5 min dogrywki.
     Godziny potwierdzone w Etapie 0 (08:30, 09:00, 16:50, 17:00, 17:05)."""

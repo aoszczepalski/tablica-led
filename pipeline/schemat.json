@@ -14,8 +14,7 @@
   "gieldy": {"type": "array", "maxItems": 64, "items": {
    "type": "object", "required": ["kod", "sesje_utc"], "additionalProperties": false,
    "properties": {"kod": {"$ref": "#/$defs/kraj"}, "sesje_utc": {"type": "array", "maxItems": 16, "items": {
-    "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/czas"}}},
-    "zamkniecia": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/czas"}}}}},
+    "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/czas"}}}}}},
   "gpw_fazy_utc": {"type": "array", "maxItems": 32, "items": {
    "type": "object", "required": ["od", "do", "faza"], "additionalProperties": false,
    "properties": {"od": {"$ref": "#/$defs/czas"}, "do": {"$ref": "#/$defs/czas"},
@@ -57,11 +56,12 @@
   "rentownosc": {"type": "object", "required": ["kod", "wartosc"], "additionalProperties": false, "properties": {
    "kod": {"$ref": "#/$defs/kraj"}, "wartosc": {"type": ["number", "null"], "minimum": -2, "maximum": 40},
    "zmiana_1m": {"type": "number", "minimum": -40, "maximum": 40}, "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"},
-   "bez_benchmarku": {"type": "boolean"}, "nowe_od_utc": {"type": "string"}}},
+   "bez_benchmarku": {"type": "boolean"}, "nowe_od_utc": {"type": "string"},
+   "szara_od_utc": {"type": "string"}, "zolta_od_utc": {"type": "string"}}},
   "notowanie": {"type": "object", "required": ["nazwa", "wartosc"], "additionalProperties": false, "properties": {
    "nazwa": {"enum": ["SPX", "NASDAQ", "STOXX600", "NIKKEI", "KOSPI", "WIG", "WIG20", "MWIG40", "SWIG80", "DAX", "MDAX", "BTC", "ETH", "EURUSD", "EURPLN", "USDPLN", "GBPPLN", "ZLOTO", "SREBRO", "ROPA"]},
    "wartosc": {"type": ["number", "null"], "exclusiveMinimum": 0}, "zmiana_proc_1d": {"type": "number", "minimum": -100, "maximum": 1000}, "zmiana_proc_1m": {"type": "number", "minimum": -100, "maximum": 1000}, "zmiana_proc_1w": {"type": "number", "minimum": -100, "maximum": 1000},
-   "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"}, "opozniony": {"type": "boolean"},
+   "data": {"$ref": "#/$defs/data"}, "zrodlo": {"type": "string"}, "opozniony": {"type": "boolean"}, "szara_od_utc": {"type": "string"},
    "ath": {"type": "number", "exclusiveMinimum": 0}, "ath_data": {"$ref": "#/$defs/historyczna_data"},
    "od_szczytu_proc": {"type": "number", "minimum": -100, "maximum": 0}}}
  }

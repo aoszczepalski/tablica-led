@@ -27,7 +27,7 @@ class OknaOtwarcia(unittest.TestCase):
         # 15:30 czasu warszawskiego: zimą 14:30 UTC, latem (obie strefy w DST) też 13:30 UTC.
         self.assertTrue(o.potrzebne(t("2026-12-04T14:33:00Z"), t("2026-12-04T14:20:00Z"))[0])
         self.assertTrue(o.potrzebne(t("2026-07-08T13:33:00Z"), t("2026-07-08T13:20:00Z"))[0])
-        self.assertFalse(o.potrzebne(t("2026-07-08T14:33:00Z"), t("2026-07-08T14:20:00Z"))[0])  # to już po oknie min
+        self.assertFalse(o.potrzebne(t("2026-07-08T14:43:00Z"), t("2026-07-08T14:35:00Z"))[0])  # po oknie otwarcia i po punktach fixingu EBC
 
     def test_azja_i_weekend_i_swieto(self):
         self.assertTrue(o.potrzebne(t("2026-12-04T00:03:00Z"), t("2026-12-03T23:50:00Z"))[0])  # Tokio i Seul 9:00 lokalnie

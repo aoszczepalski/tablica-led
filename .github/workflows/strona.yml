@@ -3,7 +3,7 @@ name: strona
 # Jedna publikacja na GitHub Pages: symulator i dane.json. Dane odświeżają się co pół godziny.
 # Budzi go z zewnątrz cron-job.org co 10 minut (docs/09_odswiezanie.md), bo harmonogram GitHuba
 # nie uruchamiał przebiegów. Zadanie "sprawdz" kończy przebieg, gdy opublikowane dane są młodsze
-# niż 25 minut, chyba że trwa okno po otwarciu rynku z paska (pierwsze 35 minut: pipeline/okna_otwarcia.py).
+# niż 25 minut, chyba że trwa okno po otwarciu rynku z paska, po fixingu kursów albo po terminie publikacji rentowności (pierwsze 35 minut: pipeline/okna_otwarcia.py).
 on:
   push:
     branches: [main]
@@ -32,6 +32,8 @@ jobs:
     outputs:
       potrzebne: ${{ steps.wiek.outputs.potrzebne }}
       okno: ${{ steps.wiek.outputs.okno }}
+      okno_pasek: ${{ steps.wiek.outputs.okno_pasek }}
+      okno_10y: ${{ steps.wiek.outputs.okno_10y }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -53,6 +55,7 @@ jobs:
           from pipeline.okna_otwarcia import potrzebne as w_oknie
           potrzebne = True  # po wypchnięciu zmian, na żądanie i gdy nie da się odczytać pliku
           okno = False
+          rodzaje = set()
           teraz = dt.datetime.now(dt.timezone.utc)
           if os.environ["ZDARZENIE"] == "workflow_dispatch" and os.environ.get("WYMUS") != "true" and os.environ.get("PRZEBUDUJ") != "true":
               try:
@@ -60,7 +63,7 @@ jobs:
                   kiedy = dt.datetime.strptime(dane["wygenerowano_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
                   potrzebne = teraz - kiedy >= dt.timedelta(minutes=25)
                   try:  # okno po otwarciu rynku: odświeżamy mimo świeżych danych; błąd kalendarza nie psuje reszty
-                      okno, opis = w_oknie(teraz, kiedy)
+                      okno, opis, rodzaje = w_oknie(teraz, kiedy)
                       potrzebne = potrzebne or okno
                   except Exception as e:
                       print(f"::warning::okna otwarcia: {type(e).__name__}: {e}")
@@ -68,6 +71,8 @@ jobs:
                   pass
           print("potrzebne=" + ("true" if potrzebne else "false"))
           print("okno=" + ("true" if okno else "false"))
+          print("okno_pasek=" + ("true" if "pasek" in rodzaje else "false"))
+          print("okno_10y=" + ("true" if "10y" in rodzaje else "false"))
           PY
 
   budowa:
@@ -108,7 +113,8 @@ jobs:
           ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
         run: >
           python -m pipeline --stan build/stan --wyjscie build/stan/dane.json --raport "$GITHUB_STEP_SUMMARY"
-          ${{ needs.sprawdz.outputs.okno == 'true' && '--wymus-pasek' || '' }}
+          ${{ needs.sprawdz.outputs.okno_pasek == 'true' && '--wymus-pasek' || '' }}
+          ${{ needs.sprawdz.outputs.okno_10y == 'true' && '--wymus-10y' || '' }}
 
       - name: Zapis pamięci automatu
         if: github.ref == 'refs/heads/main'

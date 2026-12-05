@@ -84,7 +84,7 @@ Tabela (separator `SEP` w y8 i y52; w y8 w fazie `NOTOWANIA` pasek minuty):
   - stopa banku centralnego F5 AMBER, prawa krawędź 53, strzałka zmiany stopy (5x3) w (55, y+2),
   - rentowność 10Y F5 WHITE, prawa krawędź 87, strzałka zmiany 1M w (89, y+2),
   - zmiana 1M F5 ze znakiem, prawa krawędź 127, zielona gdy > 0, czerwona gdy < 0, szara gdy 0.
-- **Rentowność opóźniona** (od 5.12.2026: starsza niż ostatnia zakończona sesja giełdy kraju, czyli biała tylko wartość z tej sesji; w sobotę dla USA to piątek, w poniedziałek po zamknięciu giełdy poprzednia wartość robi się żółta do czasu publikacji nowej; zamknięcia daje plik w `gieldy[].zamkniecia`, a kraj bez nich oraz stary plik używa reguły z 29.11: więcej niż 2 dni robocze: liczone są dni od poniedziałku do piątku po dacie wartości aż do dzisiaj włącznie, czas Warszawy, świąt tablica nie zna; więc dane z czwartku są białe jeszcze w poniedziałek, z piątku we wtorek; próg ustawia `kFreshYieldMaxBusinessDays` w `core/screens/day_screen.h`, po zmianie `python tools/golden/generuj.py`): wartość 10Y na żółto, w miejscu strzałki data odczytu `dd.mm` F3 na żółto od x90, zmiana 1M małą czcionką F3 przy prawej 127 w zwykłych kolorach. Dotyczy też PL i US.
+- **Rentowność opóźniona** (od 5.12.2026 wg reguły świeżości z sekcji "Świeżość wartości" na końcu tego pliku; dla kraju bez terminów w pliku i dla starego pliku: więcej niż 2 dni robocze, liczone od poniedziałku do piątku po dacie wartości aż do dzisiaj włącznie, czas Warszawy, świąt tablica nie zna; próg ustawia `kFreshYieldMaxBusinessDays` w `core/screens/day_screen.h`, po zmianie `python tools/golden/generuj.py`): wartość 10Y na żółto, w miejscu strzałki data odczytu `dd.mm` F3 na żółto od x90, zmiana 1M małą czcionką F3 przy prawej 127 w zwykłych kolorach. Dotyczy też PL i US.
 - **Kraje bez dziennego benchmarku** (EE, LV, LT, LU, CR; w danych `bez_benchmarku`): wartość miesięczna na żółto, data F3 od x90, w kolumnie zmiany zmiana za ostatni miesiąc (ostatnia wartość miesięczna minus poprzednia) F3 w zwykłych kolorach zmian (od 3.12.2026 zamiast napisu `MIES.`).
 - Stopy banków centralnych nie mają oznaczenia opóźnienia.
   - Strzałki: w górę zielona, w dół czerwona, płasko szara kreska `#4a4a4a` (próg 0,004).
@@ -374,3 +374,25 @@ Szerokość geograficzna po wierszach jest nieliniowa (3.12.2026, decyzja właś
 ### Cieniowanie morza (4.12.2026, zadanie 6)
 
 Dawny ocean był gradientem szerokości (`ocean_t` do `ocean_p`) z jasnym pasem szelfu przy każdym lądzie. Przy 6 bitach bez ditheringu gradient dawał pasy (kanał B spadał o 13 kodów), a pas szelfu cień wokół lądu. Teraz: jedna jednolita głęboka woda i dwa poziomy płycizn z prawdziwej batymetrii ETOPO 2022 (NOAA NCEI). Mediana głębokości wody w diodzie (24x24 próbki) płytsza niż 200 m daje jaśniejszy szelf, płytsza niż 60 m jeszcze jaśniejszy kolor. Kolory są dobrane do poziomów 6 bitów (`poziom6` w `tools/mapy/mapa_v2.py`): to, co w podglądzie, jest tym, co pokaże panel. Dzięki temu płytko jest tylko tam, gdzie naprawdę płytko: Morze Północne, Bahamy, Arafura, Sunda, Morze Żółte, Beringa, Antarktyda. Kolory: głęboka (0,53,114), szelf (34,86,168), płytko (34,129,190), wszystkie po zaokrągleniu do poziomów 6 bitów. Odniesienie: zdjęcie NASA Blue Marble ma głęboki ocean prawie jednolity (średnio 25,36,61 od równika do 50 stopni szerokości), jaśniejsze i bardziej zielone są tylko płycizny (Morze Północne 26,49,72, Bahamy 28,58,75), więc gradient szerokości nie wynikał z zdjęć. Liczby: 4826 diod wody, w tym 382 szelfu (poniżej 200 m) i 203 płytkich (poniżej 60 m). Podgląd przed i po: `docs/img/morze_przed_po.png` (`tools/mapy/porownanie_morza.py`). Zmierzch (kolor dnia o połowę ciemniejszy) i noc bez zmian. **Wygląd na panelach do oceny na sprzęcie** (jasność głębokiej wody, czytelność płycizn przy 6 bitach).
+## Świeżość wartości (5.12.2026, decyzja właściciela)
+
+Jedna reguła dla paska notowań i rentowności 10Y, wg kalendarza rynku danej wartości. Pipeline liczy chwile i wpisuje je do
+`dane.json` (`szara_od_utc`, dla rentowności także `zolta_od_utc`; `pipeline/swiezosc.py`), a tablica porównuje z nimi swój
+zegar, więc kolor zmienia się o właściwej porze także między odświeżeniami pliku.
+
+- **Biała:** wartość z ostatniej zakończonej sesji (albo bieżąca w trakcie sesji); trzyma się do początku następnej sesji.
+  NASDAQ po zamknięciu w piątek jest biały przez noc, sobotę i niedzielę, aż do otwarcia w poniedziałek 15:30.
+- **Szara (ciepła, `#b0a690`, `color::kWarmGray`):** następna sesja się zaczęła (albo minęła pora następnej publikacji),
+  a nowej wartości jeszcze nie ma: o jedną sesję w tyle.
+- **Żółta z datą F3 (tylko rentowności):** o dwie sesje w tyle lub więcej. Wartości miesięczne bez zmian: żółte z datą.
+- **Moment przejścia na szaro:** indeksy i kontrakty: otwarcie następnej sesji giełdy (kalendarz świąt i czas letni z
+  `exchange_calendars`); kursy NBP: fixing ok. 12:00 następnego dnia roboczego GPW, EBC: ok. 16:00 następnego dnia
+  roboczego Xetra; rentowności: zamknięcie następnej sesji kraju plus typowe opóźnienie publikacji źródła
+  (`pipeline/opoznienia_publikacji.json`, mediana pomiarów z historii automatu 29.11-5.12.2026, próbki krótkie, do
+  poprawienia po dłuższym pomiarze; źródła publikujące następnego dnia roboczego mają termin przesunięty z weekendu
+  i świąt na następny dzień sesji). Kryptowaluty: biała, gdy dane młodsze niż godzina, inaczej szara.
+- Kolory zmian M, W, D bez zmian. Żółty kolor awarii źródła ma pierwszeństwo. Bez pól `szara_od_utc` (dane przykładowe,
+  stary plik, kraje miesięczne) działają dawne reguły (dzień notowania dla paska, 2 dni robocze dla rentowności).
+- **Okna odświeżania:** automat odświeża dane tuż po otwarciu każdej sesji rynku z paska (punkty +2, +7, +15, +30 minut),
+  po każdym fixingu (NBP, EBC) i po typowej godzinie publikacji rentowności każdego kraju z dziennym źródłem
+  (`pipeline/okna_otwarcia.py`, `docs/09_odswiezanie.md`).
