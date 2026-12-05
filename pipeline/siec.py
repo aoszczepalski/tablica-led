@@ -13,7 +13,7 @@ import requests
 KLIENT = "tablica-led-dane/1.0"
 # Najmniejszy odstęp między zapytaniami do serwera (sekundy). Riksbank bez klucza przyjmuje 5 zapytań
 # na minutę (https://www.riksbank.se, "FAQ - The API for interest rates and exchange rates").
-ODSTEPY_S = {"api.riksbank.se": 13}
+ODSTEPY_S = {"api.riksbank.se": 13, "www.gpw.pl": 1}  # gpw.pl: 1 zapytanie na sekunde (docs/14_spolki_makiety.md)
 
 
 # Po odmowie (403, 429) źródło odpoczywa 6 godzin, po przekroczeniu czasu 1 godzinę (audyt 12.2026, B8):

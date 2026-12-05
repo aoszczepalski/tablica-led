@@ -21,7 +21,7 @@ namespace fw {
 
 // Adres plików w prywatnym repo z danymi (ten sam co dane.json, ta sama autoryzacja tokenem z portalu).
 // Zmiana repozytorium albo nazwy pliku to zmiana tylko tutaj (adres dane.json: siec.cpp, kDataUrl).
-constexpr const char* kSpolkiUrl = "https://api.github.com/repos/aoszczepalski/tablica-led-dane/contents/spolki.json";
+constexpr const char* kSpolkiUrl = "https://api.github.com/repos/aoszczepalski/tablica-led-dane/contents/spolki.json?ref=spolki";
 constexpr const char* kCalendarUrl = "https://api.github.com/repos/aoszczepalski/tablica-led-dane/contents/kalendarz.json";
 // Celem jest poniżej 8 KB na plik (mock: 5,7 i 5,9 KB). Dłuższa odpowiedź to błąd, nie plik do wczytania.
 constexpr std::size_t kExtraMaxBody = 16 * 1024;

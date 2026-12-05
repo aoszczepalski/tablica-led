@@ -5,3 +5,5 @@ jsonschema==4.26.0
 exchange_calendars==4.13.4
 pandas==2.3.3
 tzdata
+# Archiwum notowan GPW (XLS w starym formacie BIFF), ekrany SPOLKI: pipeline/spolki_zrodla.py. Tylko odczyt.
+xlrd==2.0.1

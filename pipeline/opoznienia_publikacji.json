@@ -90,5 +90,13 @@
   "eurostat": 0,
   "ons": 0,
   "gus": 5
+ },
+ "_spolki": "Ekrany SPOLKI (pipeline/spolki.py). gpw_publikacja_po_zamknieciu_min: ZALOZENIE 5 min (zamkniecie GPW 17:00 plus 5, czyli 17:05 jak w makietach), NIE POMIERZONE. TODO poniedzialek 7.12.2026: zmierzyc od 17:05 godzine pierwszej odpowiedzi archiwum notowan GPW z niezerowym obrotem (docs/14_spolki_makiety.md, sekcja Zrodlo EOD GPW) i wpisac tutaj wynik w minutach po zamknieciu sesji; od tej liczby zalezy tez moment szarzenia i zolknienia pozycji (szara_od_utc, zolta_od_utc). us_publikacja_po_zamknieciu_min: 15 (22:15 w Warszawie przy zamknieciu NYSE 22:00). ponowienie_min: odstep prob, gdy dane nie przyszly. max_prob_na_sesje: po tylu probach czekamy na nastepna sesje (zalegla sesja jest dociagana z archiwum). gpw_zapas_po_min: po tylu minutach od oczekiwanej publikacji, gdy archiwum milczy, bierzemy Yahoo .WA (zapas), wczesniej tylko archiwum.",
+ "spolki": {
+  "gpw_publikacja_po_zamknieciu_min": 5,
+  "us_publikacja_po_zamknieciu_min": 15,
+  "ponowienie_min": 15,
+  "max_prob_na_sesje": 16,
+  "gpw_zapas_po_min": 90
  }
 }

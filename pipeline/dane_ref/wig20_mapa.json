@@ -1,0 +1,26 @@
+{
+ "_opis": "Mapa spolek WIG20: ISIN (z GPW Benchmark ajaxPortfolio, stan 4.12.2026) na skrot ekranowy, symbol Yahoo (zapas i seed ATH) i nazwy GPW (aliasy do dopasowania w archiwum notowan). Skladu NIE zgadujemy: kolejnosc i wagi bierze automat z ajaxPortfolio; spolka spoza tej mapy dostaje ostrzezenie (dopisz ja tutaj po rewizji skladu: trzeci piatek marca, czerwca, wrzesnia, grudnia). Najblizsza rewizja po sesji 18.12.2026, sklad bez zmian wg komunikatu GPW Benchmark z 3.12.2026.",
+ "spolki": {
+  "PLPKO0000016": {"t": "PKO", "yahoo": "PKO.WA", "nazwy": ["PKOBP"]},
+  "LU2237380790": {"t": "ALE", "yahoo": "ALE.WA", "nazwy": ["ALLEGRO"]},
+  "PLPKN0000018": {"t": "PKN", "yahoo": "PKN.WA", "nazwy": ["PKNORLEN"]},
+  "PLPEKAO00016": {"t": "PEO", "yahoo": "PEO.WA", "nazwy": ["PEKAO"]},
+  "PLLPP0000011": {"t": "LPP", "yahoo": "LPP.WA", "nazwy": ["LPP"]},
+  "PLPZU0000011": {"t": "PZU", "yahoo": "PZU.WA", "nazwy": ["PZU"]},
+  "PLKGHM000017": {"t": "KGH", "yahoo": "KGH.WA", "nazwy": ["KGHM"]},
+  "PLBZ00000044": {"t": "EBP", "yahoo": "EBP.WA", "nazwy": ["ERSTEPL", "ERSTE"]},
+  "PLBRE0000012": {"t": "MBK", "yahoo": "MBK.WA", "nazwy": ["MBANK"]},
+  "PLOPTTC00011": {"t": "CDR", "yahoo": "CDR.WA", "nazwy": ["CDPROJEKT"]},
+  "PLDINPL00011": {"t": "DNP", "yahoo": "DNP.WA", "nazwy": ["DINOPL"]},
+  "LU2910446546": {"t": "ZAB", "yahoo": "ZAB.WA", "nazwy": ["ZABKA"]},
+  "PLPGER000010": {"t": "PGE", "yahoo": "PGE.WA", "nazwy": ["PGE"]},
+  "PLKETY000011": {"t": "KTY", "yahoo": "KTY.WA", "nazwy": ["KETY"]},
+  "PLALIOR00045": {"t": "ALR", "yahoo": "ALR.WA", "nazwy": ["ALIOR"]},
+  "NL0015000AU7": {"t": "PCO", "yahoo": "PCO.WA", "nazwy": ["PEPCO"]},
+  "PLTAURN00011": {"t": "TPE", "yahoo": "TPE.WA", "nazwy": ["TAURONPE"]},
+  "PLBUDMX00013": {"t": "BDX", "yahoo": "BDX.WA", "nazwy": ["BUDIMEX"]},
+  "PLCCC0000016": {"t": "MDV", "yahoo": "MDV.WA", "nazwy": ["MODIVO", "CCC"]},
+  "PLKRK0000010": {"t": "KRU", "yahoo": "KRU.WA", "nazwy": ["KRUK"]}
+ },
+ "m7": ["NVDA", "AAPL", "MSFT", "GOOG", "AMZN", "META", "TSLA"]
+}
