@@ -5,10 +5,7 @@
 const { wczytajRdzen } = require('./rdzen_makiety');
 const c = wczytajRdzen();
 
-// Brakujace w F3 znaki (do dodania w czcionkach rdzenia po akceptacji): > ? *
-c.F3['>'] = ['#..', '.#.', '..#', '.#.', '#..'];
-c.F3['?'] = ['##.', '..#', '.#.', '...', '.#.'];
-c.F3['*'] = ['...', '#.#', '.#.', '#.#', '...'];
+// Znaki F3 > ? * dopisuje rdzen_makiety.js (jak &), te same trafiaja do czcionek rdzenia.
 
 const BLUE = '#5ab4ff', SEK = '#3a7fc0', WHITE = '#e6e6e6', BEZ = '#b09a7a', DIM = '#6e6250', SEP = '#2a241a';
 const GREEN = '#39ff6a', RED = '#ff3b2f', YEL = '#ffc400', AMBER = '#ffb000';
