@@ -109,6 +109,9 @@ struct BoardData {
   std::vector<PhaseSpan> gpwPhases;
   Weather weather;
   Sgp4 iss;  // valid() == false, gdy brak orbity
+  // Heat mapy (osobny plik heatmapy.json, core/heat_data.h): nie należy do BoardData, ustawia go tablica albo symulator
+  // i nie znika przy wczytaniu nowego dane.json.
+  const struct HeatBoards* heat = nullptr;
   VoyagerFix voyager;
   std::vector<Warning> warnings;
 

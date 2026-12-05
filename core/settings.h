@@ -47,6 +47,10 @@ struct Settings {
   PowerModel power;
   // Paleta ekranu Mandelbrota: 0 złoto i błękit, 1 lód, 2 szarości.
   int mandelbrotPalette = 0;
+  // Ekran heat map: numer planszy (0 S&P500, 1 WIG, 2 STOXX600, 3 KRYPTO) albo -1 rotacja co kHeatBoardMs.
+  int heatBoard = -1;
+  // Heat mapy w liście pilota: domyślnie wyłączone (tablica pobiera heatmapy.json tylko, gdy ekran jest w planie albo włączony).
+  bool heatEnabled = false;
   // Ekran F8: próby z samolotami na żywo i znacznik domu na mapie (tylko w ustawieniach tablicy).
   bool f8Enabled = false;
   bool homeShown = false;

@@ -108,3 +108,21 @@ def uloz(pozycje: list[dict], max_pozycji: int = 200, rozciagniecie: float = ROZ
         x1, y1 = round(x + w), round(y + h)
         wynik.append({'nazwa': p['nazwa'], 'zmiana': p['zmiana'], 'x': x0, 'y': y0, 'w': max(1, x1 - x0), 'h': max(1, y1 - y0)})
     return wynik
+
+
+def plansza_do_pliku(nazwa: str, dominacja: str, pozycje: list[dict], kursy_utc: str | None = None,
+                     szara_od_utc: str | None = None, max_pozycji: int = 200) -> dict:
+    """Plansza do heatmapy.json (docs/13_heat_mapy.md): kafelki jako [x, y, w, h, zmiana_w_dziesiatych_procenta, "ALIAS"].
+
+    pozycje: [{'nazwa' (skrót), 'kap', 'zmiana'}...]. Kolory i podpisy liczy tablica, tu tylko prostokąty.
+    """
+    uklad = uloz(pozycje, max_pozycji=max_pozycji)
+    plansza: dict = {'nazwa': nazwa}
+    if dominacja:
+        plansza['dom'] = dominacja
+    if kursy_utc:
+        plansza['kursy_utc'] = kursy_utc
+    if szara_od_utc:
+        plansza['szara_od_utc'] = szara_od_utc
+    plansza['k'] = [[t['x'], t['y'], t['w'], t['h'], round(t['zmiana'] * 10), t['nazwa']] for t in uklad]
+    return plansza

@@ -48,6 +48,7 @@ int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
     if (screen == Screen::kTest) continue;
     if (screen == Screen::kXmas && !isHolidaySeason(t.month, t.day)) continue;
     if (screen == Screen::kWarsaw && !settings.f8Enabled) continue;
+    if (screen == Screen::kHeat && !settings.heatEnabled) continue;
     out[count++] = screen;
   }
   return count;

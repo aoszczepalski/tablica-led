@@ -3,6 +3,7 @@
 #include "civil_time.h"
 #include "screens/day_screen.h"
 #include "screens/f8_screen.h"
+#include "screens/heat_screen.h"
 #include "screens/mandelbrot_screen.h"
 #include "screens/map_screen.h"
 #include "screens/sky_screen.h"
@@ -53,6 +54,7 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
       drawF8(frame, scene, *layers);
       break;
     }
+    case Screen::kHeat: drawHeatScreen(frame, nowMs, screenMs, data, settings); break;
     case Screen::kMandelbrot: {
       MandelbrotLayers* layers = cache != nullptr ? cache->mandelbrot : nullptr;
       if (layers == nullptr) {

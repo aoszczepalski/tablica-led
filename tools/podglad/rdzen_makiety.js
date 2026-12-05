@@ -10,7 +10,12 @@ const CORE_JS = path.join(KORZEN, 'design', 'finalna', 'zrodla_js', 'core.js');
 function wczytajRdzen() {
   const kod = zastosuj(fs.readFileSync(CORE_JS, 'utf8'))
     .replace(ZNACZNIK, () => ZNACZNIK + ' FLAGS, ICONS, DEG5, DEG3,');
-  return new Function('return ({\n' + kod + '\n});')().core();
+  const rdzen = new Function('return ({\n' + kod + '\n});')().core();
+  // Znak & (decyzja właściciela 5.12.2026, potrzebny w "S&P500"): makiety w design/ go nie mają, więc dopisujemy tu,
+  // dla generatora czcionek rdzenia i makiet podglądu.
+  rdzen.F5['&'] = ['.##..', '#..#.', '#..#.', '.##..', '#.#.#', '#..#.', '.##.#'];
+  rdzen.F3['&'] = ['.#.', '#.#', '.#.', '#.#', '.##'];
+  return rdzen;
 }
 
 module.exports = { KORZEN, CORE_JS, wczytajRdzen };

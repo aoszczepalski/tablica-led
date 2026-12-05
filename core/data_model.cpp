@@ -337,6 +337,7 @@ ParseStatus parseBoardData(std::string_view json, BoardData& out) {
   std::stable_sort(data.weather.night.begin(), data.weather.night.end(),
                    [](const NightPoint& a, const NightPoint& b) { return a.timeMs < b.timeMs; });
   data.loaded = true;
+  data.heat = out.heat;
   out = std::move(data);
   return ParseStatus::kOk;
 }
