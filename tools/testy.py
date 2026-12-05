@@ -141,7 +141,7 @@ def main():
     krok("transport strony pilota (kolejka, ponowienia)", ["node", "tests/pilot_js/transport.test.js"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
-         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne",
+         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne", "pipeline.testy.test_kopie_n1",
           "pipeline.testy.test_okna_otwarcia"])
     krok("nagrywarka F8: przerabianie odpowiedzi", [sys.executable, "-m", "unittest", "-q", "tools.f8.test_nagraj"])
     krok("automat danych: plik z nagrań dla testu rdzenia",
