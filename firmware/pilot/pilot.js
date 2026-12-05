@@ -11,6 +11,8 @@ let czasKlatki = 0;
 let ostatniEkran = null;
 let ostatniaPaleta = null;
 let suwakAktywny = false;
+const TEMPA = ['minuta/s', 'godzina/s', 'dzień/s', 'tydzień/s', 'miesiąc/s', 'rok/s'];
+const MAX_WIDOKOW = 10;
 
 // Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
 async function wyslij(adres, metoda = 'GET') {
@@ -56,7 +58,7 @@ function opisGodziny(ms) {
 }
 
 async function odswiezStan() {
-  if (!sparowany) return;
+  if (!sparowany || document.hidden) return;  // ukryta karta nie męczy tablicy zapytaniami
   try {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
@@ -78,6 +80,8 @@ async function odswiezStan() {
     : 'Obowiązuje plan godzinowy.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '');
   pokazJasnosc();
   pokazWygaszanieIKolory();
+  pokazCzas();
+  pokazBaner();
   const czesci = [];
   if (stan.reczny) czesci.push(`Ręcznie: ${EKRANY[stan.ekran]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + godzina.format(stan.recznyDo)}.`);
   else czesci.push('Tablica pokazuje plan doby.');
@@ -127,6 +131,71 @@ function pokazJasnosc() {
   $('suwak-opis').textContent = opis.join(' ');
   $('odblokuj').setAttribute('aria-pressed', String(odblokowane));
   $('odblokuj').textContent = odblokowane ? `Wyższa jasność odblokowana do ${godzina.format(stan.odblokowaneDo)}: zablokuj` : 'Odblokuj wyższą jasność (powyżej 70%)';
+}
+
+// Dni od 1.01.1970 z daty RRRR-MM-DD (polecenie "czas" dostaje dzień cywilny i minutę doby, czas warszawski).
+function dniOdEpoki(tekst) {
+  const [r, m, d] = tekst.split('-').map(Number);
+  return Math.round(Date.UTC(r, m - 1, d) / 86400000);
+}
+
+function pokazCzas() {
+  const opis = $('czas-opis');
+  if (!stan.czasPrzesuniety) {
+    opis.textContent = 'Czas rzeczywisty. Ustaw datę albo przesuń o miesiąc lub rok.';
+    return;
+  }
+  const dataPelna = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const bieg = stan.czasBieg === 0 ? 'stoi' : (stan.czasBieg > 0 ? 'naprzód' : 'wstecz') + ', ' + TEMPA[stan.czasTempo];
+  opis.textContent = `Czas widoczny na tablicy: ${dataPelna.format(stan.czasWidok)} (${bieg}). Wraca sam do "teraz" ${godzina.format(stan.czasDo)} albo po "Wróć do planu".`;
+  if (document.activeElement !== $('czas-tempo')) $('czas-tempo').value = String(stan.czasTempo);
+}
+
+// Widoki zapisane w tym telefonie (nie na tablicy): ekran, data i godzina, tempo i bieg.
+function widoki() {
+  try { return JSON.parse(localStorage.getItem('widoki') || '[]'); } catch { return []; }
+}
+
+function zapiszWidoki(lista) {
+  try { localStorage.setItem('widoki', JSON.stringify(lista)); } catch { /* pamięć przeglądarki niedostępna */ }
+  pokazWidoki();
+}
+
+function pokazWidoki() {
+  const ul = $('widoki');
+  ul.replaceChildren(...widoki().map((w, i) => {
+    const li = document.createElement('li');
+    const otworz = Object.assign(document.createElement('button'), { type: 'button', textContent: `${w.nazwa} (${EKRANY[w.ekran] ?? '?'}, ${w.data} ${w.godz})` });
+    otworz.addEventListener('click', () => zastosujWidok(w).catch(() => {}));
+    const usun = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Usuń' });
+    usun.addEventListener('click', () => zapiszWidoki(widoki().filter((_, j) => j !== i)));
+    li.append(otworz, usun);
+    return li;
+  }));
+}
+
+async function zastosujWidok(w) {
+  await polecenie('ekran', w.ekran, 60);
+  await polecenie('czas', dniOdEpoki(w.data), Number(w.godz.slice(0, 2)) * 60 + Number(w.godz.slice(3, 5)));
+  await polecenie('tempo', w.tempo);
+  await polecenie('bieg', w.bieg);
+}
+
+// Baner: co jest teraz nadpisane w stosunku do planu i kiedy wróci samo (najbliższy koniec).
+function pokazBaner() {
+  const teraz = stan.teraz;
+  const nadpisania = [];
+  const konce = [];
+  if (stan.reczny) { nadpisania.push('ekran'); if (stan.recznyDo > 0) konce.push(stan.recznyDo); }
+  if (stan.suwak >= 0) { nadpisania.push('jasność z suwaka'); konce.push(stan.suwakDo); }
+  if (stan.czasPrzesuniety) { nadpisania.push('maszyna czasu'); konce.push(stan.czasDo); }
+  if (stan.kinoDo > teraz) { nadpisania.push('tryb kino'); konce.push(stan.kinoDo); }
+  if (stan.wygaszona) { nadpisania.push('wygaszona'); if (stan.wygaszoneDo > 0) konce.push(stan.wygaszoneDo); }
+  $('baner').hidden = nadpisania.length === 0;
+  if (nadpisania.length === 0) return;
+  const najblizszy = konce.length ? Math.min(...konce) : 0;
+  $('baner-tekst').textContent = `Ręczne sterowanie: ${nadpisania.join(', ')}.` +
+    (najblizszy > teraz ? ` Najbliższy powrót samoczynny za ${Math.max(1, Math.round((najblizszy - teraz) / 60000))} min.` : ' Bez samoczynnego powrotu.');
 }
 
 function pokazWygaszanieIKolory() {
@@ -260,6 +329,25 @@ function start() {
       polecenie(nazwa).catch(() => {});
     });
   }
+  $('czas-ustaw').addEventListener('click', () => {
+    const data = $('czas-data').value, godz = $('czas-godz').value;
+    if (!data || !godz) { komunikat('Wpisz datę i godzinę.'); return; }
+    polecenie('czas', dniOdEpoki(data), Number(godz.slice(0, 2)) * 60 + Number(godz.slice(3, 5))).catch(() => {});
+  });
+  $('czas-teraz').addEventListener('click', () => polecenie('teraz').catch(() => {}));
+  for (const b of document.querySelectorAll('[data-skok]')) b.addEventListener('click', () => polecenie('skok', Number(b.dataset.skok)).catch(() => {}));
+  for (const b of document.querySelectorAll('[data-bieg]')) b.addEventListener('click', () => polecenie('bieg', Number(b.dataset.bieg)).catch(() => {}));
+  $('czas-tempo').addEventListener('change', () => polecenie('tempo', Number($('czas-tempo').value)).catch(() => {}));
+  $('widok-zapisz').addEventListener('click', () => {
+    const lista = widoki();
+    if (lista.length >= MAX_WIDOKOW) { komunikat('Zapisanych widoków może być najwyżej 10. Usuń któryś.'); return; }
+    const widok = stan?.czasPrzesuniety ? new Date(stan.czasWidok) : new Date(stan?.teraz ?? Date.now());
+    const czesci = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(widok).map((p) => [p.type, p.value]));
+    lista.push({ nazwa: $('widok-nazwa').value.trim() || 'widok', ekran: stan?.ekran ?? 1, data: `${czesci.year}-${czesci.month}-${czesci.day}`, godz: `${czesci.hour}:${czesci.minute}`, tempo: stan?.czasTempo ?? 2, bieg: stan?.czasBieg ?? 0 });
+    zapiszWidoki(lista);
+    $('widok-nazwa').value = '';
+  });
+  pokazWidoki();
   $('suwak').addEventListener('input', () => { suwakAktywny = true; if (stan) pokazJasnosc(); });
   $('suwak').addEventListener('change', () => {
     suwakAktywny = false;

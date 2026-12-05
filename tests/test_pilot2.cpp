@@ -177,3 +177,90 @@ TEST(pilot2_twardy_limit_pradu_4_A_bez_wzgledu_na_ustawienia_i_suwak) {
   FrameBuffer dark;
   CHECK(limitedBrightness(dark, 8, 100, 10, PowerModel{}) == 100);
 }
+
+TEST(pilot2_maszyna_czasu_ustawienie_bieg_skoki_i_powrot) {
+  const Settings s = baseSettings();
+  Remote r;
+  const int64_t now = fromWarsaw(2026, 12, 5, 10, 0);
+  CHECK(viewTimeMs(r, now) == now && screenTimeMs(r, Screen::kMap, now) == now);
+  // Ustawienie daty: 12.03.2031 18:00, czas stoi.
+  const int64_t days = daysFromCivil(2031, 3, 12);
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(days), 18 * 60), now, s));
+  const int64_t target = fromWarsaw(2031, 3, 12, 18, 0);
+  CHECK(r.timeShifted && viewTimeMs(r, now) == target && viewTimeMs(r, now + 5000) == target);
+  // Tylko ekrany z datą widzą czas wirtualny; Dzień i F8 zawsze bieżący.
+  CHECK(screenTimeMs(r, Screen::kMap, now) == target && screenTimeMs(r, Screen::kSky, now) == target);
+  CHECK(screenTimeMs(r, Screen::kSolar, now) == target && screenTimeMs(r, Screen::kXmas, now) == target);
+  CHECK(screenTimeMs(r, Screen::kDay, now) == now && screenTimeMs(r, Screen::kWarsaw, now) == now);
+  CHECK(withRemote(s, r).timeShifted && !withRemote(s, Remote{}).timeShifted);
+  // Bieg naprzód: dzień na sekundę (domyślne tempo).
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeRun, 1), now, s));
+  CHECK(viewTimeMs(r, now + 10000) == target + 10 * kDayMs);
+  // Zmiana tempa w biegu nie robi skoku: czas płynie dalej od dotychczasowego miejsca.
+  const int64_t later = now + 10000;
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeRate, 0), later, s));
+  CHECK(viewTimeMs(r, later) == target + 10 * kDayMs && viewTimeMs(r, later + 2000) == target + 10 * kDayMs + 2 * 60 * 1000);
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeRun, -1), later, s));
+  CHECK(viewTimeMs(r, later + 2000) == target + 10 * kDayMs - 2 * 60 * 1000);
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeRun, 0), later + 2000, s));
+  CHECK(viewTimeMs(r, later + 9000) == target + 10 * kDayMs - 2 * 60 * 1000);
+  CHECK(!applyCommand(r, cmd(CommandKind::kTimeRate, kTimeRates), later, s) && !applyCommand(r, cmd(CommandKind::kTimeRun, 2), later, s));
+  // Skoki o miesiące: koniec miesiąca przycina dzień, godzina zostaje.
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(daysFromCivil(2027, 1, 31)), 8 * 60 + 15), now, s));
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeJump, 1), now, s) && viewTimeMs(r, now) == fromWarsaw(2027, 2, 28, 8, 15));
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeJump, -12), now, s) && viewTimeMs(r, now) == fromWarsaw(2026, 2, 28, 8, 15));
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeJump, 60), now, s) && viewTimeMs(r, now) == fromWarsaw(2031, 2, 28, 8, 15));
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(daysFromCivil(2028, 2, 29)), 0), now, s));
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeJump, 12), now, s) && viewTimeMs(r, now) == fromWarsaw(2029, 2, 28, 0, 0));
+  // Zakres: poza 2000-2101 polecenie jest odrzucone, stan bez zmian.
+  CHECK(!applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(daysFromCivil(1999, 12, 31)), 0), now, s));
+  CHECK(!applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(daysFromCivil(2102, 1, 1)), 0), now, s));
+  CHECK(!applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(daysFromCivil(2030, 1, 1)), 24 * 60), now, s));
+  CHECK(!applyCommand(r, cmd(CommandKind::kTimeJump, 5000), now, s));
+  CHECK(viewTimeMs(r, now) == fromWarsaw(2029, 2, 28, 0, 0));
+  // Bieg do granicy zatrzymuje się na niej i nie wychodzi poza zakres.
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(daysFromCivil(2101, 12, 1)), 0), now, s));
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeRate, 5), now, s) && applyCommand(r, cmd(CommandKind::kTimeRun, 1), now, s));
+  CHECK(viewTimeMs(r, now + 100000) == kTimeMaxMs);
+  expireRemote(r, now + 100000);
+  CHECK(r.timeDirection == 0 && viewTimeMs(r, now + 200000) == kTimeMaxMs);
+  // Powrót: samoczynnie po godzinie bez poleceń, "teraz" i "wróć do planu" od razu.
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(daysFromCivil(2031, 3, 12)), 0), now, s));
+  expireRemote(r, now + 59 * kMinuteMs);
+  CHECK(r.timeShifted);
+  expireRemote(r, now + 60 * kMinuteMs);
+  CHECK(!r.timeShifted && viewTimeMs(r, now + 60 * kMinuteMs) == now + 60 * kMinuteMs);
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeSet, static_cast<int>(daysFromCivil(2031, 3, 12)), 0), now, s));
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeNow), now, s) && !r.timeShifted && viewTimeMs(r, now) == now);
+  CHECK(applyCommand(r, cmd(CommandKind::kTimeRun, 1), now, s) && r.timeShifted);  // bieg z "teraz" zaczyna od bieżącego czasu
+  CHECK(viewTimeMs(r, now) == now);
+  CHECK(applyCommand(r, cmd(CommandKind::kResume), now, s) && !r.timeShifted && r.timeDirection == 0);
+  Command parsed;
+  CHECK(parseCommand("czas", 20000, 60, parsed) && parsed.kind == CommandKind::kTimeSet);
+  CHECK(parseCommand("skok", -1, 0, parsed) && parseCommand("teraz", 0, 0, parsed) && parseCommand("bieg", 1, 0, parsed) && parseCommand("tempo", 3, 0, parsed));
+}
+
+TEST(pilot2_uklad_sloneczny_przy_maszynie_czasu_pokazuje_date_zamiast_zegara) {
+  const BoardData data = mockData();
+  const int64_t at = fromWarsaw(2031, 3, 12, 18, 0);
+  FrameBuffer clock, date;
+  Settings s = baseSettings();
+  renderScreen(clock, Screen::kSolar, at, 0, data, s);
+  s.timeShifted = true;
+  renderScreen(date, Screen::kSolar, at, 0, data, s);
+  int different = 0;
+  for (int y = 0; y < kHeight; ++y) {
+    for (int x = 0; x < kWidth; ++x) {
+      const Rgb a = clock.get(x, y), b = date.get(x, y);
+      if (a.r != b.r || a.g != b.g || a.b != b.b) ++different;
+    }
+  }
+  CHECK(different > 20);
+  // Różnica tylko w dolnym pasku z zegarem (wiersze od 59).
+  for (int y = 0; y < 59; ++y) {
+    for (int x = 0; x < kWidth; ++x) {
+      const Rgb a = clock.get(x, y), b = date.get(x, y);
+      CHECK(a.r == b.r && a.g == b.g && a.b == b.b);
+    }
+  }
+}

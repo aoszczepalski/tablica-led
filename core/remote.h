@@ -20,6 +20,11 @@ constexpr int kCinemaMin = 120;                 // tryb kino trwa tyle minut
 constexpr int kBrightnessSoftMax = 70;          // suwak jasności bez odblokowania nie idzie wyżej
 constexpr int kBrightnessUnlockMin = 60;        // odblokowanie wyższej jasności wygasa po tylu minutach
 constexpr int kBrightnessOverrideMin = 60;      // jasność z suwaka wraca do planu po tylu minutach
+constexpr int kTimeMachineMin = 60;             // maszyna czasu wraca do "teraz" po tylu minutach od ostatniego polecenia
+constexpr int kTimeRates = 6;                   // tempa: minuta, godzina, dzień, tydzień, miesiąc, rok na sekundę
+constexpr int64_t kTimeRateSeconds[kTimeRates] = {60, 3600, 86400, 7 * 86400, 30 * 86400, 365 * 86400};
+constexpr int64_t kTimeMinMs = 946684800000LL;   // 2000-01-01 UTC: dalej wzory astronomiczne nie są sprawdzane
+constexpr int64_t kTimeMaxMs = 4165430400000LL;  // 2101-12-31 UTC
 
 struct Remote {
   bool screenSet = false;  // nadpisanie ekranu trwa
@@ -35,6 +40,12 @@ struct Remote {
   int brightnessSet = -1;     // jasność z suwaka (0-100), -1: według planu
   int64_t brightnessUntilMs = 0;  // kiedy suwak wraca do planu
   int64_t unlockUntilMs = 0;  // do kiedy suwak może przekraczać kBrightnessSoftMax, 0: zablokowany
+  bool timeShifted = false;   // maszyna czasu: ekrany pokazują czas wirtualny
+  int64_t timeBaseMs = 0;     // czas wirtualny w chwili timeAnchorMs
+  int64_t timeAnchorMs = 0;   // chwila (czas rzeczywisty), od której czas wirtualny płynie z kierunkiem i tempem
+  int timeDirection = 0;      // -1 wstecz, 0 stoi, 1 naprzód
+  int timeRate = 2;           // indeks w kTimeRateSeconds (domyślnie dzień na sekundę)
+  int64_t timeUntilMs = 0;    // kiedy maszyna czasu wraca do "teraz"
   int changeColors = -1;      // kolory zmian: -1 według ustawień, 0 zielony/czerwony, 1 cyjan/pomarańcz (trwałe, nie wraca z planem)
 };
 
@@ -54,6 +65,11 @@ enum class CommandKind : uint8_t {
   kSetBrightness,  // value: jasność 0-100 z suwaka; powyżej kBrightnessSoftMax tylko po odblokowaniu
   kUnlockBrightness,  // value: 1 odblokuj wyższą jasność na kBrightnessUnlockMin minut, 0 zablokuj
   kChangeColors,   // value: 0 zielony/czerwony, 1 cyjan/pomarańcz
+  kTimeSet,        // value: dzień (dni od 1.01.1970, czas warszawski), minutes: minuta doby; ustawia czas wirtualny
+  kTimeJump,       // value: o ile miesięcy (także ujemnie) od czasu wirtualnego
+  kTimeNow,        // wróć do czasu rzeczywistego
+  kTimeRun,        // value: -1 wstecz, 0 pauza, 1 naprzód
+  kTimeRate,       // value: indeks tempa 0..kTimeRates-1
 };
 
 struct Command {
@@ -90,6 +106,13 @@ void expireRemote(Remote& remote, int64_t nowMs);
 // light: automatyczna jasność z czujnika (core/light); gdy valid i włączona w ustawieniach, zastępuje jasność
 // z planu (wygaszenie na brzegach odcinka zostaje). Jasność ręczna i wygaszenie działają jak dotąd.
 Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light = AutoLight());
+
+// Czas, który pokazują ekrany: wirtualny przy maszynie czasu, inaczej nowMs. Stoi na granicach kTimeMinMs i kTimeMaxMs.
+int64_t viewTimeMs(const Remote& remote, int64_t nowMs);
+
+// Czas dla danego ekranu: tylko Mapa, Księżyc i niebo, Układ Słoneczny i ekran świąteczny liczą się z daty.
+// Dzień i F8 pokazują zawsze to, co jest teraz (dane są tylko bieżące).
+int64_t screenTimeMs(const Remote& remote, Screen screen, int64_t nowMs);
 
 // Czy suwak może teraz przekraczać kBrightnessSoftMax.
 bool brightnessUnlocked(const Remote& remote, int64_t nowMs);

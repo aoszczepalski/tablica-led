@@ -94,6 +94,11 @@ struct PilotStatus {
   int64_t sliderUntilMs = 0;     // kiedy suwak wraca do planu (UTC)
   int64_t unlockUntilMs = 0;     // do kiedy suwak może iść powyżej 70% (UTC), 0: zablokowany
   double requestedBrightness = 0;  // jasność przed ogranicznikiem prądu (procent)
+  bool timeShifted = false;      // maszyna czasu włączona
+  int64_t viewTimeMs = 0;        // czas pokazywany na ekranach z datą (UTC)
+  int timeDirection = 0;         // -1 wstecz, 0 stoi, 1 naprzód
+  int timeRate = 2;              // indeks tempa (kTimeRateSeconds)
+  int64_t timeUntilMs = 0;       // kiedy maszyna czasu wróci do "teraz" (UTC)
   double ampsAt100 = 0;          // szacowany prąd bieżącej klatki przy 100% jasności (model)
   double idleAmps = 0;           // prąd spoczynkowy z modelu
   double currentLimitAmps = 0;   // limit prądu faktycznie stosowany (min z ustawień i twardego sufitu)

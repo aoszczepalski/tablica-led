@@ -36,6 +36,8 @@ struct Settings {
   // Kolory zmian na ekranie Dzień (strzałki, zmiany w %): 0 zielony i czerwony, 1 cyjan i pomarańcz (dla osób słabo
   // odróżniających czerwień i zieleń). Stan i otwarcie rynku zostają zielone i czerwone.
   int changePalette = 0;
+  // Maszyna czasu pilota: ekrany pokazują czas inny niż bieżący, więc zamiast zegara jest data (ustawia withRemote, nie zapisuje się).
+  bool timeShifted = false;
   int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
   // Klatki, które wzięłyby więcej, są automatycznie przyciemniane (ampery przy 5 V).
   double powerLimitAmps = 3.5;

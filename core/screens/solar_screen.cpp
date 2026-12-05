@@ -176,8 +176,14 @@ int drawVisible(Canvas& frame, int64_t afternoonMs, const Heliocentric (&positio
 
 // Zegar w prawym dolnym rogu. Sekundy znikają, gdy za listą (kolumna listNext) nie ma na nie miejsca
 // z zapasem 2 diod.
-void drawClock(Canvas& frame, int64_t nowMs, int listNext) {
+void drawClock(Canvas& frame, int64_t nowMs, int listNext, bool dateOnly) {
   const LocalTime t = toWarsaw(nowMs);
+  if (dateOnly) {  // maszyna czasu: data zamiast zegara (RRRR MIE DD, polskie skróty miesięcy bez ogonków)
+    static const char* const months[12] = {"STY", "LUT", "MAR", "KWI", "MAJ", "CZE", "LIP", "SIE", "WRZ", "PAZ", "LIS", "GRU"};
+    const std::string date = std::to_string(t.year) + " " + months[t.month - 1] + " " + (t.day < 10 ? "0" : "") + std::to_string(t.day);
+    drawTextRight(frame, kWidth - 1, 59, date, kF3, color::kBlue);
+    return;
+  }
   const std::string time = fmtHm(t.hour * 60 + t.minute);
   const std::string seconds = fmtSeconds(t.second);
   const int timeWidth = textWidth(time, kF3);
@@ -239,7 +245,7 @@ void drawSolarScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const 
   const int64_t inSecond = nowMs % 1000;
   const int64_t wholeSecond = nowMs - (inSecond < 0 ? inSecond + 1000 : inSecond);
   drawTextRight(frame, 127, 0, groupedKm(voyagerDistanceKm(data, wholeSecond)), kF3, color::kWhite);
-  drawClock(frame, nowMs, listNext);
+  drawClock(frame, nowMs, listNext, settings.timeShifted);
 }
 
 }  // namespace tablica

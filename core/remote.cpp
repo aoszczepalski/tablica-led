@@ -17,7 +17,28 @@ int indexIn(const Screen* list, int count, Screen screen) {
   return -1;
 }
 
+int64_t clampTime(int64_t t) { return t < kTimeMinMs ? kTimeMinMs : (t > kTimeMaxMs ? kTimeMaxMs : t); }
+
+int daysInMonth(int year, int month) {
+  static const int days[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+  return month == 2 && leap ? 29 : days[month - 1];
+}
+
 }  // namespace
+
+int64_t viewTimeMs(const Remote& remote, int64_t nowMs) {
+  if (!remote.timeShifted) return nowMs;
+  const int64_t elapsed = nowMs > remote.timeAnchorMs ? nowMs - remote.timeAnchorMs : 0;
+  // Sekunda rzeczywista to kTimeRateSeconds sekund czasu wirtualnego (kierunek -1, 0, 1).
+  const int rate = remote.timeRate >= 0 && remote.timeRate < kTimeRates ? remote.timeRate : 2;
+  return clampTime(remote.timeBaseMs + remote.timeDirection * elapsed * kTimeRateSeconds[rate]);
+}
+
+int64_t screenTimeMs(const Remote& remote, Screen screen, int64_t nowMs) {
+  const bool dated = screen == Screen::kMap || screen == Screen::kSky || screen == Screen::kSolar || screen == Screen::kXmas;
+  return dated ? viewTimeMs(remote, nowMs) : nowMs;
+}
 
 int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
   const LocalTime t = toWarsaw(nowMs);
@@ -39,6 +60,13 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
     remote.startMs = nowMs;
     remote.untilMs = minutes > 0 ? nowMs + static_cast<int64_t>(minutes) * kMinuteMs : kUntilCancelled;
   };
+  // Polecenia czasu: przestawiają czas wirtualny od chwili nowMs i przedłużają powrót do "teraz".
+  const auto reanchor = [&](int64_t virtualNow) {
+    remote.timeShifted = true;
+    remote.timeBaseMs = clampTime(virtualNow);
+    remote.timeAnchorMs = nowMs;
+    remote.timeUntilMs = nowMs + static_cast<int64_t>(kTimeMachineMin) * kMinuteMs;
+  };
   switch (command.kind) {
     case CommandKind::kShowScreen:
       if (!selectable(command.value) || command.minutes > kMaxManualMin) return false;
@@ -53,6 +81,9 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.brightnessSet = -1;
       remote.brightnessUntilMs = 0;
       remote.unlockUntilMs = 0;
+      remote.timeShifted = false;
+      remote.timeDirection = 0;
+      remote.timeUntilMs = 0;
       remote.sunMode = -1;
       return true;
     case CommandKind::kNext:
@@ -121,6 +152,41 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       if (command.value != 0 && command.value != 1) return false;
       remote.changeColors = command.value;
       return true;
+    case CommandKind::kTimeSet: {
+      if (command.minutes < 0 || command.minutes >= 24 * 60) return false;
+      int year = 0, month = 0, day = 0;
+      civilFromDays(command.value, year, month, day);
+      if (year < 2000 || year > 2101) return false;
+      reanchor(fromWarsaw(year, month, day, command.minutes / 60, command.minutes % 60));
+      remote.timeDirection = 0;  // ustawienie daty zatrzymuje bieg
+      return true;
+    }
+    case CommandKind::kTimeJump: {
+      if (command.value < -1200 || command.value > 1200) return false;
+      const LocalTime t = toWarsaw(viewTimeMs(remote, nowMs));
+      const int total = t.year * 12 + (t.month - 1) + command.value;
+      const int year = total / 12, month = total % 12 + 1;
+      if (year < 2000 || year > 2101) return false;
+      const int day = t.day < daysInMonth(year, month) ? t.day : daysInMonth(year, month);
+      reanchor(fromWarsaw(year, month, day, t.hour, t.minute));
+      remote.timeDirection = 0;
+      return true;
+    }
+    case CommandKind::kTimeNow:
+      remote.timeShifted = false;
+      remote.timeDirection = 0;
+      remote.timeUntilMs = 0;
+      return true;
+    case CommandKind::kTimeRun:
+      if (command.value < -1 || command.value > 1) return false;
+      reanchor(viewTimeMs(remote, nowMs));
+      remote.timeDirection = command.value;
+      return true;
+    case CommandKind::kTimeRate:
+      if (command.value < 0 || command.value >= kTimeRates) return false;
+      reanchor(viewTimeMs(remote, nowMs));
+      remote.timeRate = command.value;
+      return true;
     case CommandKind::kF8Trial:
       startOverride(Screen::kWarsaw, kF8TrialMin);
       return true;
@@ -138,6 +204,20 @@ void expireRemote(Remote& remote, int64_t nowMs) {
   if (remote.brightnessSet >= 0 && nowMs >= remote.brightnessUntilMs) {
     remote.brightnessSet = -1;
     remote.brightnessUntilMs = 0;
+  }
+  if (remote.timeShifted) {
+    if (remote.timeUntilMs != 0 && nowMs >= remote.timeUntilMs) {  // bez poleceń przez godzinę: z powrotem do "teraz"
+      remote.timeShifted = false;
+      remote.timeDirection = 0;
+      remote.timeUntilMs = 0;
+    } else if (remote.timeDirection != 0) {
+      const int64_t t = viewTimeMs(remote, nowMs);
+      if (t <= kTimeMinMs || t >= kTimeMaxMs) {  // bieg doszedł do granicy zakresu: zatrzymuje się
+        remote.timeBaseMs = t;
+        remote.timeAnchorMs = nowMs;
+        remote.timeDirection = 0;
+      }
+    }
   }
   if (remote.unlockUntilMs != 0 && nowMs >= remote.unlockUntilMs) {
     remote.unlockUntilMs = 0;
@@ -192,6 +272,7 @@ Settings withRemote(const Settings& settings, const Remote& remote) {
   Settings s = settings;
   if (remote.palette >= 0) s.mandelbrotPalette = clampInt(remote.palette, 0, 2);
   if (remote.changeColors >= 0) s.changePalette = clampInt(remote.changeColors, 0, 1);
+  s.timeShifted = remote.timeShifted;
   return s;
 }
 
@@ -207,6 +288,8 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
       {"f8", CommandKind::kF8Trial},         {"slonce", CommandKind::kSunBrightness},
       {"kino", CommandKind::kCinema},        {"jasnosc", CommandKind::kSetBrightness},
       {"odblokuj", CommandKind::kUnlockBrightness}, {"kolory", CommandKind::kChangeColors},
+      {"czas", CommandKind::kTimeSet},       {"skok", CommandKind::kTimeJump},   {"teraz", CommandKind::kTimeNow},
+      {"bieg", CommandKind::kTimeRun},       {"tempo", CommandKind::kTimeRate},
   };
   for (const Entry& e : kEntries) {
     if (e.name == name) {
