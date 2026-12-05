@@ -239,11 +239,23 @@ jobs:
     timeout-minutes: 3
     permissions:
       actions: write
+      contents: read
     steps:
+      # Tylko pipeline/ (modul pomiaru okna, sama biblioteka standardowa).
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: pipeline
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Jednorazowe okno pomiaru godziny publikacji archiwum GPW (pipeline/pomiar_gpw.py, 7.12.2026 17:05-18:30):
+          # w nim budzimy spolki.yml przy kazdym budziku (co 5 minut), poza nim zwykle co 15 minut.
+          okno=$(python3 -m pipeline.pomiar_gpw --czy-okno 2>/dev/null || echo false)
+          if [ "$okno" = "true" ]; then
+            gh workflow run spolki.yml --repo "$GITHUB_REPOSITORY" --ref main
+            exit 0
+          fi
           godzina=$(date -u +%-H); minuta=$(date -u +%-M); dzien=$(date -u +%u)
           if { { [ "$godzina" -ge 15 ] && [ "$dzien" -le 5 ]; } || { [ "$godzina" -le 1 ] && [ "$dzien" -ge 2 ] && [ "$dzien" -le 6 ]; }; } && [ $((minuta % 15)) -lt 5 ]; then
             gh workflow run spolki.yml --repo "$GITHUB_REPOSITORY" --ref main
