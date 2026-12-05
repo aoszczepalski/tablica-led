@@ -461,6 +461,39 @@ class ZrodlaZapasowe(unittest.TestCase):
         self.assertEqual(punkty[-1], (date(2026, 12, 3), 157488.11))
 
 
+class BondSpotFixing(unittest.TestCase):
+    """Audyt 12.2026, A3: PL 10Y tylko z drugiego fixingu."""
+    ADRES = "https://www.bondspot.pl/fixing_obligacji?date=20261127&month=11&year=2026"
+
+    def strona(self, zamiana=None):
+        tekst = (NAGRANIA / Odtwarzanie(NAGRANIA).spis[self.ADRES]["plik"]).read_text(encoding="utf-8")
+        return tekst.replace(*zamiana) if zamiana else tekst
+
+    class Strona:
+        def __init__(self, strony):
+            self.strony = strony  # data (YYYYMMDD) -> tekst strony
+
+        def tekst(self, url, params=None, naglowki=None):
+            return self.strony[params["date"]]
+
+    def test_drugi_fixing_jest_przyjety(self):
+        wynik = rentownosci.bondspot_dzien(self.Strona({"20261127": self.strona()}), date(2026, 11, 27))
+        self.assertEqual(wynik["DS0436"], 6.05)
+
+    def test_pierwszy_fixing_nie_jest_przyjety(self):
+        pierwszy = self.strona(("FIXING DRUGI SPW, Data", "FIXING PIERWSZY SPW, Data"))
+        self.assertEqual(rentownosci.bondspot_dzien(self.Strona({"20261127": pierwszy}), date(2026, 11, 27)), {})
+
+    def test_rano_zostaje_poprzedni_dzien(self):
+        # Rano w dniu 30.11 strona pokazuje pierwszy fixing dnia: PL zostaje z 27.11 (drugi fixing).
+        rano = self.strona(("FIXING DRUGI SPW, Data: 2026-11-27", "FIXING PIERWSZY SPW, Data: 2026-11-30"))
+        siec = self.Strona({"20261130": rano, "20261127": self.strona(), "20261030": self.strona(
+            ("Data: 2026-11-27", "Data: 2026-10-30"))})
+        dzien, wynik = rentownosci.ostatni_fixing(siec, date(2026, 11, 30))
+        self.assertEqual(dzien, date(2026, 11, 27))
+        self.assertEqual(wynik["DS0436"], 6.05)
+
+
 class Czesci(unittest.TestCase):
     def test_benchmark_dziesiecioletni(self):
         seria = {"DS1033": 5.69, "DS1035": 6.01, "DS0436": 6.05, "WZ1138": 4.0, "PS0731": 5.0}

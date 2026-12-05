@@ -14,7 +14,8 @@ ILE_DNI = 60  # tyle historii dziennej wystarcza na zmianę miesięczną
 
 # ---------- Polska: fixing obligacji BondSpot ----------
 def bondspot_dzien(siec, dzien):
-    """Rentowności z drugiego fixingu danego dnia: {seria: rentowność}. Pusty słownik: brak sesji."""
+    """Rentowności z drugiego fixingu danego dnia: {seria: rentowność}. Pusty słownik: brak sesji albo strona
+    pokazuje pierwszy (wstępny) fixing, który drugi potrafi poprawić o kilka pb (audyt 12.2026, A3)."""
     strona = siec.tekst("https://www.bondspot.pl/fixing_obligacji",
                         {"date": dzien.strftime("%Y%m%d"), "month": dzien.month, "year": dzien.year})
     tekst = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style).*?</\1>", " ", strona, flags=re.S)))
@@ -24,6 +25,9 @@ def bondspot_dzien(siec, dzien):
     if start < 0:
         return {}
     tekst = tekst[start:]
+    fixing = re.match(r"BondSpot SA - FIXING (\w+)", tekst)
+    if not fixing or fixing.group(1) != "DRUGI":
+        return {}
     naglowek = re.search(r"Data:\s*(\d{4}-\d{2}-\d{2})", tekst)
     if not naglowek or naglowek.group(1) != dzien.isoformat():
         return {}

@@ -45,7 +45,7 @@ Lista i kolejność: `pipeline/plan_zrodel.py`. Stooq odpadł (zabezpieczenie an
 
 | Kraje | Główne (dzienne) | Zapasowe |
 |---|---|---|
-| PL | BondSpot, drugi fixing: obligacja stałokuponowa z wykupem najbliżej 10 lat | EBC, FRED (miesięczne) |
+| PL | BondSpot, **tylko drugi fixing** (strona z napisem `FIXING DRUGI`; pierwszy, wstępny fixing bywa poprawiany nawet o 8 pb, audyt 12.2026, A3; rano PL zostaje z poprzedniego dnia): obligacja stałokuponowa z wykupem najbliżej 10 lat | EBC, FRED (miesięczne) |
 | US | US Treasury | FRED `DGS10` |
 | DE, JP, CA, SE, NO | Bundesbank, MoF, Bank of Canada, Riksbank, Norges Bank | EBC albo OECD, FRED (miesięczne) |
 | GB | Riksbank `GBGVB10Y` (świeższy) | Bank of England, potem OECD, FRED |
