@@ -269,6 +269,12 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   putFixed(out, s.ampsAt100, 3);
   putKey(out, "pradSpoczynek");
   putFixed(out, s.idleAmps, 3);
+  putKey(out, "pradSredni");
+  putFixed(out, s.avgAmps, 3);
+  putKey(out, "pradSekund");
+  put(out, s.avgSeconds);
+  putKey(out, "pradTeraz");
+  putFixed(out, s.nowAmps, 3);
   putKey(out, "limitPradu");
   putFixed(out, s.currentLimitAmps, 1);
   putKey(out, "wygaszona");
