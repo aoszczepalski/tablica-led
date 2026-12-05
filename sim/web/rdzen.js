@@ -1,7 +1,7 @@
 // Ładuje rdzeń C++ (WebAssembly) i daje stronie wygodne funkcje. Używa go też test w Node.
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
-export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami'];
+export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy'];
 const PIKSELE = 128 * 64;
 // Kolejność jak CommandKind w core/remote.h.
 const POLECENIA = ['ekran', 'plan', 'nastepny', 'poprzedni', 'jasniej', 'ciemniej', 'wygas', 'wlacz', 'paleta', 'f8'];
@@ -56,6 +56,13 @@ export async function wczytajRdzen(bajty) {
       if (x.tl_f8_routes(dlugosc(tekst)) !== 1) throw new Error('to nie jest plik z trasami');
     },
 
+    // Heat mapy: treść heatmapy.json. Zwraca liczbę plansz.
+    wczytajHeat(tekst) {
+      wpisz(tekst);
+      if (x.tl_heat_data(dlugosc(tekst)) !== 1) throw new Error('to nie jest poprawny heatmapy.json');
+      return liczby(1)[0];
+    },
+
     bezDanych() {
       x.tl_data_clear();
     },
@@ -68,6 +75,7 @@ export async function wczytajRdzen(bajty) {
     ustawienia(u) {
       x.tl_settings(u.poczatekDnia, u.poczatekNocy, u.jasnoscDzien, u.jasnoscNoc, u.bity, u.wygaszenieMs,
         u.ogranicznik === false ? 0 : 1, u.watyCzarny ?? 0, u.watySzary ?? 0, u.paleta ?? 0);
+      x.tl_heat_board(u.heatPlansza ?? -1);
     },
 
     // Automatyczna jasność: włącznik i odczyt czujnika w luksach (suwak "światło w pokoju").
@@ -89,6 +97,16 @@ export async function wczytajRdzen(bajty) {
       const rodzaj = POLECENIA.indexOf(nazwa);
       if (rodzaj < 0) throw new Error('nieznane polecenie ' + nazwa);
       return x.tl_remote(rodzaj, wartosc, minuty, teraz) === 1;
+    },
+
+    // Wybór ekranu z pilota (wiersz tabeli core/screen_choice, 0 = NOTOWANIA czyści wybór). true: przyjęty.
+    wybierzEkran(wiersz, teraz = Date.now()) {
+      return x.tl_choice(wiersz, teraz) === 1;
+    },
+
+    // Status wiersza tabeli wyboru: 0 dostępny, 1 niezaprogramowany, 2 wyłączony w ustawieniach, 3 brak danych.
+    dostepnoscWyboru(wiersz) {
+      return x.tl_choice_status(wiersz);
     },
 
     rysuj({ teraz, naEkranie = 0, ekran = -1, trybJasnosci = 0, wygladPanelu = true }) {

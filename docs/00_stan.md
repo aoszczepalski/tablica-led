@@ -1,6 +1,6 @@
 # Stan projektu
 
-Aktualizacja: 5.12.2026 (reguła świeżości na main). Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
+Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
 
 ## Tablica
 - Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgrywa dbb889e i odeśle odczyt.
@@ -11,10 +11,12 @@ Aktualizacja: 5.12.2026 (reguła świeżości na main). Prowadzony przy każdym 
 - Przycisk "Tylko tablica (pełny ekran)": sam obraz, dotknięcie pokazuje wybór ekranu i odświeżenie danych. Numer wersji rdzenia w prawym dolnym rogu.
 
 ## Świeżość wartości
-- Od tego wydania jedna reguła wg kalendarza rynku: biała, ciepła szara `#b0a690` (o sesję w tyle), żółta z datą (10Y, dwie sesje w tyle). Opóźnienia publikacji rentowności w `pipeline/opoznienia_publikacji.json` to mediana z kilku dni (próbki krótkie, do poprawy po dłuższym pomiarze). Zmiana dotyka też firmware (parser pól `szara_od_utc`, `zolta_od_utc`): do wgrania po następnym wydaniu, bez niego tablica używa dawnych reguł.
+- Jedna reguła wg kalendarza rynku: biała, ciepła szara `#b0a690` (o sesję w tyle), żółta z datą (10Y, dwie sesje w tyle). Opóźnienia publikacji rentowności w `pipeline/opoznienia_publikacji.json` (mediana z kilku dni, próbki krótkie; bondspot +1,0 h pod drugi fixing). Tolerancja po otwarciu: opóźnienie źródła plus 5 minut, tablica budzi się wokół terminów szarzenia i żółknięcia (firmware: pola `szara_od_utc`, `zolta_od_utc`, do wgrania z kolejnym wydaniem).
 
 ## Czeka na gałęziach
 - `pilot2` / `firmware`: C3 (pokaz, przypięty kraj, pasek), makieta heat map, poprawka stanu paska w golden `dzien_*` (testy lokalnie OK, do wypchnięcia i sprawdzenia w CI).
+
+- `pilot2`: wybór ekranów w pilocie (sekcja Ekrany: NOTOWANIA, HEAT MAPY, OMOWIENIA, KALENDARZ; wybór zostaje do zmiany i po restarcie; OMOWIENIA i KALENDARZ nieaktywne do czasu ekranów). Testy komputerowe zielone, firmware i strona na telefonie niesprawdzone (opis: `docs/01_ekrany.md`, sekcja "Wybór ekranów w pilocie").
 
 ## Otwarte sprawy i decyzje
 - Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.

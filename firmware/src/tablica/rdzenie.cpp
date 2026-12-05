@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include "stosy.h"
+
 namespace {
 tablica::MandelbrotJob pending = nullptr;
 void* pendingContext = nullptr;
@@ -22,7 +24,7 @@ bool beginSecondCore() {
   go = xSemaphoreCreateBinary();
   done = xSemaphoreCreateBinary();
   if (go == nullptr || done == nullptr) return false;
-  return xTaskCreatePinnedToCore(worker, "liczenie", 4096, nullptr, 1, nullptr, 0) == pdPASS;
+  return xTaskCreatePinnedToCore(worker, "liczenie", tablica::fw::kStackCompute, nullptr, 1, nullptr, 0) == pdPASS;
 }
 
 void runOnBothCores(tablica::MandelbrotJob job, void* context) {

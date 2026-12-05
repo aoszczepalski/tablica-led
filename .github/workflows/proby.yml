@@ -37,6 +37,7 @@ jobs:
       - name: Gałąź proby (jeden nadpisywany commit)
         run: |
           set -euo pipefail
+          sudo chown -R "$(id -u):$(id -g)" build/pages  # pliki z kontenera należą do roota
           cd build/pages
           git init -q && git symbolic-ref HEAD refs/heads/proby
           git add -A

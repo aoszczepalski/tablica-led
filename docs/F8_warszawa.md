@@ -212,7 +212,7 @@ Czas do progu: `wzdluz * 240 / (gs * 0.5144)` s. Ostatni warunek odrzuca awionet
 |---|---|---|
 | Sieć | 1 zapytanie na 10 s, 5-20 KB, ok. 0,5-2 KB/s, do ok. 7 MB na godzinę pokazu | stały odstęp, wykładnicze wydłużanie po błędach, nic nie leci szybciej |
 | Limity serwerów | 10% limitu adsb.fi, adsbdb kilkadziesiąt zapytań na godzinę | 403 kończy zapytania do końca pokazu |
-| Pamięć wewnętrzna | jedna sesja TLS (rzędu 40 KB, zmierzyć), tyle samo co dziś przy `dane.json` | nigdy dwie sesje naraz; mierzyć `heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)`; poniżej 30 KB zapasu wyłączyć F8 na żywo i zapisać to w dzienniku |
+| Pamięć wewnętrzna | jedna sesja TLS (rzędu 40 KB, zmierzyć), tyle samo co dziś przy `dane.json` | nigdy dwie sesje naraz; mierzyć `heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)`; nowe połączenie tylko przy bieżącej wolnej pamięci co najmniej 36 KB i największym bloku co najmniej 20 KB (audyt C-01), inaczej czekać i zapisać to w dzienniku |
 | PSRAM | odpowiedź do 64 KB, warstwa mapy 24 KB, stałe tablice samolotów i tras | brak przydzielania w każdej klatce |
 | Flash | zero zapisów w czasie pokazu | trasy tylko w RAM |
 | CPU | parsowanie kilku KB co 10 s (milisekundy), rysowanie: kopia warstwy i kilkaset diod | |

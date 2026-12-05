@@ -40,7 +40,15 @@
       <div><dt>Dane z godziny</dt><dd id="s-dane">-</dd></div>
     </dl>
 
-    <h2>Ekran</h2>
+    <h2>Ekrany</h2>
+    <p class="opis">Wybrany ekran zostaje na tablicy, aż go zmienisz (także po restarcie). Nic się nie przełącza samo.</p>
+    <div id="wybor-grupy" class="siatka" role="group" aria-label="Grupy ekranów"></div>
+    <div id="wybor-widoki" class="siatka" role="group" aria-label="Widoki w wybranej grupie"></div>
+    <p id="wybor-opis" class="opis" role="status"></p>
+    <p id="wybor-utrata" class="komunikat" role="status" hidden></p>
+    <button type="button" id="wybor-notowania">Wróć do NOTOWAŃ</button>
+
+    <h2>Ekran na czas</h2>
     <div class="wiersz">
       <button type="button" data-pilot="poprzedni">&laquo; Poprzedni</button>
       <button type="button" data-pilot="nastepny">Następny &raquo;</button>
@@ -54,6 +62,7 @@
         <option value="5">Świąteczny</option>
         <option value="6">Mandelbrot</option>
         <option value="7">Warszawa z samolotami</option>
+        <option value="8">Heat mapy</option>
       </select>
     </label>
     <label>Jak długo
@@ -88,6 +97,19 @@
     <div class="wiersz">
       <button type="button" id="odblokuj" aria-pressed="false">Odblokuj wyższą jasność</button>
     </div>
+    <h2>Notowania: kraj i pasek</h2>
+    <label>Kraj w pierwszym wierszu rotacji
+      <select id="kraj"></select>
+    </label>
+    <div class="wiersz">
+      <button type="button" id="tasma-pauza" aria-pressed="false">Zatrzymaj pasek</button>
+    </div>
+    <div class="wiersz">
+      <button type="button" data-tasma="0">Pasek 0,5x</button>
+      <button type="button" data-tasma="1">1x</button>
+      <button type="button" data-tasma="2">2x</button>
+    </div>
+    <p id="tasma-opis" class="opis"></p>
     <h2>Pobór prądu i koszt</h2>
     <label>Cena prądu (zł za kWh):
       <input type="text" inputmode="decimal" id="cena-kwh" placeholder="np. 1,10" aria-describedby="prad-opis" style="letter-spacing:0;font-size:1rem">
@@ -148,6 +170,17 @@
       <button type="button" id="widok-zapisz">Zapisz bieżący widok</button>
     </div>
     <ul id="widoki" class="opis"></ul>
+
+    <h2>Heat mapy</h2>
+    <label>Plansza (pokazuje ekran na czas z "Jak długo")
+      <select id="heat">
+        <option value="-1">rotacja co 15 s</option>
+        <option value="0">S&amp;P500</option>
+        <option value="1">WIG</option>
+        <option value="2">STOXX600</option>
+        <option value="3">KRYPTO</option>
+      </select>
+    </label>
 
     <h2>Mandelbrot</h2>
     <label>Paleta

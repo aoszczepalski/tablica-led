@@ -127,6 +127,43 @@ TEST(noc_na_mapie_wokol_rownonocy) {
   CHECK(night > 3200 && night < 4096 && twilight > 200);
 }
 
+// Regresja (5.12.2026, decyzja właściciela): znacznik Słońca i linia nocy na mapie liczone z sunPosition, z równaniem czasu.
+// Dawny wzór (deklinacja z cosinusa, długość ze średniego Słońca) mylił się do 4,11 st. (1,46 diody) na długości.
+// Referencja: JPL Horizons (API publiczne), Słońce (COMMAND=10), obserwator w środku Ziemi (500@399), pozorne
+// R.A. i Dec (QUANTITIES=2) o 12:00 UTC 15. dnia każdego miesiąca 2027. Długość podsłoneczna = R.A. minus GMST,
+// GMST z IAU 1982 (280,46061837 + 360,98564736629 d + 0,000387933 T^2 - T^3/38710000), liczone poza kodem rdzenia.
+// Wartości pobrane i przeliczone 5.12.2026.
+TEST(mapa_slonce_zgodne_z_horizons_z_rownaniem_czasu) {
+  struct Ref {
+    int month;
+    double lonDeg, decDeg;
+  };
+  static const Ref refs[12] = {{1, 2.3335, -21.11164},  {2, 3.5291, -12.65769},  {3, 2.2460, -2.11484},
+                               {4, 0.0272, 9.78804},    {5, -0.9055, 18.88141},  {6, 0.1214, 23.30945},
+                               {7, 1.5019, 21.50958},   {8, 1.1401, 14.02653},   {9, -1.1745, 3.00211},
+                               {10, -3.5417, -8.53478}, {11, -3.8627, -18.49224}, {12, -1.2485, -23.26584}};
+  static FrameBuffer frame;
+  double worstLon = 0, worstLat = 0;
+  for (const Ref& r : refs) {
+    const int64_t t = utcMsFromCivil(2027, r.month, 15, 12);
+    const SubsolarPoint p = subsolarPoint(t);
+    worstLon = std::fmax(worstLon, std::fabs(p.lonDeg - r.lonDeg));
+    worstLat = std::fmax(worstLat, std::fabs(p.latDeg - r.decDeg));
+    CHECK(std::fabs(p.lonDeg - r.lonDeg) < 0.1);
+    CHECK(std::fabs(p.latDeg - r.decDeg) < 0.1);
+    // Na ekranie: kwadrat 3x3 złoty w diodzie, w której leży punkt z referencji (jedyna możliwa różnica to sąsiednia dioda).
+    drawMapScreen(frame, t, 0, nullptr);
+    const MapPoint m = projectToMap(r.lonDeg, r.decDeg);
+    const int cx = static_cast<int>(std::floor(m.x)), cy = static_cast<int>(std::floor(m.y));
+    int gold = 0;
+    for (int dy = -1; dy <= 1; ++dy)
+      for (int dx = -1; dx <= 1; ++dx) gold += frame.get(cx + dx, cy + dy) == color::kGold ? 1 : 0;
+    CHECK(gold >= 4);
+  }
+  std::printf("  slonce na mapie, najgorszy blad wzgledem Horizons: dlugosc %.4f st., szerokosc %.4f st.\n", worstLon,
+              worstLat);
+}
+
 TEST(mapa_bez_animacji_startowej) {
   static FrameBuffer a, b;
   const int64_t now = fromWarsaw(2026, 12, 1, 12, 0);
@@ -235,7 +272,8 @@ TEST(voyager_z_danych_albo_z_modelu) {
   CHECK(voyagerDistanceKm(data, now) == voyagerModelKm(now));
   data.voyager = {now, 25923436584.0, 20.71};
   CHECK(voyagerDistanceKm(data, now) == 25923436584.0);
-  CHECK(std::fabs(voyagerDistanceKm(data, now + 3600000) - (25923436584.0 + 20.71 * 3600)) < 1e-3);
+  // Godzinę później: kotwica z prędkością z pomiaru i krzywizną modelu (poprawka względem prostej poniżej 100 km).
+  CHECK(std::fabs(voyagerDistanceKm(data, now + 3600000) - (25923436584.0 + 20.71 * 3600)) < 100);
   CHECK(voyagerDistanceKm(data, now + 8 * kDayMs) == voyagerModelKm(now + 8 * kDayMs));
   // Licznik zmienia się co sekundę, nie częściej.
   static FrameBuffer a, b;
@@ -246,6 +284,218 @@ TEST(voyager_z_danych_albo_z_modelu) {
   b.clear();
   drawSolarScreen(b, now + 1000, data, settings);
   CHECK(!sameFrames(a, b));
+}
+
+// Odległość Voyagera 1 z kotwicą do pomiaru (5.12.2026, decyzja właściciela). Definicja: od środka Ziemi, z czasem
+// światła, kolumna delta w JPL Horizons (obiekt -31, obserwator 500@399, QUANTITIES=20), jak w pipeline/zrodla/niebo.py.
+// Referencje poniżej to pobrane 5.12.2026 wiersze Horizons (delta w km, deldot w km/s, godziny pełne UTC); prędkość
+// zaokrąglona do 4 miejsc jak w dane.json. Granice błędu to maksima z całego okresu 1.11.2026-1.01.2028 (pomiar z siatką 3 h).
+namespace {
+
+struct VoyagerRef {
+  int64_t t;
+  double km, kms;
+};
+
+VoyagerRef voyagerRef(int y, int m, int d, double km, double kms) { return {utcMsFromCivil(y, m, d, 12), km, kms}; }
+
+BoardData voyagerData(const VoyagerRef& r) {
+  BoardData data;
+  data.voyager = {r.t, r.km, r.kms};
+  return data;
+}
+
+}  // namespace
+
+TEST(voyager_kotwica_zgodna_z_pomiarem_i_ekstrapoluje_zgodnie_z_horizons) {
+  const VoyagerRef winter = voyagerRef(2026, 12, 5, 25932921410.0, 18.3154);
+  const VoyagerRef summer = voyagerRef(2027, 6, 21, 25980207444.0, 22.0703);
+  // W chwili pomiaru dokładnie pomiar.
+  CHECK(voyagerDistanceKm(voyagerData(winter), winter.t) == winter.km);
+  CHECK(voyagerDistanceKm(voyagerData(summer), summer.t) == summer.km);
+  struct Later {
+    const VoyagerRef* from;
+    int days;
+    double km;
+    double limit;  // km, maksimum błędu w całym okresie dla tego wieku pomiaru
+  };
+  const Later later[] = {{&winter, 1, 25934485198.0, 500},   {&winter, 3, 25937501182.0, 2500},
+                         {&winter, 6, 25941745697.0, 8000},  {&summer, 1, 25982131285.0, 500},
+                         {&summer, 3, 25986081038.0, 2500},  {&summer, 6, 25992258953.0, 8000}};
+  for (const Later& l : later) {
+    const BoardData data = voyagerData(*l.from);
+    const int64_t t = l.from->t + l.days * kDayMs;
+    const double anchoredError = std::fabs(voyagerDistanceKm(data, t) - l.km);
+    const double linearError = std::fabs(l.from->km + l.from->kms * static_cast<double>(l.days * 86400) - l.km);
+    CHECK(anchoredError < l.limit);
+    CHECK(anchoredError * 10 < linearError);  // dawna prosta z prędkości pomiaru myliła się wielokrotnie bardziej
+    // Sam model jest o ponad milion km obok (audyt E: 1,27 do 3,32 mln km).
+    CHECK(std::fabs(voyagerModelKm(t) - l.km) > 1.0e6);
+  }
+}
+
+TEST(voyager_kotwica_wygasa_po_kVoyagerFixMaxDays) {
+  const VoyagerRef ref = voyagerRef(2026, 12, 5, 25932921410.0, 18.3154);
+  const BoardData data = voyagerData(ref);
+  const int64_t edge = ref.t + kVoyagerFixMaxDays * kDayMs;
+  CHECK(voyagerFixUsable(data.voyager, edge - kMinuteMs));
+  CHECK(!voyagerFixUsable(data.voyager, edge));
+  // Tuż przed krawędzią jeszcze kotwica (blisko Horizons, daleko od modelu), po niej sam model.
+  CHECK(std::fabs(voyagerDistanceKm(data, edge - kMinuteMs) - voyagerModelKm(edge - kMinuteMs)) > 1.0e6);
+  CHECK(voyagerDistanceKm(data, edge) == voyagerModelKm(edge));
+  CHECK(voyagerDistanceKm(data, edge + kDayMs) == voyagerModelKm(edge + kDayMs));
+  // Pomiar z przyszłości (zegar tablicy cofnięty) działa symetrycznie.
+  CHECK(voyagerFixUsable(data.voyager, ref.t - kVoyagerFixMaxDays * kDayMs + kMinuteMs));
+  CHECK(!voyagerFixUsable(data.voyager, ref.t - kVoyagerFixMaxDays * kDayMs - kMinuteMs));
+}
+
+TEST(voyager_bez_pomiaru_to_sam_model) {
+  BoardData none;
+  VoyagerCounter c;
+  const int64_t t0 = utcMsFromCivil(2026, 12, 5, 12);
+  for (int s = 0; s < 3600; ++s) {
+    const int64_t t = t0 + s * 1000;
+    if (!CHECK(voyagerDistanceKm(none, t) == voyagerModelKm(t))) return;
+    if (!CHECK(voyagerCounterKm(none, t, c) == voyagerModelKm(t))) return;
+  }
+  // Pomiar bez liczby (NaN) to też brak pomiaru; pomiar bez prędkości (kms = 0) kotwiczy sam model.
+  BoardData nan;
+  nan.voyager = {t0, kNoValue, 0};
+  CHECK(voyagerDistanceKm(nan, t0) == voyagerModelKm(t0));
+  BoardData noRate;
+  noRate.voyager = {t0, 25932921410.0, 0};
+  CHECK(voyagerDistanceKm(noRate, t0) == 25932921410.0);
+  // Bez prędkości z pomiaru ekstrapolacja idzie prędkością modelu: ok. 16 tys. km błędu po dobie (gorzej niż z kms, ale nie milion).
+  CHECK(std::fabs(voyagerDistanceKm(noRate, t0 + kDayMs) - 25934485198.0) < 20000);
+}
+
+namespace {
+
+struct Run {
+  double maxStep = 0, minStep = 1e18, last = 0;
+  bool monotonic = true;
+};
+
+// Licznik co sekundę od from do to (włącznie); dane zmienia wywołujący przez callback na wybranych sekundach.
+template <typename Change>
+Run runCounter(BoardData& data, VoyagerCounter& c, int64_t from, int64_t to, Change change) {
+  Run r;
+  double prev = -1;
+  for (int64_t t = from; t <= to; t += 1000) {
+    change(data, t);
+    const double v = voyagerCounterKm(data, t, c);
+    if (prev >= 0) {
+      r.monotonic = r.monotonic && v >= prev;
+      r.maxStep = std::fmax(r.maxStep, v - prev);
+      r.minStep = std::fmin(r.minStep, v - prev);
+    }
+    prev = v;
+  }
+  r.last = prev;
+  return r;
+}
+
+}  // namespace
+
+TEST(voyager_licznik_nie_cofa_sie_przy_zmianie_pomiaru) {
+  const VoyagerRef a = voyagerRef(2026, 12, 5, 25932921410.0, 18.3154);
+  const VoyagerRef b = voyagerRef(2026, 12, 6, 25934485198.0, 17.8854);  // następny pomiar po dobie
+  const int64_t swapAt = b.t;
+  const double rateMax = 35;  // km/s, ponad największą prędkość radialną z Horizons w okresie 2026-2027 (31,8)
+
+  // 1. Normalna zmiana po dobie: stary pomiar zastąpiony prawdziwym z Horizons. Surowy skok to błąd ekstrapolacji doby.
+  {
+    BoardData data = voyagerData(a);
+    const double rawJump = std::fabs(voyagerDistanceKm(data, swapAt) - voyagerDistanceKm(voyagerData(b), swapAt));
+    CHECK(rawJump < 500);  // maksimum z całego okresu dla pomiaru sprzed 24 h: 367 km
+    VoyagerCounter c;
+    const Run r = runCounter(data, c, a.t, swapAt + 7200000, [&](BoardData& d, int64_t t) {
+      if (t >= swapAt) d = voyagerData(b);
+    });
+    CHECK(r.monotonic);
+    CHECK(r.minStep > 0);              // licznik nie stoi ani sekundy
+    CHECK(r.maxStep < rateMax * 1.5);  // przy korekcie w dół najwyżej półtorej zwykłej prędkości
+    CHECK(std::fabs(r.last - voyagerDistanceKm(voyagerData(b), swapAt + 7200000)) < 1e-6);  // korekta wygasła
+  }
+  // 2. Nowy pomiar niżej o 50 000 km niż ekstrapolacja starego (licznik byłby cofnięty): zwalnia, ale nie stoi i nie cofa.
+  {
+    BoardData data = voyagerData(a);
+    VoyagerRef lower = b;
+    lower.km -= 50000;
+    VoyagerCounter c;
+    const double expected = voyagerDistanceKm(voyagerData(lower), swapAt + 3 * 3600000);
+    const Run r = runCounter(data, c, a.t, swapAt + 3 * 3600000, [&](BoardData& d, int64_t t) {
+      if (t >= swapAt) d = voyagerData(lower);
+    });
+    CHECK(r.monotonic);
+    CHECK(r.minStep > 0);
+    CHECK(std::fabs(r.last - expected) < 1e-6);  // 2*50000/18 s = 1,5 h, po 3 h dogoniony
+  }
+  // 3. Nowy pomiar wyżej o 50 000 km: licznik przyspiesza, ale najwyżej półtora razy, bez skoku.
+  {
+    BoardData data = voyagerData(a);
+    VoyagerRef higher = b;
+    higher.km += 50000;
+    VoyagerCounter c;
+    const Run r = runCounter(data, c, a.t, swapAt + 3 * 3600000, [&](BoardData& d, int64_t t) {
+      if (t >= swapAt) d = voyagerData(higher);
+    });
+    CHECK(r.monotonic);
+    CHECK(r.maxStep < rateMax * 1.5);
+    CHECK(std::fabs(r.last - voyagerDistanceKm(voyagerData(higher), swapAt + 3 * 3600000)) < 1e-6);
+  }
+}
+
+TEST(voyager_licznik_wygasniecie_i_powrot_pomiaru_bez_cofania) {
+  const VoyagerRef a = voyagerRef(2026, 12, 5, 25932921410.0, 18.3154);
+  const int64_t expiry = a.t + kVoyagerFixMaxDays * kDayMs;
+  // Wygaśnięcie: model jest o ponad milion km wyżej niż kotwica, więc licznik w dół nie ma jak się cofnąć;
+  // różnica rozkłada się na kilka dób (przy półtorej prędkości), bez skoku.
+  {
+    BoardData data = voyagerData(a);
+    VoyagerCounter c;
+    const Run r = runCounter(data, c, expiry - 3600000, expiry + 5 * kDayMs, [](BoardData&, int64_t) {});
+    CHECK(r.monotonic);
+    CHECK(r.maxStep < 35 * 1.5);
+    CHECK(std::fabs(r.last - voyagerModelKm(expiry + 5 * kDayMs)) < 1e-6);
+  }
+  // Pomiar wraca po dłuższej przerwie, gdy licznik pokazywał sam model (wyżej o ponad milion km): zwalnia do połowy
+  // prędkości, nie cofa się i po rozłożeniu korekty (ok. 3 doby) zgadza się z kotwicą.
+  {
+    BoardData data;
+    VoyagerCounter c;
+    const int64_t from = expiry + kDayMs;
+    const int64_t arrives = from + 3600000;
+    VoyagerFix newFix = {arrives, voyagerModelKm(arrives) - 1.8e6, 15.0};  // sztuczny, ok. 1,8 mln km poniżej modelu
+    const Run r = runCounter(data, c, from, arrives + 5 * kDayMs, [&](BoardData& d, int64_t t) {
+      if (t >= arrives) d.voyager = newFix;
+    });
+    CHECK(r.monotonic);
+    CHECK(r.minStep > 0);
+    BoardData end;
+    end.voyager = newFix;
+    CHECK(std::fabs(r.last - voyagerDistanceKm(end, arrives + 5 * kDayMs)) < 1e-6);
+  }
+}
+
+TEST(voyager_licznik_czas_wstecz_i_ekran_z_pamiecia) {
+  const VoyagerRef a = voyagerRef(2026, 12, 5, 25932921410.0, 18.3154);
+  const BoardData data = voyagerData(a);
+  VoyagerCounter c;
+  const int64_t t = a.t + 3600000;
+  const double v = voyagerCounterKm(data, t, c);
+  // Cofnięcie o 2 s (drobna niezgodność zegarów): licznik trzyma wartość, nie cofa się.
+  CHECK(voyagerCounterKm(data, t - 2000, c) == v);
+  // Cofnięcie o godzinę (przestawiony czas w symulatorze): licznik zaczyna od nowa z surowej wartości tej chwili.
+  CHECK(voyagerCounterKm(data, t - 3600000, c) == voyagerDistanceKm(data, t - 3600000));
+  // Ekran z pamięcią i bez niej pokazuje to samo, gdy nic się nie zmieniło.
+  static FrameBuffer withCache, withoutCache;
+  static RenderCache cache;
+  const Settings settings;
+  drawSolarScreen(withoutCache, t, data, settings);
+  drawSolarScreen(withCache, t, data, settings, &cache);
+  CHECK(sameFrames(withCache, withoutCache));
+  CHECK(cache.voyager.started && cache.voyager.anchored);
 }
 
 TEST(niebo_bez_prognozy_nie_zmysla) {

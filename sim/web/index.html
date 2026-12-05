@@ -72,6 +72,7 @@
           <option value="5">Świąteczny (F5)</option>
           <option value="6">Mandelbrot (F7)</option>
           <option value="7">Warszawa z samolotami (F8)</option>
+          <option value="8">Heat mapy</option>
           <option value="4">Wzornik diod</option>
         </select>
       </label>
@@ -95,6 +96,15 @@
       <p class="opis"><a class="przycisk" href="http://tablica.local" target="_blank" rel="noopener">Steruj tablicą</a>
         Otwiera pilota prawdziwej tablicy (<code>http://tablica.local</code>) w nowej karcie. Działa tylko w sieci domowej
         i gdy w ustawieniach tablicy włączony jest "Pilot z telefonu". To zwykłe przejście na inną stronę: ta strona nie łączy się z tablicą.</p>
+      <label class="szeroka">Plansza heat map
+        <select id="heat-plansza">
+          <option value="-1">Rotacja co 15 s</option>
+          <option value="0">S&amp;P500</option>
+          <option value="1">WIG</option>
+          <option value="2">STOXX600</option>
+          <option value="3">KRYPTO</option>
+        </select>
+      </label>
       <div id="f8-wybor" hidden>
         <label class="szeroka">Nagranie samolotów
           <select id="nagranie"></select>

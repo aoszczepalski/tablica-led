@@ -63,7 +63,7 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 
 - Jeden kod rysujący dla tablicy i symulatora: rdzeń w przenośnym C++17 bez Arduino. Firmware kopiuje bufor na panele, symulator (Emscripten) rysuje na canvasie. Żadnych ekranów przepisywanych w JS.
 - Czas i dane wchodzą parametrami: `render(frame, now_utc, data, settings)`.
-- Tablica pobiera tylko jeden `dane.json` (GitHub Actions, Python, GitHub Pages). Klucze tylko w GitHub Secrets. Sama liczy: zegar, Słońce, Księżyc, planety, linię nocy, ISS (SGP4), Voyagera, fazy sesji z przedziałów UTC.
+- Tablica pobiera tylko jeden `dane.json` (liczy go GitHub Actions w Pythonie). Czyta go z PRYWATNEGO repo przez Contents API (`firmware/src/tablica/siec.cpp`); publiczne GitHub Pages służą symulatorowi i jako kopia. Nieudana kopia do prywatnego repo daje ostrzeżenie w `ostrzezenia` i czerwony przebieg (`docs/10_prywatne_repo.md`). Klucze tylko w GitHub Secrets. Sama liczy: zegar, Słońce, Księżyc, planety, linię nocy, ISS (SGP4), Voyagera, fazy sesji z przedziałów UTC.
 - Wszystkie czasy w JSON w UTC.
 - WiFi tylko na czas pobierania (wyjątki: konfiguracja i OTA, pokaz F8, pilot z telefonu: stałe WiFi, zatwierdzone warunkowo, `docs/06_decyzje.md`).
 - Limit prądu w oprogramowaniu: cel 1-3 A, ostrzeżenie w symulatorze powyżej 3,5 A, bezpiecznik 5 A. Bez pełnoekranowej bieli na pełnej jasności.

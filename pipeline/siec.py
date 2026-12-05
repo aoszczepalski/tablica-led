@@ -16,8 +16,19 @@ KLIENT = "tablica-led-dane/1.0"
 ODSTEPY_S = {"api.riksbank.se": 13}
 
 
+# Po odmowie (403, 429) źródło odpoczywa 6 godzin, po przekroczeniu czasu 1 godzinę (audyt 12.2026, B8):
+# nie pytamy ponownie przy każdym przebiegu i niczego nie obchodzimy.
+WSTRZYMANIE_ODMOWA_H = 6
+WSTRZYMANIE_TIMEOUT_H = 1
+
+
 class BladZrodla(Exception):
-    """Źródło nie odpowiada albo odpowiada czymś innym, niż oczekujemy."""
+    """Źródło nie odpowiada albo odpowiada czymś innym, niż oczekujemy.
+    `wstrzymaj_h`: na ile godzin wstrzymać pytania do tego źródła (odmowa, timeout) albo None."""
+
+    def __init__(self, opis="", wstrzymaj_h=None):
+        super().__init__(opis)
+        self.wstrzymaj_h = wstrzymaj_h
 
 
 def pelny_adres(url, params=None):
@@ -58,6 +69,7 @@ class Siec:
         if serwer in self.milczace:
             raise BladZrodla(f"pominięty, serwer {serwer} wcześniej nie odpowiedział")
         ostatni = "?"
+        wstrzymaj_h = None
         for proba in range(self.proby):
             odstep = ODSTEPY_S.get(serwer)
             if odstep:
@@ -70,6 +82,7 @@ class Siec:
                 # Kolejne zapytania do milczącego serwera tylko wydłużałyby przebieg o minuty.
                 self.milczace.add(serwer)
                 ostatni = type(e).__name__
+                wstrzymaj_h = WSTRZYMANIE_TIMEOUT_H
                 break
             except requests.RequestException as e:
                 ostatni = type(e).__name__
@@ -79,10 +92,12 @@ class Siec:
                 ostatni = f"HTTP {odpowiedz.status_code}"
                 # 4xx to odmowa: nie ponawiamy i niczego nie obchodzimy.
                 if odpowiedz.status_code < 500:
+                    if odpowiedz.status_code in (403, 429):
+                        wstrzymaj_h = WSTRZYMANIE_ODMOWA_H
                     break
             if proba + 1 < self.proby:
                 time.sleep(2)
-        raise BladZrodla(f"{ostatni}: {bez_klucza(adres).split('?')[0]}")
+        raise BladZrodla(f"{ostatni}: {bez_klucza(adres).split('?')[0]}", wstrzymaj_h)
 
 
 class Nagrywanie(Siec):

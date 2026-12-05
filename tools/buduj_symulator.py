@@ -129,6 +129,9 @@ def buduj(kompilator=None, podglad=False):
     mock = rozciagnij_mock(json.loads((KORZEN / "mock" / "dane.json").read_text(encoding="utf-8")))
     (WYNIK / "dane" / "mock.json").write_text(json.dumps(mock, separators=(",", ":")), encoding="utf-8")
     kopiuj_nagrania()
+    heat = KORZEN / "mock" / "heatmapy.json"
+    if heat.exists():
+        shutil.copy2(heat, WYNIK / "dane" / "heatmapy.json")
     informacja = {"commit": wersja(), "zbudowano_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   "kompilator": kompilator, "galaz": galaz(), "podglad": podglad}
     (WYNIK / "wersja.json").write_text(json.dumps(informacja) + "\n", encoding="utf-8")

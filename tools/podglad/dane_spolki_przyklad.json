@@ -1,0 +1,454 @@
+{
+ "przyklad": true,
+ "UWAGA": "DANE PRZYKLADOWE (zmyslone): tickery prawdziwe, wszystkie liczby wymyslone, nie sa notowaniami. Tylko do makiet SPOLKI.",
+ "wig20": {
+  "indeks": {
+   "zmiany": {
+    "D": 0.7,
+    "W": 1.9,
+    "M": 2.6,
+    "Y": 24.0
+   }
+  },
+  "spolki": [
+   {
+    "etykieta": "PKO",
+    "skrot_gpw": "PKO",
+    "waga": 14.2,
+    "kurs": 63.4,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 0.4,
+     "W": 1.9,
+     "M": 4.2,
+     "Y": 28.0
+    },
+    "od_ath": -6.1,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "PKN",
+    "skrot_gpw": "PKN",
+    "waga": 12.1,
+    "kurs": 88.15,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -0.8,
+     "W": -1.4,
+     "M": 6.5,
+     "Y": 19.0
+    },
+    "od_ath": -9.4,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "ALE",
+    "skrot_gpw": "ALE",
+    "waga": 11.0,
+    "kurs": 41.2,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 1.7,
+     "W": 3.1,
+     "M": -2.8,
+     "Y": 62.0
+    },
+    "od_ath": -12.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "PEO",
+    "skrot_gpw": "PEO",
+    "waga": 8.3,
+    "kurs": 190.5,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -0.3,
+     "W": 0.6,
+     "M": 2.1,
+     "Y": 17.0
+    },
+    "od_ath": -4.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "KGH",
+    "skrot_gpw": "KGH",
+    "waga": 7.4,
+    "kurs": 140.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -1.9,
+     "W": -4.8,
+     "M": -7.3,
+     "Y": 6.0
+    },
+    "od_ath": -21.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "PZU",
+    "skrot_gpw": "PZU",
+    "waga": 6.8,
+    "kurs": 55.3,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": null,
+     "W": null,
+     "M": null,
+     "Y": 9.0
+    },
+    "od_ath": null,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "LPP",
+    "skrot_gpw": "LPP",
+    "waga": 6.1,
+    "kurs": 18400.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 5.6,
+     "W": 8.2,
+     "M": 12.4,
+     "Y": 44.0
+    },
+    "od_ath": -3.2,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "EBP",
+    "skrot_gpw": "EBP",
+    "waga": 5.2,
+    "kurs": 520.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 0.1,
+     "W": 0.9,
+     "M": -0.4,
+     "Y": 33.0
+    },
+    "od_ath": -2.5,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "CDR",
+    "skrot_gpw": "CDR",
+    "waga": 4.0,
+    "kurs": 210.3,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 2.4,
+     "W": 6.7,
+     "M": 15.8,
+     "Y": 14.0
+    },
+    "od_ath": 0.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "MBK",
+    "skrot_gpw": "MBK",
+    "waga": 3.6,
+    "kurs": 980.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -2.2,
+     "W": -3.5,
+     "M": 1.2,
+     "Y": 41.0
+    },
+    "od_ath": -8.8,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "DNP",
+    "skrot_gpw": "DNP",
+    "waga": 3.1,
+    "kurs": 29.8,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 0.9,
+     "W": -1.1,
+     "M": -3.9,
+     "Y": -4.0
+    },
+    "od_ath": -27.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "ZAB",
+    "skrot_gpw": "ZAB",
+    "waga": 2.8,
+    "kurs": 24.6,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -0.5,
+     "W": 0.3,
+     "M": 0.8,
+     "Y": 36.0
+    },
+    "od_ath": -5.5,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "KTY",
+    "skrot_gpw": "KTY",
+    "waga": 2.6,
+    "kurs": 870.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -1.3,
+     "W": -2.4,
+     "M": -1.6,
+     "Y": 22.0
+    },
+    "od_ath": -7.7,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "PGE",
+    "skrot_gpw": "PGE",
+    "waga": 2.3,
+    "kurs": 11.9,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 3.0,
+     "W": 7.9,
+     "M": 9.4,
+     "Y": 71.0
+    },
+    "od_ath": -18.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "ALR",
+    "skrot_gpw": "ALR",
+    "waga": 2.0,
+    "kurs": 98.2,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -3.4,
+     "W": -5.0,
+     "M": -6.2,
+     "Y": 26.0
+    },
+    "od_ath": -11.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "TPE",
+    "skrot_gpw": "TPE",
+    "waga": 1.8,
+    "kurs": 7.2,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -0.2,
+     "W": 1.8,
+     "M": 3.6,
+     "Y": 8.0
+    },
+    "od_ath": -15.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "PCO",
+    "skrot_gpw": "PCO",
+    "waga": 1.6,
+    "kurs": 38.4,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 1.1,
+     "W": 2.9,
+     "M": 5.0,
+     "Y": 52.0
+    },
+    "od_ath": -6.8,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "BDX",
+    "skrot_gpw": "BDX",
+    "waga": 1.5,
+    "kurs": 540.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -2.7,
+     "W": -6.1,
+     "M": -2.9,
+     "Y": 12.0
+    },
+    "od_ath": -10.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "KRU",
+    "skrot_gpw": "KRU",
+    "waga": 1.3,
+    "kurs": 230.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": -1.0,
+     "W": -2.0,
+     "M": -8.5,
+     "Y": -21.0
+    },
+    "od_ath": -30.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "etykieta": "MDV",
+    "skrot_gpw": "MDV",
+    "waga": 1.2,
+    "kurs": 96.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T16:00:00Z",
+    "zmiany": {
+     "D": 2.9,
+     "W": 1.4,
+     "M": 27.0,
+     "Y": 11.0
+    },
+    "od_ath": -48.0,
+    "dywidenda_w_dniu": null
+   }
+  ]
+ },
+ "m7": {
+  "koszyk": {
+   "kapitalizacja_usd": 20000000000000.0,
+   "zmiany": {
+    "D": -1.9,
+    "W": -3.1,
+    "M": -7.4,
+    "Y": -2.0
+   }
+  },
+  "akcje": [
+   {
+    "ticker": "NVDA",
+    "kapitalizacja_usd": 4200000000000.0,
+    "kurs": 118.4,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T21:00:00Z",
+    "zmiany": {
+     "D": -4.1,
+     "W": -5.6,
+     "M": -22.0,
+     "Y": -16.0
+    },
+    "od_ath": -35.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "ticker": "AAPL",
+    "kapitalizacja_usd": 3900000000000.0,
+    "kurs": 270.1,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T21:00:00Z",
+    "zmiany": {
+     "D": -0.6,
+     "W": -2.9,
+     "M": -0.8,
+     "Y": 19.0
+    },
+    "od_ath": -3.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "ticker": "MSFT",
+    "kapitalizacja_usd": 3600000000000.0,
+    "kurs": 485.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T21:00:00Z",
+    "zmiany": {
+     "D": -2.4,
+     "W": -6.8,
+     "M": -15.0,
+     "Y": -4.0
+    },
+    "od_ath": -14.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "ticker": "GOOGL",
+    "kapitalizacja_usd": 3100000000000.0,
+    "kurs": 250.6,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T21:00:00Z",
+    "zmiany": {
+     "D": 1.2,
+     "W": 3.4,
+     "M": 8.0,
+     "Y": 12.0
+    },
+    "od_ath": -6.5,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "ticker": "AMZN",
+    "kapitalizacja_usd": 2400000000000.0,
+    "kurs": 210.8,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T21:00:00Z",
+    "zmiany": {
+     "D": -1.1,
+     "W": 0.5,
+     "M": 14.0,
+     "Y": 9.0
+    },
+    "od_ath": -4.8,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "ticker": "META",
+    "kapitalizacja_usd": 1700000000000.0,
+    "kurs": 590.2,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T21:00:00Z",
+    "zmiany": {
+     "D": -0.4,
+     "W": -1.0,
+     "M": -0.3,
+     "Y": -7.0
+    },
+    "od_ath": -17.0,
+    "dywidenda_w_dniu": null
+   },
+   {
+    "ticker": "TSLA",
+    "kapitalizacja_usd": 1100000000000.0,
+    "kurs": 330.0,
+    "dzien_kursu": "2026-12-04",
+    "czas_kursu_utc": "2026-12-04T21:00:00Z",
+    "zmiany": {
+     "D": -3.0,
+     "W": 2.2,
+     "M": 5.5,
+     "Y": -11.0
+    },
+    "od_ath": -13.0,
+    "dywidenda_w_dniu": null
+   }
+  ]
+ }
+}

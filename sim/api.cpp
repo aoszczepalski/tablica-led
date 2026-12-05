@@ -6,6 +6,7 @@
 #include "civil_time.h"
 #include "data_model.h"
 #include "f8_data.h"
+#include "heat_data.h"
 #include "framebuffer.h"
 #include "light.h"
 #include "panel_model.h"
@@ -46,6 +47,9 @@ F8Recording recording;
 F8RouteList routes;
 F8Playback playback;
 bool recordingLoaded = false;
+// Heat mapy: plik heatmapy.json wpisany pod tl_data_ptr i wybrana plansza (-1 rotacja).
+HeatBoards heatBoards;
+int heatBoardSelected = -1;
 
 }  // namespace
 
@@ -68,6 +72,8 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.fadeMs = fadeMs;
   s.mandelbrotPalette = mandelbrotPalette;
   s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
+  s.heatEnabled = true;
+  s.heatBoard = heatBoardSelected;
   // Kalibracja watomierzem (0 = model domyślny).
   s.power = calibratedPower(wattsBlack, wattsGray, s.colorBits);
   s.autoBrightness = lightAuto;
@@ -101,6 +107,26 @@ void tl_light(int autoOn, double lux) {
 TL_EXPORT(tl_data_ptr) char* tl_data_ptr() { return dataText; }
 TL_EXPORT(tl_data_capacity) int tl_data_capacity() { return kDataCapacity; }
 
+// Heat mapy: treść heatmapy.json wpisana pod tl_data_ptr. 1 = wczytane (wynik[0] = liczba plansz), 0 = plik zły.
+TL_EXPORT(tl_heat_data)
+int tl_heat_data(int length) {
+  if (length < 0 || length > kDataCapacity ||
+      parseHeatBoards(std::string_view(dataText, static_cast<std::size_t>(length)), heatBoards) != ParseStatus::kOk) {
+    return 0;
+  }
+  board.heat = &heatBoards;
+  result[0] = static_cast<double>(heatBoards.boards.size());
+  return 1;
+}
+
+// Wybór planszy heat map: 0-3 albo -1 (rotacja). Działa od następnego tl_settings.
+TL_EXPORT(tl_heat_board)
+void tl_heat_board(int index) {
+  heatBoardSelected = index;
+  settings.heatBoard = index;
+  settings = sanitized(settings);
+}
+
 // Nagranie samolotów wpisane pod tl_data_ptr. 1 = wczytane (zwraca też długość w sekundach).
 TL_EXPORT(tl_f8_recording)
 int tl_f8_recording(int length) {
@@ -124,7 +150,10 @@ int tl_f8_routes(int length) {
 }
 
 TL_EXPORT(tl_data_clear)
-void tl_data_clear() { board = BoardData{}; }
+void tl_data_clear() {
+  board = BoardData{};
+  board.heat = heatBoards.boards.empty() ? nullptr : &heatBoards;
+}
 
 // Ostatnie pobranie odrzucone (token): dane zostają, tablica pokazuje je jako stare.
 TL_EXPORT(tl_access_denied)
@@ -159,6 +188,20 @@ int tl_remote(int kind, int value, int minutes, double nowMs) {
   return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings) ? 1 : 0;
 }
 
+// Wybór ekranu z pilota (core/screen_choice): numer wiersza tabeli, 0 (NOTOWANIA) czyści wybór. Zwraca 1, gdy przyjęty;
+// nieaktywny wiersz (brak ekranu, dane, ustawienie) zwraca 0 i niczego nie zmienia.
+TL_EXPORT(tl_choice)
+int tl_choice(int entry, double nowMs) {
+  const Command command{CommandKind::kPinScreen, entry, 0};
+  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, choiceAvailability(board, true)) ? 1 : 0;
+}
+
+// Status wiersza tabeli wyboru (ChoiceStatus: 0 dostępny, 1 niezaprogramowany, 2 wyłączony, 3 brak danych, 4 czekam).
+TL_EXPORT(tl_choice_status)
+int tl_choice_status(int entry) {
+  return static_cast<int>(choiceStatus(entry, settings, choiceAvailability(board, true)));
+}
+
 // screen: -1 ekran z planu albo z pilota (tl_remote), inaczej wymuszony numer ekranu (testy).
 // brightnessMode: 0 jasność z planu i pilota, 1 dzień, 2 noc.
 // panelLook: 1 = podgląd z gammą i jasnością, 0 = surowe kolory z makiet.
@@ -172,7 +215,7 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
     lightController.update(now, lightLux, estimateSelfLux(frame, lastShownBrightness, settings), settings);
   }
   const AutoLight autoLight = lightController.state(now, settings);
-  Shown shown = resolve(remote, now, settings, autoLight);
+  Shown shown = resolve(remote, now, settings, autoLight, choiceAvailability(board, true));
   if (forced) {  // wymuszenie z testów: jasność pory doby bez wygaszenia na brzegach planu
     shown.screen = static_cast<Screen>(screen);
     double base = segment.night ? settings.brightnessNight : settings.brightnessDay;

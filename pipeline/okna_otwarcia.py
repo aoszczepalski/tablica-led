@@ -2,7 +2,9 @@
 
 Zwykle automat odświeża dane najwyżej co ok. 25 minut. Tuż po otwarciu sesji pierwsze ceny pojawiają się w ciągu
 minut, więc w pierwszych 35 minutach po otwarciu każdego rynku z paska dane budujemy od nowa po każdym z punktów
-+2, +7, +15 i +30 minut (przy budzeniu co 10 minut: przy każdym budzeniu). Godziny otwarcia z kalendarzy giełd
++2, +7, +15 i +30 minut (cron-job.org budzi automat co 5 minut, zmierzona mediana odstępu 5,0 min, więc każdy punkt
+łapie się w ciągu kilku minut). GPW nie ma okna po otwarciu: WIG, WIG20, mWIG40 i sWIG80 GPW Benchmark publikuje
+dopiero po sesji (18:01-18:46 UTC, audyt 12.2026, A4), więc odświeżanie o 9:00 niczego nie przynosi. Godziny otwarcia z kalendarzy giełd
 (święta, zmiany czasu), kontrakty na złoto, srebro i ropę: niedziela-czwartek 18:00 czasu Nowego Jorku (święta
 CME pomijamy, w święto okno tylko niepotrzebnie odświeży dane).
 
@@ -22,8 +24,9 @@ from . import swiezosc
 from .plan_zrodel import DZIENNE
 from .zrodla.kalendarze import GIELDY as GIELDY_KRAJOW, sesje
 
-# Giełdy rynków z paska: GPW, Xetra (DAX, MDAX, STOXX600), Nowy Jork, Tokio, Seul, Londyn (ropa Brent).
-GIELDY = ("XWAR", "XETR", "XNYS", "XTKS", "XKRX", "XLON")
+# Giełdy rynków z paska, które publikują ceny w sesji: Xetra (DAX, MDAX, STOXX600), Nowy Jork, Tokio, Seul,
+# Londyn (ropa Brent). Bez GPW: indeksy GPW są dostępne dopiero po sesji.
+GIELDY = ("XETR", "XNYS", "XTKS", "XKRX", "XLON")
 PUNKTY_MIN = (2, 7, 15, 30)
 OKNO_MIN = 45  # punkt starszy niż tyle minut już nie wymusza odświeżenia
 CZAS = "%Y-%m-%dT%H:%M:%SZ"

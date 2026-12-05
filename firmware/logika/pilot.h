@@ -6,7 +6,10 @@
 #include <vector>
 #include <string_view>
 
+#include "data_model.h"
 #include "remote.h"
+#include "licznik_pobran.h"
+#include "stosy.h"
 
 namespace tablica {
 namespace fw {
@@ -69,6 +72,14 @@ class RefreshLimiter {
 // Polecenie z parametrów adresu (c, v, min). Puste v i min to 0. Zwraca false, gdy nazwa lub liczby są błędne.
 bool commandFromArgs(std::string_view name, std::string_view value, std::string_view minutes, Command& out);
 
+// Pozycja w kwarantannie automatu danych (pole "kwarantanna" w dane.json), do sekcji Diagnostyka.
+struct QuarantineEntry {
+  std::string name;           // np. "STOPA TR"
+  double value = 0;           // odrzucona wartość
+  bool hasValue = false;
+  int64_t sinceMs = 0;        // od kiedy (UTC), 0: nieznane
+};
+
 // Czas klatek jednego ekranu od startu (mikrosekundy): średnia i najdłuższa cała klatka oraz średnia część
 // "wyślij na panele" (przeliczenie koloru i zapis do bufora).
 struct ScreenTiming {
@@ -78,6 +89,9 @@ struct ScreenTiming {
   uint32_t maxUs = 0;
   uint32_t showAvgUs = 0;
 };
+
+// Kwarantanna z dane.json w postaci do Diagnostyki (brak liczby i czasu zostają jako "brak").
+std::vector<QuarantineEntry> quarantineEntries(const BoardData& data);
 
 struct PilotStatus {
   std::string version;
@@ -89,6 +103,11 @@ struct PilotStatus {
   int sunMode = -1;              // nadpisanie z pilota: -1 brak, 0 wyłączona, 1 włączona
   int changeColors = 0;          // kolory zmian na ekranie Dzień: 0 zielony/czerwony, 1 cyjan/pomarańcz
   int64_t blankUntilMs = 0;      // koniec wygaszenia z czasem (UTC), 0: bez czasu albo niewygaszona
+  int pinnedCountry = -1;        // kraj przypięty w rotacji (indeks), -1 brak
+  int64_t pinUntilMs = 0;        // do kiedy (UTC), 0: nie przypięty
+  bool tickerPaused = false;
+  int tickerSpeed = 1;
+  int64_t tickerUntilMs = 0;     // do kiedy pauza albo inne tempo paska, 0: normalnie
   int64_t showUntilMs = 0;       // koniec pokazu wszystkich ekranów (UTC), 0: wyłączony
   int64_t cinemaUntilMs = 0;     // koniec trybu kino (UTC), 0: wyłączony
   int sliderPercent = -1;        // jasność z suwaka pilota, -1: według planu
@@ -109,6 +128,13 @@ struct PilotStatus {
   int brightnessDelta = 0;
   bool blank = false;
   int palette = 0;
+  int heatBoard = -1;  // plansza heat map: -1 rotacja, 0-3 konkretna
+  // Wybór ekranu (core/screen_choice): wiersz tabeli, -1 brak (NOTOWANIA); stan przycisków (ChoiceStatus) w kolejności
+  // tabeli; powód cofnięcia wyboru do NOTOWAN (ChoiceStatus, 0: nie cofnięto) i który wiersz cofnięto.
+  int choice = -1;
+  int choiceLost = 0;
+  int choiceLostEntry = -1;
+  int choiceState[kChoiceEntries] = {};
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)
   int64_t lastFetchMs = 0;      // 0: jeszcze nie było próby
@@ -136,6 +162,7 @@ struct PilotStatus {
   double autoPercent = -1;       // jasnosc z automatyki (przed pilotem i ogranicznikiem), -1: nieaktywna
   std::string fetchFailure;      // przyczyna ostatniego nieudanego pobrania (describeFetchFailure), pusta: brak
   uint32_t largestInternal = 0;  // najwiekszy wolny blok pamieci wewnetrznej
+  FetchDayTotals fetchToday, fetchYesterday;  // pobrania danych: doba (czas Warszawy) i poprzednia, od startu programu
   uint32_t fetchStackFree = 0;   // najmniejszy wolny stos zadania pobierania (bajty), 0: nieznany
   bool tlsExternal = false;      // bufory mbedTLS w PSRAM
   std::string fetchTrace;        // describeHeapTrace ostatniego pobrania
@@ -151,6 +178,7 @@ struct PilotStatus {
   uint32_t serverRestarts = 0;       // ile razy nadzór uruchomił serwer pilota od nowa
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
+  std::vector<QuarantineEntry> quarantine;  // kwarantanna automatu z ostatniego dane.json (do 8 pozycji)
   std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
   uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, nieudanym starcie)

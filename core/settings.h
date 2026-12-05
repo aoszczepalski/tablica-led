@@ -37,13 +37,25 @@ struct Settings {
   // odróżniających czerwień i zieleń). Stan i otwarcie rynku zostają zielone i czerwone.
   int changePalette = 0;
   // Maszyna czasu pilota: ekrany pokazują czas inny niż bieżący, więc zamiast zegara jest data (ustawia withRemote, nie zapisuje się).
+  int pinnedCountry = -1;     // pilot: kraj przypięty w pierwszym wierszu rotacji (indeks kRotation), -1 brak
+  bool tickerPaused = false;  // pilot: pasek notowań stoi
+  int tickerSpeed = 1;        // pilot: tempo paska, 0 = 0,5x, 1 = 1x, 2 = 2x
   bool timeShifted = false;
+  // Wybór ekranu w pilocie (core/screen_choice): grupa i widok, -1 i -1 to brak wyboru (plan doby). To jest stan
+  // trwały (zapis w pamięci nieulotnej), niezależny od czasowego nadpisania ekranu w Remote. Wybrany ekran zostaje
+  // do zmiany przez właściciela; po starcie Remote odtwarza go z tych pól (restoreChoice).
+  int pinnedGroup = -1;
+  int pinnedView = -1;
   int fadeMs = 0;     // wygaszenie na zmianie ekranu, 0 = zwykłe przełączenie
   // Klatki, które wzięłyby więcej, są automatycznie przyciemniane (ampery przy 5 V).
   double powerLimitAmps = 3.5;
   PowerModel power;
   // Paleta ekranu Mandelbrota: 0 złoto i błękit, 1 lód, 2 szarości.
   int mandelbrotPalette = 0;
+  // Ekran heat map: numer planszy (0 S&P500, 1 WIG, 2 STOXX600, 3 KRYPTO) albo -1 rotacja co kHeatBoardMs.
+  int heatBoard = -1;
+  // Heat mapy w liście pilota: domyślnie wyłączone (tablica pobiera heatmapy.json tylko, gdy ekran jest w planie albo włączony).
+  bool heatEnabled = false;
   // Ekran F8: próby z samolotami na żywo i znacznik domu na mapie (tylko w ustawieniach tablicy).
   bool f8Enabled = false;
   bool homeShown = false;

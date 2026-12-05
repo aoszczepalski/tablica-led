@@ -179,6 +179,15 @@ void drawStation(Canvas& frame, int64_t nowMs, const GroundTrack& track, const R
 
 }  // namespace
 
+SubsolarPoint subsolarPoint(int64_t utcMs) {
+  const Equatorial sun = sunPosition(utcMs);
+  const double gmst = 280.46061837 + 360.98564736629 * daysSinceJ2000(utcMs);
+  double lon = std::fmod(sun.ra / kRad - gmst, 360.0);
+  if (lon < -180) lon += 360;
+  if (lon >= 180) lon -= 360;
+  return {sun.dec / kRad, lon};
+}
+
 Daylight daylightAt(int x, int y, double sunLatDeg, double sunLonDeg) {
   const double sine = sunSine(x, y, sunLatDeg, sunLonDeg);
   if (sine < std::sin(-6 * kRad)) return Daylight::kNight;
@@ -195,10 +204,9 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
   // Linia nocy i zegary liczone dla pełnej minuty (jak w makiecie); sekundy i ISS idą na bieżąco.
   const double utcMin = std::floor(static_cast<double>(sinceMidnight) / kMinuteMs) - t.offsetMinutes;
 
-  const double sunLat = -23.44 * std::cos(2 * kPi / 365 * (t.dayOfYear + 10));
-  double sunLon = std::fmod(-(utcMin / 60 - 12) * 15 + 540, 360);
-  if (sunLon < 0) sunLon += 360;
-  sunLon -= 180;
+  // Punkt podsłoneczny z sunPosition (astro.cpp): z równaniem czasu i prawdziwą deklinacją, dla pełnej minuty.
+  const SubsolarPoint subsolar = subsolarPoint(nowMs / kMinuteMs * kMinuteMs);
+  const double sunLat = subsolar.latDeg, sunLon = subsolar.lonDeg;
 
   // Oświetlenie tarczy Księżyca 0-1 (dla jasności śniegu w nocy), liczone tylko przy rysowaniu mapy.
   // Dla pełnej minuty, tak jak linia nocy (mapa z pamięcią i bez niej ma wyjść taka sama).

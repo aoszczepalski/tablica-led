@@ -1,8 +1,11 @@
 """Składa dane.json: wybiera wartości, sprawdza zakresy, pilnuje ostatnich dobrych i pisze ostrzeżenia."""
 import json
+from functools import lru_cache
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import jsonschema
 
 from . import plan_zrodel as plan
 from .pobieracz import CZAS, Pobieracz, Zrodlo
@@ -23,6 +26,105 @@ MAX_WIEK_DNI = {"stopa": 60, "dzienne": 10, "miesieczne": 125, "pasek": 10}
 MAX_KOMUNIKATOW = 20
 # Po tylu dniach ostatnia dobra wartość przestaje być pokazywana.
 WYGASA_DNI = 125
+
+
+# Kwarantanna pojedynczej pozycji (audyt 12.2026, B1, B2, B4). Wartość, która względem poprzedniej zmieniła się
+# bardziej niż dopuszcza limit typu, nie trafia do pliku: zostaje ostatnia dobra wartość z ostrzeżeniem. Gdy ta sama
+# (w granicach limitu) wartość utrzymuje się dłużej niż KWARANTANNA, uznajemy zmianę za prawdziwą. Limity to
+# propozycja, do poprawienia po obserwacji ostrzeżeń: ("proc", x) zmiana względna w procentach, ("pp", x) bezwzględna
+# w punktach procentowych. Stopa 10 pp (decyzja właściciela 5.12.2026): Turcja +6,5 i +7,5 pp w 2023, Rosja +10,5 pp
+# w 2022 to prawdziwe decyzje, a 2,5 pp by je wstrzymywało.
+LIMITY_SKOKU = {
+    "stopa": ("pp", 10),
+    "10y": ("pp", 1.5),
+    "indeks": ("proc", 25),
+    "krypto": ("proc", 40),
+    "waluta": ("proc", 10),
+    "kontrakt": ("proc", 30),
+}
+KWARANTANNA = timedelta(hours=24)
+# Stopy zmieniają się skokiem i nie wracają (decyzja właściciela 5.12.2026): kwarantanna kończy się wcześniej, gdy ta sama
+# wartość przyjdzie w ODCZYTACH_STOPY kolejnych świeżych odczytach w odstępie co najmniej ODSTEP_ODCZYTOW. Odczyt z pamięci
+# automatu (źródło nie pobrane w tym przebiegu) się nie liczy. "Ta sama" to różnica do TOLERANCJA_STOPY pp.
+ODCZYTOW_STOPY = 3
+ODSTEP_ODCZYTOW = timedelta(minutes=30)
+TOLERANCJA_STOPY = 0.05
+# Poprzednia wartość starsza niż tyle dni nie jest już punktem odniesienia.
+MAX_ODNIESIENIE_DNI = 45
+# Rolowanie kontraktów (audyt 12.2026, A1, wariant tani): po wykryciu skoku między kontraktami zmiany M i W
+# pozycji są ukryte (B/D) przez tyle dni kalendarzowych (7 dni to okno W, ok. 5 sesji).
+ROLOWANIE_UKRYJ_DNI = 7
+# Różnica między zmianą dzienną z naszego szeregu a zmianą z Yahoo (punkty procentowe), od której uznajemy,
+# że poprzednia świeca pochodzi z innego kontraktu. Złoto: kontango ok. 0,8 pp, a zaokrąglenia dają poniżej 0,05 pp.
+ROLOWANIE_PROG_PP = 0.3
+
+
+@lru_cache(maxsize=1)
+def _walidator(nazwa):
+    schemat = json.loads((KATALOG / "schemat.json").read_text(encoding="utf-8"))
+    return jsonschema.Draft202012Validator({"$ref": f"#/$defs/{nazwa}", "$defs": schemat["$defs"]})
+
+
+def _blad_schematu(nazwa, pozycja):
+    """Opis pierwszego błędu pozycji względem definicji `$defs/<nazwa>` w schemacie albo None."""
+    bledy = list(_walidator(nazwa).iter_errors(pozycja))
+    return f"{'/'.join(map(str, bledy[0].absolute_path))}: {bledy[0].message}"[:120] if bledy else None
+
+
+def _poza_limitem(typ, stara, nowa):
+    rodzaj, limit = LIMITY_SKOKU[typ]
+    if rodzaj == "pp":
+        return abs(nowa - stara) > limit
+    return nowa <= 0 or stara <= 0 or abs(nowa / stara - 1) * 100 > limit
+
+
+def _kontrola_skoku(pob, klucz, typ, dzien, wartosc, swiezy=True):
+    """BladZrodla, gdy wartość skoczyła ponad limit typu względem ostatniej dobrej i nie minęła kwarantanna.
+    `swiezy`: odczyt pobrany w tym przebiegu (dla stóp tylko taki liczy się do ODCZYTOW_STOPY)."""
+    ostatnia = pob.stan.dane["ostatnie"].get(klucz)
+    kwarantanna = pob.stan.dane.setdefault("kwarantanna", {})
+    if (not ostatnia or (dzien - ostatnia["data"]).days > MAX_ODNIESIENIE_DNI
+            or not _poza_limitem(typ, ostatnia["wartosc"], wartosc)):
+        kwarantanna.pop(klucz, None)
+        return
+    wpis = kwarantanna.get(klucz)
+    teraz = pob.teraz.strftime(CZAS)
+    if typ == "stopa":
+        if wpis and abs(wpis["wartosc"] - wartosc) <= TOLERANCJA_STOPY:
+            potwierdzen = wpis.get("potw", 1)
+            ostatni = datetime.strptime(wpis.get("ostatni", wpis["od"]), CZAS).replace(tzinfo=timezone.utc)
+            if swiezy and pob.teraz - ostatni >= ODSTEP_ODCZYTOW:
+                potwierdzen += 1
+                wpis.update(potw=potwierdzen, ostatni=teraz)
+            if potwierdzen >= ODCZYTOW_STOPY or (
+                    pob.teraz - datetime.strptime(wpis["od"], CZAS).replace(tzinfo=timezone.utc) >= KWARANTANNA):
+                del kwarantanna[klucz]  # ta sama stopa w kolejnych odczytach (albo ponad dobę): prawdziwa decyzja
+                return
+        else:
+            kwarantanna[klucz] = {"od": teraz, "wartosc": wartosc, "potw": 1, "ostatni": teraz}
+    elif wpis and not _poza_limitem(typ, wpis["wartosc"], wartosc):
+        if pob.teraz - datetime.strptime(wpis["od"], CZAS).replace(tzinfo=timezone.utc) >= KWARANTANNA:
+            del kwarantanna[klucz]  # utrzymuje się dłużej niż doba: uznajemy za prawdziwą zmianę
+            return
+    else:
+        kwarantanna[klucz] = {"od": teraz, "wartosc": wartosc}
+    raise BladZrodla(f"kwarantanna: skok {ostatnia['wartosc']} -> {wartosc} ponad limit typu {typ}")
+
+
+# Ile pozycji w kwarantannie pokazujemy w pliku (każda to ok. 70 B; budżet 28 KB, docs/03_dane.md).
+MAX_KWARANTANNA_W_PLIKU = 8
+
+
+def pozycje_w_kwarantannie(stan):
+    """Lista {"poz", "wartosc", "od_utc"} do dane.json (Diagnostyka pilota): pozycja, odrzucona wartość, od kiedy.
+    Najstarsze pierwsze; klucz stanu `stopa_TR` to `STOPA TR`, `10y_PL` to `10Y PL`, `pasek_BTC` to `BTC`."""
+    wpisy = sorted(stan.dane.get("kwarantanna", {}).items(), key=lambda kv: (kv[1]["od"], kv[0]))
+    wynik = []
+    for klucz, wpis in wpisy[:MAX_KWARANTANNA_W_PLIKU]:
+        rodzaj, _, nazwa = klucz.partition("_")
+        poz = nazwa if rodzaj == "pasek" else f"{rodzaj.upper()} {nazwa}"
+        wynik.append({"poz": poz, "wartosc": round(wpis["wartosc"], 4), "od_utc": wpis["od"]})
+    return wynik
 
 
 class Wynik:
@@ -46,8 +148,10 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
     dzis = pob.teraz.date()
     kategoria, kod = ("STOPA", klucz[6:]) if rodzaj == "stopa" else ("10Y", klucz[4:])
     zakres = ZAKRES_STOPY if rodzaj == "stopa" else ZAKRES_10Y
+    ostatnia = pob.stan.dane["ostatnie"].get(klucz)
     kandydat = None
-    for ogniwo in lancuch:
+    starsze_glowne = False  # główne źródło odpowiedziało, ale datą starszą niż to, co już pokazujemy
+    for numer, ogniwo in enumerate(lancuch):
         z = ogniwo.zrodlo
         try:
             szereg = pob.wez(z)
@@ -57,44 +161,58 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
                 szereg = szereg[ogniwo.kod]
             wiek = "stopa" if rodzaj == "stopa" else "miesieczne" if z.miesieczne else "dzienne"
             _sprawdz(szereg, dzis, zakres, MAX_WIEK_DNI[wiek])
+            if ostatnia and szereg[-1][0] < ostatnia["data"]:
+                # Cofnięcie daty (zapas, niekompletna odpowiedź OECD) nie zastępuje nowszej wartości i nie
+                # ustawia "nowe_od" (fałszywa nowość w rotacji, audyt 12.2026, A2). Ta sama data przechodzi (korekta).
+                starsze_glowne = starsze_glowne or numer == 0
+                raise BladZrodla(f"data {szereg[-1][0]} starsza niż pokazywana {ostatnia['data']}, pominięte")
+            # Kwarantanna pojedynczej pozycji: skok względem poprzedniej wartości ponad limit typu (audyt B2).
+            _kontrola_skoku(pob, klucz, rodzaj, szereg[-1][0], szereg[-1][1], pob.dziennik.get(z.nazwa) == "pobrane")
+            wpis = _wpis_wartosci(pob, klucz, rodzaj, z, szereg, ostatnia)
         except BladZrodla as e:
             wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
             continue
-        kandydat = (z, szereg)
+        kandydat = (z, wpis)
         break
 
-    ostatnia = pob.stan.dane["ostatnie"].get(klucz)
     if kandydat:
-        z, szereg = kandydat
-        # Średnia miesięczna nie zastępuje nowszej wartości dziennej: lepiej pokazać tamtą z datą.
-        podmiana = z.miesieczne and not lancuch[0].zrodlo.miesieczne and ostatnia and ostatnia["data"] > szereg[-1][0]
-        if not podmiana:
-            d, v = szereg[-1]
-            zmiana = zmiana_miesieczna(szereg, z.miesieczne, rodzaj == "stopa")
-            if zmiana is None:
-                dawna = wartosc_przed(pob.stan.dane["historia"].get(klucz, []), miesiac_wstecz(d))
-                zmiana = v - dawna if dawna is not None else (ostatnia or {}).get("zmiana_1m", 0)
-            wpis = {"wartosc": round(v, 3), "zmiana_1m": round(zmiana, 3) + 0.0, "data": d, "zrodlo": z.nazwa}
-            # Kiedy ta wartość (data) pierwszy raz dotarła do pliku: rotacja krajów na tablicy daje takim krajom
-            # krótki boost. Przy pierwszym uruchomieniu (brak poprzedniego wpisu) nieznane.
-            if ostatnia and ostatnia["data"] == d:
-                if ostatnia.get("nowe_od"):
-                    wpis["nowe_od"] = ostatnia["nowe_od"]
-            elif ostatnia:
-                wpis["nowe_od"] = pob.teraz.strftime("%Y-%m-%dT%H:%M:%SZ")
-            pob.stan.zapamietaj(klucz, wpis)
-            if z is not lancuch[0].zrodlo:
-                wynik.uwagi.append(f"{klucz}: użyte źródło zapasowe {z.nazwa}")
-            return wpis
+        z, wpis = kandydat
+        pob.stan.zapamietaj(klucz, wpis)
+        if z is not lancuch[0].zrodlo:
+            wynik.uwagi.append(f"{klucz}: użyte źródło zapasowe {z.nazwa}")
+        return wpis
 
     if not lancuch:
         return None
+    if starsze_glowne:
+        return dict(ostatnia)  # źródło działa, tylko jeszcze nie ma nowszej daty: bez awarii
     etykieta = lancuch[0].zrodlo.etykieta
     if ostatnia and (dzis - ostatnia["data"]).days <= WYGASA_DNI:
         wynik.awarie.append((kategoria, f"{kategoria}_{kod}", etykieta, f"{kategoria} {kod}", ostatnia["data"]))
         return dict(ostatnia)
     wynik.awarie.append((kategoria, f"{kategoria}_{kod}", etykieta, f"{kategoria} {kod}", None))
     return None
+
+
+def _wpis_wartosci(pob, klucz, rodzaj, z, szereg, ostatnia):
+    d, v = szereg[-1]
+    zmiana = zmiana_miesieczna(szereg, z.miesieczne, rodzaj == "stopa")
+    if zmiana is None:
+        dawna = wartosc_przed(pob.stan.dane["historia"].get(klucz, []), miesiac_wstecz(d))
+        zmiana = v - dawna if dawna is not None else (ostatnia or {}).get("zmiana_1m", 0)
+    wpis = {"wartosc": round(v, 3), "zmiana_1m": round(zmiana, 3) + 0.0, "data": d, "zrodlo": z.nazwa}
+    blad = _blad_schematu("stopa" if rodzaj == "stopa" else "rentownosc",
+                          {"kod": "XX", "wartosc": wpis["wartosc"], "zmiana_1m": wpis["zmiana_1m"], "data": d.isoformat()})
+    if blad:
+        raise BladZrodla("pozycja nie przechodzi schematu: " + blad)
+    # Kiedy ta wartość (data) pierwszy raz dotarła do pliku: rotacja krajów na tablicy daje takim krajom
+    # krótki boost. Przy pierwszym uruchomieniu (brak poprzedniego wpisu) nieznane.
+    if ostatnia and ostatnia["data"] == d:
+        if ostatnia.get("nowe_od"):
+            wpis["nowe_od"] = ostatnia["nowe_od"]
+    elif ostatnia:
+        wpis["nowe_od"] = pob.teraz.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return wpis
 
 
 def _json_wartosci(kod, wpis):
@@ -166,24 +284,36 @@ def pasek(pob, wynik):
         wpis = None
         for z in instrument.biezace:
             try:
-                szereg, zmiana = pob.wez(z)
+                odpowiedz = pob.wez(z)
+                szereg, zmiana = odpowiedz[0], odpowiedz[1]
+                kontrakt = odpowiedz[2] if len(odpowiedz) > 2 else None  # nazwa kontraktu (złoto, srebro)
                 d, v = szereg[-1]
                 _sprawdz(szereg, dzis, (1e-9, 1e9), MAX_WIEK_DNI["pasek"])
+                zmiana_zrodla = zmiana
                 if zmiana is None:
                     if len(szereg) < 2:
                         raise BladZrodla("brak poprzedniego zamknięcia")
                     zmiana = (v / szereg[-2][1] - 1) * 100
                 if instrument.indeks and abs(zmiana) > 15:
                     raise BladZrodla(f"skok dzienny {zmiana:.1f}% poza zakresem")
+                _kontrola_skoku(pob, klucz, instrument.typ, d, v, pob.dziennik.get(z.nazwa) == "pobrane")  # kwarantanna pojedynczej pozycji (audyt B1)
+                wpis = {"wartosc": round(v, 4), "zmiana_proc_1d": round(zmiana, 2) + 0.0, "data": d, "zrodlo": z.nazwa}
+                # M: od zamknięcia sprzed miesiąca kalendarzowego (od daty notowania), W: sprzed 7 dni kalendarzowych.
+                for pole, granica in (("zmiana_proc_1m", miesiac_wstecz(d)), ("zmiana_proc_1w", d - timedelta(days=7))):
+                    pct = zmiana_proc_od(szereg, granica)
+                    if pct is not None:
+                        wpis[pole] = round(pct, 2) + 0.0
+                # Jedna wadliwa pozycja nie może zatrzymać całego pliku (audyt B4): sprawdzamy ją schematem przed zapisem.
+                blad = _blad_schematu("notowanie", {"nazwa": instrument.nazwa, **{k: (x.isoformat() if k == "data" else x)
+                                                                                 for k, x in wpis.items() if k != "zrodlo"}})
+                if blad:
+                    raise BladZrodla("pozycja nie przechodzi schematu: " + blad)
             except (BladZrodla, ZeroDivisionError) as e:
                 wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
+                wpis = None
                 continue
-            wpis = {"wartosc": round(v, 4), "zmiana_proc_1d": round(zmiana, 2) + 0.0, "data": d, "zrodlo": z.nazwa}
-            # M: od zamknięcia sprzed miesiąca kalendarzowego (od daty notowania), W: sprzed 7 dni kalendarzowych.
-            for pole, granica in (("zmiana_proc_1m", miesiac_wstecz(d)), ("zmiana_proc_1w", d - timedelta(days=7))):
-                pct = zmiana_proc_od(szereg, granica)
-                if pct is not None:
-                    wpis[pole] = round(pct, 2) + 0.0
+            if instrument.typ == "kontrakt":
+                _rolowanie(pob, wynik, instrument, d, szereg, zmiana, zmiana_zrodla, kontrakt)
             pob.stan.zapamietaj(klucz, wpis)
             break
         if wpis is None:
@@ -197,8 +327,9 @@ def pasek(pob, wynik):
         if wpis:
             pozycja.update(wartosc=wpis["wartosc"], zmiana_proc_1d=wpis["zmiana_proc_1d"],
                            data=wpis["data"].isoformat(), zrodlo=wpis["zrodlo"])
+            ukryj = _rolowanie_aktywne(pob, instrument)
             for pole in ("zmiana_proc_1m", "zmiana_proc_1w"):
-                if pole in wpis:
+                if pole in wpis and not ukryj:
                     pozycja[pole] = wpis[pole]
             if opozniony(instrument, wpis["data"], pob.teraz, wynik):
                 pozycja["opozniony"] = True
@@ -220,6 +351,34 @@ def pasek(pob, wynik):
             pozycja.update(ath=ath, ath_data=kiedy.isoformat(), od_szczytu_proc=od)
         lista.append(pozycja)
     return lista
+
+
+def _rolowanie(pob, wynik, instrument, d, szereg, zmiana, zmiana_zrodla, kontrakt):
+    """Wykrywa rolowanie kontraktu (zmiana nazwy kontraktu albo rozjazd naszej zmiany dziennej ze zmianą Yahoo)
+    i zapisuje datę wykrycia w stanie. Wariant tani z audytu 12.2026 (A1): zmiany M i W są wtedy ukryte."""
+    stan = pob.stan.dane
+    powod = None
+    if kontrakt:
+        poprzedni = stan.setdefault("kontrakty", {}).get(instrument.nazwa)
+        if poprzedni and poprzedni != kontrakt:
+            powod = f"kontrakt {poprzedni} -> {kontrakt}"
+        stan["kontrakty"][instrument.nazwa] = kontrakt
+    # Rozjazd zmiany dziennej: tylko gdy poprzednia świeca jest z poprzedniego dnia roboczego (weekend dozwolony),
+    # bo przy dziurze po święcie nasza zmiana obejmuje kilka dni i też by się rozjechała.
+    if powod is None and zmiana_zrodla is not None and len(szereg) >= 2:
+        przerwa = (d - szereg[-2][0]).days
+        if przerwa == 1 or (przerwa == 3 and d.weekday() == 0):
+            nasza = (szereg[-1][1] / szereg[-2][1] - 1) * 100
+            if abs(nasza - zmiana_zrodla) > ROLOWANIE_PROG_PP:
+                powod = f"zmiana dzienna z szeregu {nasza:.2f}% a ze źródła {zmiana_zrodla:.2f}%"
+    if powod:
+        stan.setdefault("rolowanie", {})[instrument.nazwa] = d
+        wynik.uwagi.append(f"{instrument.nazwa}: wykryto rolowanie kontraktu ({powod}), M i W ukryte na {ROLOWANIE_UKRYJ_DNI} dni")
+
+
+def _rolowanie_aktywne(pob, instrument):
+    wykryte = pob.stan.dane.get("rolowanie", {}).get(instrument.nazwa)
+    return bool(wykryte) and 0 <= (pob.teraz.date() - wykryte).days < ROLOWANIE_UKRYJ_DNI
 
 
 def _pierwsza_cena(pob, nazwa, wpis):
@@ -336,6 +495,14 @@ def zloz(pob: Pobieracz, ustawienia=None):
     ustawienia = ustawienia or json.loads((KATALOG / "ustawienia.json").read_text(encoding="utf-8"))
     reczne = json.loads((KATALOG / "stopy_override.json").read_text(encoding="utf-8"))["stopy"]
     wynik = Wynik()
+    wynik.uwagi += pob.stan.uwagi
+    if pob.stan.pusty_po_uszkodzeniu:
+        wynik.awarie.append(("STAN", "STAN_AUTOMATU", "AUTOMAT", "PAMIEC AUTOMATU", None))
+    kopia = pob.stan.dane.get("kopia_prywatna")
+    if kopia:
+        # Tablica czyta prywatną kopię: gdy zapis zawiedzie, dostaje stary plik (audyt 12.2026, B11).
+        wynik.awarie.append(("KOPIA", "KOPIA_PRYWATNA", "GITHUB", "KOPIA PRYWATNA", None))
+        wynik.uwagi.append(f"kopia w prywatnym repo nie powiodła się od {kopia.get('blad_od')}")
     lista_stop = stopy(pob, wynik, reczne)
     lista_10y = rentownosci(pob, wynik)
     notowania = pasek(pob, wynik)
@@ -357,6 +524,9 @@ def zloz(pob: Pobieracz, ustawienia=None):
         "pogoda": pogoda,
         "ostrzezenia": ostrzezenia(wynik.awarie),
     }
+    kwarantanna = pozycje_w_kwarantannie(pob.stan)
+    if kwarantanna:
+        dane["kwarantanna"] = kwarantanna
     if tle:
         dane["iss_tle"] = tle
     if voyager:

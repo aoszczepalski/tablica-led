@@ -8,3 +8,6 @@ __pycache__/
 *.secret
 firmware/.pio/
 firmware/dist/
+
+# Dane makiet SPOLKI (licencje niejasne, docs/14_spolki_makiety.md)
+tools/podglad/dane_spolki_makieta*.json

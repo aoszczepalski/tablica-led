@@ -31,6 +31,9 @@ int minutesToNextFetch(FetchOutcome outcome, int failures, int regularMinutes);
 constexpr int kOpenWindowMinutes = 35;
 constexpr int kOpenFetchMinutes = 5;
 constexpr int kOpenFirstFetchMinutes = 3;
+// Terminy z pliku (szara i żółta od chwili, fixingi i publikacje rentowności): okno od kEventLeadMinutes przed nimi
+// do kOpenWindowMinutes po nich, w nim pytanie co kOpenFetchMinutes minut; wcześniej budzenie na początek okna.
+constexpr int kEventLeadMinutes = 5;
 int minutesToNextFetchNearOpens(int regularMinutes, int64_t nowMs, const BoardData& data);
 
 // Przyczyna nieudanego pobrania (Diagnostyka w pilocie i dziennik). status: kod HTTP albo <= 0 bez odpowiedzi.

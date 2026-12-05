@@ -17,6 +17,7 @@
 #include "dziennik_awarii.h"
 #include "lacze.h"
 #include "nadzor_lacza.h"
+#include "stosy.h"
 #include "pilot_strona.h"
 #include "samoloty.h"
 #include "siec.h"
@@ -46,6 +47,7 @@ const char* resetReasonName(esp_reset_reason_t reason) {
 
 SemaphoreHandle_t lock = nullptr;  // chroni stan sterowania, stan do pokazania i parowanie
 Remote remote;
+ChoiceAvailability choiceAvail;  // pod Guard; ustawiane z pętli rysowania (remoteSetAvailability)
 fw::PilotStatus reported;
 fw::PilotAuth auth;
 fw::RefreshLimiter refreshLimiter;
@@ -309,6 +311,8 @@ void handleCommand() {
     return;
   }
   if (command.kind == CommandKind::kChangeColors) saveChangePalette(command.value);  // wybór kolorów jest trwały
+  // Wybór ekranu jest trwały (zostaje po restarcie); "wróć do planu" też go kończy.
+  if (command.kind == CommandKind::kPinScreen || command.kind == CommandKind::kResume) remoteSaveChoice();
   sendJson(200, "{\"ok\":true}");
 }
 
@@ -432,7 +436,7 @@ esp_err_t notFound(httpd_req_t* request, httpd_err_code_t) {
 bool startHttpServer() {
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.server_port = 80;
-  cfg.stack_size = 7168;
+  cfg.stack_size = fw::kStackHttpd;
   cfg.task_priority = 1;
   cfg.core_id = 0;
   cfg.max_open_sockets = 4;      // zapas na gniazda pobierania danych i samolotów (LWIP_MAX_SOCKETS 10)
@@ -517,7 +521,7 @@ void pilotTask(void*) {
     markStart(note);
   }
   savedIp = config->lastIp;
-  xTaskCreatePinnedToCore(supervisorTask, "nadzor", 6144, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(supervisorTask, "nadzor", fw::kStackSupervisor, nullptr, 1, nullptr, 0);
   markStart("pilot: po zadaniu nadzoru");
 
   for (;;) {
@@ -576,7 +580,31 @@ bool beginRemote() {
 
 bool remoteApply(const Command& command, int64_t nowMs, const Settings& settings) {
   Guard guard;
-  return applyCommand(remote, command, nowMs, settings);
+  return applyCommand(remote, command, nowMs, settings, choiceAvail);
+}
+
+void remoteSetAvailability(const ChoiceAvailability& avail) {
+  Guard guard;
+  choiceAvail = avail;
+}
+
+void remoteRestoreChoice(const Settings& settings) {
+  Guard guard;
+  restoreChoice(remote, settings);
+}
+
+bool remoteValidateChoice(const Settings& settings) {
+  Guard guard;
+  return validateChoice(remote, settings, choiceAvail);
+}
+
+void remoteSaveChoice() {
+  int choice = -1;
+  {
+    Guard guard;
+    choice = remote.choice;
+  }
+  savePinnedChoice(pinnedChoiceText(choice));  // zapis do pamięci nieulotnej poza blokadą stanu
 }
 
 Remote remoteGet(int64_t nowMs) {
@@ -591,7 +619,7 @@ bool beginPilot(const fw::DeviceConfig& deviceConfig, const FrameBuffer* frame, 
   frameSource = frame;
   refreshHook = refreshData;
   auth.load(loadPilotTokens());
-  return xTaskCreatePinnedToCore(pilotTask, "pilot", 5120, nullptr, 1, nullptr, 0) == pdPASS;
+  return xTaskCreatePinnedToCore(pilotTask, "pilot", fw::kStackPilot, nullptr, 1, nullptr, 0) == pdPASS;
 }
 
 void pilotReport(const fw::PilotStatus& status) {

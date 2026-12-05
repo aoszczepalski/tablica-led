@@ -10,6 +10,7 @@
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
+#include "screens/day_screen.h"
 #include "testing.h"
 
 using namespace tablica;
@@ -297,4 +298,97 @@ TEST(pilot2_pokaz_wszystkich_ekranow_po_20_s_i_powrot) {
   CHECK(!applyCommand(d, cmd(CommandKind::kShow, 2), t0, s));
   Command parsed;
   CHECK(parseCommand("pokaz", 1, 0, parsed) && parsed.kind == CommandKind::kShow);
+}
+
+TEST(pilot2_kraj_przypiety_i_pasek_polecenia_wygasanie_i_lista_krajow) {
+  const Settings s = baseSettings();
+  Remote remote;
+  const int64_t t0 = 1764851400000LL;
+  CHECK(!applyCommand(remote, cmd(CommandKind::kPinCountry, 36), t0, s));
+  CHECK(!applyCommand(remote, cmd(CommandKind::kPinCountry, -2), t0, s));
+  CHECK(!applyCommand(remote, cmd(CommandKind::kTickerSpeed, 3), t0, s));
+  CHECK(!applyCommand(remote, cmd(CommandKind::kTickerPause, 2), t0, s));
+  CHECK(applyCommand(remote, cmd(CommandKind::kPinCountry, 5), t0, s));
+  CHECK(applyCommand(remote, cmd(CommandKind::kTickerPause, 1), t0, s));
+  CHECK(applyCommand(remote, cmd(CommandKind::kTickerSpeed, 2), t0, s));
+  Settings applied = withRemote(s, remote);
+  CHECK(applied.pinnedCountry == 5 && applied.tickerPaused && applied.tickerSpeed == 2);
+  // Po godzinie wszystko wraca do rotacji i zwykłego paska; "plan" kończy od razu.
+  Remote later = remote;
+  expireRemote(later, t0 + static_cast<int64_t>(kPinMin) * kMinuteMs + 1);
+  applied = withRemote(s, later);
+  CHECK(applied.pinnedCountry == -1 && !applied.tickerPaused && applied.tickerSpeed == 1);
+  Remote resumed = remote;
+  CHECK(applyCommand(resumed, cmd(CommandKind::kResume), t0 + 1000, s));
+  applied = withRemote(s, resumed);
+  CHECK(applied.pinnedCountry == -1 && !applied.tickerPaused && applied.tickerSpeed == 1);
+  CHECK(applyCommand(remote, cmd(CommandKind::kPinCountry, -1), t0 + 2000, s));  // odpięcie
+  CHECK(withRemote(s, remote).pinnedCountry == -1);
+  Command parsed;
+  CHECK(parseCommand("kraj", 3, 0, parsed) && parsed.kind == CommandKind::kPinCountry);
+  CHECK(parseCommand("tasma", 1, 0, parsed) && parsed.kind == CommandKind::kTickerPause);
+  CHECK(parseCommand("tasmatempo", 0, 0, parsed) && parsed.kind == CommandKind::kTickerSpeed);
+  // Lista krajów w stronie pilota musi być w tej samej kolejności co rotacja w rdzeniu.
+  std::ifstream js("firmware/pilot/pilot.js", std::ios::binary);
+  const std::string text((std::istreambuf_iterator<char>(js)), std::istreambuf_iterator<char>());
+  const size_t at = text.find("const KRAJE = [");
+  CHECK(at != std::string::npos);
+  size_t pos = at;
+  int count = 0;
+  while (true) {
+    const size_t open = text.find('\'', pos);
+    const size_t line = text.find(']', at);
+    if (open == std::string::npos || open > line) break;
+    CHECK(text.substr(open + 1, 2) == std::string(rotationCountryCode(count)));
+    pos = open + 4;
+    ++count;
+  }
+  CHECK(count == 36);
+  CHECK(rotationCountryCode(36) == nullptr);
+}
+
+TEST(pilot2_ekran_notowania_przypiety_kraj_pauza_i_tempo_paska) {
+  const BoardData data = mockData();
+  const int64_t t0 = fromWarsaw(2026, 12, 4, 12, 0);
+  Settings s = baseSettings();
+  FrameBuffer a, b;
+  // Przypięty kraj: pierwszy wiersz rotacji (y 35) pokazuje go zawsze, bez względu na godzinę.
+  s.pinnedCountry = 3;
+  renderScreen(a, Screen::kDay, t0, 0, data, s);
+  renderScreen(b, Screen::kDay, t0 + 5 * 3600 * 1000LL, 0, data, s);
+  int sameFirst = 0, total = 0;
+  for (int y = 35; y < 42; ++y) {
+    for (int x = 0; x < 20; ++x) {
+      ++total;
+      const Rgb p = a.get(x, y), q = b.get(x, y);
+      if (p.r == q.r && p.g == q.g && p.b == q.b) ++sameFirst;
+    }
+  }
+  CHECK(sameFirst == total);  // etykieta kraju (lewy róg wiersza) ta sama o innej godzinie
+  // Pauza: po rozpoczęciu pasek (od y 53) stoi, mimo że czas płynie klatka po klatce co 500 ms.
+  s.pinnedCountry = -1;
+  s.tickerPaused = true;
+  FrameBuffer first, last;
+  renderScreen(first, Screen::kDay, t0, 0, data, s);
+  for (int i = 1; i <= 12; ++i) renderScreen(last, Screen::kDay, t0 + i * 500LL, i * 500LL, data, s);
+  int stripDiff = 0;
+  for (int y = 54; y < kHeight; ++y) {
+    for (int x = 0; x < kWidth; ++x) {
+      const Rgb p = first.get(x, y), q = last.get(x, y);
+      if (p.r != q.r || p.g != q.g || p.b != q.b) ++stripDiff;
+    }
+  }
+  CHECK(stripDiff == 0);
+  // Bez pauzy ten sam odstęp czasu przesuwa pasek.
+  s.tickerPaused = false;
+  FrameBuffer moved;
+  for (int i = 13; i <= 24; ++i) renderScreen(moved, Screen::kDay, t0 + i * 500LL, i * 500LL, data, s);
+  int movedDiff = 0;
+  for (int y = 54; y < kHeight; ++y) {
+    for (int x = 0; x < kWidth; ++x) {
+      const Rgb p = first.get(x, y), q = moved.get(x, y);
+      if (p.r != q.r || p.g != q.g || p.b != q.b) ++movedDiff;
+    }
+  }
+  CHECK(movedDiff > 20);
 }

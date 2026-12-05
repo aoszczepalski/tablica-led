@@ -112,3 +112,12 @@ Usunięcie `dane.json` z publicznej strony, skasowanie gałęzi `dane` (pamięć
 - Brak tokenu, `401`, `404` albo `403` (poza wyczerpanym limitem: `x-ratelimit-remaining: 0`): ustawić `BoardData::accessDenied` i zostawić dane. Błędy sieci, `429` i `5xx` tej flagi nie ustawiają. Udane pobranie ją kasuje.
 - Ten sam podział przypadków ma `sim/web/prywatne.js` z testem `tests/sim/prywatne.mjs`.
 - Wykonane w Etapie 5 (30.11.2026, `firmware/`), do sprawdzenia na sprzęcie. Szyfrowanie pamięci NVS nie jest włączone: kto ma płytkę w ręku, może odczytać token (tylko do odczytu jednego repo; w razie utraty płytki usuń token na GitHubie).
+
+## Nieudana kopia nie jest cicha (audyt 12.2026, B11)
+
+Tablica czyta `dane.json` z tego prywatnego repo (Contents API), a publiczne Pages służą symulatorowi i jako kopia. Gdy krok "Kopia danych w prywatnym repo" zawiedzie (np. wygasł klucz zapisu), strona publiczna nadal się publikuje, ale:
+
+- krok zapisuje znacznik `kopia_prywatna` w pamięci automatu (`pipeline/kopia_znacznik.py`), a następny przebieg dopisuje do `ostrzezenia` w `dane.json` komunikat `BRAK: KOPIA PRYWATNA (GITHUB)`; udana kopia kasuje znacznik (komunikat widać więc na tablicy dopiero po powrocie kopii, bo do tego czasu tablica dostaje stary plik),
+- po publikacji strony zadanie `kopia_kontrola` kończy cały przebieg na czerwono.
+
+Niesprawdzone w prawdziwym przebiegu Actions (lokalnie testowane: znacznik, ostrzeżenie, schemat, składnia workflow).

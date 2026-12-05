@@ -230,6 +230,27 @@ TEST(jeden_komunikat_dla_wielu_kodow) {
   CHECK(shown.size() == 2 && shown[0].text == "BRAK: 10Y X40 (EBC)" && shown[1].text == "BRAK: ISS (CELESTRAK)");
 }
 
+TEST(kwarantanna_z_pliku) {
+  BoardData data;
+  CHECK(parseBoardData(wrap("\"kwarantanna\":[{\"poz\":\"STOPA TR\",\"wartosc\":47.5,\"od_utc\":\"2026-12-05T10:30:00Z\"},"
+                            "{\"poz\":\"SPX\",\"wartosc\":681240,\"od_utc\":\"2026-12-05T11:00:00Z\"},{\"wartosc\":1}]"),
+                       data) == ParseStatus::kOk);
+  CHECK(data.quarantine.size() == 2);  // wpis bez pozycji jest pomijany
+  CHECK(data.quarantine[0].name == "STOPA TR" && data.quarantine[0].value == 47.5);
+  CHECK(data.quarantine[0].sinceMs == fromWarsaw(2026, 12, 5, 11, 30));
+  CHECK(data.quarantine[1].name == "SPX" && data.quarantine[1].value == 681240);
+  // Brak pola, zły czas i zła liczba nie psują pliku; limit 8 pozycji.
+  std::string many;
+  for (int i = 0; i < 12; ++i) many += std::string(i ? "," : "") + "{\"poz\":\"P" + std::to_string(i) + "\",\"wartosc\":\"x\",\"od_utc\":\"zle\"}";
+  BoardData bad;
+  CHECK(parseBoardData(wrap("\"kwarantanna\":[" + many + "]"), bad) == ParseStatus::kOk);
+  CHECK(bad.quarantine.size() == 8 && bad.quarantine[0].sinceMs == kNoTime && std::isnan(bad.quarantine[0].value));
+  BoardData none;
+  CHECK(parseBoardData(wrap("\"mock\":false"), none) == ParseStatus::kOk && none.quarantine.empty());
+  // Kwarantanna nie zmienia ostrzeżeń na tablicy.
+  CHECK(activeWarnings(data, data.generatedMs).size() == activeWarnings(none, none.generatedMs).size());
+}
+
 TEST(fazy_gpw_i_sesje_z_danych) {
   BoardData data;
   CHECK(parseBoardData(mockText(), data) == ParseStatus::kOk);
@@ -302,6 +323,17 @@ TEST(swiezosc_rentownosci_biala_szara_zolta_wg_terminow_z_pliku) {
   CHECK(state(utcMs(2026, 12, 8, 0, 31)) == 1);   // po terminie, bez nowej wartości: szara
   CHECK(state(utcMs(2026, 12, 9, 0, 31)) == 2);   // dwie sesje w tyle: żółta z datą
   CHECK(!yieldIsFresh(data, &c, utcMs(2026, 12, 8, 1, 0)));
+  // PL 10Y (BondSpot, drugi fixing po 16:00 UTC, lag +1,0 h od 5.12.2026): wartość z piątku 4.12 jest biała przez cały
+  // poniedziałek do 17:05 UTC (dawniej lag -5,5 h szarzyła ją rano o 10:35, gdy drugiego fixingu jeszcze nie było).
+  BoardData pl;
+  const std::string plJson = yieldEntry("PL", "2026-12-04",
+                                        ",\"szara_od_utc\":\"2026-12-07T17:05:00Z\",\"zolta_od_utc\":\"2026-12-08T17:05:00Z\"");
+  CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + plJson + "]"), pl) == ParseStatus::kOk);
+  const CountryData& plc = *pl.country("PL");
+  CHECK(!yieldIsBehind(pl, plc, utcMs(2026, 12, 7, 10, 35)) && yieldIsFresh(pl, &plc, utcMs(2026, 12, 7, 10, 35)));
+  CHECK(!yieldIsBehind(pl, plc, utcMs(2026, 12, 7, 17, 4)));
+  CHECK(yieldIsBehind(pl, plc, utcMs(2026, 12, 7, 17, 6)) && !yieldIsOutdated(pl, plc, utcMs(2026, 12, 7, 17, 6)));
+  CHECK(yieldIsOutdated(pl, plc, utcMs(2026, 12, 8, 17, 6)));
   // Bez terminów w pliku (kraje miesięczne, stary plik, dane przykładowe): reguła dwóch dni roboczych, nigdy szara.
   BoardData old;
   CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("DE", "2026-11-27") + "]"), old) == ParseStatus::kOk);

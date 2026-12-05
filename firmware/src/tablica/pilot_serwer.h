@@ -12,6 +12,15 @@
 // Stan ręcznego sterowania. Działa zawsze (też bez serwera: próba F8 z portalu), wołać raz na początku.
 bool beginRemote();
 bool remoteApply(const tablica::Command& command, int64_t nowMs, const tablica::Settings& settings);
+// Co tablica ma teraz do pokazania (heat mapy); pętla rysowania podaje to co obieg. Bez tego wybór ekranu zależnego
+// od danych jest odrzucany.
+void remoteSetAvailability(const tablica::ChoiceAvailability& avail);
+// Odtwarza wybór ekranu zapisany w ustawieniach (raz po wczytaniu ustawień).
+void remoteRestoreChoice(const tablica::Settings& settings);
+// Cofa wybór do NOTOWAN, gdy ekran stracił dane albo został wyłączony. true: cofnięto (trzeba zapisać pusty wybór).
+bool remoteValidateChoice(const tablica::Settings& settings);
+// Zapisuje bieżący wybór ekranu w pamięci nieulotnej (po zmianie wyboru i po jego cofnięciu).
+void remoteSaveChoice();
 // Aktualny stan; nadpisanie, którego czas minął, jest już zakończone.
 tablica::Remote remoteGet(int64_t nowMs);
 

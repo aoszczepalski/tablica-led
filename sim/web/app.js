@@ -9,7 +9,7 @@ const KLUCZ = 'tablica-led-symulator';
 const DOMYSLNE = {
   poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
   ekran: -1, trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
-  watyCzarny: 0, watySzary: 0, paleta: 0, czasReczny: 0, autoJasnosc: false, jasnoscSlonce: true, slonceDzien: 6, slonceNoc: -6, swiatloPokoju: 20,
+  watyCzarny: 0, watySzary: 0, paleta: 0, heatPlansza: -1, czasReczny: 0, autoJasnosc: false, jasnoscSlonce: true, slonceDzien: 6, slonceNoc: -6, swiatloPokoju: 20,
 };
 
 // Ustawienia widoku pamiętane w przeglądarce; brak pamięci niczego nie psuje.
@@ -27,6 +27,7 @@ const u = wczytajUstawienia();
 // Strona prób (/proby/) leży pod stroną główną i bierze dane stamtąd.
 const PROBY = location.pathname.includes('/proby/');
 const DANE_JSON = PROBY ? '../dane.json' : 'dane.json';
+const HEAT_JSON = PROBY ? '../heatmapy.json' : 'heatmapy.json';
 function zapiszUstawienia() {
   try { localStorage.setItem(KLUCZ, JSON.stringify(u)); } catch { /* tryb prywatny */ }
 }
@@ -377,6 +378,7 @@ function podlaczKontrolki() {
     ['jasnosc-noc', 'jasnoscNoc', (e) => Number(e.value)],
     ['bity', 'bity', (e) => Number(e.value)],
     ['paleta', 'paleta', (e) => Number(e.value)],
+    ['heat-plansza', 'heatPlansza', (e) => Number(e.value)],
     ['waty-czarny', 'watyCzarny', (e) => Number(e.value) || 0],
     ['waty-szary', 'watySzary', (e) => Number(e.value) || 0],
     ['wygaszenie', 'wygaszenieMs', (e) => Number(e.value)],
@@ -652,6 +654,12 @@ async function start() {
     $('blad').hidden = false;
     $('blad').textContent = 'Nie udało się uruchomić symulatora: ' + e.message;
     return;
+  }
+  // Heat mapy: plik z paczki (prawdziwe kursy zebrane jednorazowo, patrz docs/13_heat_mapy.md) albo publikowany obok dane.json.
+  try {
+    rdzen.wczytajHeat(await pobierzTekst(HEAT_JSON).catch(() => pobierzTekst('dane/heatmapy.json')));
+  } catch (e) {
+    console.warn('heat mapy: ' + e.message);
   }
   dopasujSkale();
   podlaczKontrolki();

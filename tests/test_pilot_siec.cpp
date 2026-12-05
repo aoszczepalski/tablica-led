@@ -108,6 +108,22 @@ TEST(pilot_polecenie_z_adresu) {
   CHECK(!commandFromArgs("reset", "", "", c) && !commandFromArgs("ekran", "-", "", c));
 }
 
+TEST(pilot_kwarantanna_w_diagnostyce) {
+  BoardData data;
+  CHECK(parseBoardData("{\"wersja\":2,\"stopy\":[],\"kwarantanna\":[{\"poz\":\"STOPA TR\",\"wartosc\":47.5,"
+                       "\"od_utc\":\"2026-12-05T10:30:00Z\"},{\"poz\":\"SPX\",\"wartosc\":\"x\"}]}", data) == ParseStatus::kOk);
+  PilotStatus status;
+  CHECK(contains(statusJson(status), "\"kwarantanna\":[]"));
+  status.quarantine = quarantineEntries(data);
+  CHECK(status.quarantine.size() == 2 && status.quarantine[1].sinceMs == 0 && !status.quarantine[1].hasValue);
+  const std::string json = statusJson(status);
+  CHECK(contains(json, "\"kwarantanna\":[{\"poz\":\"STOPA TR\",\"wartosc\":47.5000,\"od\":1796466600000},"
+                       "{\"poz\":\"SPX\",\"wartosc\":null,\"od\":0}]"));
+  // Obcy znak w nazwie nie psuje JSON-a.
+  status.quarantine[0].name = "A\"B";
+  CHECK(contains(statusJson(status), "\"poz\":\"AB\""));
+}
+
 TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   PilotStatus status;
   status.version = "abc1234\"x";  // cudzysłów jest usuwany
@@ -234,4 +250,13 @@ TEST(pilot_ustawienie_w_formularzu_portalu) {
   CHECK(config.settings.sunBrightness && config.settings.sunDayAltitude == 8 && config.settings.sunNightAltitude == -4);
   CHECK(applyForm(config, "limit=3").empty() && config.settings.sunBrightness);  // formularz bez tego pola nie zmienia
   CHECK(applyForm(config, "dom_szer=&dom_dlug=").empty() && !config.settings.sunBrightness);
+}
+
+TEST(diagnostyka_etykiety_stosow_zgodne_z_prawdziwymi_rozmiarami) {
+  // Rozmiary z kodu tworzącego zadania (audyt C-09): loopTask 16 KB (nie 8 KB), pilot 5120 (nie 10240), httpd 7168.
+  CHECK(kStackLoop == 16384 && kStackFetch == 10240 && kStackSupervisor == 6144);
+  CHECK(kStackPilot == 5120 && kStackHttpd == 7168 && kStackCompute == 4096 && kStackPlanes == 8192);
+  CHECK(taskStackLine("loopTask", kStackLoop, 5000) == "loopTask: stos 16384 B, wolne co najmniej 5000 B");
+  CHECK(taskStackLine("pilot", kStackPilot, 900) == "pilot: stos 5120 B, wolne co najmniej 900 B");
+  CHECK(taskStackLine("httpd", kStackHttpd, 2048) == "httpd: stos 7168 B, wolne co najmniej 2048 B");
 }

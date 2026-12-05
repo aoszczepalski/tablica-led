@@ -118,6 +118,7 @@ Kiedy: w dzień o :00 i :30 na 2 min, w nocy bloki po 15 min.
   - światła miast z NASA Black Marble 2016 (VIIRS, `BlackMarble_2016_3km_gray.jpg`, domena publiczna NASA): 3 poziomy (`assets/mapy/128x64/swiatla.png`, 2 bity na diodę w `kNightLights`) w ciepłych barwach (ciemny pomarańcz, pomarańcz, jasny żółty), tylko na lądzie, wchodzą dopiero w głębszym zmierzchu. Poziom diody wynika ze średniej jasności próbek (progi `PROGI` w `tools/mapy/noc.py`): megamiasta i gęste regiony (Europa, wschodnie USA, Indie, Japonia, wschodnie Chiny) najjaśniejsze, drogi i sznury nadmorskie słabsze. Jedna dioda to ok. 300 km, więc pojedyncze miasta zlewają się z okolicą.
   - Księżyc liczony dla całej mapy jednym współczynnikiem (nie wysokość nad horyzontem w danym miejscu). Obrazki: `docs/img/mapa_noc_przed_po.png`.
 - Punkt podsłoneczny: kwadrat 3x3 GOLD.
+  - **Odstępstwo od makiety (5.12.2026, decyzja właściciela):** znacznik Słońca i linia nocy liczone z `sunPosition` (`core/astro.cpp`), czyli z równaniem czasu i prawdziwą deklinacją (`subsolarPoint` w `core/screens/map_screen.cpp`). Makieta (`mapa.js`) liczyła deklinację z cosinusa, a długość ze średniego Słońca, bez równania czasu (do ±16 min, czyli ±4 st.). Pomiar w audycie E: błąd długości do 4,11 st. (1,46 diody, najwięcej w dniu 307 roku, początek listopada), średnio 1,80 st. Po zmianie: do 0,0053 st. długości i 0,0027 st. szerokości względem JPL Horizons (12 dat, 15. dzień każdego miesiąca 2027; test `mapa_slonce_zgodne_z_horizons_z_rownaniem_czasu`, próg 0,1 st.). Wzorce golden `mapa_*` (12 migawek z rdzenia) zaktualizowane. Podgląd przed i po, 12:00 UTC: 3.11.2027 (dzień 307) `docs/img/mapa_slonce_przed_1103.png` i `mapa_slonce_po_1103.png`, oraz 5.12.2026 `docs/img/mapa_slonce_przed_0512.png` i `mapa_slonce_po_0512.png` (bez ISS). Znacznik przesuwa się o ok. 1,5 diody w listopadzie, linia nocy o tyle samo.
 - **ISS**: znacznik 3x3 `#7fe7ff` z białym środkiem, napis `ISS` F3 na czarnym prostokącie obok (po prawej, a przy prawej krawędzi po lewej). Ślad: przeszłe 45 min co 2 min `#1f6f8b`, przyszłe 30 min co 4 min `#174a5c`. W makiecie orbita jest uproszczona, docelowo **SGP4 z TLE** z `dane.json`.
 - **Miasta**: 12 kropek (bez napisów na mapie), szare `#8a8a8a`. Dwa aktualnie pokazywane w ramce migają (biały/GOLD co 500 ms).
   - Kolejność od zachodu: HON, LA, NY, RIO, LON, DUB, MALE, BANG, HONG, SEUL, TOK, MELB (Honolulu, Los Angeles, Nowy Jork, Rio de Janeiro, Londyn, Dubaj, Malé, Bangkok, Hongkong, Seul, Tokio, Melbourne).
@@ -176,7 +177,8 @@ Księżyc nie obniża werdyktu (świetnie się go wtedy ogląda), za to decyduje
 Kiedy: po 5 min w nocnym cyklu.
 
 - Nagłówek y0: `VOYAGER 1` F3 GRAY i **odległość Voyagera 1 od Ziemi w km** F3 WHITE do prawej krawędzi, z odstępami co 3 cyfry, odświeżana co sekundę.
-  - Docelowo z JPL Horizons (zasięg i prędkość radialna z dane.json, interpolacja liniowa).
+  - **Definicja odległości:** od środka Ziemi, z uwzględnieniem czasu światła (kolumna `delta` tabeli obserwatora JPL Horizons, obiekt -31, środek `500@399`), taka sama jak w `pipeline/zrodla/niebo.py`.
+  - Z JPL Horizons zakotwiczony model (od 5.12.2026, szczegóły i liczby: sekcja "Voyager: kotwica modelu" na końcu pliku): pomiar z dane.json (`km`, `kms`, `czas_utc`) plus ruch modelu od chwili pomiaru, a gdy pomiar starszy niż 7 dni albo go brak, sam model.
   - Model awaryjny z makiety: lot radialny od Słońca w kierunku RA 17h17m, Dec +12,42°, 16,92 km/s, skalibrowany do 1 dnia świetlnego od Ziemi 18.11.2026 10:16:07 UTC (NASA), plus pozycja Ziemi na orbicie. Odległość rośnie raz szybciej, raz wolniej w ciągu roku.
 - Słońce w (64,32): rdzeń 5x5 `#ffd23f`, środek `#fff4c0`, poświata pierścieniem `#5a3a00`.
 - Orbity jako elipsy (pochylenie widoku: y × 0,46), promienie **nie w skali**: Merkury 8,5, Wenus 13, Ziemia 17,5, Mars 22,5, Jowisz 31, Saturn 40, Uran 49, Neptun 57 (w diodach). Kształt orbity i pozycja z elementów Keplera JPL (tabela 1800-2050, w `uklad.js`), odległość wyświetlana = promień_orbity × r/a, więc widać mimośród Merkurego i Marsa. Orbita Ziemi `#1a2440`, pozostałe `#1e1e28`.
@@ -271,7 +273,7 @@ Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 32 wzorce golden `f8_*` (14 sameg
 
 **Symulator:** te same polecenia pod listą "Pokazywany ekran" (czas trwania, poprzedni i następny, jaśniej i ciemniej, wygaś, próba F8, wróć do planu). Przycisk "Steruj tablicą" otwiera `http://tablica.local` w nowej karcie: zwykłe przejście, strona niczego nie pobiera z tablicy (przeglądarka blokuje połączenia z https do sieci lokalnej).
 
-**Firmware (`firmware/src/tablica/pilot_serwer.cpp`, logika w `firmware/logika/pilot`):** ustawienie "Pilot z telefonu" w portalu (domyślnie wyłączone). Po włączeniu: WiFi stale połączone w trybie oszczędnym modemu, mDNS `tablica`, serwer HTTP na porcie 80 w osobnym zadaniu. Strona pilota (`firmware/pilot/`) leży we flashu razem z programem (generator `tools/zasoby/pilot.py`), nie w LittleFS: jedno wgranie aktualizuje wszystko i kasowanie pamięci jej nie zgubi. Adresy: `/api/stan` (wersja, ekran, jasność, ostatnie pobranie danych, szacowany prąd, wolna pamięć oraz diagnostyka: czas klatki, czas od startu, powód restartu, ostatnie błędy pobierania i zapytań o samoloty; sekcja "Diagnostyka" na stronie, także: partycja i wersja, czy wersja po aktualizacji jest potwierdzona, czy był powrót do poprzedniej), `/api/polecenie`, `/api/klatka` (surowe RGB 128x64, strona odświeża raz na sekundę), `/api/odswiez`, parowanie `/api/pin` i `/api/paruj`, `/api/wyloguj`.
+**Firmware (`firmware/src/tablica/pilot_serwer.cpp`, logika w `firmware/logika/pilot`):** ustawienie "Pilot z telefonu" w portalu (domyślnie wyłączone). Po włączeniu: WiFi stale połączone w trybie oszczędnym modemu, mDNS `tablica`, serwer HTTP na porcie 80 w osobnym zadaniu. Strona pilota (`firmware/pilot/`) leży we flashu razem z programem (generator `tools/zasoby/pilot.py`), nie w LittleFS: jedno wgranie aktualizuje wszystko i kasowanie pamięci jej nie zgubi. Adresy: `/api/stan` (wersja, ekran, jasność, ostatnie pobranie danych, szacowany prąd, wolna pamięć oraz diagnostyka: czas klatki, czas od startu, powód restartu, ostatnie błędy pobierania i zapytań o samoloty; sekcja "Diagnostyka" na stronie, także: partycja i wersja, czy wersja po aktualizacji jest potwierdzona, czy był powrót do poprzedniej, kwarantanna automatu danych z `dane.json`: pozycja, odrzucona wartość i od kiedy), `/api/polecenie`, `/api/klatka` (surowe RGB 128x64, strona odświeża raz na sekundę), `/api/odswiez`, parowanie `/api/pin` i `/api/paruj`, `/api/wyloguj`.
 
 **Adres i brak WiFi (3.12.2026, na prośbę właściciela, poza makietami):** adres IP tablicy jest w wierszu pod komunikatem startowym, przez 6 s po starcie (pilot włączony) i w portalu (ostatni znany). Na ekranie F5 czerwony napis BRAK WIFI w lewym dolnym rogu, gdy ostatnie pobranie nie połączyło się z WiFi albo (pilot włączony) WiFi jest zerwane ponad 30 s. Rysowane w firmware po klatce rdzenia, wzorce golden bez zmian.
 
@@ -280,6 +282,23 @@ Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 32 wzorce golden `f8_*` (14 sameg
 **"Odśwież dane teraz":** budzi zadanie pobierania, które pobiera `dane.json` wspólnym łączem (nigdy dwie sesje TLS naraz), nie częściej niż co 30 sekund. Strona pokazuje godzinę, z której są dane, i wynik ostatniego sprawdzenia. Tablica nie ma ani nie potrzebuje tokenu z prawem zapisu (token tylko do odczytu, jak dotąd).
 
 **Niesprawdzone, wymaga sprzętu (Etap 6):** miganie paneli przy stałym WiFi i z serwerem, zapas pamięci wewnętrznej (zadanie pilota ma 10 KB stosu), stabilność przez godzinę, prąd płytki, działanie mDNS (`tablica.local`) na telefonie, czas odpowiedzi podglądu, zachowanie po zerwaniu WiFi (nadzór co obieg: próba przywrócenia co 10 s, sprawdzanie własnego serwera co 15 s, mDNS od nowa po powrocie sieci; opis w `docs/11_odpornosc.md`, punkt 6), dodanie strony do ekranu głównego telefonu.
+
+**Pilot 2.0 (5.12.2026, decyzje właściciela; szczegóły i stan: `docs/pilot2/ocena.md`):** nowe polecenia w `core/remote`: `jasnosc` (suwak 0-100%, bez odblokowania do 70%), `odblokuj`, `kino`, `wygas` z czasem, `kolory`, `czas`, `skok`, `teraz`, `bieg`, `tempo` (maszyna czasu: mapa, niebo, układ i ekran świąteczny liczą datę z czasu wirtualnego, Układ pokazuje datę zamiast zegara), `pokaz` (wszystkie ekrany po 20 s), `kraj`, `tasma`, `tasmatempo` (ekran Notowania: kraj przypięty w pierwszym wierszu rotacji, pauza i tempo paska, na godzinę). Twardy sufit prądu paneli 4,0 A (`kHardCurrentLimitAmps`) działa bez względu na ustawienia i suwak. Pobór prądu i koszt liczy telefon z modelu tablicy i ceny kWh wpisanej przez właściciela.
+
+### Wybór ekranów w pilocie (5.12.2026, zadanie właściciela; na sprzęcie niesprawdzone)
+
+Sekcja **Ekrany** na stronie pilota: cztery przyciski grup (NOTOWANIA, HEAT MAPY, OMOWIENIA, KALENDARZ), po wyborze grupy przyciski widoków (HEAT MAPY: S&P 500, WIG, STOXX 600, KRYPTO, w kolejności plansz z `mock/heatmapy.json` i `docs/13_heat_mapy.md`; OMOWIENIA: WIG20, MAG 7; KALENDARZ: DZIEŃ, TYDZIEŃ, MIESIĄC). Przycisk **Wróć do NOTOWAŃ** jest zawsze widoczny. Opis dla właściciela: `docs/INSTRUKCJA.md`, punkt 4a w "Pilot z telefonu".
+
+Decyzje projektowe:
+- **Jedna tabela** (`core/screen_choice.cpp`, 10 wierszy): grupa, widok, trwały identyfikator (np. `heat.wig`), czy ekran jest zaprogramowany, ekran rdzenia, numer planszy i warunek dostępności. Dodanie ekranu OMOWIENIA albo KALENDARZ to zmiana jednego wiersza (`programmed`, `screen`, ewentualnie nowy warunek w `choiceStatus`). Strona pilota ma te same wiersze w `WYBOR` (`firmware/pilot/pilot.js`), zgodność pilnuje `tests/test_wybor.cpp`, a stan każdego przycisku (`wyborDost` w `/api/stan`) liczy tablica, strona niczego nie ocenia sama.
+- **Stan i czas:** wybór to osobne pole `Remote::choice` (nie czasowe nadpisanie `screenSet`). Kolejność pierwszeństwa w `resolve`: czasowe nadpisanie ekranu, pokaz wszystkich ekranów, wybrany ekran (bez końca, bez rotacji), plan doby. Nowy wybór kończy trwające nadpisanie i pokaz; "następny", "poprzedni" i "pokaż ekran na czas" wychodzą z wybranego ekranu i po upływie czasu wracają do niego. Jasność wybranego ekranu jak przy nadpisaniu (pora doby, bez wygaszania na brzegach odcinków planu). "Wróć do planu" też kasuje wybór.
+- **Trwałość:** `Settings::pinnedGroup` i `pinnedView` (-1: brak). Zapis w pamięci nieulotnej pod osobnym kluczem `wybor` jako tekst `1:identyfikator` (`pinnedChoiceText`), czytany w `loadConfig`, zapisywany tylko przy zmianie wyboru z pilota (`savePinnedChoice`), więc zapis ustawień z portalu go nie rusza. Brak klucza (stare ustawienia), pusty tekst, inna wersja, nieznany identyfikator albo nieprawidłowa para dają brak wyboru (`sanitized`, `pinnedChoiceFromText`). Po starcie `restoreChoice` odtwarza wybór bez sprawdzania danych.
+- **Brak danych:** tablica nie przełącza się na pusty ekran (jak R4 i N7). `applyCommand(kPinScreen)` odrzuca wiersz niezaprogramowany, z wyłączonym heat albo bez planszy w wczytanym pliku (stan bez zmian), a `resolve` pokazuje plan, gdy wybrany ekran stał się niedostępny. `validateChoice` (co obieg pętli) cofa taki wybór do NOTOWAŃ, zapamiętuje powód i wiersz (`choiceLost`, `choiceLostEntry`), a pętla zapisuje pusty wybór; pilot pokazuje komunikat do następnego wyboru albo "Wróć do planu". Przed pierwszym udanym odczytem danych od startu (stan `kWaiting`) wybór niczego nie cofa i nie jest pokazywany: tablica pokazuje plan i wchodzi na wybrany ekran, gdy dane przyjdą (inaczej restart bez sieci kasowałby wybór).
+- **NOTOWANIA to brak wyboru**, nie przypięty ekran Notowania: wybór NOTOWAŃ kasuje przypięcie i tablica pokazuje plan. Na tablicy `onlyQuotes` jest domyślnie włączone, więc plan to sam ekran Notowania; po wyłączeniu "tylko notowania" w portalu NOTOWANIA oznacza plan doby z mapą i niebem. Gdyby miało to zawsze być sztywne Notowania, wystarczy wiersz `notowania` zamienić na wybór ekranu `kDay`.
+- **Ograniczenia stanu repozytorium, nie tej zmiany:** `heatEnabled` nie ma pola w portalu, a program tablicy nie pobiera `heatmapy.json` (`data.heat` jest puste), więc na tablicy cztery przyciski HEAT MAPY będą wyszarzone ("wyłączone w ustawieniach"), dopóki nie powstanie pobieranie i włącznik. Symulator ma heat mapy włączone i wczytane, dla niego jest `tl_choice` i `tl_choice_status` (`sim/api.cpp`, `wybierzEkran` w `rdzen.js`); strony symulatora nie rozbudowywałem o przyciski wyboru, bo ma własną kontrolkę planszy.
+- **Niesprawdzone:** kompilacja firmware (zmiany w `main.cpp`, `pilot_serwer.cpp`, `pamiec.cpp` kompiluje tylko CI), zapis i odczyt klucza `wybor` w NVS na płytce, wygląd i obsługa strony na telefonie, zachowanie po restarcie na sprzęcie.
+
+**Daty i pomocnicze napisy obok niebieskiego zegara w ciepłym beżu (5.12.2026, decyzja właściciela):** `color::kBeige` (#b09a7a) zamiast szarego: data na Mapie i data z dniem tygodnia na Notowaniach. Rozszerzone 5.12.2026 na wszystkie szare napisy obok niebieskiego, patrz sekcja "Kolory dla osoby słabo rozróżniającej barwy" na końcu.
 
 ## Odświeżanie
 
@@ -310,7 +329,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 | ISS | SGP4 z TLE; orbita starsza niż 3 dni = stacja ukryta |
 | Brak prognozy na tę noc | w prawej kolumnie `--` i `BRAK DANYCH`, bez temperatury; Księżyc i Słońce liczone dalej |
 | Po północy | do południa obowiązuje noc z poprzedniego wieczoru (`07_rozpoznanie.md` M5) |
-| Układ Słoneczny | planety na 21:00 UTC tego wieczoru; Voyager z danych JPL, gdy nie starsze niż 7 dni, inaczej model z makiety |
+| Układ Słoneczny | planety na 21:00 UTC tego wieczoru; Voyager: model zakotwiczony do pomiaru z JPL, gdy nie starszy niż 7 dni, inaczej sam model z makiety |
 
 ## Zmiany z 3.12.2026 (Notowania i Mapa)
 
@@ -359,7 +378,8 @@ Szerokość geograficzna po wierszach jest nieliniowa (3.12.2026, decyzja właś
 - Cena na pasku Notowań jest **biała**, gdy pochodzi z dzisiejszej sesji, i **przygaszona szara `#a0a0a0`**, gdy to poprzednie
   zamknięcie. Dzień sesji to data notowania w pliku porównywana z dzisiejszym dniem warszawskim (`isCurrentSessionPrice`
   w `core/screens/day_screen.cpp`, test `notowania_kolor_ceny_wedlug_sesji`). Skutek: o 8:00 WIG, WIG20, mWIG40, sWIG80, DAX,
-  MDAX i STOXX600 są szare, od pierwszej ceny po 9:00 białe; SPX i NASDAQ szare do pierwszej ceny po 15:30 (NASDAQ (^NDX) i
+  MDAX i STOXX600 są szare, od pierwszej ceny po 9:00 białe (DAX, MDAX, STOXX600; **WIG, WIG20, mWIG40 i sWIG80 dopiero po
+  sesji**: GPW Benchmark publikuje ich wartości ok. 18:00-19:45 UTC, więc szare są prawie cały dzień sesji, `docs/03_dane.md`); SPX i NASDAQ szare do pierwszej ceny po 15:30 (NASDAQ (^NDX) i
   NIKKEI (^N225) idą od 4.12.2026 z Yahoo jak SPX, FRED jest zapasem z datą poprzedniego dnia, więc przy awarii Yahoo są szare); w weekend i
   święta wszystko szare. Kursy walut (NBP, EBC) bieleją po dzisiejszej publikacji (NBP ok. 12:00, EBC ok. 16:00).
   Złoto, srebro, ropa: białe przy dzisiejszej dacie notowania. Kryptowaluty handlują całą dobę: białe, dopóki dane
@@ -374,6 +394,11 @@ Szerokość geograficzna po wierszach jest nieliniowa (3.12.2026, decyzja właś
 ### Cieniowanie morza (4.12.2026, zadanie 6)
 
 Dawny ocean był gradientem szerokości (`ocean_t` do `ocean_p`) z jasnym pasem szelfu przy każdym lądzie. Przy 6 bitach bez ditheringu gradient dawał pasy (kanał B spadał o 13 kodów), a pas szelfu cień wokół lądu. Teraz: jedna jednolita głęboka woda i dwa poziomy płycizn z prawdziwej batymetrii ETOPO 2022 (NOAA NCEI). Mediana głębokości wody w diodzie (24x24 próbki) płytsza niż 200 m daje jaśniejszy szelf, płytsza niż 60 m jeszcze jaśniejszy kolor. Kolory są dobrane do poziomów 6 bitów (`poziom6` w `tools/mapy/mapa_v2.py`): to, co w podglądzie, jest tym, co pokaże panel. Dzięki temu płytko jest tylko tam, gdzie naprawdę płytko: Morze Północne, Bahamy, Arafura, Sunda, Morze Żółte, Beringa, Antarktyda. Kolory: głęboka (0,53,114), szelf (34,86,168), płytko (34,129,190), wszystkie po zaokrągleniu do poziomów 6 bitów. Odniesienie: zdjęcie NASA Blue Marble ma głęboki ocean prawie jednolity (średnio 25,36,61 od równika do 50 stopni szerokości), jaśniejsze i bardziej zielone są tylko płycizny (Morze Północne 26,49,72, Bahamy 28,58,75), więc gradient szerokości nie wynikał z zdjęć. Liczby: 4826 diod wody, w tym 382 szelfu (poniżej 200 m) i 203 płytkich (poniżej 60 m). Podgląd przed i po: `docs/img/morze_przed_po.png` (`tools/mapy/porownanie_morza.py`). Zmierzch (kolor dnia o połowę ciemniejszy) i noc bez zmian. **Wygląd na panelach do oceny na sprzęcie** (jasność głębokiej wody, czytelność płycizn przy 6 bitach).
+
+### Noc na mapie, światła miast (5.12.2026, decyzja właściciela)
+
+Po obejrzeniu obrazków: świeci tylko górne ok. 5% diod lądu nocą według jasności z Black Marble 2016 (169 z 3366 diod lądu), reszta lądu ciemna, bez brązowej mgły. Poziom 1 ciepły pomarańcz #b06a18 (większość świecących), 2 jasny złoty #f0a830 (górna czwarta świecących), 3 ciepła biel #ffe6b0 tylko dla 17 największych metropolii (Londyn, Paryż, Moskwa, Kair, Delhi, Mumbaj, Pekin, Szanghaj, Tokio, Seul, Nowy Jork, Los Angeles, Meksyk, São Paulo, Buenos Aires, Stambuł, Dżakarta). Generator: `tools/mapy/noc.py` (UDZIAL_SWIECACYCH, METROPOLIE), kolory: `kCityLight` w `core/screens/map_screen.cpp`. Obrazek przed i po: `docs/img/mapa_noc_przed_po_5_12.png`.
+
 ## Świeżość wartości (5.12.2026, decyzja właściciela)
 
 Jedna reguła dla paska notowań i rentowności 10Y, wg kalendarza rynku danej wartości. Pipeline liczy chwile i wpisuje je do
@@ -385,14 +410,75 @@ zegar, więc kolor zmienia się o właściwej porze także między odświeżenia
 - **Szara (ciepła, `#b0a690`, `color::kWarmGray`):** następna sesja się zaczęła (albo minęła pora następnej publikacji),
   a nowej wartości jeszcze nie ma: o jedną sesję w tyle.
 - **Żółta z datą F3 (tylko rentowności):** o dwie sesje w tyle lub więcej. Wartości miesięczne bez zmian: żółte z datą.
+- **Tolerancja (6.12.2026):** pasek przechodzi na szaro dopiero po otwarciu (albo fixingu) plus typowe opóźnienie źródła plus
+  5 minut (`pipeline/opoznienia_publikacji.json`: `notowania_min`, `margines_min`: Yahoo USA 5 min, Yahoo poza USA, GPW
+  Benchmark i kontrakty 20 min wg właściciela, NBP 10, EBC 5). Wartości 20 min są prowizoryczne: historia "Pierwszej ceny dnia"
+  ma za mało próbek, pomiar po poniedziałku 7.12 ok. 9:30. Rentowności: opóźnienie publikacji plus te same 5 minut.
 - **Moment przejścia na szaro:** indeksy i kontrakty: otwarcie następnej sesji giełdy (kalendarz świąt i czas letni z
   `exchange_calendars`); kursy NBP: fixing ok. 12:00 następnego dnia roboczego GPW, EBC: ok. 16:00 następnego dnia
   roboczego Xetra; rentowności: zamknięcie następnej sesji kraju plus typowe opóźnienie publikacji źródła
   (`pipeline/opoznienia_publikacji.json`, mediana pomiarów z historii automatu 29.11-5.12.2026, próbki krótkie, do
   poprawienia po dłuższym pomiarze; źródła publikujące następnego dnia roboczego mają termin przesunięty z weekendu
-  i świąt na następny dzień sesji). Kryptowaluty: biała, gdy dane młodsze niż godzina, inaczej szara.
+  i świąt na następny dzień sesji). PL (BondSpot, tylko drugi fixing po 16:00 UTC, audyt A3 i N4): opóźnienie +1,0 h od
+  zamknięcia GPW (dawniej -5,5 h, czyli pora wstępnego fixingu), więc rentowność Polski z piątku jest biała przez cały
+  poniedziałek do 17:05 UTC (18:05 czasu warszawskiego zimą), a nie do 10:35 UTC; test `pipeline/testy/test_swiezosc.py` i
+  `swiezosc_rentownosci_biala_szara_zolta_wg_terminow_z_pliku` w `tests/test_dane.cpp`. Kryptowaluty: biała, gdy dane młodsze niż godzina, inaczej szara.
 - Kolory zmian M, W, D bez zmian. Żółty kolor awarii źródła ma pierwszeństwo. Bez pól `szara_od_utc` (dane przykładowe,
   stary plik, kraje miesięczne) działają dawne reguły (dzień notowania dla paska, 2 dni robocze dla rentowności).
-- **Okna odświeżania:** automat odświeża dane tuż po otwarciu każdej sesji rynku z paska (punkty +2, +7, +15, +30 minut),
+- **Okna odświeżania:** automat odświeża dane tuż po otwarciu każdej sesji rynku z paska poza GPW (punkty +2, +7, +15, +30 minut),
   po każdym fixingu (NBP, EBC) i po typowej godzinie publikacji rentowności każdego kraju z dziennym źródłem
   (`pipeline/okna_otwarcia.py`, `docs/09_odswiezanie.md`).
+
+## Kolory dla osoby słabo rozróżniającej barwy (5.12.2026, decyzja właściciela, odstępstwo od makiet)
+
+Powód: czerwony i zielony zlewają się, a szary obok niebieskiego wygląda jak niebieski. Szary `#7a7a7a` (luminancja względna Y 0,195) i sekundy `#3a7fc0` (Y 0,199) mają tę samą jasność. Podgląd przed i po (diody, jasność 100%, noc 25% z 6 bitami, symulacja deuteranopii): `docs/img/kolory_przed_*.png`, `docs/img/kolory_po_*.png`, `docs/img/kolory_po_deutan.png` (skrypt `tools/podglad/kolory_przed_po.py`). To symulacja, wygląd na panelach do sprawdzenia na sprzęcie.
+
+**Beż zamiast szarego** (`color::kBeige` `#b09a7a`, Y 0,337: 1,7 raza jaśniejszy od sekund, ΔE CIELAB do sekund 62 wobec 40 dla szarego; od głównego błękitu `#5ab4ff`, Y 0,420, różni się odcieniem, nie jasnością):
+
+| Miejsce | Było | Jest |
+|---|---|---|
+| Notowania: `STOPA`, `10Y`, `ZM. 1M` (`day_screen.cpp`, drawDayScreen) | `#7a7a7a` | `#b09a7a` |
+| Notowania: litery `M W D`, zmiana zerowa, `ATH -x%` w pasku | `#7a7a7a` | `#b09a7a` |
+| Notowania: napis z dwóch kresek i kropka fazy przed pierwszym pobraniem | `#7a7a7a` | `#b09a7a` |
+| Niebo: etykiety CHMURY, WILGOTN., PKT ROSY, SEEING, PRZEJRZ., napis z dwóch kresek, `BRAK DANYCH` (`sky_screen.cpp`) | `#7a7a7a` | `#b09a7a` |
+| Niebo: `NOC ASTR.`, `CIEMNE NIEBO`, napis z dwóch kresek | `#7a7a7a` | `#b09a7a` |
+| Układ: `VOYAGER 1`, `WIDAC:`, `BRAK PLANET` (`solar_screen.cpp`) | `#7a7a7a` | `#b09a7a` |
+
+Już w beżu (bez zmian): data na Notowaniach i Mapie, napisy Heat. Szare zostają tam, gdzie obok nie ma niebieskiego: `B/D` w wierszach krajów, kropka braku danych F8, `MANDELBROT`, płaskie strzałki i `BRAK 10Y` (`#4a4a4a`). Uwaga: beż jest bliski ciepłej szarości ceny sprzed jednej sesji (`#b0a690`, ΔE 8,7), więc litery M W D obok takiej ceny mają podobny odcień.
+
+**Kształt obok koloru:**
+
+- Kropka giełdy przy kraju (Notowania, wiersze PL, US i rotacja): 3x3 (x 22-24, te same wiersze). Otwarta: pełny kwadrat (zielony), zamknięta: krzyżyk z 5 diod (czerwony), brak kalendarza: kreska w środku (szara). Stany w kodzie są trzy, osobnej przerwy nie ma. Kropka fazy GPW w nagłówku ma obok napis, bez zmian.
+- Oceny nieba (CHMURY, WILGOTN., PKT ROSY, SEEING, PRZEJRZ.): znak 3x3 w kolumnie x 72-74, między etykietą a wartością: zielony pełny kwadrat, żółty kreska, czerwony krzyżyk. Werdykt słowny (SWIETNE ... ZLE) i `n/10` bez zmian, bo niosą sens słowem.
+- Strzałki zmian (stopa, 10Y) już mają kształt: trójkąt w górę, w dół, kreska dla zera; liczby mają znak. Domyślna paleta zmian zostaje zielony i czerwony (kształt wystarcza). Paleta "cyjan i pomarańcz" (`changePalette` 1, pilot) ma dużo lepszy kontrast dla deuteranopii (audyt: ΔE 92 kontra 25), ale zmienia charakter ekranu, więc włączenie to decyzja właściciela.
+- Miejsca, gdzie czerwony i zielony nadal są głównym sygnałem, ale towarzyszy im znak lub słowo: kolor liczb zmian (znak + lub -), strzałki ruchu Księżyca i Słońca na niebie (kierunek strzałki i godzina), wartości ocen (znak 3x3). Heat: kafelki wzrost i spadek to niebieski i czerwony (etykieta ze znakiem), słaby wzrost `#34465e` i zero `#3c3048` są prawie nie do odróżnienia (audyt R7), do decyzji przy akceptacji makiety Heat; nie zmieniane.
+
+Wzorce golden: zmienione `dzien_*` (32), `niebo_*` (35), `uklad_*` (5). Beż w Niebie i Układzie oraz znaki ocen: `tools/podglad/odstepstwa.js`. Dzień to migawki rdzenia (`tools/golden/migawki.py`).
+
+## Znane ograniczenia (5.12.2026)
+
+- **Wschód i zachód Księżyca na ekranie nieba (F3):** różnią się od JPL Horizons do ok. 3,4 min (audyt E, 30 zdarzeń: najgorsze 3,36 min, średnio 1,21 min). Przyczyny: uproszczony wzór pozycji Księżyca (błąd do 0,21 st.) i próg 0,13 st. na wysokości geocentrycznej zamiast paralaksy. Do tego siatka wyszukiwania co 6 min może dołożyć do 6 min. Decyzja właściciela (5.12.2026): zostaje tak, paralaksy ani siatki nie poprawiamy. Faza Księżyca (napis w procentach) jest dokładna, do 0,18 punktu procentowego.
+
+## Voyager: kotwica modelu (5.12.2026, decyzja właściciela)
+
+Licznik dalej pokazuje wszystkie cyfry i kręci się co sekundę. Odległość = pomiar z dane.json + (model(t) - model(czas pomiaru)) z prędkością radialną `kms` z pomiaru zamiast prędkości modelu: `km + kms * dt + (model(t) - model(tf) - v_modelu(tf) * dt)`. Czyli model daje tylko krzywiznę (zmienną prędkość od ruchu Ziemi po orbicie), a poziom i prędkość biorą się z pomiaru. Kod: `voyagerDistanceKm` (bez stanu) i `voyagerCounterKm` (ze stanem w `RenderCache::voyager`) w `core/screens/solar_screen.cpp`. Brak pola `kms` (0) kotwiczy sam model, prędkością modelu.
+
+Pomiar liczb: JPL Horizons, tabela obserwatora, `delta` i `deldot`, krok 3 h od 1.11.2026 do 1.01.2028, pomiar z każdej chwili siatki ekstrapolowany prawdziwą funkcją rdzenia (km zaokrąglone do 1, kms do 4 miejsc, jak w dane.json). Błąd względem Horizons (km):
+
+| wiek pomiaru | maksimum | mediana | dawna prosta z `kms` (maksimum) |
+|---|---|---|---|
+| 3 h | 28 | 12 | 302 |
+| 6 h | 61 | 25 | 1 186 |
+| 24 h | 367 | 145 | 18 721 |
+| 3 doby | 2 131 | 773 | 167 977 |
+| 5 dób | 5 223 | 1 913 | 466 233 |
+| 7 dób | 9 571 | 3 528 | 913 293 |
+| 10 dób | 18 253 | 6 643 | 1 862 235 |
+
+Sam model bez kotwicy: od 1,27 do 3,32 mln km nad `delta` (mediana 2,73 mln km).
+
+**Wygaśnięcie: 7 dób (`kVoyagerFixMaxDays`).** Kryterium: błąd do 10 000 km, czyli pierwsze 6 z 11 cyfr licznika zgodne z Horizons. Błąd rośnie mniej więcej z kwadratem wieku i przekracza 10 000 km po ok. 7,2 doby (interpolacja liniowa między 6,5 doby: 8 362 km a 7,0 doby: 9 571 km, dalej nie mierzone gęściej), więc 7 dób to największa pełna liczba dób w kryterium. Próg 10 000 km to mój wybór, nie wynik z danych; dla innego progu trzeba zmienić stałą (tabela wyżej). Kotwica nadal bije sam model wielokrotnie (130 do 340 razy przy 7 dobach), ale cyfry po szóstej przestają się zgadzać. Zbieżne z pipeline: `wyrozumialosc_h=24 * 6` (stary pomiar zostaje w pliku do 6 dób).
+
+**Skok przy zmianie pomiaru.** Pipeline odświeża Voyagera co najwyżej co 20 h (`co_ile_h=20`), więc nowy pomiar zastępuje stary zwykle po 20 do 24 h; surowa różnica między nowym pomiarem a ekstrapolacją starego to błąd ekstrapolacji: **najwyżej 367 km** (maksimum z całego okresu przy 24 h, dawniej 18 721 km). Najgorszy przypadek (pomiar zastąpiony tuż przed wygaśnięciem, po 7 dobach): 9 571 km. Pokazywana wartość i tak nie skacze: licznik (`voyagerCounterKm`) przy zmianie pomiaru liczy, co pokazałby stary, i oddaje różnicę liniowo w czasie `2 * |różnica| / prędkość` (prędkość radialna z pomiaru, nie mniej niż 5 km/s), czyli przy połowie prędkości, gdy musiałby się cofnąć, a przy półtorej, gdy musi nadrobić. Dla 367 km to ok. 40 s, dla 9 571 km ok. 20 min. Dodatkowo strażnik: wartość nigdy nie jest mniejsza od ostatnio pokazanej; czas wstecz o więcej niż 5 s zaczyna licznik od nowa. Przy wygaśnięciu pomiaru (7 dób) i przy powrocie pomiaru po przerwie model jest o 1,3 do 3,3 mln km nad kotwicą, więc ta różnica rozkłada się na ok. 1,5 do 5 dób (2 razy różnica przez prędkość) w ten sam sposób (bez cofania).
+
+**Zasięg pomiaru.** Liczby dotyczą okresu 1.11.2026 do 1.01.2028 (później nie sprawdzano). Stan licznika żyje w `RenderCache` (tablica i symulator); bez pamięci (`cache == nullptr`, część testów) liczy się wartość bez płynnej korekty. Na sprzęcie nieuruchomione.

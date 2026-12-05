@@ -1,5 +1,7 @@
 #include "pilot.h"
+#include "stosy.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -245,6 +247,16 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.changeColors);
   putKey(out, "wygaszoneDo");
   put(out, s.blankUntilMs);
+  putKey(out, "krajPrzypiety");
+  put(out, s.pinnedCountry);
+  putKey(out, "krajDo");
+  put(out, s.pinUntilMs);
+  putKey(out, "tasmaPauza");
+  out += s.tickerPaused ? "true" : "false";
+  putKey(out, "tasmaTempo");
+  put(out, s.tickerSpeed);
+  putKey(out, "tasmaDo");
+  put(out, s.tickerUntilMs);
   putKey(out, "pokazDo");
   put(out, s.showUntilMs);
   putKey(out, "kinoDo");
@@ -283,6 +295,21 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   out += s.blank ? "true" : "false";
   putKey(out, "paleta");
   put(out, s.palette);
+  putKey(out, "heat");
+  put(out, s.heatBoard);
+  putKey(out, "wybor");
+  put(out, s.choice);
+  putKey(out, "wyborBrak");
+  put(out, s.choiceLost);
+  putKey(out, "wyborBrakWiersz");
+  put(out, s.choiceLostEntry);
+  putKey(out, "wyborDost");
+  out += "[";
+  for (int i = 0; i < kChoiceEntries; ++i) {
+    if (i > 0) out += ",";
+    put(out, s.choiceState[i]);
+  }
+  out += "]";
   putKey(out, "teraz");
   put(out, s.nowMs);
   putKey(out, "daneZ");
@@ -357,6 +384,18 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   putString(out, s.tlsAllocStats);
   putKey(out, "tlsPsram");
   out += s.tlsExternal ? "true" : "false";
+  const auto totals = [&](const char* key, const FetchDayTotals& t) {
+    putKey(out, key);
+    out += '[';
+    put(out, t.ok);
+    out += ',';
+    put(out, t.notModified);
+    out += ',';
+    put(out, t.errors);
+    out += ']';
+  };
+  totals("pobraniaDzis", s.fetchToday);
+  totals("pobraniaWczoraj", s.fetchYesterday);
   putKey(out, "stosPobierania");
   put(out, s.fetchStackFree);
   putKey(out, "ip");
@@ -384,6 +423,21 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   for (size_t i = 0; i < s.crashLog.size(); ++i) {
     if (i > 0) out += ',';
     putString(out, s.crashLog[i]);
+  }
+  out += ']';
+  putKey(out, "kwarantanna");
+  out += '[';
+  for (size_t i = 0; i < s.quarantine.size(); ++i) {
+    const QuarantineEntry& q = s.quarantine[i];
+    if (i > 0) out += ',';
+    out += "{\"poz\":";
+    putString(out, q.name);
+    out += ",\"wartosc\":";
+    if (q.hasValue && std::isfinite(q.value)) putFixed(out, q.value, 4);
+    else out += "null";
+    out += ",\"od\":";
+    put(out, q.sinceMs);
+    out += '}';
   }
   out += ']';
   const auto list = [&](const char* key, const std::vector<std::string>& v) {
@@ -420,6 +474,25 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   putKey(out, "powrot");
   out += s.rolledBack ? "true" : "false";
   out += '}';
+}
+
+std::vector<QuarantineEntry> quarantineEntries(const BoardData& data) {
+  std::vector<QuarantineEntry> out;
+  for (const QuarantineItem& q : data.quarantine) {
+    QuarantineEntry entry;
+    entry.name = q.name;
+    entry.hasValue = std::isfinite(q.value);
+    entry.value = entry.hasValue ? q.value : 0;
+    entry.sinceMs = q.sinceMs == kNoTime ? 0 : q.sinceMs;
+    out.push_back(std::move(entry));
+  }
+  return out;
+}
+
+std::string taskStackLine(const char* name, int sizeBytes, uint32_t freeBytes) {
+  char text[96];
+  std::snprintf(text, sizeof text, "%s: stos %d B, wolne co najmniej %u B", name, sizeBytes, static_cast<unsigned>(freeBytes));
+  return text;
 }
 
 }  // namespace fw

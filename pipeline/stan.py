@@ -4,10 +4,10 @@ W GitHub Actions katalog stanu to osobna gałąź `dane`, więc main nie puchnie
 """
 import csv
 import json
+import subprocess
 from datetime import date
 from pathlib import Path
 
-from .siec import BladZrodla
 
 HISTORIA_DNI = 45
 
@@ -36,15 +36,42 @@ def dekoduj(x):
 class Stan:
     def __init__(self, katalog=None):
         self.katalog = Path(katalog) if katalog else None
-        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}}
+        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}, "wstrzymane": {}}
         self.nowe_wiersze = []
+        self.uwagi = []  # do raportu: co się stało przy wczytaniu
+        self.pusty_po_uszkodzeniu = False  # uszkodzony plik i brak poprzedniej kopii: zaczynamy od zera
         if self.katalog and (self.katalog / "stan.json").exists():
             try:
-                wczytane = json.loads((self.katalog / "stan.json").read_text(encoding="utf-8"))
-                if wczytane.get("wersja") == 1:
-                    self.dane.update(dekoduj(wczytane))
-            except ValueError as e:
-                raise BladZrodla(f"uszkodzony stan.json: {e}") from e
+                self._wczytaj((self.katalog / "stan.json").read_text(encoding="utf-8"))
+            except (ValueError, TypeError, AttributeError, OSError) as e:
+                # Uszkodzony plik nie zatrzymuje publikacji (audyt 12.2026, B3). Najpierw poprzedni commit gałęzi
+                # "dane", potem pusty stan. Pusty stan zeruje zapamiętane szczyty (ATH): pierwszy przebieg
+                # odtwarza je z pełnej historii źródeł, a gdy źródło historii nie odpowie, pozycja nie ma ATH.
+                # Ostatnie dobre wartości też znikają (źródło, które padnie, da "BRAK" zamiast starej liczby).
+                self.uwagi.append(f"uszkodzony stan.json: {type(e).__name__}: {e}"[:200])
+                self._odzyskaj()
+
+    def _wczytaj(self, tekst):
+        wczytane = json.loads(tekst)
+        if wczytane.get("wersja") == 1:
+            nowe = dict(self.dane)
+            nowe.update(dekoduj(wczytane))
+            # Stare pliki nie mają pamięci odmów (pole dodane 12.2026): schemat wersji 1 bez zmian.
+            nowe.setdefault("wstrzymane", {})
+            self.dane = nowe
+
+    def _odzyskaj(self):
+        try:
+            wynik = subprocess.run(["git", "-C", str(self.katalog), "show", "HEAD~1:stan.json"], capture_output=True,
+                                   timeout=30, check=True)
+            self._wczytaj(wynik.stdout.decode("utf-8"))
+            self.uwagi.append("stan wczytany z poprzedniego commitu gałęzi dane")
+            return
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
+            pass
+        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}, "wstrzymane": {}}
+        self.pusty_po_uszkodzeniu = True
+        self.uwagi.append("brak poprzedniej kopii stanu: start od pustego stanu")
 
     def zapamietaj(self, klucz, wpis):
         """Ostatnia dobra wartość i krótka historia (na zmianę miesięczną, gdy źródło jej nie daje)."""

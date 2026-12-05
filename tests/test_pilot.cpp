@@ -195,5 +195,37 @@ TEST(pilot_nazwy_polecen_z_adresu) {
   CHECK(parseCommand("wlacz", 0, 0, c) && c.kind == CommandKind::kUnblank);
   CHECK(parseCommand("paleta", 1, 0, c) && c.kind == CommandKind::kPalette && c.value == 1);
   CHECK(parseCommand("f8", 0, 0, c) && c.kind == CommandKind::kF8Trial);
+  CHECK(parseCommand("heat", 2, 30, c) && c.kind == CommandKind::kHeatBoard && c.value == 2 && c.minutes == 30);
   CHECK(!parseCommand("restart", 0, 0, c) && !parseCommand("", 0, 0, c));
+}
+
+TEST(pilot_wybiera_konkretna_plansze_heat_map) {
+  Remote r;
+  Settings s;
+  s.heatEnabled = true;
+  const int64_t now = fromWarsaw(2026, 12, 5, 12, 0);
+  CHECK(!applyCommand(r, Command{CommandKind::kHeatBoard, 4, 15}, now, s));
+  CHECK(!applyCommand(r, Command{CommandKind::kHeatBoard, -2, 15}, now, s));
+  CHECK(!r.screenSet && r.heatBoard == -2);
+  CHECK(applyCommand(r, Command{CommandKind::kHeatBoard, 3, 15}, now, s));
+  const Shown shown = resolve(r, now + 1000, s);
+  CHECK(shown.manual && shown.screen == Screen::kHeat && shown.heatBoard == 3);
+  CHECK(withRemote(s, r).heatBoard == 3);
+  CHECK(applyCommand(r, Command{CommandKind::kHeatBoard, -1, 0}, now, s));
+  CHECK(withRemote(s, r).heatBoard == -1);
+  CHECK(applyCommand(r, Command{CommandKind::kResume, 0, 0}, now, s));
+  CHECK(withRemote(s, r).heatBoard == s.heatBoard && resolve(r, now, s).heatBoard == s.heatBoard);
+}
+
+TEST(pilot_odrzuca_heat_gdy_heat_mapy_wylaczone) {
+  Remote r;
+  Settings s;
+  const int64_t now = fromWarsaw(2026, 12, 5, 12, 0);
+  CHECK(!s.heatEnabled);
+  CHECK(!applyCommand(r, Command{CommandKind::kHeatBoard, 1, 15}, now, s));
+  CHECK(!applyCommand(r, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kHeat), 15}, now, s));
+  CHECK(!r.screenSet && r.heatBoard == -2);
+  CHECK(applyCommand(r, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kMap), 15}, now, s));
+  s.heatEnabled = true;
+  CHECK(applyCommand(r, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kHeat), 15}, now, s));
 }

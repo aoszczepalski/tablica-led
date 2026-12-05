@@ -25,6 +25,7 @@ for klucz_api in ("FRED_API_KEY", "ECOS_API_KEY"):
     os.environ.pop(klucz_api, None)  # nagrania powstały bez kluczy
 NAGRANIA = Path(__file__).resolve().parent / "nagrania"
 TERAZ = datetime(2026, 11, 29, 18, 40, tzinfo=timezone.utc)
+BUDZET_ROZMIARU = 28 * 1024  # dane.json (limit tablicy 200 KB)
 
 
 class Podmiana(Odtwarzanie):
@@ -145,10 +146,27 @@ class Automat(unittest.TestCase):
     def test_plik_jest_maly_i_zgodny_ze_schematem(self):
         tekst = (self.katalog / "dane.json").read_text(encoding="utf-8")
         self.assertEqual(json.loads(tekst), self.dane)
-        self.assertLess(len(tekst.encode("utf-8")), 20 * 1024)
+        self.assertLess(len(tekst.encode("utf-8")), BUDZET_ROZMIARU)
         zepsute = json.loads(tekst)
         zepsute["rentownosci_10y"][0]["wartosc"] = 400
         self.assertTrue(sprawdz_schemat(zepsute))
+
+    def test_plik_w_dzien_roboczy_miesci_sie_w_budzecie(self):
+        # Pełny zestaw z fixtury (37 stóp i 10Y, 20 pozycji paska, wszystkie kraje) z sesjami giełd z 48 h
+        # poniedziałkowego południa (najdłuższa sekcja "gieldy"). Budżet 28 KB (limit tablicy 200 KB);
+        # audyt 12.2026 (B12) zmierzył 19,9 KB w sobotę.
+        d = json.loads(json.dumps(self.dane))
+        gieldy, fazy, _ = kalendarz(TERAZ.replace(day=30, hour=10, minute=0), 48)
+        d["gieldy"] = [{"kod": k, "sesje_utc": v} for k, v in gieldy.items()]
+        d["gpw_fazy_utc"] = fazy
+        # Najgorszy przypadek pola "kwarantanna": 8 pozycji (docs/03_dane.md).
+        d["kwarantanna"] = [{"poz": "STOPA TR", "wartosc": 123.4567, "od_utc": "2026-11-30T10:00:00Z"}] * 8
+        self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 20)
+        self.assertEqual(len(d["gieldy"]), 37)
+        self.assertFalse(sprawdz_schemat(d))
+        rozmiar = len(na_tekst(d).encode("utf-8"))
+        self.assertLess(rozmiar, BUDZET_ROZMIARU)
+        self.assertGreater(rozmiar, len(na_tekst(self.dane).encode("utf-8")))
 
     def test_bez_sieci_po_chwili_nie_ma_ostrzezen(self):
         # Krótki zanik: wartości z pamięci źródeł, nic nie straszy na tablicy.
@@ -443,6 +461,657 @@ class ZrodlaZapasowe(unittest.TestCase):
         # DAY z wczorajszą datą nie jest dzisiejszym kursem.
         punkty = rynki._gpw(siec_z([{"t": 1796290000, "p": 1.0}]), "PL9999999995", date(2026, 11, 1), date(2026, 12, 4))
         self.assertEqual(punkty[-1], (date(2026, 12, 3), 157488.11))
+
+
+class BondSpotFixing(unittest.TestCase):
+    """Audyt 12.2026, A3: PL 10Y tylko z drugiego fixingu."""
+    ADRES = "https://www.bondspot.pl/fixing_obligacji?date=20261127&month=11&year=2026"
+
+    def strona(self, zamiana=None):
+        tekst = (NAGRANIA / Odtwarzanie(NAGRANIA).spis[self.ADRES]["plik"]).read_text(encoding="utf-8")
+        return tekst.replace(*zamiana) if zamiana else tekst
+
+    class Strona:
+        def __init__(self, strony):
+            self.strony = strony  # data (YYYYMMDD) -> tekst strony
+
+        def tekst(self, url, params=None, naglowki=None):
+            return self.strony[params["date"]]
+
+    def test_drugi_fixing_jest_przyjety(self):
+        wynik = rentownosci.bondspot_dzien(self.Strona({"20261127": self.strona()}), date(2026, 11, 27))
+        self.assertEqual(wynik["DS0436"], 6.05)
+
+    def test_pierwszy_fixing_nie_jest_przyjety(self):
+        pierwszy = self.strona(("FIXING DRUGI SPW, Data", "FIXING PIERWSZY SPW, Data"))
+        self.assertEqual(rentownosci.bondspot_dzien(self.Strona({"20261127": pierwszy}), date(2026, 11, 27)), {})
+
+    def test_rano_zostaje_poprzedni_dzien(self):
+        # Rano w dniu 30.11 strona pokazuje pierwszy fixing dnia: PL zostaje z 27.11 (drugi fixing).
+        rano = self.strona(("FIXING DRUGI SPW, Data: 2026-11-27", "FIXING PIERWSZY SPW, Data: 2026-11-30"))
+        siec = self.Strona({"20261130": rano, "20261127": self.strona(), "20261030": self.strona(
+            ("Data: 2026-11-27", "Data: 2026-10-30"))})
+        dzien, wynik = rentownosci.ostatni_fixing(siec, date(2026, 11, 30))
+        self.assertEqual(dzien, date(2026, 11, 27))
+        self.assertEqual(wynik["DS0436"], 6.05)
+
+
+class CofanieDaty(unittest.TestCase):
+    """Audyt 12.2026, A2: kandydat starszy niż pokazywana wartość nie zastępuje jej i nie daje fałszywej nowości."""
+    TERAZ = datetime(2026, 12, 4, 19, 46, tzinfo=timezone.utc)
+
+    def wartosc(self, ostatnia, zrodla, rodzaj="10y", teraz=None, klucz="10y_NZ"):
+        from pipeline.plan_zrodel import Ogniwo
+        from pipeline.pobieracz import Pobieracz, Zrodlo
+        from pipeline.skladanie import Wynik, _wartosc
+        stan = Stan()
+        stan.dane["ostatnie"][klucz] = ostatnia
+        stan.dane["historia"][klucz] = [[ostatnia["data"], ostatnia["wartosc"]]]
+
+        def zrodlo(nazwa, szereg, miesieczne):
+            def pobierz(siec, dzis):
+                if szereg is None:
+                    raise BladZrodla("udawana awaria")
+                return szereg
+            return Ogniwo(Zrodlo(nazwa, nazwa.upper(), pobierz, miesieczne=miesieczne))
+        lancuch = [zrodlo(n, s, m) for n, s, m in zrodla]
+        pob = Pobieracz(None, stan, teraz or self.TERAZ)
+        wynik = Wynik()
+        return _wartosc(pob, wynik, klucz, lancuch, rodzaj), wynik, stan
+
+    def test_nz_i_cr_4_12_oecd_bez_listopada_nie_cofa_wartosci(self):
+        for kod, listopad, pazdziernik in (("NZ", 4.78, 5.01), ("CR", 6.194, 6.226)):
+            ostatnia = {"wartosc": listopad, "zmiana_1m": -0.23, "data": date(2026, 11, 30), "zrodlo": "oecd_10y"}
+            oecd = [(date(2026, 9, 30), 4.9), (date(2026, 10, 31), pazdziernik)]
+            wpis, wynik, stan = self.wartosc(ostatnia, [("oecd_10y", oecd, True), ("fred_10y_" + kod, oecd, True)],
+                                             klucz="10y_" + kod)
+            self.assertEqual((wpis["wartosc"], wpis["data"]), (listopad, date(2026, 11, 30)), kod)
+            self.assertNotIn("nowe_od", wpis)
+            self.assertEqual(wynik.awarie, [])
+            self.assertEqual(stan.dane["ostatnie"]["10y_" + kod], ostatnia)  # pamięć bez zmian
+
+    def test_us_1_12_zapas_fred_starszy_nie_cofa_wartosci(self):
+        ostatnia = {"wartosc": 4.93, "zmiana_1m": -0.02, "data": date(2026, 11, 30), "zrodlo": "ustreasury"}
+        fred = [(date(2026, 11, 25), 4.9), (date(2026, 11, 27), 4.94)]
+        wpis, wynik, _ = self.wartosc(ostatnia, [("ustreasury", None, False), ("fred_dgs10", fred, False)],
+                                      teraz=datetime(2026, 12, 1, 21, 11, tzinfo=timezone.utc), klucz="10y_US")
+        self.assertEqual((wpis["wartosc"], wpis["data"], wpis["zrodlo"]), (4.93, date(2026, 11, 30), "ustreasury"))
+        self.assertNotIn("nowe_od", wpis)
+        # Główne źródło padło: ostatnia wartość zostaje, ale awaria jest zgłoszona (jak przy dawnej "podmianie").
+        self.assertEqual([(a[1], a[4]) for a in wynik.awarie], [("10Y_US", date(2026, 11, 30))])
+
+    def test_nowsza_data_i_ta_sama_data_przechodza(self):
+        ostatnia = {"wartosc": 4.78, "zmiana_1m": 0.0, "data": date(2026, 11, 30), "zrodlo": "oecd_10y"}
+        nowsza = [(date(2026, 10, 31), 5.01), (date(2026, 12, 31), 4.7)]
+        wpis, _, _ = self.wartosc(ostatnia, [("oecd_10y", nowsza, True)], teraz=datetime(2027, 1, 2, tzinfo=timezone.utc))
+        self.assertEqual((wpis["wartosc"], wpis["data"]), (4.7, date(2026, 12, 31)))
+        self.assertIn("nowe_od", wpis)
+        ta_sama = [(date(2026, 10, 31), 5.01), (date(2026, 11, 30), 4.80)]
+        wpis, _, _ = self.wartosc(ostatnia, [("oecd_10y", ta_sama, True)])
+        self.assertEqual((wpis["wartosc"], wpis["data"]), (4.8, date(2026, 11, 30)))  # korekta wsteczna
+        self.assertNotIn("nowe_od", wpis)
+
+
+class PamiecOdmow(unittest.TestCase):
+    """Audyt 12.2026, B8: po 403 i 429 źródło odpoczywa 6 godzin, po timeoucie 1 godzinę."""
+    START = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
+
+    class Odp:
+        def __init__(self, kod, tresc=b"ok"):
+            self.status_code, self.content = kod, tresc
+
+    def siec(self, odpowiedz):
+        siec = Siec()
+        siec.zapytania = []
+
+        def get(url, headers=None, timeout=None):
+            siec.zapytania.append(url)
+            if isinstance(odpowiedz, Exception):
+                raise odpowiedz
+            return odpowiedz
+        siec.sesja.get = get
+        return siec
+
+    def zrodlo(self):
+        from pipeline.pobieracz import Zrodlo
+        return Zrodlo("testowe", "TESTOWE", lambda siec, dzis: siec.tekst("https://a.example/x"), co_ile_h=0.1)
+
+    def przebieg(self, stan, odpowiedz, kiedy):
+        from pipeline.pobieracz import Pobieracz
+        siec = self.siec(odpowiedz)
+        pob = Pobieracz(siec, stan, kiedy)
+        try:
+            pob.wez(self.zrodlo())
+        except BladZrodla:
+            pass
+        return len(siec.zapytania)
+
+    def test_403_i_429_wstrzymuja_na_6_godzin(self):
+        for kod in (403, 429):
+            stan = Stan()
+            self.assertEqual(self.przebieg(stan, self.Odp(kod), self.START), 1)
+            for godziny in (0.5, 5.9):  # nadal wstrzymane: zero zapytań
+                self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(hours=godziny)), 0, kod)
+            self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(hours=6.1)), 1, kod)
+            self.assertNotIn("testowe", stan.dane["wstrzymane"])  # sukces zdejmuje wstrzymanie
+
+    def test_timeout_wstrzymuje_na_godzine(self):
+        stan = Stan()
+        self.assertEqual(self.przebieg(stan, requests.Timeout(), self.START), 1)
+        self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(minutes=50)), 0)
+        self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(minutes=61)), 1)
+
+    def test_zwykly_blad_serwera_nie_wstrzymuje(self):
+        stan = Stan()
+        with mock.patch("time.sleep"):
+            self.przebieg(stan, self.Odp(503), self.START)
+            self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(minutes=10)), 1)
+
+    def test_wstrzymanie_przetrwa_zapis_a_stary_plik_stanu_dziala(self):
+        katalog = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
+        stan = Stan(katalog)
+        self.przebieg(stan, self.Odp(429), self.START)
+        stan.zapisz()
+        wczytany = Stan(katalog)
+        self.assertEqual(self.przebieg(wczytany, self.Odp(200), self.START + timedelta(hours=1)), 0)
+        # Plik sprzed zmiany (bez pola "wstrzymane") wczytuje się i działa.
+        stary = json.loads((katalog / "stan.json").read_text(encoding="utf-8"))
+        del stary["wstrzymane"]
+        (katalog / "stan.json").write_text(json.dumps(stary), encoding="utf-8")
+        bez_pola = Stan(katalog)
+        self.assertEqual(bez_pola.dane["wstrzymane"], {})
+        self.assertEqual(self.przebieg(bez_pola, self.Odp(200), self.START), 1)
+
+
+class UszkodzonyStan(unittest.TestCase):
+    """Audyt 12.2026, B3: uszkodzony stan.json nie zatrzymuje przebiegu."""
+
+    def katalog(self):
+        k = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, k, ignore_errors=True)
+        return k
+
+    def test_pusty_stan_z_ostrzezeniem_a_szczyty_wracaja_z_historii_zrodel(self):
+        k = self.katalog()
+        (k / "stan.json").write_text('{"wersja":1,"zrodla":{', encoding="utf-8")  # przypadek z B_przypadki_reszta.py
+        kod, d, w, pob = uruchom(Podmiana(), TERAZ, k)
+        self.assertEqual(kod, 0)
+        self.assertTrue(pob.stan.pusty_po_uszkodzeniu)
+        self.assertEqual([o["tekst"] for o in d["ostrzezenia"]], ["BRAK: PAMIEC AUTOMATU (AUTOMAT)"])
+        self.assertTrue(any("uszkodzony stan.json" in u for u in w.uwagi))
+        # Skutek pustego stanu dla ATH: szczyty liczą się od nowa z pełnej historii źródeł (tu nagrania).
+        spx = po_kodzie(d["pasek"], "nazwa")["SPX"]
+        self.assertGreaterEqual(spx["ath"], spx["wartosc"])
+        # Plik został zapisany od nowa, następny przebieg jest czysty.
+        _, d2, _, _ = uruchom(Podmiana(), TERAZ + timedelta(hours=1), k)
+        self.assertEqual(d2["ostrzezenia"], [])
+
+    def test_szczyt_nie_wraca_gdy_zrodlo_historii_milczy(self):
+        k = self.katalog()
+        (k / "stan.json").write_text("nie json", encoding="utf-8")
+        _, d, _, _ = uruchom(Podmiana(awarie=("period1=0",)), TERAZ, k)
+        spx = po_kodzie(d["pasek"], "nazwa")["SPX"]
+        self.assertNotIn("ath", spx)  # bez pełnej historii szczytu się nie zgaduje
+
+    def test_poprzedni_commit_galezi_dane(self):
+        import subprocess
+        from pipeline.stan import koduj
+        k = self.katalog()
+
+        def repo(*a):
+            subprocess.run(["git", "-C", str(k), "-c", "user.name=t", "-c", "user.email=t@example.com", *a],
+                           check=True, capture_output=True)
+        repo("init", "-q")
+        dobry = Stan()
+        dobry.dane["szczyty"]["SPX"] = [7818.93, date(2026, 10, 6)]
+        (k / "stan.json").write_text(json.dumps(koduj(dobry.dane)), encoding="utf-8")
+        repo("add", "-A")
+        repo("commit", "-q", "-m", "dobry")
+        (k / "stan.json").write_text('{"wersja":1,"zrodla":{', encoding="utf-8")
+        repo("add", "-A")
+        repo("commit", "-q", "-m", "uszkodzony")
+        stan = Stan(k)
+        self.assertFalse(stan.pusty_po_uszkodzeniu)
+        self.assertEqual(stan.dane["szczyty"]["SPX"], [7818.93, date(2026, 10, 6)])
+        self.assertTrue(any("poprzedniego commitu" in u for u in stan.uwagi))
+
+
+class ZnacznikKopii(unittest.TestCase):
+    """Audyt 12.2026, B11: nieudana kopia w prywatnym repo nie jest cicha."""
+
+    def test_znacznik_daje_ostrzezenie_a_udana_kopia_je_kasuje(self):
+        from pipeline.kopia_znacznik import zapisz
+        k = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, k, ignore_errors=True)
+        self.assertFalse(zapisz(k, "success"))  # nic do kasowania
+        self.assertTrue(zapisz(k, "failure", TERAZ))
+        self.assertFalse(zapisz(k, "failure", TERAZ + timedelta(hours=1)))  # zostaje czas pierwszej awarii
+        self.assertEqual(Stan(k).dane["kopia_prywatna"]["blad_od"], "2026-11-29T18:40:00Z")
+        kod, d, w, _ = uruchom(Podmiana(), TERAZ, k)
+        self.assertEqual(kod, 0)  # ostrzeżenie przechodzi schemat
+        self.assertEqual([o["tekst"] for o in d["ostrzezenia"]], ["BRAK: KOPIA PRYWATNA (GITHUB)"])
+        self.assertTrue(any("prywatnym repo" in u for u in w.uwagi))
+        self.assertTrue(zapisz(k, "success"))
+        _, d2, _, _ = uruchom(Podmiana(), TERAZ + timedelta(hours=1), k)
+        self.assertEqual(d2["ostrzezenia"], [])
+
+    def test_workflow_ma_czerwony_krok_po_publikacji(self):
+        # Bez biblioteki YAML: sprawdzamy kluczowe linie. Samego przebiegu w Actions lokalnie nie da się uruchomić.
+        tekst = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "strona.yml").read_text(encoding="utf-8")
+        for fragment in ("id: kopia\n", "kopia: ${{ steps.kopia.outcome }}", "kopia_kontrola:",
+                         "needs: [budowa, publikacja]", "needs.budowa.outputs.kopia == 'failure'",
+                         "python -m pipeline.kopia_znacznik"):
+            self.assertIn(fragment, tekst)
+
+
+def mnoz_yahoo(f):
+    """Przypadek z B_przypadki_pasek.py: mnoży zamknięcia i bieżącą cenę odpowiedzi Yahoo."""
+    def g(t):
+        d = json.loads(t)
+        r = d["chart"]["result"][0]
+        r["meta"]["regularMarketPrice"] *= f
+        r["indicators"]["quote"][0]["close"] = [c * f if c else c for c in r["indicators"]["quote"][0]["close"]]
+        return json.dumps(d)
+    return g
+
+
+def bis_punkt(kod, f):
+    """Przypadek z B_przypadki_reszta.py: ostatni punkt kraju w odpowiedzi BIS razy f."""
+    def g(t):
+        wiersze = t.split("\n")
+        idx = [i for i, w in enumerate(wiersze) if w.split(",")[0] == kod]
+        c = wiersze[idx[-1]].split(",")
+        c[2] = str(float(c[2]) * f)
+        wiersze[idx[-1]] = ",".join(c)
+        return "\n".join(wiersze)
+    return g
+
+
+class Kwarantanna(unittest.TestCase):
+    """Audyt 12.2026, B1, B2, B4: odrzucamy tylko wadliwą pozycję, zostaje ostatnia dobra wartość z ostrzeżeniem."""
+    # Nagrania mają adresy zależne od daty, więc oba przebiegi muszą wypaść tego samego dnia (29.11.2026 UTC).
+    PRZED = TERAZ - timedelta(hours=7)
+    PO = TERAZ
+
+    @classmethod
+    def setUpClass(cls):
+        cls.katalog = Path(tempfile.mkdtemp())
+        kod, cls.baza, _, _ = uruchom(Podmiana(), cls.PRZED, cls.katalog / "stan")
+        assert kod == 0
+        cls.pasek = po_kodzie(cls.baza["pasek"], "nazwa")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.katalog, ignore_errors=True)
+
+    def przebieg(self, zamiany=None, awarie=(), teraz=None, stan=None):
+        kopia = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, kopia, ignore_errors=True)
+        shutil.copytree(stan or self.katalog / "stan", kopia / "stan")
+        kod, d, w, pob = uruchom(Podmiana(awarie, zamiany), teraz or self.PO, kopia / "stan")
+        self.assertEqual(kod, 0, "jedna wadliwa pozycja nie może zatrzymać pliku")
+        self.assertFalse(sprawdz_schemat(d))
+        # Test ma sens tylko, gdy zmieniona odpowiedź naprawdę trafiła do automatu (brak nagrania dałby po cichu starą).
+        self.assertTrue(any("kwarantanna" in u for u in w.uwagi), w.uwagi[:5])
+        return d, w, pob
+
+    def test_zloto_x100_zostaje_ostatnia_dobra_wartosc_z_ostrzezeniem(self):
+        d, w, _ = self.przebieg({"GC=F?range": mnoz_yahoo(100)})
+        zloto = po_kodzie(d["pasek"], "nazwa")["ZLOTO"]
+        self.assertEqual((zloto["wartosc"], zloto["data"]), (self.pasek["ZLOTO"]["wartosc"], self.pasek["ZLOTO"]["data"]))
+        self.assertIn("BRAK: ZLOTO (YAHOO), POKAZUJE 27.11", [o["tekst"] for o in d["ostrzezenia"]])
+        # Reszta paska bez zmian.
+        self.assertEqual(po_kodzie(d["pasek"], "nazwa")["SREBRO"]["wartosc"], self.pasek["SREBRO"]["wartosc"])
+
+    def test_kwarantanna_jest_widoczna_w_pliku(self):
+        # Pozycja, odrzucona wartość i od kiedy (Diagnostyka pilota); bez kwarantanny pola w pliku nie ma.
+        self.assertNotIn("kwarantanna", self.baza)
+        d, _, _ = self.przebieg({"GC=F?range": mnoz_yahoo(100)})
+        wpisy = d["kwarantanna"]
+        self.assertEqual([w["poz"] for w in wpisy], ["ZLOTO"])
+        self.assertAlmostEqual(wpisy[0]["wartosc"], self.pasek["ZLOTO"]["wartosc"] * 100, delta=self.pasek["ZLOTO"]["wartosc"])
+        self.assertEqual(wpisy[0]["od_utc"], self.PO.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        # Kolejny przebieg z tą samą odrzuconą wartością (ten sam stan) zachowuje pierwotne "od".
+        kopia = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, kopia, ignore_errors=True)
+        shutil.copytree(self.katalog / "stan", kopia / "stan")
+        for minuty in (0, 10):
+            _, d2, _, _ = uruchom(Podmiana((), {"GC=F?range": mnoz_yahoo(100)}), self.PO + timedelta(minutes=minuty), kopia / "stan")
+        self.assertEqual(d2["kwarantanna"][0]["od_utc"], wpisy[0]["od_utc"])
+
+    def test_nazwy_pozycji_w_kwarantannie(self):
+        from pipeline.skladanie import MAX_KWARANTANNA_W_PLIKU, pozycje_w_kwarantannie
+        stan = Stan()
+        for i, klucz in enumerate(("stopa_TR", "10y_PL", "pasek_SPX") + tuple(f"pasek_X{i}" for i in range(10))):
+            stan.dane.setdefault("kwarantanna", {})[klucz] = {"od": f"2026-11-29T{i:02d}:00:00Z", "wartosc": 1.23456789}
+        wpisy = pozycje_w_kwarantannie(stan)
+        self.assertEqual(len(wpisy), MAX_KWARANTANNA_W_PLIKU)
+        self.assertEqual([w["poz"] for w in wpisy[:3]], ["STOPA TR", "10Y PL", "SPX"])
+        self.assertEqual(wpisy[0]["wartosc"], 1.2346)
+        pelny = json.loads(json.dumps(self.baza))
+        pelny["kwarantanna"] = wpisy
+        self.assertFalse(sprawdz_schemat(pelny))
+        self.assertLess(len(json.dumps(wpisy)), 1000)  # budżet pliku: do 8 pozycji po ok. 70 B
+
+    def test_ropa_podzielona_przez_100_jest_odrzucona(self):
+        d, _, _ = self.przebieg({"BZ=F?range": mnoz_yahoo(0.01)}, awarie=("DCOILBRENTEU",))
+        self.assertEqual(po_kodzie(d["pasek"], "nazwa")["ROPA"]["wartosc"], self.pasek["ROPA"]["wartosc"])
+
+    def test_spx_x100_odrzucony_zostaje_zapas_z_fred(self):
+        d, _, _ = self.przebieg({"^GSPC?range": mnoz_yahoo(100)})
+        spx = po_kodzie(d["pasek"], "nazwa")["SPX"]
+        self.assertLess(spx["wartosc"], 2 * self.pasek["SPX"]["wartosc"])  # nie x100
+
+    def test_btc_x100_nie_zatrzymuje_pliku(self):
+        def btc(t):
+            d = json.loads(t)
+            d["bitcoin"]["usd"] *= 100
+            return json.dumps(d)
+        # Z poprzednią wartością: kwarantanna.
+        d, _, _ = self.przebieg({"simple/price?ids=bitcoin": btc}, awarie=("CBBTCUSD",))
+        self.assertEqual(po_kodzie(d["pasek"], "nazwa")["BTC"]["wartosc"], self.pasek["BTC"]["wartosc"])
+        # Bez poprzedniej wartości (pusty stan): tylko ta pozycja odpada, plik się zapisuje (dawniej kod 2).
+        kod, d, _, _ = uruchom(Podmiana(("CBBTCUSD",), {"simple/price?ids=bitcoin": btc}), self.PO)
+        self.assertEqual(kod, 0)
+        self.assertIsNone(po_kodzie(d["pasek"], "nazwa")["BTC"]["wartosc"])
+        self.assertIn("BRAK: BTC (COINGECKO)", [o["tekst"] for o in d["ostrzezenia"]])
+
+    def test_kurs_nbp_x10_jest_odrzucony(self):
+        def nbp(t):
+            d = json.loads(t)
+            for r in d["rates"]:
+                r["mid"] *= 10
+            return json.dumps(d)
+        d, _, _ = self.przebieg({"rates/A/EUR": nbp}, awarie=("EXR/D.PLN",))
+        self.assertEqual(po_kodzie(d["pasek"], "nazwa")["EURPLN"]["wartosc"], self.pasek["EURPLN"]["wartosc"])
+
+    def test_stopy_jp_x10_i_nz_x10_sa_odrzucone(self):
+        bazowe = po_kodzie(self.baza["stopy"])
+        for kod, f in (("JP", 10), ("NZ", 10)):
+            d, _, _ = self.przebieg({"stats.bis.org": bis_punkt(kod, f)}, awarie=("snb", "boc", "norges", "rba"))
+            e = po_kodzie(d["stopy"])[kod]
+            self.assertEqual(e["wartosc"], bazowe[kod]["wartosc"], kod)
+            self.assertIn(f"STOPA_{kod}", kody_awarii(d))
+
+    def test_10y_us_podzielone_przez_10_jest_odrzucone(self):
+        def us(t):
+            wiersze = t.replace("\r", "").strip().split("\n")
+            naglowek = [x.strip('"') for x in wiersze[0].split(",")]
+            kolumna = naglowek.index("10 Yr")
+            pierwszy = wiersze[1].split(",")
+            pierwszy[kolumna] = str(float(pierwszy[kolumna].strip('"')) / 10)
+            wiersze[1] = ",".join(pierwszy)
+            return "\n".join(wiersze) + "\n"
+        d, _, _ = self.przebieg({"daily-treasury-rates": us}, awarie=("DGS10",))
+        self.assertEqual(po_kodzie(d["rentownosci_10y"])["US"]["wartosc"], po_kodzie(self.baza["rentownosci_10y"])["US"]["wartosc"])
+
+    def test_jedna_swieca_x50_nie_ustawia_trwalego_ath(self):
+        def swieca(t):
+            d = json.loads(t)
+            zamkniecia = d["chart"]["result"][0]["indicators"]["quote"][0]["close"]
+            zamkniecia[len(zamkniecia) // 2] *= 50
+            return json.dumps(d)
+        k = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, k, ignore_errors=True)
+        kod, d, _, _ = uruchom(Podmiana(zamiany={"^GSPC?period1": swieca}), self.PRZED, k)
+        self.assertEqual(kod, 0)
+        spx = po_kodzie(d["pasek"], "nazwa")["SPX"]
+        self.assertEqual((spx["ath"], spx["ath_data"]), (self.pasek["SPX"]["ath"], self.pasek["SPX"]["ath_data"]))
+        # Kolejny przebieg z poprawną historią (ten sam stan) nic nie zmienia.
+        _, d2, _, _ = uruchom(Podmiana(), self.PO, k)
+        self.assertEqual(po_kodzie(d2["pasek"], "nazwa")["SPX"]["ath"], self.pasek["SPX"]["ath"])
+
+    def test_odstajaca_swieca_w_historii_jest_pominieta(self):
+        szereg = [(date(2026, 1, 1) + timedelta(days=i), 100.0 + i) for i in range(40)]
+        szereg[20] = (szereg[20][0], 5000.0)
+        self.assertEqual(rynki.najwyzsza(szereg), (139.0, date(2026, 2, 9)))
+        # Prawdziwy trend (ponad 3x w całym szeregu, ale nie względem sąsiadów) zostaje.
+        trend = [(date(2020, 1, 1) + timedelta(days=i), 100.0 * 1.02 ** i) for i in range(400)]
+        self.assertEqual(rynki.najwyzsza(trend)[1], trend[-1][0])
+
+    def test_kwarantanna_konczy_sie_po_dobie(self):
+        from pipeline.pobieracz import Pobieracz
+        from pipeline.skladanie import _kontrola_skoku
+        stan = Stan()
+        stan.dane["ostatnie"]["pasek_BTC"] = {"wartosc": 100.0, "data": date(2026, 11, 29)}
+        start = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
+
+        def probuj(godziny, wartosc):
+            pob = Pobieracz(None, stan, start + timedelta(hours=godziny))
+            _kontrola_skoku(pob, "pasek_BTC", "krypto", date(2026, 11, 30), wartosc)
+        with self.assertRaises(BladZrodla):
+            probuj(0, 10000.0)
+        with self.assertRaises(BladZrodla):
+            probuj(12, 10500.0)  # ta sama zmiana, jeszcze za wcześnie
+        probuj(25, 10200.0)  # utrzymuje się ponad dobę: prawdziwa zmiana
+        self.assertNotIn("pasek_BTC", stan.dane["kwarantanna"])
+        # Wartość, która wróciła do normy, kasuje kwarantannę i zaczyna ją od nowa.
+        with self.assertRaises(BladZrodla):
+            probuj(30, 100000.0)
+        probuj(31, 105.0)
+        self.assertNotIn("pasek_BTC", stan.dane["kwarantanna"])
+
+
+    def _stopa(self, stara=36.0):
+        from pipeline.pobieracz import Pobieracz
+        from pipeline.skladanie import _kontrola_skoku
+        stan = Stan()
+        stan.dane["ostatnie"]["stopa_TR"] = {"wartosc": stara, "data": date(2026, 11, 29)}
+        start = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+
+        def probuj(minuty, wartosc, swiezy=True):
+            pob = Pobieracz(None, stan, start + timedelta(minutes=minuty))
+            _kontrola_skoku(pob, "stopa_TR", "stopa", date(2026, 11, 30), wartosc, swiezy)
+        return stan, probuj
+
+    def test_stopa_turcji_7_5_pp_nie_wchodzi_w_kwarantanne(self):
+        # Limit 10 pp (decyzja właściciela 5.12.2026): prawdziwe decyzje Turcji (+6,5 i +7,5 pp w 2023) przechodzą od razu.
+        stan, probuj = self._stopa()
+        probuj(0, 43.5)
+        probuj(0, 29.5)
+        self.assertNotIn("stopa_TR", stan.dane.get("kwarantanna", {}))
+
+    def test_stopa_ponad_10_pp_wychodzi_z_kwarantanny_po_3_odczytach_co_30_min(self):
+        stan, probuj = self._stopa()  # Rosja 2022: +10,5 pp
+        with self.assertRaises(BladZrodla):
+            probuj(0, 46.5)  # odczyt 1
+        self.assertEqual(stan.dane["kwarantanna"]["stopa_TR"]["od"], "2026-11-30T12:00:00Z")
+        with self.assertRaises(BladZrodla):
+            probuj(10, 46.5)  # za wcześnie (10 min), nie liczy się
+        with self.assertRaises(BladZrodla):
+            probuj(30, 46.5)  # odczyt 2
+        with self.assertRaises(BladZrodla):
+            probuj(45, 46.5)  # za wcześnie po odczycie 2
+        probuj(60, 46.5)  # odczyt 3, 30 min po drugim: prawdziwa decyzja, dużo przed dobą
+        self.assertNotIn("stopa_TR", stan.dane["kwarantanna"])
+
+    def test_stopa_odczyt_z_pamieci_nie_liczy_sie_do_trzech(self):
+        stan, probuj = self._stopa()
+        with self.assertRaises(BladZrodla):
+            probuj(0, 46.5)
+        for minuty in (40, 80, 120):
+            with self.assertRaises(BladZrodla):
+                probuj(minuty, 46.5, swiezy=False)  # ta sama odpowiedź z pamięci automatu
+        self.assertEqual(stan.dane["kwarantanna"]["stopa_TR"]["potw"], 1)
+
+    def test_stopa_pojedynczy_blad_nadal_odrzucony(self):
+        stan, probuj = self._stopa()
+        with self.assertRaises(BladZrodla):
+            probuj(0, 360.0)  # x10: błąd źródła
+        with self.assertRaises(BladZrodla):
+            probuj(30, 36.0 + 11.0)  # inna wartość: licznik od nowa
+        self.assertEqual(stan.dane["kwarantanna"]["stopa_TR"]["potw"], 1)
+        probuj(35, 36.0)  # wartość wróciła do normy: kwarantanna zdjęta
+        self.assertNotIn("stopa_TR", stan.dane["kwarantanna"])
+
+    def test_stopa_pozostaje_24h_jako_gorna_granica(self):
+        stan, probuj = self._stopa()
+        with self.assertRaises(BladZrodla):
+            probuj(0, 50.0)
+        probuj(24 * 60, 50.0, swiezy=False)
+        self.assertNotIn("stopa_TR", stan.dane["kwarantanna"])
+
+
+class ResetSzczytu(unittest.TestCase):
+    """`python -m pipeline --reset-szczytu POZYCJA`: ATH jednej pozycji od nowa z historii, bez świec odstających."""
+    PRZED = Kwarantanna.PRZED
+
+    def setUp(self):
+        self.katalog = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.katalog, ignore_errors=True)
+        kod, self.baza, _, _ = uruchom(Podmiana(), self.PRZED, self.katalog / "stan")
+        self.assertEqual(kod, 0)
+        self.stan = self.katalog / "stan"
+        self.spx = po_kodzie(self.baza["pasek"], "nazwa")["SPX"]
+
+    def wczytaj(self):
+        return Stan(self.stan).dane["szczyty"]
+
+    def test_blednie_wysoki_szczyt_wraca_do_prawdziwego(self):
+        from pipeline.reset_szczytu import uruchom as reset
+        stan = Stan(self.stan)
+        stan.dane["szczyty"]["SPX"] = [99999.0, date(2026, 1, 2)]  # błędny, tylko rosnący szczyt
+        stan.dane["szczyty"]["NASDAQ"] = [1.0, date(2026, 1, 2)]
+        stan.zapisz()
+        kod, opis = reset(Podmiana(), self.PRZED, self.stan, "spx")
+        self.assertEqual(kod, 0)
+        self.assertIn("reset szczytu SPX: zmieniony", opis)
+        self.assertNotIn("99999", opis)  # wartości nie trafiają do publicznego dziennika
+        self.assertNotIn(f"{self.spx['ath']}", opis)
+        wpis = json.loads((Path(self.stan) / "stan.json").read_text(encoding="utf-8"))["resety_szczytow"][-1]
+        self.assertEqual((wpis["poz"], wpis["stary"][0]), ("SPX", 99999.0))
+        szczyty = self.wczytaj()
+        self.assertEqual((round(szczyty["SPX"][0], 4), szczyty["SPX"][1].isoformat()), (self.spx["ath"], self.spx["ath_data"]))
+        self.assertEqual(szczyty["NASDAQ"], [1.0, date(2026, 1, 2)])  # inne pozycje nietknięte
+
+    def test_swieca_odstajaca_nie_ustawia_szczytu_przy_resecie(self):
+        from pipeline.reset_szczytu import uruchom as reset
+
+        def swieca(t):
+            d = json.loads(t)
+            zamkniecia = d["chart"]["result"][0]["indicators"]["quote"][0]["close"]
+            zamkniecia[len(zamkniecia) // 2] *= 50
+            return json.dumps(d)
+        kod, _ = reset(Podmiana(zamiany={"^GSPC?period1": swieca}), self.PRZED, self.stan, "SPX")
+        self.assertEqual(kod, 0)
+        self.assertEqual(round(self.wczytaj()["SPX"][0], 4), self.spx["ath"])
+
+    def test_bledy_nie_zmieniaja_stanu(self):
+        from pipeline.reset_szczytu import uruchom as reset
+        przed = self.wczytaj()
+        self.assertEqual(reset(Podmiana(), self.PRZED, self.stan, "EURUSD")[0], 1)  # waluta bez ATH
+        self.assertEqual(reset(Podmiana(), self.PRZED, self.stan, "XYZ")[0], 1)
+        self.assertEqual(reset(Podmiana(), self.PRZED, self.katalog / "brak", "SPX")[0], 1)
+        kod, opis = reset(Podmiana(awarie=("GSPC",)), self.PRZED, self.stan, "SPX")
+        self.assertEqual(kod, 1, opis)  # źródło historii nie odpowiada: nie wolno zostać bez szczytu
+        self.assertEqual(self.wczytaj(), przed)
+
+    def test_workflow_reset_szczytu_skladnia_i_bezpieczenstwo(self):
+        # Przebiegu w Actions nie uruchamiano: sprawdzamy tylko, co da się sprawdzić tekstem.
+        tekst = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "reset-szczytu.yml").read_text(encoding="utf-8")
+        for fragment in ("workflow_dispatch:", "pozycja:", "required: true", "group: pages", "cancel-in-progress: false",
+                         'POZYCJA: ${{ inputs.pozycja }}', 'python -m pipeline --reset-szczytu "$POZYCJA" --stan build/stan',
+                         "grep -q \"pobierz\" tools/prywatne_repo.py", "tools/prywatne_repo.py pobierz",
+                         "tools/prywatne_repo.py zapisz", "github.ref == 'refs/heads/main'"):
+            self.assertIn(fragment, tekst)
+        self.assertNotIn("run: python -m pipeline --reset-szczytu ${{", tekst)  # pole nigdy w tekście polecenia
+        self.assertNotIn("schedule:", tekst)
+        self.assertNotIn("	", tekst)
+
+    def test_cli(self):
+        import subprocess
+        import sys
+        wynik = subprocess.run([sys.executable, "-W", "ignore", "-m", "pipeline", "--reset-szczytu", "NIEMA",
+                                "--stan", str(self.stan), "--odtworz", str(NAGRANIA)], capture_output=True, text=True,
+                               cwd=Path(__file__).resolve().parents[2])
+        self.assertEqual(wynik.returncode, 1)
+        self.assertIn("NIE WYKONANY", wynik.stderr)
+
+
+def zmien_meta_yahoo(**pola):
+    def g(t):
+        d = json.loads(t)
+        d["chart"]["result"][0]["meta"].update(pola)
+        return json.dumps(d)
+    return g
+
+
+class Rolowanie(unittest.TestCase):
+    """Audyt 12.2026, A1 (wariant tani, M6): po rolowaniu kontraktu M i W złota, srebra i ropy są ukryte (B/D)."""
+    PRZED = Kwarantanna.PRZED
+    PO = Kwarantanna.PO
+
+    @classmethod
+    def setUpClass(cls):
+        cls.katalog = Path(tempfile.mkdtemp())
+        kod, cls.baza, _, _ = uruchom(Podmiana(), cls.PRZED, cls.katalog / "stan")
+        assert kod == 0
+        cls.pasek = po_kodzie(cls.baza["pasek"], "nazwa")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.katalog, ignore_errors=True)
+
+    def przebieg(self, zamiany, teraz=None):
+        kopia = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, kopia, ignore_errors=True)
+        shutil.copytree(self.katalog / "stan", kopia / "stan")
+        kod, d, w, pob = uruchom(Podmiana(zamiany=zamiany), teraz or self.PO, kopia / "stan")
+        self.assertEqual(kod, 0)
+        return po_kodzie(d["pasek"], "nazwa"), w, pob
+
+    def test_bez_rolowania_m_i_w_sa(self):
+        for nazwa in ("ZLOTO", "SREBRO", "ROPA"):
+            self.assertIn("zmiana_proc_1m", self.pasek[nazwa])
+            self.assertIn("zmiana_proc_1w", self.pasek[nazwa])
+
+    def test_zmiana_nazwy_kontraktu_ukrywa_m_i_w(self):
+        pasek, w, pob = self.przebieg({"GC=F?range": zmien_meta_yahoo(shortName="Gold Apr 27")})
+        zloto = pasek["ZLOTO"]
+        self.assertNotIn("zmiana_proc_1m", zloto)
+        self.assertNotIn("zmiana_proc_1w", zloto)
+        self.assertIn("zmiana_proc_1d", zloto)  # D jest liczone przez Yahoo względem tego samego kontraktu
+        self.assertEqual(zloto["wartosc"], self.pasek["ZLOTO"]["wartosc"])
+        self.assertTrue(any("rolowanie" in u and "Gold Feb 27 -> Gold Apr 27" in u for u in w.uwagi))
+        self.assertIn("zmiana_proc_1m", pasek["SREBRO"])  # inne pozycje bez zmian
+        self.assertEqual(pob.stan.dane["rolowanie"]["ZLOTO"], date(2026, 11, 27))
+
+    def test_rozjazd_zmiany_dziennej_wykrywa_rolowanie_ropy(self):
+        # Ropa nie ma nazwy kontraktu w odpowiedzi Yahoo: wykrycie po rozjeździe zmiany dziennej. Poprzednia świeca
+        # musi być z poprzedniego dnia roboczego (w nagraniu przed 27.11 jest święto, więc sprawdzamy funkcję).
+        from pipeline.pobieracz import Pobieracz
+        from pipeline.plan_zrodel import PASEK
+        from pipeline.skladanie import Wynik, _rolowanie, _rolowanie_aktywne
+        ropa = next(i for i in PASEK if i.nazwa == "ROPA")
+
+        def wykryto(d_poprzedni, d_ostatni, v_poprzedni, v_ostatni, zmiana_zrodla):
+            stan = Stan()
+            pob = Pobieracz(None, stan, datetime.combine(d_ostatni, datetime.min.time(), timezone.utc))
+            szereg = [(d_poprzedni, v_poprzedni), (d_ostatni, v_ostatni)]
+            _rolowanie(pob, Wynik(), ropa, d_ostatni, szereg, None, zmiana_zrodla, None)
+            return _rolowanie_aktywne(pob, ropa)
+        # Czwartek -> piątek: nasza zmiana +5,0%, Yahoo +0,9% (inny kontrakt w poprzedniej świecy): rolowanie.
+        self.assertTrue(wykryto(date(2026, 11, 19), date(2026, 11, 20), 90.0, 94.5, 0.9))
+        # Zgodne zmiany (zaokrąglenia): nic.
+        self.assertFalse(wykryto(date(2026, 11, 19), date(2026, 11, 20), 90.0, 94.5, 5.0))
+        # Piątek -> poniedziałek jest ciągły (weekend), rozjazd to rolowanie.
+        self.assertTrue(wykryto(date(2026, 11, 20), date(2026, 11, 23), 90.0, 94.5, 0.9))
+        # Dziura po święcie (czwartek -> piątek z pominiętym dniem): rozjazd jest zwykły, bez wykrycia.
+        self.assertFalse(wykryto(date(2026, 11, 25), date(2026, 11, 27), 90.0, 94.5, 0.9))
+
+    def test_ukrycie_trwa_tylko_kilka_dni(self):
+        from pipeline.pobieracz import Pobieracz
+        from pipeline.plan_zrodel import PASEK
+        from pipeline.skladanie import ROLOWANIE_UKRYJ_DNI, _rolowanie_aktywne
+        zloto = next(i for i in PASEK if i.nazwa == "ZLOTO")
+        stan = Stan()
+        stan.dane["rolowanie"] = {"ZLOTO": date(2026, 11, 27)}
+        at = lambda dni: _rolowanie_aktywne(Pobieracz(None, stan, datetime(2026, 11, 27, 12, tzinfo=timezone.utc)
+                                                      + timedelta(days=dni)), zloto)
+        self.assertTrue(at(0))
+        self.assertTrue(at(ROLOWANIE_UKRYJ_DNI - 1))
+        self.assertFalse(at(ROLOWANIE_UKRYJ_DNI))
 
 
 class Czesci(unittest.TestCase):

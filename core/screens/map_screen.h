@@ -28,6 +28,13 @@ class Sgp4Track final : public GroundTrack {
   const Sgp4& orbit_;
 };
 
+// Punkt, nad którym Słońce stoi w zenicie (znacznik Słońca i linia nocy na mapie). Z sunPosition, więc z równaniem czasu
+// i prawdziwą deklinacją. Długość w stopniach (-180, 180), dodatnia na wschód.
+struct SubsolarPoint {
+  double latDeg, lonDeg;
+};
+SubsolarPoint subsolarPoint(int64_t utcMs);
+
 constexpr int kCityPairMs = 10000;
 constexpr int kBlinkMs = 500;
 

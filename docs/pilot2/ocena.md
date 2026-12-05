@@ -77,3 +77,14 @@ Wpływ na kolejność: ta zasada obowiązuje od C1; C12 idzie zaraz po C8 i C4 (
 - Makieta zaakceptowana z poprawkami (jeden rząd przewijania: wstecz, pauza, naprzód plus jeden wybór szybkości; dotychczasowe funkcje pod nowymi sekcjami): `makieta_pilot2.png` zaktualizowana.
 - A zrobione w kodzie i testach (nie sprawdzone na sprzęcie): przełącznik "Jasność według Słońca" w pilocie (`kSunBrightness`, polecenie `slonce`, `Remote::sunMode`, stan `slonce` i `slonceTryb`), test `pilot_jasnosc_wedlug_slonca_przelacznik_i_powrot_do_planu`. Wyłączona: obowiązuje plan godzinowy. Przełączenie trwa do polecenia "Wróć do planu" (nie ma jeszcze automatycznego powrotu po 1 h: dojdzie razem z banerem "Wróć do teraz i planu" przy B).
 - Kolejne: C8, C4, B, C1, C9, C7, C3, C5, C6, C10, na końcu C2. Na main dopiero po potwierdzeniu właściciela, że wersja 65346ff jest stabilna (0 restartów nadzoru, czas klatki OK).
+
+### Stan po wydaniu dbb889e (5.12.2026, na main, na sprzęcie nieuruchomione)
+
+Zrobione w kodzie i testach (`tests/test_pilot.cpp`, `tests/test_pilot2.cpp`, `tests/test_pilot_siec.cpp`, `tests/pilot_js/transport.test.js`):
+- **A** przełącznik jasności według Słońca. **C8** kolory zmian (zielony i czerwony albo cyjan i pomarańcz, trwałe w NVS). **C4** wygaszanie na 15, 30 i 60 minut i tryb kino (5% przez 2 godziny). **C12** suwak jasności 0-100% z miękką blokadą 70% ("Odblokuj" na godzinę) i twardym sufitem 4,0 A (model prądu, nie pomiar: do potwierdzenia watomierzem).
+- **B** maszyna czasu: data i godzina, skoki o miesiące i lata, bieg wstecz i naprzód w 6 tempach, powrót do "teraz" po godzinie bez poleceń, banner "Ręczne sterowanie" z czasem powrotu. Zapisane widoki (do 10) są w pamięci telefonu (localStorage), nie w NVS tablicy: odstępstwo od pierwotnego opisu, bo tablica ma działać sama i nie ma po co trzymać ustawień telefonu. **C1** strona nie pyta tablicy z ukrytej karty.
+- **C9** pobór prądu: tablica liczy średni szacowany prąd od uruchomienia (próbka co 1 s), telefon pokazuje prąd teraz, kWh na dobę i zł na rok z ceną kWh wpisaną w telefonie (nic nie jest zgadywane). To model z kalibracją domyślną, do potwierdzenia watomierzem.
+- **C7** pokaz wszystkich ekranów po 20 s przez godzinę (polecenie `pokaz`); ręczny wybór ekranu i "Wróć do planu" przerywają go.
+- Strona pilota: kolejka poleceń jedno po drugim, ciche ponawianie błędów sieci (do 4 prób) i stan "Łączenie z tablicą...", jeden odczyt stanu po serii kliknięć. Serwer na esp_http_server (kilka połączeń naraz): `docs/11_odpornosc.md`.
+
+Na gałęzi `pilot2`, jeszcze nie na main: **C3** (kraj przypięty w pierwszym wierszu rotacji na godzinę, pauza paska notowań, tempo 0,5x/1x/2x; polecenia `kraj`, `tasma`, `tasmatempo`). Czeka: C5, C6, C10, C11 (rysowanie, po akceptacji makiety), na końcu C2.

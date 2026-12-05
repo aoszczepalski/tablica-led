@@ -5,6 +5,7 @@
 #include "dziennik_awarii.h"
 
 #include "power_estimate.h"
+#include "screen_choice.h"
 
 using tablica::fw::DeviceConfig;
 
@@ -47,6 +48,12 @@ void loadConfig(DeviceConfig& config) {
   s.changePalette = p.getInt("zmiany", 0) == 1 ? 1 : 0;
   s.sunDayAltitude = p.getDouble("sunjd", s.sunDayAltitude);
   s.sunNightAltitude = p.getDouble("sunjn", s.sunNightAltitude);
+  // Wybór ekranu z pilota: stare ustawienia nie mają klucza, uszkodzony napis daje brak wyboru.
+  {
+    const int choice = tablica::pinnedChoiceFromText(p.isKey("wybor") ? p.getString("wybor").c_str() : "");
+    s.pinnedGroup = choice >= 0 ? static_cast<int>(tablica::choiceEntry(choice).group) : -1;
+    s.pinnedView = choice >= 0 ? tablica::choiceEntry(choice).view : -1;
+  }
   s.homeShown = p.getInt("dom", 0) != 0;
   s.homeLatitude = p.getDouble("domsz", 0);
   s.homeLongitude = p.getDouble("domdl", 0);
@@ -120,6 +127,17 @@ void saveChangePalette(int palette) {
   Preferences p;
   if (!p.begin(kSpace, false)) return;
   p.putInt("zmiany", palette == 1 ? 1 : 0);
+  p.end();
+}
+
+void savePinnedChoice(const std::string& text) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (text.empty()) {
+    if (p.isKey("wybor")) p.remove("wybor");
+  } else {
+    p.putString("wybor", text.c_str());
+  }
   p.end();
 }
 

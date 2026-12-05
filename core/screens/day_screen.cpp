@@ -103,7 +103,7 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
     case GpwPhase::kClosed: break;
   }
   // Przed pierwszym pobraniem nie wiadomo, czy giełda działa.
-  if (!data.loaded) phase = "--", phaseColor = color::kGray;
+  if (!data.loaded) phase = "--", phaseColor = color::kBeige;
   // Sekundnik i faza zawsze w tym samym miejscu (bez napisu "GPW"): za zegarem sekundy, potem kropka i nazwa fazy.
   const double dim = isLive(data, nowMs) ? 1.0 : gOffSessionDim;
   const int secondsX = clock + 1;
@@ -129,14 +129,29 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
   }
 }
 
+// Stan giełdy kropką 3x3 (x do x+2, y do y+2), czytelny także bez koloru (docs/01_ekrany.md, kolory dla daltonisty):
+// otwarta: pełny kwadrat (zielony), zamknięta: krzyżyk (czerwony), brak kalendarza: kreska w środku (szara).
+void drawMarketMark(Canvas& frame, int x, int y, MarketState state) {
+  if (state == MarketState::kOpen) {
+    frame.rect(x, y, 3, 3, color::kGreen);
+  } else if (state == MarketState::kClosed) {
+    frame.set(x, y, color::kRed);
+    frame.set(x + 2, y, color::kRed);
+    frame.set(x + 1, y + 1, color::kRed);
+    frame.set(x, y + 2, color::kRed);
+    frame.set(x + 2, y + 2, color::kRed);
+  } else {
+    frame.rect(x, y + 1, 3, 1, kFlat);
+  }
+}
+
 void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardData& data) {
   const CountryData* c = data.country(code);
   drawFlag(frame, 0, y + 1, code);
   drawText(frame, 9, y, code, kF5, color::kWhite);
 
   const MarketState market = marketStateAt(c, nowMs);
-  frame.rect(22, y + 2, 2, 3,
-             market == MarketState::kOpen ? color::kGreen : market == MarketState::kClosed ? color::kRed : kFlat);
+  drawMarketMark(frame, 22, y + 2, market);
 
   if (c != nullptr && !std::isnan(c->rate)) {
     drawTextRight(frame, 53, y, fmt2(c->rate), kF5,
@@ -346,8 +361,8 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
       const double pct = item.*(column.value);
       if (std::isnan(pct)) continue;
       const char letter[2] = {column.letter, 0};
-      x += drawText(frame, x, kTickerY + 2, letter, kF3, color::kGray) + 2;
-      const Rgb c = pct > 0 ? gChangeUp : pct < 0 ? gChangeDown : color::kGray;
+      x += drawText(frame, x, kTickerY + 2, letter, kF3, color::kBeige) + 2;
+      const Rgb c = pct > 0 ? gChangeUp : pct < 0 ? gChangeDown : color::kBeige;
       x += drawText(frame, x, kTickerY, fmtSigned(pct, column.decimals) + "%", kF5, c) + 4;
     }
     // Notowanie opóźnione względem rynku: data, z której pochodzi (docs/01_ekrany.md).
@@ -369,7 +384,7 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
       drawFlamingAth(frame, x, kTickerY + 2, width, index, screenMs);
       x += width + 4;
     } else if (!std::isnan(item.fromAthPct)) {
-      x += drawText(frame, x, kTickerY + 2, "ATH " + fmtSigned(item.fromAthPct, 1) + "%", kF3, color::kGray) + 4;
+      x += drawText(frame, x, kTickerY + 2, "ATH " + fmtSigned(item.fromAthPct, 1) + "%", kF3, color::kBeige) + 4;
     }
     frame.set(x + 3, kTickerY + 3, kFaint);
     x += 9;
@@ -377,14 +392,39 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
   return x - origin;
 }
 
+// Przesunięcie paska względem wzoru bez pauzy i zmian tempa (diody, ułamek): rośnie przy tempie 2x, maleje przy
+// 0,5x i przy pauzie, więc pasek nie skacze przy przełączaniu. Rysowanie jest jednowątkowe.
+double gTickerShift = 0;
+int64_t gTickerLastMs = -1;
+bool gTickerPaused = false;
+int gTickerSpeed = 1;
+
+void advanceTickerShift(int64_t nowMs) {
+  const int64_t dt = gTickerLastMs < 0 || nowMs < gTickerLastMs ? 0 : nowMs - gTickerLastMs;
+  const bool restart = gTickerLastMs < 0 || nowMs < gTickerLastMs;
+  gTickerLastMs = nowMs;
+  if (restart) gTickerShift = 0;
+  // Przerwa w rysowaniu (inny ekran, nowy pokaz, kolejny test) kończy ciągłość: pasek wraca do wzoru bez przesunięcia.
+  if (dt > 2000) gTickerShift = 0;
+  const double base = dt > 2000 ? 0 : static_cast<double>(dt) * kTickerSpeed / 1000.0;  // diody przy tempie 1x
+  if (gTickerPaused) gTickerShift -= base;
+  else if (gTickerSpeed == 0) gTickerShift -= base / 2;
+  else if (gTickerSpeed == 2) gTickerShift += base;
+}
+
 void drawTicker(Canvas& frame, int64_t screenMs, int64_t nowMs, const std::vector<Warning>& warnings,
                 const BoardData& data) {
+  advanceTickerShift(nowMs);
   // Długość paska: próbny przebieg daleko poza ekranem, gdzie nic się nie rysuje.
   constexpr int kOffScreen = 100000;
   const int length = drawStrip(frame, kOffScreen, warnings, data, 0, nowMs);
   if (length <= 2) return;
   const int64_t elapsed = screenMs > 0 ? screenMs : 0;
-  const int offset = static_cast<int>(elapsed % (static_cast<int64_t>(length) * 1000) * kTickerSpeed / 1000 % length);
+  int offset = static_cast<int>(elapsed % (static_cast<int64_t>(length) * 1000) * kTickerSpeed / 1000 % length);
+  if (gTickerShift != 0) {
+    const long shifted = static_cast<long>(offset) + static_cast<long>(std::floor(gTickerShift));
+    offset = static_cast<int>(((shifted % length) + length) % length);
+  }
   for (int origin = -offset; origin < kWidth; origin += length) drawStrip(frame, origin, warnings, data, elapsed, nowMs);
 }
 
@@ -535,7 +575,18 @@ bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t
   return isCurrentSessionPrice(data, item, nowMs);
 }
 
+const char* rotationCountryCode(int index) { return index >= 0 && index < kRotationCountries ? kRotation[index] : nullptr; }
+
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, int changePalette) {
+  DayOptions options;
+  options.changePalette = changePalette;
+  drawDayScreen(frame, nowMs, screenMs, data, options);
+}
+
+void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, const DayOptions& options) {
+  const int changePalette = options.changePalette;
+  gTickerPaused = options.tickerPaused;
+  gTickerSpeed = options.tickerSpeed;
   gChangeUp = changePalette == 1 ? kChangeUpAlt : color::kGreen;
   gChangeDown = changePalette == 1 ? kChangeDownAlt : color::kRed;
   const LocalTime t = toWarsaw(nowMs);
@@ -545,8 +596,14 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   if (!warnings.empty()) frame.rect(126, 0, 2, 2, warnings.front().failure ? color::kRed : color::kYellow);
   drawMinuteBar(frame, nowMs, isLive(data, nowMs) ? 1.0 : gOffSessionDim);
 
-  const RotationPair pair = rotationPair(data, nowMs);
-  drawTextRight(frame, 53, 10, "STOPA", kF3, color::kGray);
+  RotationPair pair = rotationPair(data, nowMs);
+  if (options.pinnedCountry >= 0 && options.pinnedCountry < kRotationCountries) {
+    // Przypięty kraj zajmuje pierwszy wiersz rotacji; drugi nadal się zmienia (bez powtórzenia przypiętego).
+    const char* pinned = kRotation[options.pinnedCountry];
+    if (pair.second == pinned) pair.second = pair.first;
+    pair.first = pinned;
+  }
+  drawTextRight(frame, 53, 10, "STOPA", kF3, color::kBeige);
   // Data z dniem tygodnia (jak na F5) w miejscu dawnego licznika; bez dnia tygodnia, gdy zbliża się do STOPA (min 2 diody odstępu).
   {
     static const char* const weekdays[7] = {"PN", "WT", "SR", "CZ", "PT", "SB", "ND"};
@@ -554,10 +611,10 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
                                        static_cast<char>('0' + t.month / 10), static_cast<char>('0' + t.month % 10)};
     const std::string full = std::string(weekdays[t.weekday]) + " " + dm;
     const int limit = 53 - textWidth("STOPA", kF3) + 1 - 2;
-    drawText(frame, 0, 10, textWidth(full, kF3) <= limit ? full : dm, kF3, color::kGray);
+    drawText(frame, 0, 10, textWidth(full, kF3) <= limit ? full : dm, kF3, color::kBeige);
   }
-  drawTextRight(frame, 87, 10, "10Y", kF3, color::kGray);
-  drawTextRight(frame, 127, 10, "ZM. 1M", kF3, color::kGray);
+  drawTextRight(frame, 87, 10, "10Y", kF3, color::kBeige);
+  drawTextRight(frame, 127, 10, "ZM. 1M", kF3, color::kBeige);
 
   const char* rows[4] = {"PL", "US", pair.first, pair.second};
   for (int i = 0; i < 4; ++i) drawRow(frame, 17 + i * 9, rows[i], nowMs, data);

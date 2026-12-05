@@ -15,8 +15,28 @@ def _dni(szereg):
     return szereg, None
 
 
+# Świeca wyższa niż tyle razy od mediany sąsiednich sesji to błąd źródła, nie szczyt (audyt 12.2026, B1:
+# jedna świeca x50 ustawiała trwały ATH). Mediana z OKNO_ODSTAJACYCH sesji przed i po świecy, bez niej samej.
+PROG_ODSTAJACYCH = 3
+OKNO_ODSTAJACYCH = 10
+
+
+def bez_odstajacych(szereg):
+    """Szereg bez świec wyższych niż PROG_ODSTAJACYCH razy mediana sąsiednich sesji (okno po obu stronach)."""
+    wynik = []
+    for i, (d, v) in enumerate(szereg):
+        sasiedzi = sorted(x for _, x in szereg[max(0, i - OKNO_ODSTAJACYCH):i] + szereg[i + 1:i + 1 + OKNO_ODSTAJACYCH])
+        if len(sasiedzi) >= 5:
+            mediana = (sasiedzi[(len(sasiedzi) - 1) // 2] + sasiedzi[len(sasiedzi) // 2]) / 2
+            if mediana > 0 and v > PROG_ODSTAJACYCH * mediana:
+                continue
+        wynik.append((d, v))
+    return wynik or list(szereg)
+
+
 def najwyzsza(szereg):
-    d, v = max(szereg, key=lambda p: p[1])
+    """Najwyższe zamknięcie z pominięciem odstających świec."""
+    d, v = max(bez_odstajacych(szereg), key=lambda p: p[1])
     return v, d
 
 
@@ -46,11 +66,16 @@ def _yahoo(siec, symbol, params):
         raise BladZrodla("Yahoo: zła odpowiedź dla " + symbol) from e
     # Zmiana dzienna liczona przez Yahoo względem rozliczenia poprzedniej sesji. Świece kontraktów
     # miewają dziury (np. po święcie), więc własne dzielenie dałoby zmianę z dwóch dni.
-    return uporzadkuj(punkty), liczba(meta.get("regularMarketChangePercent"))
+    return uporzadkuj(punkty), liczba(meta.get("regularMarketChangePercent")), meta.get("shortName")
 
 
-def yahoo_biezace(symbol):
-    return lambda siec, dzis: _yahoo(siec, symbol, {"range": "3mo", "interval": "1d"})
+def yahoo_biezace(symbol, kontrakt=False):
+    """Dla kontraktów trzeci element wyniku to nazwa kontraktu (np. "Gold Feb 27"; ropa jej nie ma): zmiana
+    nazwy oznacza rolowanie (docs/03_dane.md, M6)."""
+    def czytaj(siec, dzis):
+        szereg, zmiana, nazwa = _yahoo(siec, symbol, {"range": "3mo", "interval": "1d"})
+        return (szereg, zmiana, nazwa) if kontrakt else (szereg, zmiana)
+    return czytaj
 
 
 def yahoo_szczyt(symbol):

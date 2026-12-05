@@ -167,7 +167,7 @@ Gdyby przy 4 panelach (dłuższy łańcuch) wariant 1 dawał błędy, próbować
 | Czcionki, flagi 38 krajów, ikony | kilka KB | |
 | Bufor ramki 128x64 RGB888 | 24 KB | rdzeń rysuje do niego, firmware kopiuje do DMA |
 | Bufory DMA z podwójnym buforowaniem | ok. 128 KB SRAM | potrzebne do płynnego paska i migania miast |
-| `dane.json` | do ok. 16 KB | parsowanie w PSRAM |
+| `dane.json` | budżet 28 KB (limit tablicy 200 KB, `docs/03_dane.md`) | parsowanie w PSRAM |
 
 Obliczenia: linia nocy dla 8192 diod to kilka-kilkanaście ms na ramkę (sinusy w float, FPU ESP32-S3). Mapa nie ma animacji startowej, więc wystarczy ją przerysować przy zmianie minuty, pary miast i fazy migania. Tarcza Księżyca z nadpróbkowaniem 4x4 to ok. 17 tys. próbek, liczyć raz na minutę i trzymać w buforze. SGP4 dla ISS: raz na sekundę wystarczy.
 

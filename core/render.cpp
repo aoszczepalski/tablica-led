@@ -3,6 +3,7 @@
 #include "civil_time.h"
 #include "screens/day_screen.h"
 #include "screens/f8_screen.h"
+#include "screens/heat_screen.h"
 #include "screens/mandelbrot_screen.h"
 #include "screens/map_screen.h"
 #include "screens/sky_screen.h"
@@ -16,7 +17,15 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
                   const Settings& settings, RenderCache* cache) {
   frame.clear();
   switch (screen) {
-    case Screen::kDay: drawDayScreen(frame, nowMs, screenMs, data, settings.changePalette); break;
+    case Screen::kDay: {
+      DayOptions options;
+      options.changePalette = settings.changePalette;
+      options.pinnedCountry = settings.pinnedCountry;
+      options.tickerPaused = settings.tickerPaused;
+      options.tickerSpeed = settings.tickerSpeed;
+      drawDayScreen(frame, nowMs, screenMs, data, options);
+      break;
+    }
     case Screen::kMap: {
       const Sgp4Track track(data.iss);
       const int64_t age = nowMs - data.iss.epochMs();
@@ -45,6 +54,7 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
       drawF8(frame, scene, *layers);
       break;
     }
+    case Screen::kHeat: drawHeatScreen(frame, nowMs, screenMs, data, settings); break;
     case Screen::kMandelbrot: {
       MandelbrotLayers* layers = cache != nullptr ? cache->mandelbrot : nullptr;
       if (layers == nullptr) {

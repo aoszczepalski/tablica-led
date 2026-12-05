@@ -7,6 +7,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <esp_ota_ops.h>
+#include <esp_system.h>
+#include <esp_timer.h>
 
 #include <memory>
 #include <new>
@@ -18,6 +20,8 @@
 #include "fonts/fonts_gen.h"
 #include "f8_traffic.h"
 #include "lacze.h"
+#include "licznik_pobran.h"
+#include "nadzor_petli.h"
 #include "light.h"
 #include "portal.h"
 #include "pilot_serwer.h"
@@ -33,6 +37,7 @@
 #include "screens/xmas_screen.h"
 #include "siec.h"
 #include "siec_probna.h"
+#include "stosy.h"
 #include "swiatlo.h"
 #include "wifi_icon.h"
 #include "text.h"
@@ -43,7 +48,7 @@
 
 using namespace tablica;
 
-SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+SET_LOOP_TASK_STACK_SIZE(tablica::fw::kStackLoop);
 
 // Samoczynny powrót po nieudanej aktualizacji OTA (docs/11_odpornosc.md, punkt 3). Bez tego Arduino
 // potwierdza nowy program od razu przy starcie. Tu potwierdza go dopiero loop() po kilku minutach pracy.
@@ -77,6 +82,7 @@ bool planesOk = false;
 volatile int64_t lastFetchMs = 0;
 volatile int lastFetchState = -1;
 volatile int64_t lastFetchErrorMs = 0;
+fw::FetchCounter fetchCounter;  // pobrania na dobę (chroniony przez boardLock), tylko w RAM
 // Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
 bool tlsExternal = false;      // bufory mbedTLS w PSRAM (tls_pamiec.cpp)
 std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock)
@@ -92,6 +98,21 @@ bool panelsStarted = false;
 bool rolledBack = false;              // poprzednia aktualizacja odrzucona (byl powrot do starszej wersji)
 bool updatePending = false;           // ten program czeka na potwierdzenie (po aktualizacji OTA)
 uint32_t framesDrawn = 0;
+volatile uint32_t loopBeats = 0;  // początek każdego obiegu loop(): nadzór pętli (nadzor_petli.h)
+// Pamięć RTC przeżywa esp_restart() (nie jest zerowana przy restarcie programowym): ślad restartu nadzoru pętli.
+RTC_NOINIT_ATTR uint32_t stallMagic;
+RTC_NOINIT_ATTR uint32_t stallSeconds;
+
+// Co sekundę w zadaniu esp_timer (bez własnego stosu): gdy pętla stoi 30 s, zapisuje ślad w RTC i restartuje.
+// Niczego nie potwierdza, więc wersja "do sprawdzenia" po restarcie wraca do poprzedniej (docs/11_odpornosc.md).
+void loopWatchdogTick(void*) {
+  static fw::LoopWatchdog watchdog;
+  const uint32_t now = millis();
+  if (!watchdog.stalled(loopBeats, now)) return;
+  stallSeconds = watchdog.stalledMs(now) / 1000;
+  stallMagic = fw::kLoopStallMagic;
+  esp_restart();
+}
 struct ScreenStats {
   volatile uint32_t frames = 0;
   volatile uint64_t totalUs = 0, showUs = 0;
@@ -273,6 +294,9 @@ void fetchTask(void*) {
       if (fetchHistory.size() > 5) fetchHistory.erase(fetchHistory.begin());
       xSemaphoreGive(boardLock);
     }
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    fetchCounter.record(outcome, utcNowMs());
+    xSemaphoreGive(boardLock);
     lastFetchState = outcome == fw::FetchOutcome::kNewData         ? 1
                      : outcome == fw::FetchOutcome::kNotModified   ? 2
                      : outcome == fw::FetchOutcome::kAccessDenied  ? 3
@@ -348,6 +372,9 @@ void setup() {
   memMark("start");
   Serial.begin(115200);
   pilotLogEvent("start");  // dziennik awarii: powod ostatniego restartu, pamiec i czas pracy
+  const bool stallRestart = esp_reset_reason() == ESP_RST_SW && stallMagic == fw::kLoopStallMagic;
+  const uint32_t stalledSeconds = stallSeconds;
+  stallMagic = 0;
   tlsExternal = tlsUseExternalMemory();
   Serial.printf("TLS: bufory mbedTLS w PSRAM: %s\n", tlsExternal ? "tak" : "nie (domyslny alokator)");
   // UART0 nie wstrzymuje programu, gdy nikt nie słucha (inaczej niż natywne USB CDC)
@@ -403,17 +430,29 @@ void setup() {
   boardLock = xSemaphoreCreateMutex();
   if (!beginLink()) Serial.println("BLAD: brak pamieci na blokady sieci");
   if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
+  remoteRestoreChoice(config.settings);  // wybór ekranu z pilota przeżywa restart
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
   memMark("po lacznosci i pilocie (stan)");
-  xTaskCreatePinnedToCore(fetchTask, "pobieranie", 10240, nullptr, 1, &fetchHandle, 0);
+  xTaskCreatePinnedToCore(fetchTask, "pobieranie", fw::kStackFetch, nullptr, 1, &fetchHandle, 0);
   // Pilot z telefonu (próba, domyślnie wyłączona): serwer w sieci domowej i stałe WiFi.
   if (config.settings.remoteEnabled && config.hasWifi() && !beginPilot(config, &frame, refreshNow)) {
     Serial.println("BLAD: pilot sie nie uruchomil");
   }
   memMark("po starcie pilota");
+  if (stallRestart) pilotLogEvent(fw::loopStallLogText(stalledSeconds, rolledBack).c_str());
+  // Nadzór pętli rysowania startuje dopiero tutaj (portal i start paneli mają własne długie operacje),
+  // a liczy dopiero od pierwszego obiegu loop().
+  {
+    static esp_timer_handle_t timer = nullptr;
+    const esp_timer_create_args_t args = {loopWatchdogTick, nullptr, ESP_TIMER_TASK, "nadzor_petli", false};
+    if (esp_timer_create(&args, &timer) != ESP_OK || esp_timer_start_periodic(timer, 1000000) != ESP_OK) {
+      Serial.println("BLAD: nadzor petli rysowania nie wystartowal");
+    }
+  }
 }
 
 void loop() {
+  loopBeats = loopBeats + 1;
   uint32_t started = millis();
   uint32_t startedUs = micros();
   if (button.poll() == Press::kLong) {
@@ -448,6 +487,15 @@ void loop() {
     f8TrialPending = false;
     remoteApply(Command{CommandKind::kF8Trial, 0, 0}, now, settings);
   }
+  // Wybór ekranu z pilota zależy od danych (heat mapy): stan danych co obieg, a wybór bez danych wraca do NOTOWAN.
+  ChoiceAvailability choiceAvail;
+  {
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    choiceAvail = choiceAvailability(board, lastFetchState == 1 || lastFetchState == 2);
+    xSemaphoreGive(boardLock);
+  }
+  remoteSetAvailability(choiceAvail);
+  if (remoteValidateChoice(settings)) remoteSaveChoice();
   const Remote remote = remoteGet(now);
   const Settings drawing = withRemote(settings, remote);
   // Automatyczna jasność (domyślnie wyłączona): odczyt czujnika, wygładzanie i krzywa w rdzeniu.
@@ -461,7 +509,7 @@ void loop() {
     lightControl.update(now, lux, estimateSelfLux(frame, lastBrightness, settings), settings);
   }
   const AutoLight autoLight = lightControl.state(now, settings);
-  const Shown shown = resolve(remote, now, settings, autoLight);
+  const Shown shown = resolve(remote, now, settings, autoLight, choiceAvail);
   Screen screen = shown.screen;
   if (screen == Screen::kWarsaw && !ensureF8()) screen = shown.planned;  // bez pamięci F8 nie ruszamy
   const bool showPlanes = screen == Screen::kWarsaw;
@@ -568,6 +616,11 @@ void loop() {
     status.blankUntilMs = remote.blank && remote.blankUntilMs != kUntilCancelled ? remote.blankUntilMs : 0;
     status.cinemaUntilMs = remote.cinemaUntilMs;
     status.showUntilMs = shown.show ? remote.showUntilMs : 0;
+    status.pinnedCountry = remote.pinCountry;
+    status.pinUntilMs = remote.pinCountry >= 0 ? remote.pinUntilMs : 0;
+    status.tickerPaused = remote.tickerPaused;
+    status.tickerSpeed = remote.tickerSpeed;
+    status.tickerUntilMs = remote.tickerUntilMs;
     status.sliderPercent = remote.brightnessSet;
     status.sliderUntilMs = remote.brightnessSet >= 0 ? remote.brightnessUntilMs : 0;
     status.unlockUntilMs = remote.unlockUntilMs;
@@ -592,6 +645,11 @@ void loop() {
     }
     status.blank = shown.blank;
     status.palette = shown.palette;
+    status.heatBoard = shown.heatBoard;
+    status.choice = remote.choice;
+    status.choiceLost = remote.choiceLost;
+    status.choiceLostEntry = remote.choiceLostEntry;
+    for (int i = 0; i < kChoiceEntries; ++i) status.choiceState[i] = static_cast<int>(choiceStatus(i, settings, choiceAvail));
     status.lastFetchMs = lastFetchMs;
     status.lastFetchState = lastFetchState;
     status.fetchErrorMs = lastFetchErrorMs;
@@ -602,6 +660,10 @@ void loop() {
     status.networkReverted = networkReverted;
     status.largestInternal = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     status.fetchStackFree = fetchStackFree;
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    status.fetchToday = fetchCounter.today(now);
+    status.fetchYesterday = fetchCounter.yesterday(now);
+    xSemaphoreGive(boardLock);
     status.tlsExternal = tlsExternal;
     {
       const TlsAllocStats tls = tlsAllocStats();
@@ -645,18 +707,17 @@ void loop() {
       }
       for (int i = 0; i < memStageCount; ++i) status.memStages.push_back(memStage[i]);
       xSemaphoreGive(boardLock);
+      // Rozmiary z tych samych stałych, co xTaskCreate (stosy.h); httpd to zadanie esp_http_server.
       static const struct {
         const char* name;
         int size;
-      } tasks[] = {{"loopTask", 8192}, {"pobieranie", 10240}, {"nadzor", 6144}, {"pilot", 10240},
-                   {"liczenie", 4096}, {"samoloty", 8192}};
+      } tasks[] = {{"loopTask", fw::kStackLoop},   {"pobieranie", fw::kStackFetch}, {"nadzor", fw::kStackSupervisor},
+                   {"pilot", fw::kStackPilot},     {"httpd", fw::kStackHttpd},       {"liczenie", fw::kStackCompute},
+                   {"samoloty", fw::kStackPlanes}};
       for (const auto& t : tasks) {
         TaskHandle_t handle = xTaskGetHandle(t.name);
         if (handle == nullptr) continue;
-        char text[80];
-        snprintf(text, sizeof text, "%s: %d B, wolne co najmniej %u B", t.name, t.size,
-                 static_cast<unsigned>(uxTaskGetStackHighWaterMark(handle)));
-        status.taskStacks.push_back(text);
+        status.taskStacks.push_back(fw::taskStackLine(t.name, t.size, static_cast<uint32_t>(uxTaskGetStackHighWaterMark(handle))));
       }
     }
     {
@@ -674,6 +735,7 @@ void loop() {
     status.f8Enabled = settings.f8Enabled;
     xSemaphoreTake(boardLock, portMAX_DELAY);
     status.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
+    status.quarantine = fw::quarantineEntries(board);
     status.accessDenied = board.accessDenied;
     status.fetchFailure = fetchFailureText;
     status.fetchTrace = fetchTraceText;
