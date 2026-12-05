@@ -1,0 +1,16 @@
+{
+ "name": "Tablica LED: test paneli",
+ "version": "cdb59ff",
+ "new_install_prompt_erase": true,
+ "builds": [
+  {
+   "chipFamily": "ESP32-S3",
+   "parts": [
+    {
+     "path": "test_paneli.factory.bin",
+     "offset": 0
+    }
+   ]
+  }
+ ]
+}
