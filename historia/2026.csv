@@ -356,3 +356,8 @@ data,klucz,wartosc,zrodlo
 2026-12-04,pasek_MWIG40,10764.96,gpw_mwig40
 2026-12-04,pasek_SWIG80,29194.6,gpw_swig80
 2026-12-03,10y_CL,6.06,bcch
+2026-12-05,stopa_PL,3.75,nbp_stopa
+2026-12-05,stopa_CZ,4.0,cnb_stopa
+2026-12-05,stopa_HU,5.5,mnb
+2026-12-05,pasek_BTC,45316.0,coingecko
+2026-12-05,pasek_ETH,1411.79,coingecko_eth
