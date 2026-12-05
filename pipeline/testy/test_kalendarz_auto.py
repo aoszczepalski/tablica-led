@@ -332,6 +332,15 @@ class Plik(unittest.TestCase):
         self.assertFalse(p.plik_json().exists())
         self.assertTrue(any("lista terminow niedostepna" in u for u in p.uwagi))
 
+    def test_polecenie_bez_klucza_bez_sieci(self):
+        import subprocess, sys
+        env = dict(os.environ, FRED_API_KEY="")
+        r = subprocess.run([sys.executable, "-m", "pipeline", "--sprawdz-fred"], cwd=KORZEN, env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        wiersze = r.stdout.splitlines()
+        self.assertEqual(len(wiersze), len(auto.serie_fred()))
+        self.assertTrue(all(w.startswith("SERIA: ") and w.endswith("BLAD: brak klucza FRED_API_KEY") for w in wiersze))
+
     def test_uszkodzony_yaml(self):
         p = Przebieg(self, [], SiecFix(), "2026-12-05T10:00:00Z", yaml_tekst="wersja: 1\nzdarzenia:\n  - {id: a, id: b}\n")
         self.assertIsNone(p.dane)
@@ -398,6 +407,67 @@ class Plik(unittest.TestCase):
 
     def test_stan_ma_pole_kalendarza(self):
         self.assertEqual(Stan().dane["kalendarz"], {})
+
+
+class SprawdzFred(unittest.TestCase):
+    """Tryb diagnostyczny --sprawdz-fred: linie bez wartosci obserwacji i bez klucza."""
+
+    def uruchom(self, siec, klucz=KLUCZ):
+        with mock.patch.dict(os.environ, {"FRED_API_KEY": klucz}):
+            return auto.sprawdz_fred(siec)
+
+    def test_serie_z_produkcyjnego_yaml(self):
+        serie = auto.serie_fred()
+        for oczekiwana in ("PAYEMS", "CPIAUCNS", "CPIAUCSL", "PPIFIS", "RSAFS", "PCEPI", "A191RL1Q225SBEA", "DFEDTARU", "ECBDFR"):
+            self.assertIn(oczekiwana, serie)
+        self.assertEqual(len(serie), len(set(serie)))
+
+    def test_wymaganie_cpi_rr_nsa_mm_sa(self):
+        specs = {}
+        for p in kal.czytaj_yaml(auto.PLIK_YAML.read_text(encoding="utf-8"))["zdarzenia"]:
+            if p.get("wartosc", "").startswith("fred:CPI"):
+                s = auto.parsuj_spec(p["wartosc"])
+                specs[s.tryb] = s.seria
+        self.assertEqual(specs, {"rr": "CPIAUCNS", "mm": "CPIAUCSL"})
+
+    def test_ok_i_blad_bez_wartosci_i_klucza(self):
+        odp = fred_json({"2026-11-01": 158260, "2026-10-01": 158160}).replace("158260", "987654.321")
+        siec = SiecFix(("series_id=PAYEMS", odp),
+                       ("series_id=PPIFIS", BladZrodla("HTTP 400: " + bez_klucza("https://x/?api_key=" + KLUCZ))),
+                       ("series_id=RSAFS", "<html>awaria</html>"),
+                       ("series_id=", fred_json({"2026-07-01": 1})))
+        with mock.patch.object(auto, "serie_fred", return_value=["PAYEMS", "PPIFIS", "RSAFS", "DFEDTARU"]):
+            linie, bledy = self.uruchom(siec)
+        self.assertEqual(linie, ["SERIA: PAYEMS, ostatnia data: 2026-11-01, OK",
+                                 "SERIA: PPIFIS, BLAD: HTTP 400",
+                                 "SERIA: RSAFS, BLAD: zla odpowiedz",
+                                 "SERIA: DFEDTARU, ostatnia data: 2026-07-01, OK"])
+        self.assertEqual(bledy, 2)
+        tekst = " | ".join(linie)
+        self.assertNotIn(KLUCZ, tekst)
+        self.assertNotIn("987654", tekst)
+
+    def test_pomija_brak_wartosci_i_bierze_najnowsza_date(self):
+        odp = json.dumps({"observations": [{"date": "2026-12-04", "value": "."}, {"date": "2026-11-01", "value": "1.5"}]})
+        with mock.patch.object(auto, "serie_fred", return_value=["X"]):
+            linie, _ = self.uruchom(SiecFix(("series_id=X", odp)))
+        self.assertEqual(linie, ["SERIA: X, ostatnia data: 2026-11-01, OK"])
+
+    def test_brak_klucza_nie_pyta_sieci(self):
+        siec = SiecFix()
+        with mock.patch.object(auto, "serie_fred", return_value=["PAYEMS"]):
+            linie, bledy = self.uruchom(siec, klucz="")
+        self.assertEqual(siec.zapytania, [])
+        self.assertEqual((linie, bledy), (["SERIA: PAYEMS, BLAD: brak klucza FRED_API_KEY"], 1))
+
+    def test_uszkodzony_yaml(self):
+        with tempfile.TemporaryDirectory() as k:
+            plik = Path(k, "t.yaml")
+            plik.write_text("to nie jest yaml: [", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"FRED_API_KEY": KLUCZ}):
+                linie, bledy = auto.sprawdz_fred(SiecFix(), plik)
+        self.assertEqual(bledy, 1)
+        self.assertTrue(linie[0].startswith("SERIA: lista terminow, BLAD"))
 
 
 if __name__ == "__main__":
