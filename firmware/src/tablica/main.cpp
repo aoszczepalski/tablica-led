@@ -430,6 +430,7 @@ void setup() {
   boardLock = xSemaphoreCreateMutex();
   if (!beginLink()) Serial.println("BLAD: brak pamieci na blokady sieci");
   if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
+  remoteRestoreChoice(config.settings);  // wybór ekranu z pilota przeżywa restart
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
   memMark("po lacznosci i pilocie (stan)");
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", fw::kStackFetch, nullptr, 1, &fetchHandle, 0);
@@ -486,6 +487,15 @@ void loop() {
     f8TrialPending = false;
     remoteApply(Command{CommandKind::kF8Trial, 0, 0}, now, settings);
   }
+  // Wybór ekranu z pilota zależy od danych (heat mapy): stan danych co obieg, a wybór bez danych wraca do NOTOWAN.
+  ChoiceAvailability choiceAvail;
+  {
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    choiceAvail = choiceAvailability(board, lastFetchState == 1 || lastFetchState == 2);
+    xSemaphoreGive(boardLock);
+  }
+  remoteSetAvailability(choiceAvail);
+  if (remoteValidateChoice(settings)) remoteSaveChoice();
   const Remote remote = remoteGet(now);
   const Settings drawing = withRemote(settings, remote);
   // Automatyczna jasność (domyślnie wyłączona): odczyt czujnika, wygładzanie i krzywa w rdzeniu.
@@ -499,7 +509,7 @@ void loop() {
     lightControl.update(now, lux, estimateSelfLux(frame, lastBrightness, settings), settings);
   }
   const AutoLight autoLight = lightControl.state(now, settings);
-  const Shown shown = resolve(remote, now, settings, autoLight);
+  const Shown shown = resolve(remote, now, settings, autoLight, choiceAvail);
   Screen screen = shown.screen;
   if (screen == Screen::kWarsaw && !ensureF8()) screen = shown.planned;  // bez pamięci F8 nie ruszamy
   const bool showPlanes = screen == Screen::kWarsaw;
@@ -636,6 +646,10 @@ void loop() {
     status.blank = shown.blank;
     status.palette = shown.palette;
     status.heatBoard = shown.heatBoard;
+    status.choice = remote.choice;
+    status.choiceLost = remote.choiceLost;
+    status.choiceLostEntry = remote.choiceLostEntry;
+    for (int i = 0; i < kChoiceEntries; ++i) status.choiceState[i] = static_cast<int>(choiceStatus(i, settings, choiceAvail));
     status.lastFetchMs = lastFetchMs;
     status.lastFetchState = lastFetchState;
     status.fetchErrorMs = lastFetchErrorMs;

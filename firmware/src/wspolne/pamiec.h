@@ -10,6 +10,10 @@ void saveConfig(const tablica::fw::DeviceConfig& config);
 void saveLastIp(const std::string& ip);
 // Kolory zmian z pilota (0 zielony/czerwony, 1 cyjan/pomarańcz): trwały wybór, przeżywa restart.
 void saveChangePalette(int palette);
+// Wybór ekranu z pilota (core/screen_choice: pinnedChoiceText, pusty napis = brak wyboru). Osobny klucz "wybor",
+// którego saveConfig nie rusza (portal i powrót do starej sieci nie cofają wyboru). Brak klucza w starych
+// ustawieniach to brak wyboru.
+void savePinnedChoice(const std::string& text);
 
 // Sparowane telefony pilota (ciasteczka, tekst z logika/pilot): przeżywają restart.
 std::string loadPilotTokens();
