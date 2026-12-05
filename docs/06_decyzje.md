@@ -68,3 +68,11 @@
 - **Wzorce golden Dzień i Mapa to migawki rdzenia C++** (`tools/golden/migawki.py`), bo makiety nie mają paska 20 pozycji, losowej rotacji ani nowej mapy. Pozostałe rodziny dalej z makiet. Aktualizacja: najpierw `tools/testy.py` (pokaże różnice), po zatwierdzeniu wyglądu `python tools/golden/migawki.py`.
 - **Mapa (punkt 5 pakietu)**: jeszcze niezrobiona. Wymaga pobrania danych (NASA Blue Marble przez three.js, `global-land-mask`, Natural Earth lodowce 1:10m lub RGI), czyli zgody właściciela na pobrania.
 
+
+## Kolory dla osoby słabo rozróżniającej barwy (5.12.2026, decyzja właściciela)
+
+- Właściciel słabo odróżnia czerwony od zielonego, a szary obok niebieskiego wygląda mu jak niebieski (audyt R6 i R7). Szary `#7a7a7a` i sekundy `#3a7fc0` mają tę samą luminancję (Y 0,195 i 0,199).
+- Wdrożone w ramach decyzji (potwierdzone "ważne", beż zatwierdzony): ciepły beż `#b09a7a` (Y 0,337) zamiast szarego obok niebieskiego zegara, sekund i nazw (Notowania, Niebo, Układ), oraz kształt obok koloru dla kropki giełdy (pełny kwadrat, krzyżyk, kreska) i ocen nieba (pełny kwadrat, kreska, krzyżyk). Wykaz miejsc i liczby: `docs/01_ekrany.md`, sekcja o kolorach. Podglądy: `docs/img/kolory_*.png`.
+- Domyślna paleta zmian (zielony i czerwony) zostaje: strzałki mają kierunek, liczby znak. Paleta "cyjan i pomarańcz" dostępna z pilota; domyślne jej włączenie czeka na decyzję właściciela.
+- Poza zmianą: kafelki Heat (słaby wzrost i zero prawie nieodróżnialne), `kFlat` `#4a4a4a`.
+- Nie sprawdzone na prawdziwych panelach (6 bitów, dithering, jasność nocna): do oceny na sprzęcie.
