@@ -32,6 +32,14 @@ akcje_mln:
   AMZN: 10700
   META: 2520
   TSLA: 3200
+stan_na:
+  NVDA: 2026-11-10
+  AAPL: 2026-10-23
+  MSFT: 2026-10-22
+  GOOG: 2026-10-21
+  AMZN: 2026-10-21
+  META: 2026-10-16
+  TSLA: 2026-10-15
 """
 WTOREK = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
@@ -250,15 +258,29 @@ class Plik(Przebieg):
         self.assertEqual(kapy, sorted(kapy, reverse=True))
 
     def test_m7_yaml_stary_i_pusty_daja_ostrzezenia_a_kap_bd(self):
-        doc = self.biegnij("2026-12-04T22:30:00Z", m7_tekst=M7_PELNE.replace("2026-11-15", "2026-07-01"))[1]
-        self.assertTrue(any("starsza niz 100 dni" in u for u in doc["ostrz"]))
+        # swiezy stan_na u wszystkich: bez ostrzezenia o wieku
+        doc = self.biegnij("2026-12-04T22:30:00Z")[1]
+        self.assertFalse(any("starsze niz" in u or "brak stan_na" in u for u in doc["ostrz"]))
+        # jedna spolka (NVDA) ze stanem sprzed ponad 100 dni, reszta swieza, a data_aktualizacji nowa: ostrzezenie
+        self.tmp3 = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp3.cleanup)
+        self.katalog = Path(self.tmp3.name)
+        stary = M7_PELNE.replace("NVDA: 2026-11-10", "NVDA: 2026-08-21")
+        doc = self.biegnij("2026-12-04T22:30:00Z", m7_tekst=stary)[1]
+        self.assertTrue(any("NVDA" in u and "starsze niz 100 dni" in u for u in doc["ostrz"]))
         self.assertIsNotNone(doc["m7"]["kap_bln"])
+        # brak stan_na jednej spolki
+        self.tmp4 = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp4.cleanup)
+        self.katalog = Path(self.tmp4.name)
+        doc = self.biegnij("2026-12-04T22:30:00Z", m7_tekst=M7_PELNE.replace("  TSLA: 2026-10-15\n", ""))[1]
+        self.assertTrue(any("brak stan_na" in u and "TSLA" in u for u in doc["ostrz"]))
         self.tmp2 = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp2.cleanup)
         self.katalog = Path(self.tmp2.name)
-        puste = spolki.YAML_M7.read_text(encoding="utf-8")
+        puste = ("data_aktualizacji: null\nakcje_mln:\n" + "".join(f"  {t}: null\n" for t in spolki.MAPA["m7"]))
         doc = self.biegnij("2026-12-04T22:30:00Z", m7_tekst=puste)[1]
-        self.assertTrue(any("brak daty" in u for u in doc["ostrz"]))
+        self.assertTrue(any("brak stan_na" in u for u in doc["ostrz"]))
         self.assertTrue(any("brak liczby akcji" in u for u in doc["ostrz"]))
         self.assertIsNone(doc["m7"]["kap_bln"])
         self.assertTrue(all(v is None for v in doc["m7"]["zm"].values()))  # tracker koszyka bez liczby akcji: B/D
@@ -266,8 +288,20 @@ class Plik(Przebieg):
 
     def test_czytnik_yaml_dostarczonego_pliku(self):
         m = spolki.czytaj_m7(spolki.YAML_M7.read_text(encoding="utf-8"))
-        self.assertIsNone(m["data"])
         self.assertEqual(set(m["akcje_mln"]), set(spolki.MAPA["m7"]))
+        self.assertEqual(set(m["stan_na"]), set(spolki.MAPA["m7"]))
+        self.assertTrue(all(isinstance(v, date) for v in m["stan_na"].values()))
+        self.assertEqual(m["akcje_mln"]["GOOG"], 12294)
+
+    def test_wiek_liczy_sie_od_najstarszego_stan_na_a_nie_od_daty_wpisu(self):
+        m = spolki.czytaj_m7(M7_PELNE)
+        self.assertEqual(spolki.ostrzezenia_m7(m, datetime(2026, 12, 4, tzinfo=timezone.utc)), [])
+        m["stan_na"]["TSLA"] = date(2026, 8, 25)  # 101 dni
+        u = spolki.ostrzezenia_m7(m, datetime(2026, 12, 4, tzinfo=timezone.utc))
+        self.assertEqual(len(u), 1)
+        self.assertIn("TSLA", u[0])
+        m["stan_na"]["TSLA"] = date(2026, 8, 26)  # 100 dni: jeszcze bez ostrzezenia
+        self.assertEqual(spolki.ostrzezenia_m7(m, datetime(2026, 12, 4, tzinfo=timezone.utc)), [])
 
     def test_rozmiar_najgorszego_przypadku_miesci_sie_w_budzecie(self):
         doc = self.start()

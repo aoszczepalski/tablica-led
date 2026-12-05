@@ -43,8 +43,9 @@ NAZWA_STANU = "spolki_stan.json"
 
 # ---------- YAML z liczba akcji ----------
 def czytaj_m7(tekst):
-    """Waski czytnik pliku m7_akcje.yaml: {"data": date|None, "akcje_mln": {ticker: float|None}}."""
-    wynik, w_akcjach = {"data": None, "akcje_mln": {}}, False
+    """Waski czytnik pliku m7_akcje.yaml: {"data": date|None, "akcje_mln": {ticker: float|None},
+    "stan_na": {ticker: date|None}}. "data" (data wpisu) jest informacyjna, wiek liczy sie od "stan_na" (as of z okladki)."""
+    wynik, sekcja = {"data": None, "akcje_mln": {}, "stan_na": {}}, None
     akcje = wynik["akcje_mln"]
     for nr, linia in enumerate(tekst.splitlines(), 1):
         surowa = linia.split("#", 1)[0].rstrip()
@@ -56,20 +57,27 @@ def czytaj_m7(tekst):
         wartosc = wartosc.strip().strip('"')
         puste = wartosc in ("", "null", "~")
         if not linia.startswith(" "):
-            w_akcjach = klucz == "akcje_mln"
+            sekcja = klucz if klucz in ("akcje_mln", "stan_na") else None
             if klucz == "data_aktualizacji":
                 wynik["data"] = None if puste else date.fromisoformat(wartosc)
-        elif w_akcjach:
+        elif sekcja == "akcje_mln":
             akcje[klucz] = None if puste else float(wartosc)
+        elif sekcja == "stan_na":
+            wynik["stan_na"][klucz] = None if puste else date.fromisoformat(wartosc)
     return wynik
 
 
 def ostrzezenia_m7(m7, teraz):
     uwagi = []
-    if m7["data"] is None:
-        uwagi.append("M7: w m7_akcje.yaml brak daty aktualizacji liczby akcji, wpisz liczby po 10-Q")
-    elif (teraz.date() - m7["data"]).days > M7_MAX_WIEK_DNI:
-        uwagi.append(f"M7: liczba akcji z {m7['data'].isoformat()} jest starsza niz {M7_MAX_WIEK_DNI} dni, zaktualizuj po 10-Q")
+    stan_na = m7.get("stan_na", {})
+    bez_daty = [t for t in MAPA["m7"] if not stan_na.get(t)]
+    if bez_daty:
+        uwagi.append("M7: brak stan_na (as of z okladki) dla " + " ".join(bez_daty))
+    daty = [(stan_na[t], t) for t in MAPA["m7"] if stan_na.get(t)]
+    if daty:
+        najstarsza, ticker = min(daty)
+        if (teraz.date() - najstarsza).days > M7_MAX_WIEK_DNI:
+            uwagi.append(f"M7: akcje {ticker} ze stanu {najstarsza.isoformat()} starsze niz {M7_MAX_WIEK_DNI} dni, nowy 10-Q")
     brak = [t for t in MAPA["m7"] if not m7["akcje_mln"].get(t)]
     if brak:
         uwagi.append("M7: brak liczby akcji dla " + " ".join(brak) + ", kapitalizacja B/D")

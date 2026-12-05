@@ -1,17 +1,37 @@
 # Liczba akcji spolek MAG 7 do kapitalizacji ("M7 21.2 BLN $" = suma kurs x liczba akcji, w bilionach dolarow).
 # WPISUJE WLASCICIEL RECZNIE raz na kwartal, po publikacji 10-Q i 10-K (strona tytulowa raportu: liczba akcji w obrocie).
-# Liczby w milionach akcji. GOOG i META: suma wszystkich klas akcji (dla Alphabet klasy A, B i C, kurs bierzemy z GOOG).
-# Po zmianie ustaw data_aktualizacji na dzien wpisu (RRRR-MM-DD).
-# Gdy data jest starsza niz 100 dni albo jej brak, automat dopisuje ostrzezenie (pole ostrz w spolki.json i adnotacja
-# przebiegu). Spolka bez liczby akcji ma kapitalizacje B/D, a bez niej tracker koszyka M7 tez jest B/D: liczb nie zgadujemy.
-# Wartosci ponizej sa puste celowo: do wpisania recznie z raportow.
-data_aktualizacji: null
+# Liczby w milionach akcji, dokladnie z okladki. GOOG i META: suma wszystkich klas akcji (dla Alphabet klasy A, B i C,
+# kurs bierzemy z GOOG).
+# stan_na: data "as of" z okladki (RRRR-MM-DD), osobno dla kazdej spolki. Wiek liczymy od NAJSTARSZEGO stan_na.
+# Gdy ktorakolwiek spolka ma stan_na starszy niz 100 dni albo bez stan_na, automat dopisuje ostrzezenie (pole ostrz
+# w spolki.json i adnotacja przebiegu). Spolka bez liczby akcji ma kapitalizacje B/D, a bez niej tracker koszyka M7
+# tez jest B/D: liczb nie zgadujemy.
+# data_aktualizacji: dzien wpisu (informacyjnie, nie wplywa na ostrzezenie).
+#
+# Wpis z 2026-12-05 (okladki, SEC EDGAR):
+#   AAPL 10-K FY26 zlozony 2026-11-03: 14,532,182,000
+#   MSFT 10-Q do 2026-09-30 zlozony 2026-10-28: 7,426,194,552
+#   NVDA 10-Q do 2026-07-26 zlozony 2026-08-26: okladka podaje tylko "24.1 billion" (zaokraglenie do 0,1 mld).
+#        Nowszy 10-Q (kwartal do 2026-10-25) NIE zlozony: 2026-12-04 poszlo NT 10-Q (termin dodatkowy do 2026-12-09).
+#   AMZN 10-Q do 2026-09-30 zlozony 2026-10-30: 10,813,138,306
+#   GOOG 10-Q do 2026-09-30 zlozony 2026-10-29: A 5,888 + B 827 + C 5,579 mln (okladka w milionach) = 12294
+#   META 10-Q do 2026-09-30 zlozony 2026-10-22: A 2,214,472,367 + B 341,768,886 = 2,556,241,253
+#   TSLA 10-Q do 2026-09-30 zlozony 2026-10-22: 3,952,757,946
+data_aktualizacji: 2026-12-05
 zrodlo: "10-Q i 10-K spolek, strona tytulowa"
 akcje_mln:
-  NVDA: null
-  AAPL: null
-  MSFT: null
-  GOOG: null
-  AMZN: null
-  META: null
-  TSLA: null
+  NVDA: 24100
+  AAPL: 14532.182
+  MSFT: 7426.194552
+  GOOG: 12294
+  AMZN: 10813.138306
+  META: 2556.241253
+  TSLA: 3952.757946
+stan_na:
+  NVDA: 2026-08-21
+  AAPL: 2026-10-23
+  MSFT: 2026-10-22
+  GOOG: 2026-10-21
+  AMZN: 2026-10-21
+  META: 2026-10-16
+  TSLA: 2026-10-15
