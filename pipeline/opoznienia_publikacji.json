@@ -97,6 +97,13 @@
   "us_publikacja_po_zamknieciu_min": 15,
   "ponowienie_min": 15,
   "max_prob_na_sesje": 16,
-  "gpw_zapas_po_min": 90
+  "gpw_zapas_po_min": 90,
+  "pomiar_okno": {
+   "_opis": "Jednorazowy automatyczny pomiar godziny publikacji archiwum GPW (pipeline/pomiar_gpw.py): TYLKO w dniu `dzien`, od od_min do do_min minut po zamknieciu GPW (17:00 czasu warszawskiego, czyli 17:05-18:30), probka co probe_min minut. Wynik laduje w prywatnej pamieci (pole pomiar_gpw) i jest uzywany zamiast gpw_publikacja_po_zamknieciu_min; tego pliku automat nie edytuje.",
+   "dzien": "2026-12-07",
+   "od_min": 5,
+   "do_min": 90,
+   "probe_min": 5
+  }
  }
 }

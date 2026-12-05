@@ -18,7 +18,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import swiezosc
+from . import pomiar_gpw, swiezosc
 from .serie import miesiac_wstecz
 from .siec import BladZrodla, Nagrywanie, Odtwarzanie, Siec
 from .skladanie import KWARANTANNA
@@ -390,11 +390,17 @@ def zloz_tracker(seria_par, poprzednia=None):
 
 
 # ---------- plan ----------
+def lag_gpw(stan):
+    """Opoznienie publikacji archiwum GPW po zamknieciu (min): pomiar z pamieci (pipeline/pomiar_gpw.py), a gdy go nie
+    ma albo jest poza 0-240 min, zalozenie z opoznienia_publikacji.json."""
+    return pomiar_gpw.lag_gpw(stan, PARAMETRY["gpw_publikacja_po_zamknieciu_min"])
+
+
 def plan_pobran(teraz, stan, seed=False):
     """{"gpw": (data_sesji, publikacja) | None, "us": ...}: segmenty do pobrania teraz. Segment jest do zrobienia, gdy
     ostatnia przetworzona sesja jest starsza niz oczekiwana, minal odstep ponowien i nie wyczerpano prob na sesje."""
     wynik = {}
-    for seg, nazwa, lag in (("gpw", "XWAR", PARAMETRY["gpw_publikacja_po_zamknieciu_min"]),
+    for seg, nazwa, lag in (("gpw", "XWAR", lag_gpw(stan)),
                             ("us", "XNYS", PARAMETRY["us_publikacja_po_zamknieciu_min"])):
         oczek = oczekiwana_sesja(nazwa, teraz, lag)
         if oczek is None:
@@ -543,11 +549,11 @@ def segment_us(siec, stan, teraz, oczek, tickery, uwagi, dziennik):
 
 # ---------- plik wynikowy ----------
 def zloz_plik(stan, teraz, sklad, m7, tracker_wig, uwagi, zrodlo_opis):
-    lag_gpw, lag_us = PARAMETRY["gpw_publikacja_po_zamknieciu_min"], PARAMETRY["us_publikacja_po_zamknieciu_min"]
+    lag_g, lag_us = lag_gpw(stan), PARAMETRY["us_publikacja_po_zamknieciu_min"]
     wag = {s["t"]: s["waga"] for s in sklad}
     wig = []
     for s in sklad:
-        p, _, u = pozycja(stan, s["t"], "XWAR", lag_gpw)
+        p, _, u = pozycja(stan, s["t"], "XWAR", lag_g)
         uwagi += u
         p["waga"] = zaokr(s["waga"], 2)
         wig.append(p)
@@ -607,11 +613,15 @@ def uruchom(siec, teraz, katalog, wyjscie=None, seed=False, m7_tekst=None):
     dziennik = []
     m7 = czytaj_m7(m7_tekst if m7_tekst is not None else YAML_M7.read_text(encoding="utf-8"))
     uwagi_m7 = ostrzezenia_m7(m7, teraz)
+    # Pomiar godziny publikacji archiwum: tylko w oknie z opoznienia_publikacji.json, poza nim nic nie robi.
+    zmiana_pomiaru = pomiar_gpw.probuj(teraz, stan, lambda d: pobierz_archiwum(siec, d), dziennik)
     pusty = not stan["serie"]
     plan = plan_pobran(teraz, stan, seed or pusty)
     plik_istnieje = wyjscie is not None and Path(wyjscie).exists()
     if not plan and plik_istnieje and not seed:
         dziennik.append("nic do pobrania")
+        if zmiana_pomiaru:
+            zapisz_stan(katalog, stan)
         return 0, None, uwagi, dziennik
     sklad = sklad_wig20(siec, stan, teraz, uwagi)
     tickery_gpw = [s["t"] for s in sklad]
@@ -670,7 +680,8 @@ def main(argv=None):
     if a.czy_potrzebne:
         stan, _ = wczytaj_stan(a.stan)
         wyjscie = Path(a.wyjscie or Path(a.stan) / "spolki.json")
-        potrzebne = a.seed or not stan["serie"] or not wyjscie.exists() or bool(plan_pobran(teraz, stan))
+        potrzebne = (a.seed or not stan["serie"] or not wyjscie.exists() or bool(plan_pobran(teraz, stan))
+                     or pomiar_gpw.czy_probowac(teraz, stan))
         tekst = "potrzebne=" + ("true" if potrzebne else "false")
         if os.environ.get("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
@@ -686,6 +697,9 @@ def main(argv=None):
     if a.raport:
         with open(a.raport, "a", encoding="utf-8") as f:
             f.write(opis)
+    for l in dziennik:
+        if l.startswith(("WYNIK pomiaru", "DO RECZNEGO")):
+            print("::notice title=Pomiar GPW::" + l)
     for u in uwagi:
         print("::warning title=Spolki::" + u.replace("%", "%25").replace("\n", "%0A"))
     print(opis)

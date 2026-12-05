@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from pipeline import spolki, spolki_zrodla as zr
+from pipeline import pomiar_gpw, spolki, spolki_zrodla as zr
 from pipeline.siec import BladZrodla
 
 KORZEN = Path(__file__).resolve().parents[2]
@@ -483,6 +483,133 @@ class Harmonogram(Przebieg):
         opis = json.loads((KORZEN / "pipeline" / "opoznienia_publikacji.json").read_text(encoding="utf-8"))["_spolki"]
         self.assertIn("TODO", opis)
         self.assertIn("7.12.2026", opis)
+
+
+class Pomiar(Przebieg):
+    """Pomiar godziny publikacji archiwum GPW: tylko 7.12.2026, 17:05-18:30 czasu warszawskiego (16:05-17:30 UTC)."""
+
+    def start_poniedzialek(self):
+        self.start()  # stan po piatku, plik istnieje
+        self.swiat.koniec_yahoo = date(2026, 12, 7)
+
+    def test_okno_z_parametrow(self):
+        o = pomiar_gpw.OKNO
+        self.assertEqual((o["dzien"], o["od_min"], o["do_min"], o["probe_min"]), ("2026-12-07", 5, 90, 5))
+        od, do = pomiar_gpw.granice()
+        self.assertEqual((od, do), (t_utc("2026-12-07T16:05:00Z"), t_utc("2026-12-07T17:30:00Z")))
+        for teraz, oczek in (("2026-12-07T16:04:59Z", False), ("2026-12-07T16:05:00Z", True), ("2026-12-07T17:30:00Z", True),
+                             ("2026-12-07T17:30:01Z", False), ("2026-12-08T16:30:00Z", False), ("2026-11-30T16:30:00Z", False)):
+            self.assertEqual(pomiar_gpw.w_oknie(t_utc(teraz)), oczek, teraz)
+
+    def test_poza_oknem_zachowanie_normalne(self):
+        self.start_poniedzialek()
+        stan, _ = spolki.wczytaj_stan(self.katalog)
+        for teraz in ("2026-12-07T16:04:00Z", "2026-12-07T17:31:00Z", "2026-12-08T16:30:00Z", "2026-12-14T16:30:00Z"):
+            self.assertFalse(pomiar_gpw.czy_probowac(t_utc(teraz), stan), teraz)
+            wywolania = []
+            dz = []
+            self.assertFalse(pomiar_gpw.probuj(t_utc(teraz), stan, lambda d: wywolania.append(d), dz))
+            self.assertEqual((wywolania, dz), ([], []))
+        self.assertNotIn("pomiar_gpw", stan)
+        # bez pomiaru lag z zalozenia, plan jak dawniej (pierwsze pytanie 5 min po zamknieciu)
+        self.assertEqual(spolki.lag_gpw(stan), spolki.PARAMETRY["gpw_publikacja_po_zamknieciu_min"])
+        self.assertEqual(list(spolki.plan_pobran(t_utc("2026-12-07T16:06:00Z"), stan)), ["gpw"])
+        # przebieg poza oknem nie dotyka archiwum ponad zwykle ani nie zostawia sladu pomiaru
+        self.biegnij("2026-12-08T16:10:00Z")
+        stan, _ = spolki.wczytaj_stan(self.katalog)
+        self.assertNotIn("pomiar_gpw", stan)
+
+    def test_probki_co_5_minut_i_pierwsza_z_danymi(self):
+        self.start_poniedzialek()
+        self.swiat.koniec_arch = date(2026, 12, 4)  # archiwum jeszcze bez 7.12
+        zapytania = []
+        orig = self.swiat.archiwum
+        with mock.patch.object(spolki, "pobierz_archiwum", lambda siec, d: (zapytania.append(d), orig(d))[1]):
+            for minuta in ("16:05", "16:10", "16:15", "16:20"):
+                dz = self.biegnij(f"2026-12-07T{minuta}:00Z")[3]
+                self.assertTrue(any("pomiar GPW, proba" in l and "bez sesji" in l for l in dz), dz)
+            stan, _ = spolki.wczytaj_stan(self.katalog)
+            self.assertEqual(stan["pomiar_gpw"]["proby"], 4)
+            self.assertIsNone(stan["pomiar_gpw"]["min"])
+            # zbyt wczesne ponowne wywolanie (2 min po probie) jest pomijane
+            self.assertFalse(pomiar_gpw.czy_probowac(t_utc("2026-12-07T16:22:00Z"), stan))
+            self.assertTrue(pomiar_gpw.czy_probowac(t_utc("2026-12-07T16:25:00Z"), stan))
+            self.swiat.koniec_arch = date(2026, 12, 7)  # publikacja miedzy 16:20 a 16:25 UTC
+            dz = self.biegnij("2026-12-07T16:25:30Z")[3]
+        stan, _ = spolki.wczytaj_stan(self.katalog)
+        pm = stan["pomiar_gpw"]
+        self.assertEqual((pm["dzien"], pm["min"], pm["zaokr_min"], pm["proby"]), ("2026-12-07", 26, 30, 5))
+        self.assertEqual((pm["poprz_wa"], pm["godz_wa"]), ("17:20", "17:25"))
+        tekst = "\n".join(dz)
+        self.assertIn("PIERWSZA probka", tekst)
+        self.assertIn("spolki.gpw_publikacja_po_zamknieciu_min = 30", tekst)
+        # po wyniku koniec probkowania
+        self.assertFalse(pomiar_gpw.czy_probowac(t_utc("2026-12-07T16:40:00Z"), stan))
+        # dziennik publiczny: bez kursow
+        self.assertNotRegex(tekst, r"\d+\.\d{2}\b")
+
+    def test_pomiar_uzywany_zamiast_zalozenia(self):
+        self.start_poniedzialek()
+        self.swiat.koniec_arch = date(2026, 12, 7)
+        self.biegnij("2026-12-07T16:35:00Z")  # dane juz sa: 35 min po zamknieciu
+        stan, _ = spolki.wczytaj_stan(self.katalog)
+        self.assertEqual(stan["pomiar_gpw"]["min"], 35)
+        self.assertEqual(spolki.lag_gpw(stan), 35)
+        # nastepny dzien: oczekiwana publikacja = zamkniecie + 35, nie + 5
+        stan["gpw_sesja"] = "2026-12-07"
+        self.assertNotIn("gpw", spolki.plan_pobran(t_utc("2026-12-08T16:30:00Z"), stan))
+        self.assertIn("gpw", spolki.plan_pobran(t_utc("2026-12-08T16:36:00Z"), stan))
+
+    def test_zaokraglenie_i_zakres(self):
+        self.assertEqual([pomiar_gpw.zaokr_w_gore(m) for m in (0, 1, 5, 6, 26, 35, 90)], [0, 5, 5, 10, 30, 35, 90])
+        for m in (0, 1, 26, 35, 240):
+            stan = {"pomiar_gpw": {"min": m}}
+            self.assertGreaterEqual(pomiar_gpw.lag_gpw(stan, 5), m)
+            self.assertEqual(pomiar_gpw.lag_gpw(stan, 5) % 5, 0)
+        for zle in (-1, 241, None, "35", True, 12.5):
+            self.assertEqual(pomiar_gpw.lag_gpw({"pomiar_gpw": {"min": zle}}, 5), 5, zle)
+        self.assertEqual(pomiar_gpw.lag_gpw({}, 5), 5)
+
+    def test_stary_plik_albo_zero_obrotu_to_nie_dane(self):
+        self.start_poniedzialek()
+        stan = {}
+        zle = [{"data": date(2026, 12, 4), "wiersze": [{"wolumen": 5}], "ma_aktywnosc": True},
+               {"data": date(2026, 12, 7), "wiersze": [{"wolumen": 0, "obrot": 0}, {"wolumen": None}], "ma_aktywnosc": True},
+               {"data": date(2026, 12, 7), "wiersze": [{"zamkniecie": 1}], "ma_aktywnosc": False}]
+        for i, arch in enumerate(zle):
+            dz = []
+            self.assertTrue(pomiar_gpw.probuj(t_utc("2026-12-07T16:30:00Z") + timedelta(minutes=5 * i), stan, lambda d: arch, dz))
+            self.assertIsNone(stan["pomiar_gpw"]["min"], dz)
+        self.assertEqual(stan["pomiar_gpw"]["proby"], 3)
+
+    def test_blad_zrodla_nie_konczy_pomiaru(self):
+        stan, dz = {}, []
+        def padnij(d):
+            raise BladZrodla("HTTP 500")
+        self.assertTrue(pomiar_gpw.probuj(t_utc("2026-12-07T16:10:00Z"), stan, padnij, dz))
+        self.assertIsNone(stan["pomiar_gpw"]["min"])
+        self.assertIn("blad zrodla", dz[0])
+
+    def test_czy_potrzebne_w_oknie(self):
+        self.start_poniedzialek()
+        stan, _ = spolki.wczytaj_stan(self.katalog)
+        # w oknie probka jest potrzebna, nawet gdy nic nie wynika z planu
+        stan["gpw_sesja"] = "2026-12-07"
+        stan["us_sesja"] = "2026-12-04"
+        self.assertFalse(spolki.plan_pobran(t_utc("2026-12-07T16:10:00Z"), stan))
+        self.assertTrue(pomiar_gpw.czy_probowac(t_utc("2026-12-07T16:10:00Z"), stan))
+        self.assertFalse(pomiar_gpw.czy_probowac(t_utc("2026-12-07T17:40:00Z"), stan))
+
+    def test_cli_okno_i_workflow(self):
+        for teraz, oczek in (("2026-12-07T16:30:00Z", "true"), ("2026-12-07T18:00:00Z", "false")):
+            wynik = subprocess.run([sys.executable, "-m", "pipeline.pomiar_gpw", "--czy-okno", "--teraz", teraz],
+                                   cwd=KORZEN, capture_output=True, text=True)
+            self.assertEqual(wynik.stdout.strip(), oczek, wynik.stderr)
+        strona = (KORZEN / ".github" / "workflows" / "strona.yml").read_text(encoding="utf-8")
+        self.assertIn("pipeline.pomiar_gpw --czy-okno", strona)
+        # nic nie edytuje opoznienia_publikacji.json ani nie robi commitow na main
+        zrodlo = (KORZEN / "pipeline" / "pomiar_gpw.py").read_text(encoding="utf-8")
+        self.assertNotIn("write_text", zrodlo)
 
 
 class Prywatnosc(unittest.TestCase):
