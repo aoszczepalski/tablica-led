@@ -253,6 +253,55 @@ def terminy_publikacji(sciezka=PLIK_YAML):
         return []
 
 
+def serie_fred(plik_yaml=PLIK_YAML):
+    """Identyfikatory serii FRED z pola `wartosc` listy terminow, bez powtorzen, w kolejnosci pierwszego uzycia."""
+    dane = kal.czytaj_yaml(Path(plik_yaml).read_text(encoding="utf-8"))
+    wynik = []
+    for p in dane.get("zdarzenia", []):
+        if p.get("wartosc"):
+            spec = parsuj_spec(p["wartosc"])
+            if spec.zrodlo == "fred" and spec.seria not in wynik:
+                wynik.append(spec.seria)
+    return wynik
+
+
+def _powod(e):
+    """Krotki powod bledu bez adresu i bez klucza: tekst do pierwszego dwukropka (np. "HTTP 400")."""
+    tekst = str(e).split(":")[0].strip() if isinstance(e, BladZrodla) else type(e).__name__
+    klucz = zr.klucz_fred()
+    if klucz:
+        tekst = tekst.replace(klucz, "X")
+    return tekst[:60] or "blad"
+
+
+def sprawdz_fred(siec, plik_yaml=PLIK_YAML):
+    """Tryb diagnostyczny (`python -m pipeline --sprawdz-fred`): dla kazdej serii FRED z listy terminow jedna linia
+    "SERIA: <id>, ostatnia data: <RRRR-MM-DD>, OK" albo "SERIA: <id>, BLAD: <powod>". Bez wartosci obserwacji i bez klucza.
+    Zwraca (linie, ile_bledow)."""
+    try:
+        serie = serie_fred(plik_yaml)
+    except (OSError, kal.BladYaml, ValueError, KeyError) as e:
+        return [f"SERIA: lista terminow, BLAD: {type(e).__name__}"], 1
+    klucz = zr.klucz_fred()
+    linie, bledy = [], 0
+    for seria in serie:
+        try:
+            if not klucz:
+                raise BladZrodla("brak klucza FRED_API_KEY")
+            tekst = siec.tekst(zr.FRED_API, {"series_id": seria, "file_type": "json", "api_key": klucz,
+                                             "sort_order": "desc", "limit": 5})
+            try:
+                daty = [o["date"] for o in json.loads(tekst)["observations"] if zr._liczba(o["value"]) is not None]
+                ostatnia = date.fromisoformat(max(daty)).isoformat()
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                raise BladZrodla("zla odpowiedz") from e
+            linie.append(f"SERIA: {seria}, ostatnia data: {ostatnia}, OK")
+        except Exception as e:  # jeden blad nie przerywa sprawdzania pozostalych serii
+            bledy += 1
+            linie.append(f"SERIA: {seria}, BLAD: {_powod(e)}")
+    return linie, bledy
+
+
 def przypomnienia(pozycje, dzis):
     """Pozycje bez daty, ktorych data orientacyjna (`oczekiwana`) wypada w ciagu 30 dni albo juz minela.
     Pozycje bez pola `oczekiwana` nie maja okna, wiec nie dostaja przypomnienia (zostaja tylko w `bez_daty`)."""

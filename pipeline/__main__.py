@@ -3,6 +3,7 @@
     python -m pipeline --stan build/stan --wyjscie build/dane.json
     python -m pipeline --nagraj KATALOG ...      zapisuje odpowiedzi źródeł (do testów)
     python -m pipeline --odtworz KATALOG --teraz 2026-11-29T19:00:00Z ...   bez sieci, z nagrań
+    python -m pipeline --sprawdz-fred      diagnostyka: dla serii FRED z kalendarza linia "SERIA: id, ostatnia data, OK" albo "BLAD" (bez wartosci i bez klucza)
     python -m pipeline --reset-szczytu SPX --stan build/stan   przelicza ATH jednej pozycji od nowa (pipeline/reset_szczytu.py)
 
 Błąd pojedynczego źródła nie przerywa pracy: trafia do ostrzeżeń i raportu. Kod wyjścia różny od zera
@@ -95,6 +96,7 @@ def main():
     p.add_argument("--wymus-pasek", action="store_true", help="kursy paska zawsze od nowa (okno po otwarciu rynku albo fixingu)")
     p.add_argument("--wymus-10y", action="store_true", help="dzienne rentowności zawsze od nowa (okno po terminie publikacji)")
     p.add_argument("--wymus-kalendarz", action="store_true", help="wartości kalendarza zawsze od nowa (okno po terminie publikacji)")
+    p.add_argument("--sprawdz-fred", action="store_true", help="sprawdź serie FRED z kalendarza (klucz z FRED_API_KEY) i nic więcej nie rób")
     p.add_argument("--teraz", help="udawana chwila UTC, np. 2026-11-29T19:00:00Z")
     p.add_argument("--reset-szczytu", metavar="POZYCJA",
                    help="przelicz szczyt (ATH) pozycji paska od nowa z historii źródła (bez świec odstających) i nic więcej nie rób")
@@ -111,6 +113,12 @@ def main():
                            if a.teraz else przytnij)
     else:
         siec = Siec()
+    if a.sprawdz_fred:
+        from . import kalendarz_auto
+        linie, bledy = kalendarz_auto.sprawdz_fred(Siec())
+        for linia in linie:
+            print(linia)
+        sys.exit(1 if bledy else 0)
     if a.reset_szczytu:
         from .reset_szczytu import uruchom as reset
         kod, opis = reset(siec, teraz, a.stan, a.reset_szczytu)
