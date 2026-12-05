@@ -76,3 +76,16 @@
 - Domyślna paleta zmian (zielony i czerwony) zostaje: strzałki mają kierunek, liczby znak. Paleta "cyjan i pomarańcz" dostępna z pilota; domyślne jej włączenie czeka na decyzję właściciela.
 - Poza zmianą: kafelki Heat (słaby wzrost i zero prawie nieodróżnialne), `kFlat` `#4a4a4a`.
 - Nie sprawdzone na prawdziwych panelach (6 bitów, dithering, jasność nocna): do oceny na sprzęcie.
+
+## Nowe ekrany SPOLKI i KALENDARZ: decyzje o zrodlach (5.12.2026)
+
+- Spolki GPW (.WA) i M7: Yahoo, jedno pobranie EOD po sesji (GPW po 17:05, US po 22:15), bez pobierania co 5 minut. Dane po N1 tylko prywatnie, nic na publiczne Pages ani do publicznych dziennikow. Blokada 403 lub 429 wstrzymuje zrodlo (N6) i zostaja ostatnie dane z data, bez obchodzenia. Plan B przy trwalej blokadzie: EODHD platny (ok. 20 USD miesiecznie, licencja osobista), tylko po decyzji wlasciciela; adapter zrobiony tak, by zmiana zrodla byla jednym przelacznikiem.
+- Seed ATH spolek GPW: jednorazowo z archiwum XLS GPW (zrodlo i date seedu zapisac w docs), potem tylko dzienne zamkniecia.
+- Split NVDA 10:1 (10.6.2024): test przy wdrozeniu.
+- Wagi WIG20: GPW Benchmark (ajaxPortfolio), zapasem PDF po rewizji. Maila do GPW nie wysylamy.
+- "M7 21,2 BLN $": kapitalizacja M7 liczona przez nas, kurs razy liczba akcji (GOOGL i META suma klas). Liczba akcji recznie w YAML, aktualizacja raz na kwartal po 10-Q i 10-K, przypomnienie w Diagnostyce przy danych starszych niz 100 dni. SEC EDGAR odpada.
+- Klucze: BLS nie (wyniki USA z FRED), KOSIS nie (Korea tylko termin), e-Stat tak (rejestruje wlasciciel; do tego czasu Japonia tylko termin, adapter gotowy).
+- RPP i NBP: kontroli przegladarki nie obchodzimy. Daty i godziny RPP, EBC, BoE, BoJ, BoK recznie w YAML, lista do akceptacji wlasciciela przed wdrozeniem.
+- Strefy czasowe tylko biblioteka (zoneinfo), test na tygodnie z roznica 5 h wobec USA.
+- Swiezosc na ekranach SPOLKI: ta sama regula co Notowania (biale = zamkniecie ostatniej sesji, cieply szary = starsza sesja, zolte z data = 2 sesje i wiecej); dotyczy tez godziny kursow w naglowku i paska; dni bez sesji nie postarzaja danych.
+- Dane nowych ekranow w osobnym pliku, nie w dane.json (budzet 28 KB).
