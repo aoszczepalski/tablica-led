@@ -54,7 +54,8 @@ RotationPair rotationPair(const BoardData& data, int64_t nowMs);
 // Czy cena na pasku pochodzi z dzisiejszej sesji (biała), a nie z poprzedniego zamknięcia (przygaszona).
 bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t nowMs);
 
-void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data);
+// changePalette: kolory zmian (Settings::changePalette): 0 zielony i czerwony, 1 cyjan i pomarańcz.
+void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, int changePalette = 0);
 
 // Jasnosc sekundnika i paska minuty poza notowaniami ciaglymi (domyslnie 1; podglad wariantow).
 void setOffSessionDim(double dim);

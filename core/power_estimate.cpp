@@ -31,8 +31,14 @@ double estimateAmps(const Canvas& frame, int bits, double brightnessPercent, con
   return model.idleAmps + sum / (kWidth * kHeight * 3) * model.fullWhiteAmps * share;
 }
 
-double limitedBrightness(const Canvas& frame, int bits, double requestedPercent, double limitAmps,
+double effectiveLimitAmps(double limitAmps) {
+  // Porównanie z NaN daje false, więc zła wartość też kończy się twardym sufitem.
+  return limitAmps < kHardCurrentLimitAmps ? limitAmps : kHardCurrentLimitAmps;
+}
+
+double limitedBrightness(const Canvas& frame, int bits, double requestedPercent, double limitAmpsSetting,
                          const PowerModel& model) {
+  const double limitAmps = effectiveLimitAmps(limitAmpsSetting);
   if (estimateAmps(frame, bits, requestedPercent, model) <= limitAmps) return requestedPercent;
   const double idle = model.idleAmps;
   // Prąd ponad spoczynkowy rośnie proporcjonalnie do jasności.

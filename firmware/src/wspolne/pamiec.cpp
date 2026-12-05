@@ -44,6 +44,7 @@ void loadConfig(DeviceConfig& config) {
   s.remoteEnabled = p.getInt("pilot", 0) != 0;
   s.autoBrightness = p.getInt("autoj", 0) != 0;
   s.sunBrightness = p.getInt("sunj", 1) != 0;
+  s.changePalette = p.getInt("zmiany", 0) == 1 ? 1 : 0;
   s.sunDayAltitude = p.getDouble("sunjd", s.sunDayAltitude);
   s.sunNightAltitude = p.getDouble("sunjn", s.sunNightAltitude);
   s.homeShown = p.getInt("dom", 0) != 0;
@@ -95,6 +96,7 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("pilot", s.remoteEnabled ? 1 : 0);
   p.putInt("autoj", s.autoBrightness ? 1 : 0);
   p.putInt("sunj", s.sunBrightness ? 1 : 0);
+  p.putInt("zmiany", s.changePalette);
   p.putDouble("sunjd", s.sunDayAltitude);
   p.putDouble("sunjn", s.sunNightAltitude);
   p.putInt("dom", s.homeShown ? 1 : 0);
@@ -111,6 +113,13 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("kolory", config.colorOrder);
   p.putInt("sterownik", config.driver);
   p.putInt("pamiecp2", config.panelMemory);  // nowy klucz: stara wartość 0 z wersji b5d7e5c (8 bitów) nie wraca
+  p.end();
+}
+
+void saveChangePalette(int palette) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  p.putInt("zmiany", palette == 1 ? 1 : 0);
   p.end();
 }
 

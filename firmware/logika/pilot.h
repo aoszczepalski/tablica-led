@@ -87,6 +87,16 @@ struct PilotStatus {
   double brightness = 0;       // procent po ograniczniku prądu
   bool sunBrightness = false;    // jasność według Słońca działa (z ustawień albo przełączona w pilocie)
   int sunMode = -1;              // nadpisanie z pilota: -1 brak, 0 wyłączona, 1 włączona
+  int changeColors = 0;          // kolory zmian na ekranie Dzień: 0 zielony/czerwony, 1 cyjan/pomarańcz
+  int64_t blankUntilMs = 0;      // koniec wygaszenia z czasem (UTC), 0: bez czasu albo niewygaszona
+  int64_t cinemaUntilMs = 0;     // koniec trybu kino (UTC), 0: wyłączony
+  int sliderPercent = -1;        // jasność z suwaka pilota, -1: według planu
+  int64_t sliderUntilMs = 0;     // kiedy suwak wraca do planu (UTC)
+  int64_t unlockUntilMs = 0;     // do kiedy suwak może iść powyżej 70% (UTC), 0: zablokowany
+  double requestedBrightness = 0;  // jasność przed ogranicznikiem prądu (procent)
+  double ampsAt100 = 0;          // szacowany prąd bieżącej klatki przy 100% jasności (model)
+  double idleAmps = 0;           // prąd spoczynkowy z modelu
+  double currentLimitAmps = 0;   // limit prądu faktycznie stosowany (min z ustawień i twardego sufitu)
   int brightnessDelta = 0;
   bool blank = false;
   int palette = 0;

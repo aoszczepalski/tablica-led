@@ -48,6 +48,11 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.screenSet = false;
       remote.brightnessDelta = 0;
       remote.blank = false;
+      remote.blankUntilMs = 0;
+      remote.cinemaUntilMs = 0;
+      remote.brightnessSet = -1;
+      remote.brightnessUntilMs = 0;
+      remote.unlockUntilMs = 0;
       remote.sunMode = -1;
       return true;
     case CommandKind::kNext:
@@ -74,11 +79,14 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
     case CommandKind::kDimmer:
       remote.brightnessDelta = clampInt(remote.brightnessDelta - kBrightnessStep, -100, 100);
       return true;
-    case CommandKind::kBlank:
+    case CommandKind::kBlank:  // minutes: na ile minut (0 i mniej: do włączenia)
+      if (command.minutes > kMaxManualMin) return false;
       remote.blank = true;
+      remote.blankUntilMs = command.minutes > 0 ? nowMs + static_cast<int64_t>(command.minutes) * kMinuteMs : kUntilCancelled;
       return true;
     case CommandKind::kUnblank:
       remote.blank = false;
+      remote.blankUntilMs = 0;
       return true;
     case CommandKind::kPalette:
       if (command.value < 0 || command.value > 2) return false;
@@ -87,6 +95,31 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
     case CommandKind::kSunBrightness:
       if (command.value != 0 && command.value != 1) return false;
       remote.sunMode = command.value;
+      return true;
+    case CommandKind::kCinema:
+      if (command.value != 0 && command.value != 1) return false;
+      remote.cinemaUntilMs = command.value == 1 ? nowMs + static_cast<int64_t>(kCinemaMin) * kMinuteMs : 0;
+      return true;
+    case CommandKind::kSetBrightness: {
+      if (command.value < 0 || command.value > 100) return false;
+      // Bez odblokowania suwak zatrzymuje się na kBrightnessSoftMax (miękka blokada).
+      const int allowed = brightnessUnlocked(remote, nowMs) ? 100 : kBrightnessSoftMax;
+      remote.brightnessSet = command.value < allowed ? command.value : allowed;
+      remote.brightnessUntilMs = nowMs + static_cast<int64_t>(kBrightnessOverrideMin) * kMinuteMs;
+      return true;
+    }
+    case CommandKind::kUnlockBrightness:
+      if (command.value != 0 && command.value != 1) return false;
+      if (command.value == 1) {
+        remote.unlockUntilMs = nowMs + static_cast<int64_t>(kBrightnessUnlockMin) * kMinuteMs;
+      } else {
+        remote.unlockUntilMs = 0;
+        if (remote.brightnessSet > kBrightnessSoftMax) remote.brightnessSet = kBrightnessSoftMax;
+      }
+      return true;
+    case CommandKind::kChangeColors:
+      if (command.value != 0 && command.value != 1) return false;
+      remote.changeColors = command.value;
       return true;
     case CommandKind::kF8Trial:
       startOverride(Screen::kWarsaw, kF8TrialMin);
@@ -97,6 +130,23 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
 
 void expireRemote(Remote& remote, int64_t nowMs) {
   if (remote.screenSet && remote.untilMs != kUntilCancelled && nowMs >= remote.untilMs) remote.screenSet = false;
+  if (remote.blank && remote.blankUntilMs != kUntilCancelled && remote.blankUntilMs != 0 && nowMs >= remote.blankUntilMs) {
+    remote.blank = false;
+    remote.blankUntilMs = 0;
+  }
+  if (remote.cinemaUntilMs != 0 && nowMs >= remote.cinemaUntilMs) remote.cinemaUntilMs = 0;
+  if (remote.brightnessSet >= 0 && nowMs >= remote.brightnessUntilMs) {
+    remote.brightnessSet = -1;
+    remote.brightnessUntilMs = 0;
+  }
+  if (remote.unlockUntilMs != 0 && nowMs >= remote.unlockUntilMs) {
+    remote.unlockUntilMs = 0;
+    if (remote.brightnessSet > kBrightnessSoftMax) remote.brightnessSet = kBrightnessSoftMax;
+  }
+}
+
+bool brightnessUnlocked(const Remote& remote, int64_t nowMs) {
+  return remote.unlockUntilMs != 0 && nowMs < remote.unlockUntilMs;
 }
 
 bool sunBrightnessOn(const Remote& remote, const Settings& settings) {
@@ -125,8 +175,13 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
     const double edge = !shown.manual && planBase > 0 ? brightnessAt(segment, nowMs, settings) / planBase : 1;
     base = light.percent * edge;
   }
-  base += remote.brightnessDelta;
+  // Suwak pilota zastępuje jasność z planu, Słońca i czujnika do "Wróć do planu" albo do upływu godziny.
+  shown.sliderOn = remote.brightnessSet >= 0 && nowMs < remote.brightnessUntilMs;
+  if (shown.sliderOn) base = remote.brightnessSet;
+  else base += remote.brightnessDelta;
   shown.brightness = base < 0 ? 0 : (base > 100 ? 100 : base);
+  shown.cinema = remote.cinemaUntilMs != 0 && nowMs < remote.cinemaUntilMs;
+  if (shown.cinema && shown.brightness > kCinemaPercent) shown.brightness = kCinemaPercent;
   shown.blank = remote.blank;
   if (remote.blank) shown.brightness = 0;
   shown.palette = remote.palette >= 0 ? remote.palette : settings.mandelbrotPalette;
@@ -136,6 +191,7 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
 Settings withRemote(const Settings& settings, const Remote& remote) {
   Settings s = settings;
   if (remote.palette >= 0) s.mandelbrotPalette = clampInt(remote.palette, 0, 2);
+  if (remote.changeColors >= 0) s.changePalette = clampInt(remote.changeColors, 0, 1);
   return s;
 }
 
@@ -149,6 +205,8 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
       {"poprzedni", CommandKind::kPrevious}, {"jasniej", CommandKind::kBrighter}, {"ciemniej", CommandKind::kDimmer},
       {"wygas", CommandKind::kBlank},        {"wlacz", CommandKind::kUnblank},    {"paleta", CommandKind::kPalette},
       {"f8", CommandKind::kF8Trial},         {"slonce", CommandKind::kSunBrightness},
+      {"kino", CommandKind::kCinema},        {"jasnosc", CommandKind::kSetBrightness},
+      {"odblokuj", CommandKind::kUnlockBrightness}, {"kolory", CommandKind::kChangeColors},
   };
   for (const Entry& e : kEntries) {
     if (e.name == name) {

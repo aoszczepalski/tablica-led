@@ -75,6 +75,28 @@
       <button type="button" id="slonce" aria-pressed="false">Jasność według Słońca</button>
     </div>
     <p id="slonce-opis" class="opis"></p>
+    <label>Jasność z suwaka: <output id="suwak-wartosc">-</output>
+      <input type="range" id="suwak" min="0" max="70" step="1" value="50" aria-describedby="suwak-opis">
+    </label>
+    <p id="suwak-opis" class="opis" role="status"></p>
+    <div class="wiersz">
+      <button type="button" id="odblokuj" aria-pressed="false">Odblokuj wyższą jasność</button>
+    </div>
+    <h2>Wygaszanie i kino</h2>
+    <div class="wiersz">
+      <button type="button" data-wygas="15">Wyłącz na 15 min</button>
+      <button type="button" data-wygas="30">30 min</button>
+      <button type="button" data-wygas="60">60 min</button>
+    </div>
+    <div class="wiersz">
+      <button type="button" id="kino" aria-pressed="false">Tryb kino</button>
+    </div>
+    <p id="kino-opis" class="opis"></p>
+    <h2>Kolory zmian (ekran Notowania)</h2>
+    <div class="wiersz">
+      <button type="button" id="kolory0" data-kolory="0" aria-pressed="false">zielony i czerwony</button>
+      <button type="button" id="kolory1" data-kolory="1" aria-pressed="false">cyjan i pomarańcz</button>
+    </div>
 
     <h2>Mandelbrot</h2>
     <label>Paleta

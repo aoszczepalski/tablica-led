@@ -441,6 +441,7 @@ void loop() {
   static LightController lightControl;
   static int64_t lightUpdatedMs = 0;
   static double lastBrightness = 0;
+  static double requestedBrightness = 0;  // jasność przed ogranicznikiem prądu (do pilota: "ograniczone do X%")
   const double lux = lightSensorPoll(settings.autoBrightness);
   if (lux >= 0 && now - lightUpdatedMs >= 1000) {  // raz na sekundę
     lightUpdatedMs = now;
@@ -492,6 +493,7 @@ void loop() {
     xSemaphoreGive(boardLock);
   }
 
+  requestedBrightness = brightness;
   brightness = limitedBrightness(frame, settings.colorBits, brightness, settings.powerLimitAmps, settings.power);
   lastBrightness = brightness;
   // Dithering tylko na gradientach nieba (F5 i Księżyc i niebo); mapa i ekran dzienny bez, żeby nie było jasnych kropek.
@@ -549,6 +551,16 @@ void loop() {
     status.brightnessDelta = remote.brightnessDelta;
     status.sunBrightness = sunBrightnessOn(remote, settings);
     status.sunMode = remote.sunMode;
+    status.changeColors = drawing.changePalette;
+    status.blankUntilMs = remote.blank && remote.blankUntilMs != kUntilCancelled ? remote.blankUntilMs : 0;
+    status.cinemaUntilMs = remote.cinemaUntilMs;
+    status.sliderPercent = remote.brightnessSet;
+    status.sliderUntilMs = remote.brightnessSet >= 0 ? remote.brightnessUntilMs : 0;
+    status.unlockUntilMs = remote.unlockUntilMs;
+    status.requestedBrightness = requestedBrightness;
+    status.currentLimitAmps = effectiveLimitAmps(settings.powerLimitAmps);
+    status.ampsAt100 = estimateAmps(frame, settings.colorBits, 100, settings.power);
+    status.idleAmps = settings.power.idleAmps;
     status.blank = shown.blank;
     status.palette = shown.palette;
     status.lastFetchMs = lastFetchMs;

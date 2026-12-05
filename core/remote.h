@@ -15,6 +15,11 @@ constexpr int kBrightnessStep = 10;             // o ile punktów procentowych z
 constexpr int kDefaultManualMin = 60;           // czas nadpisania po "następny" i "poprzedni"
 constexpr int kF8TrialMin = 5;                  // próba F8
 constexpr int kMaxManualMin = 7 * 24 * 60;      // najdłuższe nadpisanie z czasem
+constexpr int kCinemaPercent = 5;               // tryb kino: najwyższa jasność
+constexpr int kCinemaMin = 120;                 // tryb kino trwa tyle minut
+constexpr int kBrightnessSoftMax = 70;          // suwak jasności bez odblokowania nie idzie wyżej
+constexpr int kBrightnessUnlockMin = 60;        // odblokowanie wyższej jasności wygasa po tylu minutach
+constexpr int kBrightnessOverrideMin = 60;      // jasność z suwaka wraca do planu po tylu minutach
 
 struct Remote {
   bool screenSet = false;  // nadpisanie ekranu trwa
@@ -25,6 +30,12 @@ struct Remote {
   bool blank = false;       // tablica wygaszona
   int palette = -1;         // paleta Mandelbrota, -1 według ustawień
   int sunMode = -1;         // jasność według Słońca: -1 według ustawień, 0 wyłączona (plan godzinowy), 1 włączona
+  int64_t blankUntilMs = 0;   // koniec wygaszenia z czasem, 0 albo kUntilCancelled: wygaszenie bez końca (gdy blank)
+  int64_t cinemaUntilMs = 0;  // koniec trybu kino, 0: wyłączony
+  int brightnessSet = -1;     // jasność z suwaka (0-100), -1: według planu
+  int64_t brightnessUntilMs = 0;  // kiedy suwak wraca do planu
+  int64_t unlockUntilMs = 0;  // do kiedy suwak może przekraczać kBrightnessSoftMax, 0: zablokowany
+  int changeColors = -1;      // kolory zmian: -1 według ustawień, 0 zielony/czerwony, 1 cyjan/pomarańcz (trwałe, nie wraca z planem)
 };
 
 enum class CommandKind : uint8_t {
@@ -39,6 +50,10 @@ enum class CommandKind : uint8_t {
   kPalette,     // value: 0-2
   kF8Trial,     // próba F8 przez kF8TrialMin minut
   kSunBrightness,  // value: 0 wyłącz (plan godzinowy), 1 włącz; do polecenia "plan"
+  kCinema,         // tryb kino: kCinemaPercent przez kCinemaMin minut (value 0: wyłącz)
+  kSetBrightness,  // value: jasność 0-100 z suwaka; powyżej kBrightnessSoftMax tylko po odblokowaniu
+  kUnlockBrightness,  // value: 1 odblokuj wyższą jasność na kBrightnessUnlockMin minut, 0 zablokuj
+  kChangeColors,   // value: 0 zielony/czerwony, 1 cyjan/pomarańcz
 };
 
 struct Command {
@@ -58,6 +73,8 @@ struct Shown {
   double brightness = 0;          // procent po jasności ręcznej i wygaszeniu, przed ogranicznikiem prądu
   bool blank = false;
   int palette = 0;
+  bool cinema = false;     // tryb kino ogranicza jasność
+  bool sliderOn = false;   // jasność pochodzi z suwaka pilota
 };
 
 // Ekrany dostępne dla "następny" i "poprzedni": bez wzornika, świąteczny tylko w sezonie, F8 tylko przy f8Enabled.
@@ -73,6 +90,9 @@ void expireRemote(Remote& remote, int64_t nowMs);
 // light: automatyczna jasność z czujnika (core/light); gdy valid i włączona w ustawieniach, zastępuje jasność
 // z planu (wygaszenie na brzegach odcinka zostaje). Jasność ręczna i wygaszenie działają jak dotąd.
 Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light = AutoLight());
+
+// Czy suwak może teraz przekraczać kBrightnessSoftMax.
+bool brightnessUnlocked(const Remote& remote, int64_t nowMs);
 
 // Czy jasność według Słońca działa (pilot może ją przełączyć na czas nadpisania).
 bool sunBrightnessOn(const Remote& remote, const Settings& settings);
