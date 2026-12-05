@@ -38,6 +38,23 @@ int minutesToNextFetchNearOpens(int regularMinutes, int64_t nowMs, const BoardDa
       }
     }
   }
+  // Chwile z pliku (cena albo rentowność robi się szara lub żółta): nowa wartość powinna się wtedy pojawić, więc
+  // tablica pyta o plik tuż przed nimi i krótko po nich: fixingi NBP i EBC, publikacje rentowności, otwarcia z kontraktami.
+  const auto consider = [&](int64_t at) {
+    if (at == kNoTime) return;
+    const int64_t start = at - kEventLeadMinutes * kMinute;
+    if (start <= nowMs && nowMs < at + kOpenWindowMinutes * kMinute) {
+      if (minutes > kOpenFetchMinutes) minutes = kOpenFetchMinutes;
+    } else if (start > nowMs) {
+      const int until = static_cast<int>((start - nowMs + kMinute - 1) / kMinute);
+      if (until < minutes) minutes = until;
+    }
+  };
+  for (const TickerItem& item : data.ticker) consider(item.greyFromMs);
+  for (const CountryData& country : data.countries) {
+    consider(country.yieldGreyFromMs);
+    consider(country.yieldYellowFromMs);
+  }
   return minutes < 1 ? 1 : minutes;
 }
 

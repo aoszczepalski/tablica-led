@@ -256,3 +256,21 @@ TEST(pobieranie_czesciej_wokol_otwarc_rynkow_z_paska) {
   CHECK(minutesToNextFetchNearOpens(3, openPl + 10 * minute, data) == 3);
   CHECK(minutesToNextFetchNearOpens(30, openPl + 10 * minute, BoardData()) == 30);
 }
+
+TEST(pobieranie_wokol_terminow_swiezosci_z_pliku) {
+  BoardData data;
+  const std::string text =
+      "{\"wersja\":2,\"stopy\":[],\"pasek\":[{\"nazwa\":\"USDPLN\",\"wartosc\":4.1,\"data\":\"2026-12-04\","
+      "\"szara_od_utc\":\"2026-12-07T11:15:00Z\"}],\"rentownosci_10y\":[{\"kod\":\"US\",\"wartosc\":5.0,"
+      "\"data\":\"2026-12-04\",\"szara_od_utc\":\"2026-12-08T00:35:00Z\",\"zolta_od_utc\":\"2026-12-09T00:35:00Z\"}]}";
+  CHECK(parseBoardData(text, data) == ParseStatus::kOk);
+  const int64_t minute = 60 * 1000;
+  const int64_t usd = utcMsFromCivil(2026, 12, 7, 11, 15);
+  CHECK(minutesToNextFetchNearOpens(30, usd - 20 * minute, data) == 15);  // budzenie na 5 minut przed terminem
+  CHECK(minutesToNextFetchNearOpens(30, usd - 5 * minute, data) == 5);    // okno: co 5 minut
+  CHECK(minutesToNextFetchNearOpens(30, usd + 20 * minute, data) == 5);
+  CHECK(minutesToNextFetchNearOpens(30, usd + 36 * minute, data) == 30);  // po oknie zwykły odstęp
+  const int64_t us = utcMsFromCivil(2026, 12, 8, 0, 35);
+  CHECK(minutesToNextFetchNearOpens(30, us + 2 * minute, data) == 5);     // termin publikacji 10Y USA
+  CHECK(minutesToNextFetchNearOpens(30, utcMsFromCivil(2026, 12, 9, 0, 40), data) == 5);  // żółta od
+}

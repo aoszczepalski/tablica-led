@@ -73,5 +73,15 @@
    "lag_h": 26.0,
    "probki": 3
   }
- }
+ },
+ "_notowania": "Opóźnienie pierwszej ceny po otwarciu sesji albo publikacji kursu (minuty), dodawane do chwili przejścia na szarą razem z marginesem MARGINES_MIN. yahoo_us: pomiar z Pierwszej ceny dnia 4.12.2026 (SPX i NASDAQ 15:35 przy otwarciu 15:30, rozdzielczość odstępu budzeń). gpw, yahoo (poza USA) i kontrakty: wartości robocze z zamówienia właściciela (ok. 20 min, opóźnienie danych GPW Benchmark), do zmierzenia z sekcji Pierwsza cena dnia w raporcie automatu. nbp i ebc: ok. 12:00 i 16:00, pomiar EURUSD z EBC 4.12 16:01.",
+ "notowania_min": {
+  "yahoo_us": 5,
+  "yahoo": 20,
+  "gpw": 20,
+  "kontrakty": 20,
+  "nbp": 10,
+  "ebc": 5
+ },
+ "margines_min": 5
 }

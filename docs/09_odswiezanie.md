@@ -116,5 +116,7 @@ Te same punkty +2, +7, +15 i +30 minut obowiązują po fixingu NBP (ok. 12:00 cz
 (zamknięcie sesji kraju plus opóźnienie źródła z `pipeline/opoznienia_publikacji.json`). Okno otwarcia obejmuje też Londyn
 (ropa Brent). Okna mają rodzaje: `pasek` (kursy paska od nowa, flaga `--wymus-pasek`) i `10y` (dzienne źródła rentowności
 od nowa, `--wymus-10y`); `strona.yml` ustawia je z wyjść `okno_pasek` i `okno_10y`. Tablica sama pyta o plik wg własnego
-harmonogramu (`minutesToNextFetchNearOpens`, tylko otwarcia): po fixingach i terminach rentowności zobaczy nowe dane przy
-najbliższym zwykłym pobraniu.
+harmonogramu (`minutesToNextFetchNearOpens`): oprócz otwarć rynków pyta też wokół każdej chwili z pliku (`szara_od_utc` pozycji
+paska, `szara_od_utc` i `zolta_od_utc` rentowności): budzi się na `kEventLeadMinutes` (5) minut przed nią i przez
+`kOpenWindowMinutes` (35) minut po niej pyta co 5 minut. Chwile z pliku zawierają już tolerancję (typowe opóźnienie źródła
+plus 5 minut), więc po fixingach NBP i EBC i terminach publikacji 10Y tablica zobaczy nowe dane kilka minut po nich.

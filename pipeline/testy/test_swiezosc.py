@@ -16,25 +16,25 @@ TERAZ = t("2026-12-05T09:55:00Z")  # sobota
 class Swiezosc(unittest.TestCase):
     def test_nasdaq_biala_do_otwarcia_nastepnej_sesji(self):
         # Cena z piątku 4.12: szara dopiero od otwarcia w poniedziałek 7.12, 15:30 w Warszawie = 14:30 UTC.
-        self.assertEqual(swiezosc.pasek("XNYS", "yahoo_^NDX", date(2026, 12, 4), TERAZ), "2026-12-07T14:30:00Z")
+        self.assertEqual(swiezosc.pasek("XNYS", "yahoo_^NDX", date(2026, 12, 4), TERAZ), "2026-12-07T14:40:00Z")  # 14:30 + 5 + 5
         # Cena z poniedziałku: kolejne otwarcie we wtorek.
         self.assertEqual(swiezosc.pasek("XNYS", "yahoo_^NDX", date(2026, 12, 7), t("2026-12-07T15:00:00Z")),
-                         "2026-12-08T14:30:00Z")
+                         "2026-12-08T14:40:00Z")
 
     def test_nbp_i_ebc_wedlug_fixingu_nastepnego_dnia_roboczego(self):
-        self.assertEqual(swiezosc.pasek("XWAR", "nbp_usd", date(2026, 12, 4), TERAZ), "2026-12-07T11:00:00Z")  # 12:00 W-wa
-        self.assertEqual(swiezosc.pasek("XWAR", "nbp_usd", date(2026, 12, 7), TERAZ), "2026-12-08T11:00:00Z")
-        self.assertEqual(swiezosc.pasek("XETR", "ebc_eurusd", date(2026, 12, 4), TERAZ), "2026-12-07T15:00:00Z")  # 16:00 CET
+        self.assertEqual(swiezosc.pasek("XWAR", "nbp_usd", date(2026, 12, 4), TERAZ), "2026-12-07T11:15:00Z")  # 12:00 W-wa + 10 + 5
+        self.assertEqual(swiezosc.pasek("XWAR", "nbp_usd", date(2026, 12, 7), TERAZ), "2026-12-08T11:15:00Z")
+        self.assertEqual(swiezosc.pasek("XETR", "ebc_eurusd", date(2026, 12, 4), TERAZ), "2026-12-07T15:10:00Z")  # 16:00 CET + 5 + 5
         self.assertIsNone(swiezosc.pasek(None, "coingecko", date(2026, 12, 5), TERAZ))  # krypto: reguła godziny w rdzeniu
 
     def test_rentownosc_us_po_publikacji_treasury(self):
         # Wartość ze środy 3.12 (stan z 5.12 rano): piątek miał zamknięcie 4.12 21:00 UTC, publikacja ok. 3,5 h później.
         szara, zolta = swiezosc.rentownosc("US", "ustreasury", date(2026, 12, 3), TERAZ)
-        self.assertEqual(szara, "2026-12-05T00:30:00Z")  # termin piątkowej publikacji minął, nowej wartości nie ma
-        self.assertEqual(zolta, "2026-12-08T00:30:00Z")  # poniedziałkowa publikacja (weekend nie przesuwa Treasury)
+        self.assertEqual(szara, "2026-12-05T00:35:00Z")  # termin piątkowej publikacji minął, nowej wartości nie ma
+        self.assertEqual(zolta, "2026-12-08T00:35:00Z")  # poniedziałkowa publikacja (weekend nie przesuwa Treasury)
         # Wartość z piątku: szara od poniedziałkowej publikacji, żółta od wtorkowej.
         self.assertEqual(swiezosc.rentownosc("US", "ustreasury", date(2026, 12, 4), TERAZ),
-                         ("2026-12-08T00:30:00Z", "2026-12-09T00:30:00Z"))
+                         ("2026-12-08T00:35:00Z", "2026-12-09T00:35:00Z"))
 
     def test_rentownosc_z_publikacja_nastepnego_dnia_omija_weekend(self):
         # Riksbank (GB, ok. 19,5 h po zamknięciu): wartość ze środy; piątkowa publikacja przypada w sobotę, więc w poniedziałek.

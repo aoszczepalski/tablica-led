@@ -394,6 +394,10 @@ zegar, więc kolor zmienia się o właściwej porze także między odświeżenia
 - **Szara (ciepła, `#b0a690`, `color::kWarmGray`):** następna sesja się zaczęła (albo minęła pora następnej publikacji),
   a nowej wartości jeszcze nie ma: o jedną sesję w tyle.
 - **Żółta z datą F3 (tylko rentowności):** o dwie sesje w tyle lub więcej. Wartości miesięczne bez zmian: żółte z datą.
+- **Tolerancja (6.12.2026):** pasek przechodzi na szaro dopiero po otwarciu (albo fixingu) plus typowe opóźnienie źródła plus
+  5 minut (`pipeline/opoznienia_publikacji.json`: `notowania_min`, `margines_min`: Yahoo USA 5 min, Yahoo poza USA, GPW
+  Benchmark i kontrakty 20 min wg właściciela, NBP 10, EBC 5). Wartości 20 min są prowizoryczne: historia "Pierwszej ceny dnia"
+  ma za mało próbek, pomiar po poniedziałku 7.12 ok. 9:30. Rentowności: opóźnienie publikacji plus te same 5 minut.
 - **Moment przejścia na szaro:** indeksy i kontrakty: otwarcie następnej sesji giełdy (kalendarz świąt i czas letni z
   `exchange_calendars`); kursy NBP: fixing ok. 12:00 następnego dnia roboczego GPW, EBC: ok. 16:00 następnego dnia
   roboczego Xetra; rentowności: zamknięcie następnej sesji kraju plus typowe opóźnienie publikacji źródła

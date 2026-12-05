@@ -4,9 +4,10 @@ Pipeline liczy chwile (UTC), od których wartość jest o jedną sesję w tyle (
 (`zolta_od_utc`, tylko rentowności). Tablica porównuje z nimi swój zegar, więc kolor zmienia się o właściwej porze
 także między odświeżeniami pliku.
 
-- Notowania paska: szara od otwarcia kolejnej sesji giełdy (kursy NBP: od fixingu ok. 12:00 następnego dnia roboczego,
-  EBC: ok. 16:00). Kryptowaluty: reguła godziny jest w rdzeniu.
-- Rentowności: kolejna sesja kraju plus typowe opóźnienie publikacji źródła (`opoznienia_publikacji.json`).
+- Notowania paska: szara od otwarcia kolejnej sesji giełdy plus typowe opóźnienie pierwszej ceny źródła i margines
+  (kursy NBP: od fixingu ok. 12:00 następnego dnia roboczego, EBC: ok. 16:00, też z opóźnieniem i marginesem).
+  Kryptowaluty: reguła godziny jest w rdzeniu.
+- Rentowności: kolejna sesja kraju plus typowe opóźnienie publikacji źródła i margines (`opoznienia_publikacji.json`).
 """
 import json
 from datetime import datetime, time, timedelta, timezone
@@ -18,7 +19,10 @@ import pandas as pd
 
 from .zrodla.kalendarze import GIELDY, _kalendarz, zapis
 
-LAGI = json.loads((Path(__file__).with_name("opoznienia_publikacji.json")).read_text(encoding="utf-8"))["zrodla"]
+_POMIARY = json.loads((Path(__file__).with_name("opoznienia_publikacji.json")).read_text(encoding="utf-8"))
+LAGI = _POMIARY["zrodla"]
+NOTOWANIA_MIN = _POMIARY["notowania_min"]
+MARGINES = timedelta(minutes=_POMIARY["margines_min"])  # tolerancja na opóźnienie źródła i odstęp pobrań
 POLE_RANO_H = 12  # opóźnienie od tylu godzin = publikacja następnego dnia roboczego
 WARSZAWA = ZoneInfo("Europe/Warsaw")
 FRANKFURT = ZoneInfo("Europe/Berlin")
@@ -48,6 +52,21 @@ def _indeks(dni, data):
     return ostatni
 
 
+def opoznienie_notowania(zrodlo):
+    """Typowe opóźnienie pierwszej ceny źródła paska (minuty)."""
+    if zrodlo.startswith("gpw"):
+        return NOTOWANIA_MIN["gpw"]
+    if zrodlo.startswith("nbp_"):
+        return NOTOWANIA_MIN["nbp"]
+    if zrodlo.startswith("ebc_"):
+        return NOTOWANIA_MIN["ebc"]
+    if zrodlo in ("yahoo_^GSPC", "yahoo_^NDX"):
+        return NOTOWANIA_MIN["yahoo_us"]
+    if zrodlo.startswith("yahoo_") and zrodlo.endswith("=F"):
+        return NOTOWANIA_MIN["kontrakty"]
+    return NOTOWANIA_MIN["yahoo"]
+
+
 def termin_publikacji(dni, i, lag_h):
     """Chwila, od której wartość z sesji `i` powinna być opublikowana: zamknięcie + opóźnienie. Przy opóźnieniu
     od POLE_RANO_H termin wypada w dniu roboczym giełdy (weekend i święto przesuwają go na następny dzień sesji)."""
@@ -71,12 +90,18 @@ def rentownosc(kod, zrodlo, data, teraz):
     i = _indeks(dni, data)
     if i is None or i + 2 >= len(dni):
         return None
-    return zapis(termin_publikacji(dni, i + 1, pomiar["lag_h"])), zapis(termin_publikacji(dni, i + 2, pomiar["lag_h"]))
+    return (zapis(termin_publikacji(dni, i + 1, pomiar["lag_h"]) + MARGINES),
+            zapis(termin_publikacji(dni, i + 2, pomiar["lag_h"]) + MARGINES))
 
 
 def _fixing(dni, i, godzina, strefa):
     d = dni[i][0]
     return datetime.combine(d, godzina, tzinfo=strefa).astimezone(timezone.utc)
+
+
+def _z_tolerancja(chwila, zrodlo):
+    """Chwila przejścia na szarą: termin (otwarcie, fixing) plus opóźnienie źródła i margines."""
+    return zapis(chwila + timedelta(minutes=opoznienie_notowania(zrodlo)) + MARGINES)
 
 
 def pasek(gielda, zrodlo, data, teraz):
@@ -89,9 +114,10 @@ def pasek(gielda, zrodlo, data, teraz):
         i = _indeks(dni, data)
         if i is None or i + 1 >= len(dni):
             return None
-        return zapis(_fixing(dni, i + 1, FIXING_NBP, WARSZAWA) if nbp else _fixing(dni, i + 1, FIXING_EBC, FRANKFURT))
+        return _z_tolerancja(_fixing(dni, i + 1, FIXING_NBP, WARSZAWA) if nbp else _fixing(dni, i + 1, FIXING_EBC, FRANKFURT),
+                             zrodlo)
     dni = dni_sesji(gielda, teraz.date())
     i = _indeks(dni, data)
     if i is None or i + 1 >= len(dni):
         return None
-    return zapis(dni[i + 1][1])
+    return _z_tolerancja(dni[i + 1][1], zrodlo)
