@@ -2,6 +2,7 @@
 
 #include "data_model.h"
 #include "heat_data.h"
+#include "spolki_data.h"
 
 namespace tablica {
 namespace {
@@ -14,9 +15,10 @@ constexpr ChoiceEntry kEntries[kChoiceEntries] = {
     {ChoiceGroup::kHeat, 1, "heat.wig", true, Screen::kHeat, 1, ChoiceNeed::kHeatBoard},
     {ChoiceGroup::kHeat, 2, "heat.stoxx600", true, Screen::kHeat, 2, ChoiceNeed::kHeatBoard},
     {ChoiceGroup::kHeat, 3, "heat.krypto", true, Screen::kHeat, 3, ChoiceNeed::kHeatBoard},
-    // OMOWIENIA i KALENDARZ: są tylko makiety, ekranów w rdzeniu jeszcze nie ma (screen to wartość pusta).
-    {ChoiceGroup::kDiscussions, 0, "omowienia.wig20", false, Screen::kDay, -1, ChoiceNeed::kNothing},
-    {ChoiceGroup::kDiscussions, 1, "omowienia.mag7", false, Screen::kDay, -1, ChoiceNeed::kNothing},
+    // OMOWIENIA: WIG20 i MAG 7 (docs/14_spolki_makiety.md), wymagają spolki.json.
+    {ChoiceGroup::kDiscussions, 0, "omowienia.wig20", true, Screen::kWig20, -1, ChoiceNeed::kSpolkiWig20},
+    {ChoiceGroup::kDiscussions, 1, "omowienia.mag7", true, Screen::kMag7, -1, ChoiceNeed::kSpolkiMag7},
+    // KALENDARZ: jest tylko makieta, ekranów w rdzeniu jeszcze nie ma (screen to wartość pusta).
     {ChoiceGroup::kCalendar, 0, "kalendarz.dzien", false, Screen::kDay, -1, ChoiceNeed::kNothing},
     {ChoiceGroup::kCalendar, 1, "kalendarz.tydzien", false, Screen::kDay, -1, ChoiceNeed::kNothing},
     {ChoiceGroup::kCalendar, 2, "kalendarz.miesiac", false, Screen::kDay, -1, ChoiceNeed::kNothing},
@@ -51,6 +53,11 @@ ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvail
     if (avail.heatBoards == kBoardsUnknown) return ChoiceStatus::kWaiting;
     if (e.board >= avail.heatBoards) return ChoiceStatus::kNoData;
   }
+  if (e.need == ChoiceNeed::kSpolkiWig20 || e.need == ChoiceNeed::kSpolkiMag7) {
+    const int count = e.need == ChoiceNeed::kSpolkiWig20 ? avail.spolkiWig20 : avail.spolkiMag7;
+    if (count == kBoardsUnknown) return ChoiceStatus::kWaiting;
+    if (count <= 0) return ChoiceStatus::kNoData;
+  }
   return ChoiceStatus::kAvailable;
 }
 
@@ -60,6 +67,12 @@ ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled) {
     a.heatBoards = static_cast<int>(data.heat->boards.size());
   } else {
     a.heatBoards = dataSettled ? 0 : kBoardsUnknown;
+  }
+  if (data.spolki != nullptr) {
+    a.spolkiWig20 = static_cast<int>(data.spolki->wig20.items.size());
+    a.spolkiMag7 = static_cast<int>(data.spolki->mag7.items.size());
+  } else {
+    a.spolkiWig20 = a.spolkiMag7 = dataSettled ? 0 : kBoardsUnknown;
   }
   return a;
 }

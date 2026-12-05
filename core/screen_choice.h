@@ -22,6 +22,8 @@ constexpr int kChoiceEntries = 10;  // liczba wierszy tabeli (strona pilota ma t
 enum class ChoiceNeed : uint8_t {
   kNothing,
   kHeatBoard,  // heatEnabled w ustawieniach i wczytana plansza o numerze `board`
+  kSpolkiWig20,  // wczytany spolki.json z pozycjami WIG20
+  kSpolkiMag7,   // wczytany spolki.json z pozycjami MAG 7
 };
 
 // Kody są częścią odpowiedzi /api/stan (wyborDost), strona pilota ma do nich teksty.
@@ -47,6 +49,8 @@ struct ChoiceEntry {
 constexpr int kBoardsUnknown = -1;
 struct ChoiceAvailability {
   int heatBoards = 0;  // liczba plansz w wczytanym heatmapy.json, kBoardsUnknown: jeszcze nie wiadomo
+  int spolkiWig20 = 0;  // liczba pozycji WIG20 w wczytanym spolki.json, kBoardsUnknown: jeszcze nie wiadomo
+  int spolkiMag7 = 0;   // liczba pozycji MAG 7 jak wyżej
 };
 
 const ChoiceEntry& choiceEntry(int index);   // index 0..kChoiceEntries-1

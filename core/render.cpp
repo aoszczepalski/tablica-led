@@ -8,6 +8,7 @@
 #include "screens/map_screen.h"
 #include "screens/sky_screen.h"
 #include "screens/solar_screen.h"
+#include "screens/spolki_screen.h"
 #include "screens/test_card.h"
 #include "screens/xmas_screen.h"
 
@@ -55,6 +56,8 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
       break;
     }
     case Screen::kHeat: drawHeatScreen(frame, nowMs, screenMs, data, settings); break;
+    case Screen::kWig20: drawWig20Screen(frame, nowMs, screenMs, data); break;
+    case Screen::kMag7: drawMag7Screen(frame, nowMs, screenMs, data); break;
     case Screen::kMandelbrot: {
       MandelbrotLayers* layers = cache != nullptr ? cache->mandelbrot : nullptr;
       if (layers == nullptr) {

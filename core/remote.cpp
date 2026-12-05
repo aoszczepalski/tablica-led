@@ -49,6 +49,7 @@ int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
     if (screen == Screen::kXmas && !isHolidaySeason(t.month, t.day)) continue;
     if (screen == Screen::kWarsaw && !settings.f8Enabled) continue;
     if (screen == Screen::kHeat && !settings.heatEnabled) continue;
+    if (screen == Screen::kWig20 || screen == Screen::kMag7) continue;  // tylko z wyboru w pilocie (wymagają spolki.json)
     out[count++] = screen;
   }
   return count;
@@ -76,6 +77,8 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       if (!selectable(command.value) || command.minutes > kMaxManualMin) return false;
       // Heat bez wlaczonych heat map pokazalby BRAK DANYCH (audyt R4).
       if (command.value == static_cast<int>(Screen::kHeat) && !settings.heatEnabled) return false;
+      // WIG20 i MAG 7 tylko przez wybór ekranu (sprawdza dane), inaczej pokazałyby BRAK DANYCH.
+      if (command.value == static_cast<int>(Screen::kWig20) || command.value == static_cast<int>(Screen::kMag7)) return false;
       startOverride(static_cast<Screen>(command.value), command.minutes);
       return true;
     case CommandKind::kResume:

@@ -63,8 +63,10 @@ TEST(wybor_tabela_grupy_widoki_i_kolejnosc_plansz_heat) {
     CHECK(choiceEntry(entry(ids[b])).board == b && choiceEntry(entry(ids[b])).screen == Screen::kHeat);
     CHECK(heat.boards[static_cast<size_t>(b)].name == names[b]);
   }
-  // OMOWIENIA i KALENDARZ nie mają jeszcze ekranów w rdzeniu.
-  for (const char* id : {"omowienia.wig20", "omowienia.mag7", "kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac"}) {
+  // OMOWIENIA to ekrany WIG20 i MAG 7 (wymagają spolki.json); KALENDARZ nie ma jeszcze ekranów w rdzeniu.
+  CHECK(choiceEntry(entry("omowienia.wig20")).programmed && choiceEntry(entry("omowienia.wig20")).screen == Screen::kWig20);
+  CHECK(choiceEntry(entry("omowienia.mag7")).programmed && choiceEntry(entry("omowienia.mag7")).screen == Screen::kMag7);
+  for (const char* id : {"kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac"}) {
     CHECK(entry(id) >= 0 && !choiceEntry(entry(id)).programmed);
   }
 }
@@ -102,7 +104,16 @@ TEST(wybor_przyciski_nieaktywne_z_powodem_i_nie_przelaczaja) {
   CHECK(choiceStatus(entry("heat.krypto"), on, boards(3)) == ChoiceStatus::kNoData);
   CHECK(choiceStatus(entry("heat.krypto"), on, boards(4)) == ChoiceStatus::kAvailable);
   CHECK(choiceStatus(entry("heat.wig"), on, boards(kBoardsUnknown)) == ChoiceStatus::kWaiting);
-  CHECK(choiceStatus(entry("omowienia.wig20"), on, boards(4)) == ChoiceStatus::kNotProgrammed);
+  // WIG20 i MAG 7: zaprogramowane, ale bez wczytanego spolki.json brak danych (tablica jeszcze go nie pobiera).
+  CHECK(choiceStatus(entry("omowienia.wig20"), on, boards(4)) == ChoiceStatus::kNoData);
+  CHECK(choiceStatus(entry("kalendarz.dzien"), on, boards(4)) == ChoiceStatus::kNotProgrammed);
+  {
+    ChoiceAvailability withSpolki = boards(4);
+    withSpolki.spolkiWig20 = 20;
+    withSpolki.spolkiMag7 = kBoardsUnknown;
+    CHECK(choiceStatus(entry("omowienia.wig20"), off, withSpolki) == ChoiceStatus::kAvailable);  // bez zależności od heat
+    CHECK(choiceStatus(entry("omowienia.mag7"), off, withSpolki) == ChoiceStatus::kWaiting);
+  }
   CHECK(choiceStatus(entry("notowania"), off, boards(0)) == ChoiceStatus::kAvailable);
   // Polecenie nieaktywnego przycisku jest odrzucone i niczego nie zmienia.
   const char* blocked[] = {"heat.sp500", "omowienia.mag7", "kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac"};
@@ -110,7 +121,7 @@ TEST(wybor_przyciski_nieaktywne_z_powodem_i_nie_przelaczaja) {
   CHECK(applyCommand(r, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kMap), 15}, now, off));
   const Remote before = r;
   for (const char* id : blocked) {
-    CHECK(!applyCommand(r, pin(entry(id)), now, off, boards(4)));  // heat wyłączony, reszta niezaprogramowana
+    CHECK(!applyCommand(r, pin(entry(id)), now, off, boards(4)));  // heat wyłączony, reszta bez danych albo niezaprogramowana
   }
   CHECK(!applyCommand(r, pin(entry("heat.wig")), now, on, boards(0)));  // brak danych
   CHECK(!applyCommand(r, pin(entry("heat.wig")), now, on));              // domyślnie: nic nie wiadomo o danych
@@ -304,6 +315,6 @@ TEST(wybor_polecenie_z_adresu_i_stan_dla_strony_pilota) {
   const std::string json = fw::statusJson(status);
   CHECK(json.find("\"wybor\":2,") != std::string::npos);
   CHECK(json.find("\"wyborBrak\":3,\"wyborBrakWiersz\":4,") != std::string::npos);
-  // notowania dostępne, S&P i WIG dostępne, STOXX i KRYPTO bez danych, pięć niezaprogramowanych.
-  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,1,1,1,1,1]") != std::string::npos);
+  // notowania dostępne, S&P i WIG dostępne, STOXX i KRYPTO oraz WIG20 i MAG 7 bez danych, trzy niezaprogramowane (kalendarz).
+  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,3,3,1,1,1]") != std::string::npos);
 }

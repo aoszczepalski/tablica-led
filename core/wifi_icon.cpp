@@ -2,6 +2,7 @@
 
 #include "colors.h"
 #include "screens/day_screen.h"
+#include "screens/spolki_screen.h"
 
 namespace tablica {
 namespace {
@@ -29,6 +30,8 @@ WifiIconSpot wifiIconSpot(Screen screen, const BoardData* data) {
     case Screen::kMandelbrot: return {90, 57};  // między podpisem a zegarem
     case Screen::kWarsaw: return {1, 1};      // lewy górny róg miasta
     case Screen::kHeat: return {112, 22};     // wolna kolumna między mapą a skalą
+    case Screen::kWig20:
+    case Screen::kMag7: return {kSpolkiWifiX, kSpolkiWifiY};  // wolny odcinek nagłówka przed zegarem
     default: return {1, 1};
   }
 }

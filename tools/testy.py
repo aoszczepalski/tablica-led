@@ -141,6 +141,7 @@ def main():
     krok("transport strony pilota (kolejka, ponowienia)", ["node", "tests/pilot_js/transport.test.js"])
     krok("strona pilota: sekcja Ekrany (wybór grup i widoków)", ["node", "tests/pilot_js/wybor.test.js"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
+    krok("mock/spolki.json zgodny z danymi przykładowymi makiet", ["node", "tools/mock/spolki.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne",
           "pipeline.testy.test_okna_otwarcia"])
@@ -152,6 +153,7 @@ def main():
     krok("dane do testów ekranu świątecznego", ["node", "tests/gen/swieta.js", wektory / "ekrany"])
     krok("dane do testów Mandelbrota", ["node", "tests/gen/mandelbrot.js", wektory / "ekrany"])
     krok("dane do testów F8", ["node", "tests/gen/f8.js", wektory / "ekrany"])
+    krok("dane do testów ekranów WIG20 i MAG 7 (wzorce z makiety)", ["node", "tests/gen/spolki.js", wektory / "ekrany"])
     wzorce_ekranow(wektory / "ekrany")
 
     zrodla = (sorted((KORZEN / "core").rglob("*.cpp")) + sorted((KORZEN / "firmware" / "logika").glob("*.cpp"))
