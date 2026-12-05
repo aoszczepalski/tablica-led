@@ -31,6 +31,10 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
   <section id="pilot" hidden>
     <canvas id="podglad" width="128" height="64" role="img" aria-label="Podgląd tablicy"></canvas>
     <p id="alarm" class="komunikat" role="alert" hidden></p>
+    <div id="baner" class="komunikat" role="status" hidden>
+      <span id="baner-tekst"></span>
+      <button type="button" data-pilot="plan">Wróć do teraz i planu</button>
+    </div>
     <dl class="stan">
       <div><dt>Ekran</dt><dd id="s-ekran">-</dd></div>
       <div><dt>Jasność</dt><dd id="s-jasnosc">-</dd></div>
@@ -101,6 +105,46 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
       <button type="button" id="kolory1" data-kolory="1" aria-pressed="false">cyjan i pomarańcz</button>
     </div>
 
+    <h2>Maszyna czasu</h2>
+    <p class="opis">Działa na ekranach: Mapa, Księżyc i niebo, Układ Słoneczny i świąteczny. Ekran Notowania pokazuje zawsze to, co jest teraz.</p>
+    <div class="wiersz">
+      <label>Data <input type="date" id="czas-data" min="2000-01-01" max="2101-12-31"></label>
+      <label>Godzina <input type="time" id="czas-godz" value="12:00"></label>
+    </div>
+    <div class="wiersz">
+      <button type="button" id="czas-ustaw">Ustaw</button>
+      <button type="button" id="czas-teraz">Teraz</button>
+    </div>
+    <div class="wiersz">
+      <button type="button" data-skok="-12">-1 rok</button>
+      <button type="button" data-skok="-1">-1 mies.</button>
+      <button type="button" data-skok="1">+1 mies.</button>
+      <button type="button" data-skok="12">+1 rok</button>
+      <button type="button" data-skok="60">+5 lat</button>
+    </div>
+    <div class="wiersz">
+      <button type="button" data-bieg="-1">&laquo; wstecz</button>
+      <button type="button" data-bieg="0">pauza</button>
+      <button type="button" data-bieg="1">naprzód &raquo;</button>
+    </div>
+    <label>Tempo
+      <select id="czas-tempo">
+        <option value="0">minuta na sekundę</option>
+        <option value="1">godzina na sekundę</option>
+        <option value="2" selected>dzień na sekundę</option>
+        <option value="3">tydzień na sekundę</option>
+        <option value="4">miesiąc na sekundę</option>
+        <option value="5">rok na sekundę</option>
+      </select>
+    </label>
+    <p id="czas-opis" class="opis" role="status"></p>
+    <h3>Widoki zapisane (do 10, w tym telefonie)</h3>
+    <div class="wiersz">
+      <input id="widok-nazwa" maxlength="24" placeholder="nazwa widoku">
+      <button type="button" id="widok-zapisz">Zapisz bieżący widok</button>
+    </div>
+    <ul id="widoki" class="opis"></ul>
+
     <h2>Mandelbrot</h2>
     <label>Paleta
       <select id="paleta">
@@ -131,6 +175,7 @@ const char kPilotCss[] = R"PILOT(:root { color-scheme: dark; --tlo: #0b0f14; --p
 body { margin: 0 auto; max-width: 30rem; padding: 16px; background: var(--tlo); color: var(--tekst); font: 16px/1.4 system-ui, sans-serif; }
 h1 { font-size: 1.3rem; margin: 0 0 12px; }
 h1 span { color: var(--akcent); font-weight: 400; }
+h3 { font-size: 0.9rem; margin: 14px 0 6px; color: #9fb3c8; }
 h2 { font-size: 1rem; margin: 22px 0 8px; color: var(--akcent); }
 canvas { width: 100%; image-rendering: pixelated; background: #000; border: 1px solid #2b3744; border-radius: 6px; display: block; aspect-ratio: 2 / 1; }
 label { display: block; margin: 10px 0; color: var(--przygaszony); font-size: .9rem; }
@@ -164,6 +209,8 @@ let czasKlatki = 0;
 let ostatniEkran = null;
 let ostatniaPaleta = null;
 let suwakAktywny = false;
+const TEMPA = ['minuta/s', 'godzina/s', 'dzień/s', 'tydzień/s', 'miesiąc/s', 'rok/s'];
+const MAX_WIDOKOW = 10;
 
 // Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
 async function wyslij(adres, metoda = 'GET') {
@@ -209,7 +256,7 @@ function opisGodziny(ms) {
 }
 
 async function odswiezStan() {
-  if (!sparowany) return;
+  if (!sparowany || document.hidden) return;  // ukryta karta nie męczy tablicy zapytaniami
   try {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
@@ -231,6 +278,8 @@ async function odswiezStan() {
     : 'Obowiązuje plan godzinowy.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '');
   pokazJasnosc();
   pokazWygaszanieIKolory();
+  pokazCzas();
+  pokazBaner();
   const czesci = [];
   if (stan.reczny) czesci.push(`Ręcznie: ${EKRANY[stan.ekran]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + godzina.format(stan.recznyDo)}.`);
   else czesci.push('Tablica pokazuje plan doby.');
@@ -280,6 +329,71 @@ function pokazJasnosc() {
   $('suwak-opis').textContent = opis.join(' ');
   $('odblokuj').setAttribute('aria-pressed', String(odblokowane));
   $('odblokuj').textContent = odblokowane ? `Wyższa jasność odblokowana do ${godzina.format(stan.odblokowaneDo)}: zablokuj` : 'Odblokuj wyższą jasność (powyżej 70%)';
+}
+
+// Dni od 1.01.1970 z daty RRRR-MM-DD (polecenie "czas" dostaje dzień cywilny i minutę doby, czas warszawski).
+function dniOdEpoki(tekst) {
+  const [r, m, d] = tekst.split('-').map(Number);
+  return Math.round(Date.UTC(r, m - 1, d) / 86400000);
+}
+
+function pokazCzas() {
+  const opis = $('czas-opis');
+  if (!stan.czasPrzesuniety) {
+    opis.textContent = 'Czas rzeczywisty. Ustaw datę albo przesuń o miesiąc lub rok.';
+    return;
+  }
+  const dataPelna = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const bieg = stan.czasBieg === 0 ? 'stoi' : (stan.czasBieg > 0 ? 'naprzód' : 'wstecz') + ', ' + TEMPA[stan.czasTempo];
+  opis.textContent = `Czas widoczny na tablicy: ${dataPelna.format(stan.czasWidok)} (${bieg}). Wraca sam do "teraz" ${godzina.format(stan.czasDo)} albo po "Wróć do planu".`;
+  if (document.activeElement !== $('czas-tempo')) $('czas-tempo').value = String(stan.czasTempo);
+}
+
+// Widoki zapisane w tym telefonie (nie na tablicy): ekran, data i godzina, tempo i bieg.
+function widoki() {
+  try { return JSON.parse(localStorage.getItem('widoki') || '[]'); } catch { return []; }
+}
+
+function zapiszWidoki(lista) {
+  try { localStorage.setItem('widoki', JSON.stringify(lista)); } catch { /* pamięć przeglądarki niedostępna */ }
+  pokazWidoki();
+}
+
+function pokazWidoki() {
+  const ul = $('widoki');
+  ul.replaceChildren(...widoki().map((w, i) => {
+    const li = document.createElement('li');
+    const otworz = Object.assign(document.createElement('button'), { type: 'button', textContent: `${w.nazwa} (${EKRANY[w.ekran] ?? '?'}, ${w.data} ${w.godz})` });
+    otworz.addEventListener('click', () => zastosujWidok(w).catch(() => {}));
+    const usun = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Usuń' });
+    usun.addEventListener('click', () => zapiszWidoki(widoki().filter((_, j) => j !== i)));
+    li.append(otworz, usun);
+    return li;
+  }));
+}
+
+async function zastosujWidok(w) {
+  await polecenie('ekran', w.ekran, 60);
+  await polecenie('czas', dniOdEpoki(w.data), Number(w.godz.slice(0, 2)) * 60 + Number(w.godz.slice(3, 5)));
+  await polecenie('tempo', w.tempo);
+  await polecenie('bieg', w.bieg);
+}
+
+// Baner: co jest teraz nadpisane w stosunku do planu i kiedy wróci samo (najbliższy koniec).
+function pokazBaner() {
+  const teraz = stan.teraz;
+  const nadpisania = [];
+  const konce = [];
+  if (stan.reczny) { nadpisania.push('ekran'); if (stan.recznyDo > 0) konce.push(stan.recznyDo); }
+  if (stan.suwak >= 0) { nadpisania.push('jasność z suwaka'); konce.push(stan.suwakDo); }
+  if (stan.czasPrzesuniety) { nadpisania.push('maszyna czasu'); konce.push(stan.czasDo); }
+  if (stan.kinoDo > teraz) { nadpisania.push('tryb kino'); konce.push(stan.kinoDo); }
+  if (stan.wygaszona) { nadpisania.push('wygaszona'); if (stan.wygaszoneDo > 0) konce.push(stan.wygaszoneDo); }
+  $('baner').hidden = nadpisania.length === 0;
+  if (nadpisania.length === 0) return;
+  const najblizszy = konce.length ? Math.min(...konce) : 0;
+  $('baner-tekst').textContent = `Ręczne sterowanie: ${nadpisania.join(', ')}.` +
+    (najblizszy > teraz ? ` Najbliższy powrót samoczynny za ${Math.max(1, Math.round((najblizszy - teraz) / 60000))} min.` : ' Bez samoczynnego powrotu.');
 }
 
 function pokazWygaszanieIKolory() {
@@ -413,6 +527,25 @@ function start() {
       polecenie(nazwa).catch(() => {});
     });
   }
+  $('czas-ustaw').addEventListener('click', () => {
+    const data = $('czas-data').value, godz = $('czas-godz').value;
+    if (!data || !godz) { komunikat('Wpisz datę i godzinę.'); return; }
+    polecenie('czas', dniOdEpoki(data), Number(godz.slice(0, 2)) * 60 + Number(godz.slice(3, 5))).catch(() => {});
+  });
+  $('czas-teraz').addEventListener('click', () => polecenie('teraz').catch(() => {}));
+  for (const b of document.querySelectorAll('[data-skok]')) b.addEventListener('click', () => polecenie('skok', Number(b.dataset.skok)).catch(() => {}));
+  for (const b of document.querySelectorAll('[data-bieg]')) b.addEventListener('click', () => polecenie('bieg', Number(b.dataset.bieg)).catch(() => {}));
+  $('czas-tempo').addEventListener('change', () => polecenie('tempo', Number($('czas-tempo').value)).catch(() => {}));
+  $('widok-zapisz').addEventListener('click', () => {
+    const lista = widoki();
+    if (lista.length >= MAX_WIDOKOW) { komunikat('Zapisanych widoków może być najwyżej 10. Usuń któryś.'); return; }
+    const widok = stan?.czasPrzesuniety ? new Date(stan.czasWidok) : new Date(stan?.teraz ?? Date.now());
+    const czesci = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(widok).map((p) => [p.type, p.value]));
+    lista.push({ nazwa: $('widok-nazwa').value.trim() || 'widok', ekran: stan?.ekran ?? 1, data: `${czesci.year}-${czesci.month}-${czesci.day}`, godz: `${czesci.hour}:${czesci.minute}`, tempo: stan?.czasTempo ?? 2, bieg: stan?.czasBieg ?? 0 });
+    zapiszWidoki(lista);
+    $('widok-nazwa').value = '';
+  });
+  pokazWidoki();
   $('suwak').addEventListener('input', () => { suwakAktywny = true; if (stan) pokazJasnosc(); });
   $('suwak').addEventListener('change', () => {
     suwakAktywny = false;

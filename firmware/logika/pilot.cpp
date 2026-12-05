@@ -255,6 +255,16 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.unlockUntilMs);
   putKey(out, "jasnoscZadana");
   putFixed(out, s.requestedBrightness, 1);
+  putKey(out, "czasPrzesuniety");
+  out += s.timeShifted ? "true" : "false";
+  putKey(out, "czasWidok");
+  put(out, s.viewTimeMs);
+  putKey(out, "czasBieg");
+  put(out, s.timeDirection);
+  putKey(out, "czasTempo");
+  put(out, s.timeRate);
+  putKey(out, "czasDo");
+  put(out, s.timeUntilMs);
   putKey(out, "pradPrzy100");
   putFixed(out, s.ampsAt100, 3);
   putKey(out, "pradSpoczynek");

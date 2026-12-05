@@ -3,6 +3,7 @@
 body { margin: 0 auto; max-width: 30rem; padding: 16px; background: var(--tlo); color: var(--tekst); font: 16px/1.4 system-ui, sans-serif; }
 h1 { font-size: 1.3rem; margin: 0 0 12px; }
 h1 span { color: var(--akcent); font-weight: 400; }
+h3 { font-size: 0.9rem; margin: 14px 0 6px; color: #9fb3c8; }
 h2 { font-size: 1rem; margin: 22px 0 8px; color: var(--akcent); }
 canvas { width: 100%; image-rendering: pixelated; background: #000; border: 1px solid #2b3744; border-radius: 6px; display: block; aspect-ratio: 2 / 1; }
 label { display: block; margin: 10px 0; color: var(--przygaszony); font-size: .9rem; }

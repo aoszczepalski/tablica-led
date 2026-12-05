@@ -188,7 +188,7 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
       drawF8Recording(frame, static_cast<int64_t>(screenMs), board, home, playback, routes, *layers);
     }
   } else {
-    renderScreen(frame, shown.screen, now, static_cast<int64_t>(screenMs), board, drawing);
+    renderScreen(frame, shown.screen, screenTimeMs(remote, shown.screen, now), static_cast<int64_t>(screenMs), board, drawing);
   }
 
   double brightness = shown.brightness;

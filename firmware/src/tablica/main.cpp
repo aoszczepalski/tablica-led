@@ -479,7 +479,7 @@ void loop() {
     fw::drawMessage(frame, "PILOT", "PIN " + pin, "WPISZ GO W TELEFONIE", "WAZNY 2 MINUTY");
     if (brightness < 40) brightness = 40;
   } else {
-    renderScreen(frame, screen, now, static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
+    renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
   }
   xSemaphoreGive(boardLock);
   const uint32_t phaseRenderEndUs = micros();
@@ -559,6 +559,11 @@ void loop() {
     status.unlockUntilMs = remote.unlockUntilMs;
     status.requestedBrightness = requestedBrightness;
     status.currentLimitAmps = effectiveLimitAmps(settings.powerLimitAmps);
+    status.timeShifted = remote.timeShifted;
+    status.viewTimeMs = viewTimeMs(remote, now);
+    status.timeDirection = remote.timeDirection;
+    status.timeRate = remote.timeRate;
+    status.timeUntilMs = remote.timeShifted ? remote.timeUntilMs : 0;
     status.ampsAt100 = estimateAmps(frame, settings.colorBits, 100, settings.power);
     status.idleAmps = settings.power.idleAmps;
     status.blank = shown.blank;
