@@ -29,6 +29,22 @@ struct SkyBuild {
   double moonIllumination = 0;
 };
 
+// Stan licznika Voyagera 1 (core/screens/solar_screen.cpp, voyagerCounterKm): z której kotwicy liczymy i ile zostało
+// z korekty po zmianie kotwicy. Dzięki temu nowy pomiar z dane.json nie cofa licznika i nie robi skoku.
+// Nie jest czyszczony przez invalidate(): ciągłość musi przetrwać wczytanie nowych danych.
+struct VoyagerCounter {
+  bool started = false;
+  bool anchored = false;  // true: liczymy z pomiaru (fix*), false: sam model
+  int64_t fixTimeMs = 0;
+  double fixKm = 0, fixKms = 0;
+  double modelAtFix = 0, modelRateAtFix = 0;  // model w chwili pomiaru i jego prędkość (km/s)
+  double carryKm = 0;                         // korekta doliczana do wyniku, maleje liniowo do zera
+  int64_t carryStartMs = 0;
+  double carryDurationS = 0;
+  int64_t lastMs = 0;  // ostatnia chwila i pokazana wartość (strażnik monotoniczności)
+  double lastKm = 0;
+};
+
 struct RenderCache {
   static constexpr int64_t kEmpty = INT64_MIN;
 
@@ -65,6 +81,7 @@ struct RenderCache {
   F8Layers* f8 = nullptr;
   // Samoloty i napisy do narysowania na F8 (na tablicy z zadania "samoloty"), nullptr: samo miasto.
   const F8View* f8View = nullptr;
+  VoyagerCounter voyager;
 };
 
 }  // namespace tablica

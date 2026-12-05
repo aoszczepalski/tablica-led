@@ -199,15 +199,80 @@ void drawClock(Canvas& frame, int64_t nowMs, int listNext, bool dateOnly) {
 
 }  // namespace
 
+namespace {
+
+constexpr double kVoyagerRateWindowS = 1800;  // połowa okna różnicy centralnej dla prędkości modelu
+constexpr double kVoyagerMinRateKmS = 5;       // najmniejsza prędkość radialna używana do czasu rozkładania korekty
+constexpr int64_t kVoyagerBackwardMs = 5000;
+
+double modelRateKmS(int64_t ms) {
+  const int64_t w = static_cast<int64_t>(kVoyagerRateWindowS * 1000);
+  return (voyagerModelKm(ms + w) - voyagerModelKm(ms - w)) / (2 * kVoyagerRateWindowS);
+}
+
+// Wartość z kotwicy: pomiar + prędkość z pomiaru * dt + część modelu, która nie jest prostą (model(t) - model(tf) - v_modelu * dt).
+// Prędkość z pomiaru 0 oznacza brak (pole kms nie przyszło): wtedy prędkość modelu, czyli sam model przesunięty.
+double anchoredKm(const VoyagerCounter& c, int64_t nowMs) {
+  const double dt = static_cast<double>(nowMs - c.fixTimeMs) / 1000.0;
+  const double rate = c.fixKms != 0 ? c.fixKms : c.modelRateAtFix;
+  return c.fixKm + rate * dt + (voyagerModelKm(nowMs) - c.modelAtFix - c.modelRateAtFix * dt);
+}
+
+double rawKm(const VoyagerCounter& c, int64_t nowMs) { return c.anchored ? anchoredKm(c, nowMs) : voyagerModelKm(nowMs); }
+
+double carryAt(const VoyagerCounter& c, int64_t nowMs) {
+  if (c.carryDurationS <= 0) return 0;
+  const double left = 1 - static_cast<double>(nowMs - c.carryStartMs) / 1000.0 / c.carryDurationS;
+  return left > 0 ? c.carryKm * left : 0;
+}
+
+void setAnchor(VoyagerCounter& c, const VoyagerFix& fix, bool anchored) {
+  c.anchored = anchored;
+  if (!anchored) return;
+  c.fixTimeMs = fix.timeMs;
+  c.fixKm = fix.km;
+  c.fixKms = fix.kmPerSecond;
+  c.modelAtFix = voyagerModelKm(fix.timeMs);
+  c.modelRateAtFix = modelRateKmS(fix.timeMs);
+}
+
+}  // namespace
+
+bool voyagerFixUsable(const VoyagerFix& fix, int64_t nowMs) {
+  if (fix.timeMs == kNoTime || std::isnan(fix.km)) return false;
+  const int64_t age = nowMs - fix.timeMs;
+  return age > -kVoyagerFixMaxDays * kDayMs && age < kVoyagerFixMaxDays * kDayMs;
+}
+
 double voyagerDistanceKm(const BoardData& data, int64_t nowMs) {
+  VoyagerCounter c;
+  setAnchor(c, data.voyager, voyagerFixUsable(data.voyager, nowMs));
+  return rawKm(c, nowMs);
+}
+
+double voyagerCounterKm(const BoardData& data, int64_t nowMs, VoyagerCounter& c) {
   const VoyagerFix& fix = data.voyager;
-  if (fix.timeMs != kNoTime && !std::isnan(fix.km)) {
-    const int64_t age = nowMs - fix.timeMs;
-    if (age > -kVoyagerFixMaxDays * kDayMs && age < kVoyagerFixMaxDays * kDayMs) {
-      return fix.km + fix.kmPerSecond * static_cast<double>(age) / 1000.0;
-    }
+  const bool usable = voyagerFixUsable(fix, nowMs);
+  if (!c.started || nowMs < c.lastMs - kVoyagerBackwardMs) {
+    c = VoyagerCounter();
+    c.started = true;
+    setAnchor(c, fix, usable);
+  } else if (usable != c.anchored ||
+             (usable && (fix.timeMs != c.fixTimeMs || fix.km != c.fixKm || fix.kmPerSecond != c.fixKms))) {
+    // Zmiana źródła: nowy pomiar, pomiar wygasł albo pierwszy po samym modelu. Liczymy, co pokazałby stary,
+    // i oddajemy różnicę płynnie: przy połowie prędkości licznika, a gdy różnica ma inny znak, przy półtorej.
+    const double previous = rawKm(c, nowMs) + carryAt(c, nowMs);
+    setAnchor(c, fix, usable);
+    const double rate = std::fmax(kVoyagerMinRateKmS, std::fabs(usable && c.fixKms != 0 ? c.fixKms : modelRateKmS(nowMs)));
+    c.carryKm = previous - rawKm(c, nowMs);
+    c.carryStartMs = nowMs;
+    c.carryDurationS = 2 * std::fabs(c.carryKm) / rate;
   }
-  return voyagerModelKm(nowMs);
+  double km = rawKm(c, nowMs) + carryAt(c, nowMs);
+  if (km < c.lastKm) km = c.lastKm;  // strażnik: licznik nigdy nie cofa się (czas wstecz o więcej niż 5 s zaczął od nowa wyżej)
+  c.lastMs = nowMs > c.lastMs ? nowMs : c.lastMs;
+  c.lastKm = km;
+  return km;
 }
 
 namespace {
@@ -244,7 +309,8 @@ void drawSolarScreen(Canvas& frame, int64_t nowMs, const BoardData& data, const 
 
   const int64_t inSecond = nowMs % 1000;
   const int64_t wholeSecond = nowMs - (inSecond < 0 ? inSecond + 1000 : inSecond);
-  drawTextRight(frame, 127, 0, groupedKm(voyagerDistanceKm(data, wholeSecond)), kF3, color::kWhite);
+  drawTextRight(frame, 127, 0, groupedKm(cache != nullptr ? voyagerCounterKm(data, wholeSecond, cache->voyager)
+                                         : voyagerDistanceKm(data, wholeSecond)), kF3, color::kWhite);
   drawClock(frame, nowMs, listNext, settings.timeShifted);
 }
 

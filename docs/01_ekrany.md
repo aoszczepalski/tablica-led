@@ -177,7 +177,8 @@ Księżyc nie obniża werdyktu (świetnie się go wtedy ogląda), za to decyduje
 Kiedy: po 5 min w nocnym cyklu.
 
 - Nagłówek y0: `VOYAGER 1` F3 GRAY i **odległość Voyagera 1 od Ziemi w km** F3 WHITE do prawej krawędzi, z odstępami co 3 cyfry, odświeżana co sekundę.
-  - Docelowo z JPL Horizons (zasięg i prędkość radialna z dane.json, interpolacja liniowa).
+  - **Definicja odległości:** od środka Ziemi, z uwzględnieniem czasu światła (kolumna `delta` tabeli obserwatora JPL Horizons, obiekt -31, środek `500@399`), taka sama jak w `pipeline/zrodla/niebo.py`.
+  - Z JPL Horizons zakotwiczony model (od 5.12.2026, szczegóły i liczby: sekcja "Voyager: kotwica modelu" na końcu pliku): pomiar z dane.json (`km`, `kms`, `czas_utc`) plus ruch modelu od chwili pomiaru, a gdy pomiar starszy niż 7 dni albo go brak, sam model.
   - Model awaryjny z makiety: lot radialny od Słońca w kierunku RA 17h17m, Dec +12,42°, 16,92 km/s, skalibrowany do 1 dnia świetlnego od Ziemi 18.11.2026 10:16:07 UTC (NASA), plus pozycja Ziemi na orbicie. Odległość rośnie raz szybciej, raz wolniej w ciągu roku.
 - Słońce w (64,32): rdzeń 5x5 `#ffd23f`, środek `#fff4c0`, poświata pierścieniem `#5a3a00`.
 - Orbity jako elipsy (pochylenie widoku: y × 0,46), promienie **nie w skali**: Merkury 8,5, Wenus 13, Ziemia 17,5, Mars 22,5, Jowisz 31, Saturn 40, Uran 49, Neptun 57 (w diodach). Kształt orbity i pozycja z elementów Keplera JPL (tabela 1800-2050, w `uklad.js`), odległość wyświetlana = promień_orbity × r/a, więc widać mimośród Merkurego i Marsa. Orbita Ziemi `#1a2440`, pozostałe `#1e1e28`.
@@ -315,7 +316,7 @@ Makiety nie pokazują tych sytuacji albo liczą je inaczej, niż się da na tabl
 | ISS | SGP4 z TLE; orbita starsza niż 3 dni = stacja ukryta |
 | Brak prognozy na tę noc | w prawej kolumnie `--` i `BRAK DANYCH`, bez temperatury; Księżyc i Słońce liczone dalej |
 | Po północy | do południa obowiązuje noc z poprzedniego wieczoru (`07_rozpoznanie.md` M5) |
-| Układ Słoneczny | planety na 21:00 UTC tego wieczoru; Voyager z danych JPL, gdy nie starsze niż 7 dni, inaczej model z makiety |
+| Układ Słoneczny | planety na 21:00 UTC tego wieczoru; Voyager: model zakotwiczony do pomiaru z JPL, gdy nie starszy niż 7 dni, inaczej sam model z makiety |
 
 ## Zmiany z 3.12.2026 (Notowania i Mapa)
 
@@ -441,3 +442,27 @@ Wzorce golden: zmienione `dzien_*` (32), `niebo_*` (35), `uklad_*` (5). Beż w N
 ## Znane ograniczenia (5.12.2026)
 
 - **Wschód i zachód Księżyca na ekranie nieba (F3):** różnią się od JPL Horizons do ok. 3,4 min (audyt E, 30 zdarzeń: najgorsze 3,36 min, średnio 1,21 min). Przyczyny: uproszczony wzór pozycji Księżyca (błąd do 0,21 st.) i próg 0,13 st. na wysokości geocentrycznej zamiast paralaksy. Do tego siatka wyszukiwania co 6 min może dołożyć do 6 min. Decyzja właściciela (5.12.2026): zostaje tak, paralaksy ani siatki nie poprawiamy. Faza Księżyca (napis w procentach) jest dokładna, do 0,18 punktu procentowego.
+
+## Voyager: kotwica modelu (5.12.2026, decyzja właściciela)
+
+Licznik dalej pokazuje wszystkie cyfry i kręci się co sekundę. Odległość = pomiar z dane.json + (model(t) - model(czas pomiaru)) z prędkością radialną `kms` z pomiaru zamiast prędkości modelu: `km + kms * dt + (model(t) - model(tf) - v_modelu(tf) * dt)`. Czyli model daje tylko krzywiznę (zmienną prędkość od ruchu Ziemi po orbicie), a poziom i prędkość biorą się z pomiaru. Kod: `voyagerDistanceKm` (bez stanu) i `voyagerCounterKm` (ze stanem w `RenderCache::voyager`) w `core/screens/solar_screen.cpp`. Brak pola `kms` (0) kotwiczy sam model, prędkością modelu.
+
+Pomiar liczb: JPL Horizons, tabela obserwatora, `delta` i `deldot`, krok 3 h od 1.11.2026 do 1.01.2028, pomiar z każdej chwili siatki ekstrapolowany prawdziwą funkcją rdzenia (km zaokrąglone do 1, kms do 4 miejsc, jak w dane.json). Błąd względem Horizons (km):
+
+| wiek pomiaru | maksimum | mediana | dawna prosta z `kms` (maksimum) |
+|---|---|---|---|
+| 3 h | 28 | 12 | 302 |
+| 6 h | 61 | 25 | 1 186 |
+| 24 h | 367 | 145 | 18 721 |
+| 3 doby | 2 131 | 773 | 167 977 |
+| 5 dób | 5 223 | 1 913 | 466 233 |
+| 7 dób | 9 571 | 3 528 | 913 293 |
+| 10 dób | 18 253 | 6 643 | 1 862 235 |
+
+Sam model bez kotwicy: od 1,27 do 3,32 mln km nad `delta` (mediana 2,73 mln km).
+
+**Wygaśnięcie: 7 dób (`kVoyagerFixMaxDays`).** Kryterium: błąd do 10 000 km, czyli pierwsze 6 z 11 cyfr licznika zgodne z Horizons. Błąd rośnie mniej więcej z kwadratem wieku i przekracza 10 000 km po ok. 7,2 doby (interpolacja liniowa między 6,5 doby: 8 362 km a 7,0 doby: 9 571 km, dalej nie mierzone gęściej), więc 7 dób to największa pełna liczba dób w kryterium. Próg 10 000 km to mój wybór, nie wynik z danych; dla innego progu trzeba zmienić stałą (tabela wyżej). Kotwica nadal bije sam model wielokrotnie (130 do 340 razy przy 7 dobach), ale cyfry po szóstej przestają się zgadzać. Zbieżne z pipeline: `wyrozumialosc_h=24 * 6` (stary pomiar zostaje w pliku do 6 dób).
+
+**Skok przy zmianie pomiaru.** Pipeline odświeża Voyagera co najwyżej co 20 h (`co_ile_h=20`), więc nowy pomiar zastępuje stary zwykle po 20 do 24 h; surowa różnica między nowym pomiarem a ekstrapolacją starego to błąd ekstrapolacji: **najwyżej 367 km** (maksimum z całego okresu przy 24 h, dawniej 18 721 km). Najgorszy przypadek (pomiar zastąpiony tuż przed wygaśnięciem, po 7 dobach): 9 571 km. Pokazywana wartość i tak nie skacze: licznik (`voyagerCounterKm`) przy zmianie pomiaru liczy, co pokazałby stary, i oddaje różnicę liniowo w czasie `2 * |różnica| / prędkość` (prędkość radialna z pomiaru, nie mniej niż 5 km/s), czyli przy połowie prędkości, gdy musiałby się cofnąć, a przy półtorej, gdy musi nadrobić. Dla 367 km to ok. 40 s, dla 9 571 km ok. 20 min. Dodatkowo strażnik: wartość nigdy nie jest mniejsza od ostatnio pokazanej; czas wstecz o więcej niż 5 s zaczyna licznik od nowa. Przy wygaśnięciu pomiaru (7 dób) i przy powrocie pomiaru po przerwie model jest o 1,3 do 3,3 mln km nad kotwicą, więc ta różnica rozkłada się na ok. 1,5 do 5 dób (2 razy różnica przez prędkość) w ten sam sposób (bez cofania).
+
+**Zasięg pomiaru.** Liczby dotyczą okresu 1.11.2026 do 1.01.2028 (później nie sprawdzano). Stan licznika żyje w `RenderCache` (tablica i symulator); bez pamięci (`cache == nullptr`, część testów) liczy się wartość bez płynnej korekty. Na sprzęcie nieuruchomione.
