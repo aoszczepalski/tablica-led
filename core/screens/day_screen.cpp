@@ -129,14 +129,29 @@ void drawHeader(Canvas& frame, int64_t nowMs, const LocalTime& t, const BoardDat
   }
 }
 
+// Stan giełdy kropką 3x3 (x do x+2, y do y+2), czytelny także bez koloru (docs/01_ekrany.md, kolory dla daltonisty):
+// otwarta: pełny kwadrat (zielony), zamknięta: krzyżyk (czerwony), brak kalendarza: kreska w środku (szara).
+void drawMarketMark(Canvas& frame, int x, int y, MarketState state) {
+  if (state == MarketState::kOpen) {
+    frame.rect(x, y, 3, 3, color::kGreen);
+  } else if (state == MarketState::kClosed) {
+    frame.set(x, y, color::kRed);
+    frame.set(x + 2, y, color::kRed);
+    frame.set(x + 1, y + 1, color::kRed);
+    frame.set(x, y + 2, color::kRed);
+    frame.set(x + 2, y + 2, color::kRed);
+  } else {
+    frame.rect(x, y + 1, 3, 1, kFlat);
+  }
+}
+
 void drawRow(Canvas& frame, int y, const char* code, int64_t nowMs, const BoardData& data) {
   const CountryData* c = data.country(code);
   drawFlag(frame, 0, y + 1, code);
   drawText(frame, 9, y, code, kF5, color::kWhite);
 
   const MarketState market = marketStateAt(c, nowMs);
-  frame.rect(22, y + 2, 2, 3,
-             market == MarketState::kOpen ? color::kGreen : market == MarketState::kClosed ? color::kRed : kFlat);
+  drawMarketMark(frame, 22, y + 2, market);
 
   if (c != nullptr && !std::isnan(c->rate)) {
     drawTextRight(frame, 53, y, fmt2(c->rate), kF5,

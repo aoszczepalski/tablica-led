@@ -158,9 +158,27 @@ void drawMoonColumn(Canvas& frame, int64_t nowMs, const MoonState& m, double lat
 
 Rgb scoreColor(int score) { return score >= 4 ? color::kGreen : score >= 3 ? color::kYellow : color::kRed; }
 
+// Znak oceny w kolumnie x 72-74 (za najdłuższą etykietą, przed wartością), czytelny także bez koloru:
+// zielony: pełny kwadrat 3x3, żółty: kreska, czerwony: krzyżyk. Inny kolor (brak prognozy): bez znaku.
+void drawRatingMark(Canvas& frame, int y, Rgb c) {
+  constexpr int kX = 72;
+  if (c == color::kGreen) {
+    frame.rect(kX, y + 1, 3, 3, c);
+  } else if (c == color::kYellow) {
+    frame.rect(kX, y + 2, 3, 1, c);
+  } else if (c == color::kRed) {
+    frame.set(kX, y + 1, c);
+    frame.set(kX + 2, y + 1, c);
+    frame.set(kX + 1, y + 2, c);
+    frame.set(kX, y + 3, c);
+    frame.set(kX + 2, y + 3, c);
+  }
+}
+
 void drawRow(Canvas& frame, int y, const char* label, const std::string& value, Rgb c) {
   drawText(frame, 37, y, label, kF3, color::kBeige);
   drawTextRight(frame, 127, y, value, kF3, c);
+  drawRatingMark(frame, y, c);
 }
 
 // Ikona obecnej pogody (ekran widać tylko nocą). Burzę zgłasza kod WMO, resztę liczymy z prognozy.

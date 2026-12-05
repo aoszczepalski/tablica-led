@@ -12,6 +12,8 @@
 //    a) szary #7a7a7a obok niebieskiego (zegar #5ab4ff, sekundy #3a7fc0, ta sama jasność co szary) zamieniony na
 //       ciepły beż #b09a7a (color::kBeige): ekrany Niebo (etykiety, NOC ASTR., CIEMNE NIEBO) i Układ (VOYAGER 1,
 //       WIDAC:, BRAK PLANET); w Dniu i na mapie robi to rdzeń (wzorce dzien_* i mapa_* to migawki rdzenia).
+//    b) kształt obok koloru: znak oceny nieba (poniżej, NIEBO) i kropka giełdy w Dniu (3x3: otwarta pełny kwadrat,
+//       zamknięta krzyżyk, brak kalendarza kreska; robi to rdzeń, wzorce dzien_* to migawki rdzenia).
 const BEZ = '#b09a7a';
 const SW = require('../mock/swiezosc');
 
@@ -84,10 +86,16 @@ const UKLAD = [
   ["lx += L.text(fb, lx, 59, 'BRAK PLANET', L.F3, '#7a7a7a');", `lx += L.text(fb, lx, 59, 'BRAK PLANET', L.F3, '${BEZ}');`],
 ];
 
-// 5. Niebo i Księżyc (F3): beż zamiast szarego.
+// 5. Niebo i Księżyc (F3): beż zamiast szarego oraz znak oceny w kolumnie x 72-74 (za najdłuższą etykietą, przed
+//    wartością): zielony pełny kwadrat 3x3, żółty kreska, czerwony krzyżyk 3x3 (stan widać bez koloru).
 const NIEBO = [
   ["const row = (y, lab, val, c) => { L.text(fb, X0, y, lab, L.F3, GRAY); L.textR(fb, 127, y, val, L.F3, c); };",
-    `const row = (y, lab, val, c) => { L.text(fb, X0, y, lab, L.F3, '${BEZ}'); L.textR(fb, 127, y, val, L.F3, c); };`],
+    `const row = (y, lab, val, c) => {
+      L.text(fb, X0, y, lab, L.F3, '${BEZ}'); L.textR(fb, 127, y, val, L.F3, c);
+      if (c === GREEN) L.rect(fb, 72, y + 1, 3, 3, c);
+      else if (c === YEL) L.rect(fb, 72, y + 2, 3, 1, c);
+      else if (c === RED) [[72, 1], [74, 1], [73, 2], [72, 3], [74, 3]].forEach((p) => L.rect(fb, p[0], y + p[1], 1, 1, c));
+    };`],
   ["'NOC ASTR.', L.F3, GRAY)", `'NOC ASTR.', L.F3, '${BEZ}')`],
   ["'CIEMNE NIEBO', L.F3, GRAY)", `'CIEMNE NIEBO', L.F3, '${BEZ}')`],
 ];
