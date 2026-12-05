@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "remote.h"
+#include "licznik_pobran.h"
 #include "stosy.h"
 
 namespace tablica {
@@ -143,6 +144,7 @@ struct PilotStatus {
   double autoPercent = -1;       // jasnosc z automatyki (przed pilotem i ogranicznikiem), -1: nieaktywna
   std::string fetchFailure;      // przyczyna ostatniego nieudanego pobrania (describeFetchFailure), pusta: brak
   uint32_t largestInternal = 0;  // najwiekszy wolny blok pamieci wewnetrznej
+  FetchDayTotals fetchToday, fetchYesterday;  // pobrania danych: doba (czas Warszawy) i poprzednia, od startu programu
   uint32_t fetchStackFree = 0;   // najmniejszy wolny stos zadania pobierania (bajty), 0: nieznany
   bool tlsExternal = false;      // bufory mbedTLS w PSRAM
   std::string fetchTrace;        // describeHeapTrace ostatniego pobrania

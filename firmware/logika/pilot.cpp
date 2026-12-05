@@ -370,6 +370,18 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   putString(out, s.tlsAllocStats);
   putKey(out, "tlsPsram");
   out += s.tlsExternal ? "true" : "false";
+  const auto totals = [&](const char* key, const FetchDayTotals& t) {
+    putKey(out, key);
+    out += '[';
+    put(out, t.ok);
+    out += ',';
+    put(out, t.notModified);
+    out += ',';
+    put(out, t.errors);
+    out += ']';
+  };
+  totals("pobraniaDzis", s.fetchToday);
+  totals("pobraniaWczoraj", s.fetchYesterday);
   putKey(out, "stosPobierania");
   put(out, s.fetchStackFree);
   putKey(out, "ip");

@@ -20,6 +20,7 @@
 #include "fonts/fonts_gen.h"
 #include "f8_traffic.h"
 #include "lacze.h"
+#include "licznik_pobran.h"
 #include "nadzor_petli.h"
 #include "light.h"
 #include "portal.h"
@@ -81,6 +82,7 @@ bool planesOk = false;
 volatile int64_t lastFetchMs = 0;
 volatile int lastFetchState = -1;
 volatile int64_t lastFetchErrorMs = 0;
+fw::FetchCounter fetchCounter;  // pobrania na dobę (chroniony przez boardLock), tylko w RAM
 // Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
 bool tlsExternal = false;      // bufory mbedTLS w PSRAM (tls_pamiec.cpp)
 std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock)
@@ -292,6 +294,9 @@ void fetchTask(void*) {
       if (fetchHistory.size() > 5) fetchHistory.erase(fetchHistory.begin());
       xSemaphoreGive(boardLock);
     }
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    fetchCounter.record(outcome, utcNowMs());
+    xSemaphoreGive(boardLock);
     lastFetchState = outcome == fw::FetchOutcome::kNewData         ? 1
                      : outcome == fw::FetchOutcome::kNotModified   ? 2
                      : outcome == fw::FetchOutcome::kAccessDenied  ? 3
@@ -641,6 +646,10 @@ void loop() {
     status.networkReverted = networkReverted;
     status.largestInternal = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     status.fetchStackFree = fetchStackFree;
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    status.fetchToday = fetchCounter.today(now);
+    status.fetchYesterday = fetchCounter.yesterday(now);
+    xSemaphoreGive(boardLock);
     status.tlsExternal = tlsExternal;
     {
       const TlsAllocStats tls = tlsAllocStats();
