@@ -549,6 +549,78 @@ class CofanieDaty(unittest.TestCase):
         self.assertNotIn("nowe_od", wpis)
 
 
+class PamiecOdmow(unittest.TestCase):
+    """Audyt 12.2026, B8: po 403 i 429 źródło odpoczywa 6 godzin, po timeoucie 1 godzinę."""
+    START = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
+
+    class Odp:
+        def __init__(self, kod, tresc=b"ok"):
+            self.status_code, self.content = kod, tresc
+
+    def siec(self, odpowiedz):
+        siec = Siec()
+        siec.zapytania = []
+
+        def get(url, headers=None, timeout=None):
+            siec.zapytania.append(url)
+            if isinstance(odpowiedz, Exception):
+                raise odpowiedz
+            return odpowiedz
+        siec.sesja.get = get
+        return siec
+
+    def zrodlo(self):
+        from pipeline.pobieracz import Zrodlo
+        return Zrodlo("testowe", "TESTOWE", lambda siec, dzis: siec.tekst("https://a.example/x"), co_ile_h=0.1)
+
+    def przebieg(self, stan, odpowiedz, kiedy):
+        from pipeline.pobieracz import Pobieracz
+        siec = self.siec(odpowiedz)
+        pob = Pobieracz(siec, stan, kiedy)
+        try:
+            pob.wez(self.zrodlo())
+        except BladZrodla:
+            pass
+        return len(siec.zapytania)
+
+    def test_403_i_429_wstrzymuja_na_6_godzin(self):
+        for kod in (403, 429):
+            stan = Stan()
+            self.assertEqual(self.przebieg(stan, self.Odp(kod), self.START), 1)
+            for godziny in (0.5, 5.9):  # nadal wstrzymane: zero zapytań
+                self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(hours=godziny)), 0, kod)
+            self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(hours=6.1)), 1, kod)
+            self.assertNotIn("testowe", stan.dane["wstrzymane"])  # sukces zdejmuje wstrzymanie
+
+    def test_timeout_wstrzymuje_na_godzine(self):
+        stan = Stan()
+        self.assertEqual(self.przebieg(stan, requests.Timeout(), self.START), 1)
+        self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(minutes=50)), 0)
+        self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(minutes=61)), 1)
+
+    def test_zwykly_blad_serwera_nie_wstrzymuje(self):
+        stan = Stan()
+        with mock.patch("time.sleep"):
+            self.przebieg(stan, self.Odp(503), self.START)
+            self.assertEqual(self.przebieg(stan, self.Odp(200), self.START + timedelta(minutes=10)), 1)
+
+    def test_wstrzymanie_przetrwa_zapis_a_stary_plik_stanu_dziala(self):
+        katalog = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, katalog, ignore_errors=True)
+        stan = Stan(katalog)
+        self.przebieg(stan, self.Odp(429), self.START)
+        stan.zapisz()
+        wczytany = Stan(katalog)
+        self.assertEqual(self.przebieg(wczytany, self.Odp(200), self.START + timedelta(hours=1)), 0)
+        # Plik sprzed zmiany (bez pola "wstrzymane") wczytuje się i działa.
+        stary = json.loads((katalog / "stan.json").read_text(encoding="utf-8"))
+        del stary["wstrzymane"]
+        (katalog / "stan.json").write_text(json.dumps(stary), encoding="utf-8")
+        bez_pola = Stan(katalog)
+        self.assertEqual(bez_pola.dane["wstrzymane"], {})
+        self.assertEqual(self.przebieg(bez_pola, self.Odp(200), self.START), 1)
+
+
 class Czesci(unittest.TestCase):
     def test_benchmark_dziesiecioletni(self):
         seria = {"DS1033": 5.69, "DS1035": 6.01, "DS0436": 6.05, "WZ1138": 4.0, "PS0731": 5.0}

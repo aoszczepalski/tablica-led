@@ -1,6 +1,6 @@
 """Źródło z odstępem między pobraniami i krótką wyrozumiałością dla chwilowych błędów."""
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from .siec import BladZrodla
@@ -49,16 +49,24 @@ class Pobieracz:
         if wiek is not None and 0 <= wiek < z.co_ile_h and z.nazwa not in self.swieze:
             self.dziennik[z.nazwa] = f"z pamięci ({wiek:.1f} h)"
             return "ok", zapisane["wynik"]
+        wstrzymane = self.stan.dane.setdefault("wstrzymane", {})
+        do = wstrzymane.get(z.nazwa)
         try:
+            if do and datetime.strptime(do, CZAS).replace(tzinfo=timezone.utc) > self.teraz:
+                raise BladZrodla(f"wstrzymane do {do} po odmowie albo timeoucie, nie pytamy")
             wynik = z.pobierz(self.siec, self.teraz.date())
         except Exception as e:  # błąd jednego źródła nigdy nie zatrzymuje automatu
             opis = str(e) if isinstance(e, BladZrodla) else f"{type(e).__name__}: {e}"
+            godziny = getattr(e, "wstrzymaj_h", None) or getattr(e.__cause__, "wstrzymaj_h", None)
+            if godziny:
+                wstrzymane[z.nazwa] = (self.teraz + timedelta(hours=godziny)).strftime(CZAS)
             limit = wyrozumialosc_h if wyrozumialosc_h is not None else max(3, 3 * z.co_ile_h)
             if wiek is not None and 0 <= wiek <= limit:
                 self.dziennik[z.nazwa] = f"BŁĄD, użyta odpowiedź sprzed {wiek:.1f} h: {opis[:160]}"
                 return "ok", zapisane["wynik"]
             self.dziennik[z.nazwa] = "BŁĄD: " + opis[:160]
             return "blad", opis
+        wstrzymane.pop(z.nazwa, None)
         self.stan.dane["zrodla"][z.nazwa] = {"czas": self.teraz.strftime(CZAS), "wynik": wynik}
         self.dziennik[z.nazwa] = "pobrane"
         return "ok", wynik

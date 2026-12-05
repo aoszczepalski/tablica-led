@@ -36,13 +36,15 @@ def dekoduj(x):
 class Stan:
     def __init__(self, katalog=None):
         self.katalog = Path(katalog) if katalog else None
-        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}}
+        self.dane = {"wersja": 1, "zrodla": {}, "ostatnie": {}, "historia": {}, "szczyty": {}, "wstrzymane": {}}
         self.nowe_wiersze = []
         if self.katalog and (self.katalog / "stan.json").exists():
             try:
                 wczytane = json.loads((self.katalog / "stan.json").read_text(encoding="utf-8"))
                 if wczytane.get("wersja") == 1:
                     self.dane.update(dekoduj(wczytane))
+                    # Stare pliki nie mają pamięci odmów (pole dodane 12.2026): schemat wersji 1 bez zmian.
+                    self.dane.setdefault("wstrzymane", {})
             except ValueError as e:
                 raise BladZrodla(f"uszkodzony stan.json: {e}") from e
 
