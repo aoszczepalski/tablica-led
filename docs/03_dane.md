@@ -237,3 +237,26 @@ Sprawdzone na żywo: zamknięcia z obu źródeł są te same do zaokrąglenia (n
 też (NDX 31224,47 i 31224,69; N225 72366,34 w obu), więc zmiany M, W, D i ATH nie skaczą na styku. Szczyt bierze się z historii
 Yahoo (`szczyt_^NDX`, `szczyt_^N225`), a zapamiętany wyższy szczyt z FRED zostaje (maksimum). Test: `test_nasdaq_i_nikkei_z_yahoo_a_fred_zapasem_bez_skoku_na_styku`.
 Okna po otwarciu i kolor ceny liczą się według sesji Nasdaq (Nowy Jork) i Tokio jak dla pozostałych.
+
+## Format `kalendarz.json` (wersja 1, 5.12.2026)
+
+Osobny plik (nie `dane.json`, którego budżet to 28 KB). Generuje go `python -m pipeline.kalendarz mock/kalendarz_2026-12.yaml -o mock/kalendarz.json --wartosci tools/podglad/kalendarz_przyklad_wartosci.json --teraz 2026-12-05T10:00:00Z --mock` (`pipeline/kalendarz.py`). Źródłem jest YAML z listą zdarzeń (jedna pozycja w jednej linii `- {klucz: wartość, ...}`); czytnik YAML jest własny i celowo wąski (komentarze całych linii, pola skalarne, nieznane pole to błąd z numerem linii). Wybrałem to zamiast dopisania PyYAML do `pipeline/requirements.txt`, bo plik ma stały kształt, a nowa zależność w automacie to ryzyko wersji bez zysku; jeśli YAML kiedyś urośnie (zagnieżdżenia), wtedy zależność ma sens.
+
+Czas lokalny źródła (`godzina` + `strefa`) zamienia biblioteka zoneinfo (pakiet `tzdata` jest w `pipeline/requirements.txt`), nie stała różnica: w tygodniach, gdy USA mają już czas letni (od 8.03.2026), a Europa jeszcze zimowy (do 29.03), oraz 26-31.10 różnica wobec Warszawy to 5 h, nie 6 (testy `pipeline/testy/test_kalendarz.py` i `tests/test_kalendarz.cpp`). `dzien` to data w Warszawie.
+
+```
+{"wersja":1,"wygenerowano_utc":"...","mock":true,"uwaga":"MOCK: ...",
+ "zdarzenia":[{"id","kraj","etykieta","tydzien","miesiac","waznosc"(1-3),"rodzaj"(dane|bank|gielda|spolka),"dzien":"RRRR-MM-DD",
+               "utc":"...Z"(brak = brak godziny),"godzina_status"(potwierdzona|zwyczajowa|brak),
+               "pop","wyn","opis","godzina_tekst","gwiazdka"}, ...],
+ "sesje":[{"dzien","gielda":"GPW|NYSE","stan":"zamknieta|skrocona","zamkniecie_utc"}, ...],
+ "bez_daty":[["PL","PKB"], ...]}
+```
+
+- `tydzien` i `miesiac`: skróty do widoków tygodnia i miesiąca (miesiąc tylko z listy CPI PKB FED NFP EBC BOE BOJ BOK RPP PCE PPI HCP RET W20 WYG; pusty, gdy etykieta nie ma miejsca na liście).
+- `pop` i `wyn`: wartości jako tekst do pokazania (np. `+100K`, `3.50`). Banki ("tekst banków" `3.75>3.50`) składa tablica z `pop` i `wyn` (`rodzaj` bank), więc plik nie powtarza tekstu. `wyn` pojawia się w pliku dopiero po publikacji.
+- `opis` (tekst w kolumnie wartości zamiast POP i WYN, np. POSIEDZENIE), `godzina_tekst` (tekst zamiast godziny, np. DZIEN), `gwiazdka` (data przykładowa): pola opcjonalne, w YAML tak samo nazwane.
+- `sesje`: dni giełd (GPW, NYSE) zamknięte albo skrócone; rdzeń robi z nich wiersze z kodami giełd (GPW, NYS, `1/2`).
+- `bez_daty`: pozycje YAML bez daty (do 12), do przypomnienia w Diagnostyce pilota ("do uzupełnienia na najbliższe 30 dni"). Konwerter nie ma własnej reguły okna 30 dni: przypomina o wszystkich pozycjach bez daty.
+- **Rozmiar:** `mock/kalendarz.json` 5918 B (27 zdarzeń, 5 sesji, 8 pozycji bez daty). Pamięć na tablicy: `CalEvent` ma 88 B, 32 wpisy to ok. 2,8 KB (do ok. 5,6 KB przy zapasie wektora) plus przejściowo tekst pliku. Wartości POP i WYN w mocku są PRZYKŁADOWE (wymyślone).
+- **Co zostaje (osobne zadania, nie zrobione):** automat pobierający daty i wartości (BLS iCal, BEA, Eurostat, FRED dla POP i WYN), publikacja `kalendarz.json` w prywatnym repo i na stronie, pobieranie pliku w firmware (jak `heatmapy.json`) i odświeżanie WYN w minutach publikacji.
