@@ -99,7 +99,7 @@ struct ScreenStats {
 };
 ScreenStats screenStats[kScreenCount];  // czas klatek per ekran od startu (do Diagnostyki)
 // Pamięć wewnętrzna w punktach startu i co 10 minut (Diagnostyka): wolne KB, największy blok KB, bloki zajęte i wolne.
-std::string memStage[10];
+std::string memStage[16];
 int memStageCount = 0;
 constexpr int kMemHistory = 18;
 std::string memHistoryLog[kMemHistory];
@@ -123,7 +123,7 @@ struct ModelInPsram {
 };
 
 void memMark(const char* name) {  // wołane z setup() i z zadania pobierania, nie z kilku wątków naraz
-  if (memStageCount >= 10) return;
+  if (memStageCount >= 16) return;
   memStage[memStageCount++] = std::string(name) + ": " + memText();
 }
 
@@ -164,6 +164,14 @@ void setDenied(bool denied) {
 void fetchTask(void*) {
   std::string etag;
   int failures = 0;
+  bool firstCycle = true;
+  // Pamięć wewnętrzna na kolejnych etapach pierwszego pobrania (Diagnostyka): gdzie znika ok. 40 KB.
+  const auto mark = [&](const char* name) {
+    if (!firstCycle) return;
+    xSemaphoreTake(boardLock, portMAX_DELAY);
+    memMark(name);
+    xSemaphoreGive(boardLock);
+  };
   for (;;) {
     fw::FetchOutcome outcome = fw::FetchOutcome::kRetry;
     netStatus = "LACZE Z WIFI";
@@ -171,6 +179,7 @@ void fetchTask(void*) {
     uint32_t tWifi = 0, tClock = 0, tDownload = 0, tParse = 0, tStore = 0;
     const bool online = wifiAcquire(config);
     tWifi = millis() - t0;
+    mark("pobieranie 1: po WiFi");
     std::string failure;  // przyczyna, gdy pobranie się nie udało (Diagnostyka w pilocie)
     fetchNoWifi = !online;
     if (!online) {
@@ -180,6 +189,7 @@ void fetchTask(void*) {
       netStatus = "USTAWIAM CZAS";
       const bool clockOk = syncClock();
       tClock = millis() - t0 - tWifi;
+      mark("pobieranie 2: po DNS i SNTP");
       if (clockOk) {  // wpisy dziennika sprzed synchronizacji czasu dostają godzinę (raz na uruchomienie)
         static bool logFilled = false;
         if (!logFilled) {
@@ -195,6 +205,7 @@ void fetchTask(void*) {
           Download got = downloadData(config.token, etag);
           tlsUnlock();
           tDownload = millis() - t0 - tWifi - tClock;
+          mark("pobieranie 3: po TLS i zwolnieniu klienta");
           outcome = got.outcome;
           failure = got.failure;
           if (got.trace.valid) {
@@ -213,6 +224,7 @@ void fetchTask(void*) {
               parsed = parseBoardData(got.body, *fresh) == ParseStatus::kOk;
             }
             tParse = millis() - p0;
+            mark("pobieranie 4: po parsowaniu");
             if (parsed) {
               xSemaphoreTake(boardLock, portMAX_DELAY);
               board = std::move(*fresh);
@@ -233,6 +245,7 @@ void fetchTask(void*) {
         failure = "brak czasu z sieci (NTP)";
       }
     }
+    firstCycle = false;
     if (online) wifiOnlineOnce = true;
     if (online) wifiRelease();
     {
