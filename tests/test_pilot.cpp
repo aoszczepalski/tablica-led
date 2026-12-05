@@ -202,6 +202,7 @@ TEST(pilot_nazwy_polecen_z_adresu) {
 TEST(pilot_wybiera_konkretna_plansze_heat_map) {
   Remote r;
   Settings s;
+  s.heatEnabled = true;
   const int64_t now = fromWarsaw(2026, 12, 5, 12, 0);
   CHECK(!applyCommand(r, Command{CommandKind::kHeatBoard, 4, 15}, now, s));
   CHECK(!applyCommand(r, Command{CommandKind::kHeatBoard, -2, 15}, now, s));
@@ -214,4 +215,17 @@ TEST(pilot_wybiera_konkretna_plansze_heat_map) {
   CHECK(withRemote(s, r).heatBoard == -1);
   CHECK(applyCommand(r, Command{CommandKind::kResume, 0, 0}, now, s));
   CHECK(withRemote(s, r).heatBoard == s.heatBoard && resolve(r, now, s).heatBoard == s.heatBoard);
+}
+
+TEST(pilot_odrzuca_heat_gdy_heat_mapy_wylaczone) {
+  Remote r;
+  Settings s;
+  const int64_t now = fromWarsaw(2026, 12, 5, 12, 0);
+  CHECK(!s.heatEnabled);
+  CHECK(!applyCommand(r, Command{CommandKind::kHeatBoard, 1, 15}, now, s));
+  CHECK(!applyCommand(r, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kHeat), 15}, now, s));
+  CHECK(!r.screenSet && r.heatBoard == -2);
+  CHECK(applyCommand(r, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kMap), 15}, now, s));
+  s.heatEnabled = true;
+  CHECK(applyCommand(r, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kHeat), 15}, now, s));
 }

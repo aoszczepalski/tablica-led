@@ -73,6 +73,8 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
   switch (command.kind) {
     case CommandKind::kShowScreen:
       if (!selectable(command.value) || command.minutes > kMaxManualMin) return false;
+      // Heat bez wlaczonych heat map pokazalby BRAK DANYCH (audyt R4).
+      if (command.value == static_cast<int>(Screen::kHeat) && !settings.heatEnabled) return false;
       startOverride(static_cast<Screen>(command.value), command.minutes);
       return true;
     case CommandKind::kResume:
@@ -134,6 +136,7 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       return true;
     case CommandKind::kHeatBoard:
       if (command.value < -1 || command.value > 3 || command.minutes > kMaxManualMin) return false;
+      if (!settings.heatEnabled) return false;
       remote.heatBoard = command.value;
       startOverride(Screen::kHeat, command.minutes);
       return true;
