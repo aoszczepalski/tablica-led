@@ -389,9 +389,17 @@ void drawTicker(Canvas& frame, int64_t screenMs, int64_t nowMs, const std::vecto
 bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs) {
   const DataDate& d = country.yieldDate;
   if (d.year == 0) return false;
-  const LocalTime today = toWarsaw(data.mock && data.generatedMs != kNoTime ? data.generatedMs : nowMs);
-  return weekdaysAfter(daysFromCivil(d.year, d.month, d.day),
-                       daysFromCivil(today.year, today.month, today.day)) > kFreshYieldMaxBusinessDays;
+  const int64_t now = data.mock && data.generatedMs != kNoTime ? data.generatedMs : nowMs;
+  const LocalTime today = toWarsaw(now);
+  const int64_t valueDay = daysFromCivil(d.year, d.month, d.day);
+  // Reguła dwóch dni roboczych (kraje bez kalendarza w pliku) zostaje też jako bezpiecznik, gdy plik jest bardzo stary.
+  if (weekdaysAfter(valueDay, daysFromCivil(today.year, today.month, today.day)) > kFreshYieldMaxBusinessDays) return true;
+  // Biała tylko wartość z ostatniej zakończonej sesji giełdy kraju (docs/01_ekrany.md); starsza jest żółta z datą.
+  const SessionClose* last = nullptr;
+  for (const SessionClose& close : country.closes) {
+    if (close.closeMs <= now) last = &close;
+  }
+  return last != nullptr && valueDay < daysFromCivil(last->date.year, last->date.month, last->date.day);
 }
 
 bool yieldIsFresh(const BoardData& data, const CountryData* country, int64_t nowMs) {

@@ -19,7 +19,7 @@ from pipeline.siec import BladZrodla, Odtwarzanie, Siec, bez_klucza, pelny_adres
 from pipeline.skladanie import na_tekst, noc_prognozy, ostrzezenia
 from pipeline.stan import Stan
 from pipeline.zrodla import niebo, rentownosci, rynki, stopy, wspolne
-from pipeline.zrodla.kalendarze import kalendarz, ostatnia_sesja
+from pipeline.zrodla.kalendarze import kalendarz, ostatnia_sesja, zamkniecia
 
 for klucz_api in ("FRED_API_KEY", "ECOS_API_KEY"):
     os.environ.pop(klucz_api, None)  # nagrania powstały bez kluczy
@@ -524,6 +524,17 @@ class Czesci(unittest.TestCase):
         # W piątek przed końcem skróconej sesji ostatnia pełna to środa (czwartek to święto).
         piatek = datetime(2026, 11, 27, 16, 0, tzinfo=timezone.utc)
         self.assertEqual(ostatnia_sesja("XNYS", piatek), date(2026, 11, 25))
+
+    def test_zamkniecia_sesji_do_koloru_rentownosci(self):
+        sobota = zamkniecia(datetime(2026, 12, 5, 9, 55, tzinfo=timezone.utc))
+        # Sobota: ostatnia zakończona sesja USA to piątek 4.12, potem poniedziałek i wtorek.
+        self.assertEqual(sobota["US"], ["2026-12-04T21:00:00Z", "2026-12-07T21:00:00Z"])
+        self.assertEqual(sobota["PL"][0][:10], "2026-12-04")
+        self.assertEqual(set(zamkniecia(datetime(2026, 12, 5, 9, 55, tzinfo=timezone.utc), {"US", "DE"})), {"US", "DE"})
+        self.assertNotIn("CR", sobota)  # Kostaryki biblioteka nie ma
+        # Po zamknięciu giełdy poniedziałek jest już "ostatnią zakończoną" sesją.
+        wieczor = zamkniecia(datetime(2026, 12, 7, 21, 30, tzinfo=timezone.utc))
+        self.assertEqual(wieczor["US"][0][:10], "2026-12-07")
 
     def test_duza_awaria_daje_jeden_komunikat_na_rodzaj(self):
         awarie = [("10Y", f"10Y_K{i}", f"ZRODLO {i}", f"10Y K{i}", None) for i in range(25)]
