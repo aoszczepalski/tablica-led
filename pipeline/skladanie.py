@@ -345,6 +345,9 @@ def zloz(pob: Pobieracz, ustawienia=None):
     ustawienia = ustawienia or json.loads((KATALOG / "ustawienia.json").read_text(encoding="utf-8"))
     reczne = json.loads((KATALOG / "stopy_override.json").read_text(encoding="utf-8"))["stopy"]
     wynik = Wynik()
+    wynik.uwagi += pob.stan.uwagi
+    if pob.stan.pusty_po_uszkodzeniu:
+        wynik.awarie.append(("STAN", "STAN_AUTOMATU", "AUTOMAT", "PAMIEC AUTOMATU", None))
     lista_stop = stopy(pob, wynik, reczne)
     lista_10y = rentownosci(pob, wynik)
     notowania = pasek(pob, wynik)

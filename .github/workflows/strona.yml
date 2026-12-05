@@ -98,7 +98,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "$(git ls-remote --heads origin dane)" ]; then
-            git fetch --depth=1 origin dane
+            git fetch --depth=2 origin dane  # drugi commit: kopia, gdyby stan.json był uszkodzony
             git worktree add --detach build/stan FETCH_HEAD
           else
             git worktree add --detach build/stan

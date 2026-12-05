@@ -621,6 +621,59 @@ class PamiecOdmow(unittest.TestCase):
         self.assertEqual(self.przebieg(bez_pola, self.Odp(200), self.START), 1)
 
 
+class UszkodzonyStan(unittest.TestCase):
+    """Audyt 12.2026, B3: uszkodzony stan.json nie zatrzymuje przebiegu."""
+
+    def katalog(self):
+        k = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, k, ignore_errors=True)
+        return k
+
+    def test_pusty_stan_z_ostrzezeniem_a_szczyty_wracaja_z_historii_zrodel(self):
+        k = self.katalog()
+        (k / "stan.json").write_text('{"wersja":1,"zrodla":{', encoding="utf-8")  # przypadek z B_przypadki_reszta.py
+        kod, d, w, pob = uruchom(Podmiana(), TERAZ, k)
+        self.assertEqual(kod, 0)
+        self.assertTrue(pob.stan.pusty_po_uszkodzeniu)
+        self.assertEqual([o["tekst"] for o in d["ostrzezenia"]], ["BRAK: PAMIEC AUTOMATU (AUTOMAT)"])
+        self.assertTrue(any("uszkodzony stan.json" in u for u in w.uwagi))
+        # Skutek pustego stanu dla ATH: szczyty liczą się od nowa z pełnej historii źródeł (tu nagrania).
+        spx = po_kodzie(d["pasek"], "nazwa")["SPX"]
+        self.assertGreaterEqual(spx["ath"], spx["wartosc"])
+        # Plik został zapisany od nowa, następny przebieg jest czysty.
+        _, d2, _, _ = uruchom(Podmiana(), TERAZ + timedelta(hours=1), k)
+        self.assertEqual(d2["ostrzezenia"], [])
+
+    def test_szczyt_nie_wraca_gdy_zrodlo_historii_milczy(self):
+        k = self.katalog()
+        (k / "stan.json").write_text("nie json", encoding="utf-8")
+        _, d, _, _ = uruchom(Podmiana(awarie=("period1=0",)), TERAZ, k)
+        spx = po_kodzie(d["pasek"], "nazwa")["SPX"]
+        self.assertNotIn("ath", spx)  # bez pełnej historii szczytu się nie zgaduje
+
+    def test_poprzedni_commit_galezi_dane(self):
+        import subprocess
+        from pipeline.stan import koduj
+        k = self.katalog()
+
+        def repo(*a):
+            subprocess.run(["git", "-C", str(k), "-c", "user.name=t", "-c", "user.email=t@example.com", *a],
+                           check=True, capture_output=True)
+        repo("init", "-q")
+        dobry = Stan()
+        dobry.dane["szczyty"]["SPX"] = [7818.93, date(2026, 10, 6)]
+        (k / "stan.json").write_text(json.dumps(koduj(dobry.dane)), encoding="utf-8")
+        repo("add", "-A")
+        repo("commit", "-q", "-m", "dobry")
+        (k / "stan.json").write_text('{"wersja":1,"zrodla":{', encoding="utf-8")
+        repo("add", "-A")
+        repo("commit", "-q", "-m", "uszkodzony")
+        stan = Stan(k)
+        self.assertFalse(stan.pusty_po_uszkodzeniu)
+        self.assertEqual(stan.dane["szczyty"]["SPX"], [7818.93, date(2026, 10, 6)])
+        self.assertTrue(any("poprzedniego commitu" in u for u in stan.uwagi))
+
+
 class Czesci(unittest.TestCase):
     def test_benchmark_dziesiecioletni(self):
         seria = {"DS1033": 5.69, "DS1035": 6.01, "DS0436": 6.05, "WZ1138": 4.0, "PS0731": 5.0}
