@@ -15,6 +15,8 @@ function wczytajRdzen() {
   // dla generatora czcionek rdzenia i makiet podglądu.
   rdzen.F5['&'] = ['.##..', '#..#.', '#..#.', '.##..', '#.#.#', '#..#.', '.##.#'];
   rdzen.F3['&'] = ['.#.', '#.#', '.#.', '#.#', '.##'];
+  // Znak $ w F3 (ekran MAG 7: "M7 21.2 BLN $", docs/14_spolki_makiety.md); makieta spolki miala go lokalnie.
+  rdzen.F3['$'] = ['.##', '##.', '.#.', '.##', '##.'];
   return rdzen;
 }
 

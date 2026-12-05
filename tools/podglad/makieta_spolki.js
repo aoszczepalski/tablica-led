@@ -5,7 +5,7 @@
 const fs = require('fs');
 const { wczytajRdzen } = require('./rdzen_makiety');
 const c = wczytajRdzen();
-c.F3['$'] = ['.##', '##.', '.#.', '.##', '##.'];  // do dopisania w czcionce F3 rdzenia przy kodzie ekranu (jak '&')
+// Znak '$' w F3 dopisuje rdzen_makiety.js (jak '&'), razem z generatorem czcionek rdzenia.
 
 const BLUE = '#5ab4ff', SEKUNDY = '#3a7fc0', WHITE = '#e6e6e6', AMBER = '#ffb000', GREEN = '#39ff6a', RED = '#ff3b2f',
   YELLOW = '#ffc400', WARM = '#b0a690', BEIGE = '#b09a7a', SEP = '#262626', FAINT = '#3a3a3a', HEAD = '#9fdcff';
@@ -196,7 +196,7 @@ function ekranM7(t, przes) {
     c.textR(fb, x0 + 61, y + 1, p.tekst, c.F3, kolorZnaku(p.znak));  // prawa kolumna kończy się na x126: 1 dioda marginesu
   });
   // wolne miejsce prawej kolumny: kapitalizacja koszyka (kurs x liczba akcji)
-  // wolne miejsce prawej kolumny: kapitalizacja koszyka (kurs x liczba akcji), F3 wyśrodkowane; '$' dopisany w makiecie (F3 go nie ma)
+  // wolne miejsce prawej kolumny: kapitalizacja koszyka (kurs x liczba akcji), F3 wyśrodkowane
   const kapTxt = 'M7 ' + (dane.m7.koszyk.kapitalizacja_usd / 1e12).toFixed(1) + ' BLN $';
   const wk = c.textW(kapTxt, c.F3);
   c.text(fb, 65 + Math.floor((62 - wk) / 2), 16 + 3 * 9 + 1, kapTxt, c.F3, kolorCeny(st));

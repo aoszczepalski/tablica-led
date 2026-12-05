@@ -93,3 +93,9 @@ Badanie 5.12.2026, tylko odczyt, bez kluczy i bez obchodzenia czegokolwiek.
 ### Reguła walidacji do testów (zamrożona seria)
 
 Seria z wolumenem 0 (z XLS; zapas: obrót 0 z widoku HTML, albo brak wolumenu przy niezmienionym kursie) przez 2 sesje lub więcej jest **zamrożona**: jej świece nie wchodzą do żadnej zmiany ani ATH. Ekran pokazuje `B/D` przy brakującej zmianie (albo wartość z zapasowego źródła z oznaczeniem w Diagnostyce), a do Diagnostyki trafia wpis (spółka, źródło, od kiedy, ile sesji). Test: 2 sesje z wolumenem 0 dają `B/D`; pojedyncza sesja z wolumenem 0 (zawieszenie) nie wyzwala reguły.
+
+## Stan wdrożenia rdzenia (5.12.2026)
+
+Rdzeń C++ ekranów WIG20 i MAG 7 jest zrobiony: `core/spolki_data.*` (czytanie), `core/screens/spolki_screen.*` (rysowanie), `core/screen_choice.cpp` (przyciski OMOWIENIA), symulator (`mock/spolki.json`, ekrany 9 i 10 na liście) i testy. Opis ekranów: `docs/01_ekrany.md`, format pliku, rozmiar i pamięć: `docs/03_dane.md` ("Format spolki.json"). Obrazki w tym katalogu pokazują makiety; rdzeń rysuje identycznie co do diody (test porównuje 10 klatek).
+
+Zostaje (osobne zadania): automat pobierający dane i liczący `spolki.json` (Yahoo, archiwum GPW XLS, GPW Benchmark, SEC EDGAR, walidacja zamrożonej serii i pozostałe przypadki z sekcji "Przypadki do testu walidacji", kalendarze sesji do `szara_od_utc` i `zolta_od_utc`), pobieranie pliku w firmware, wpisy Diagnostyki na stronie pilota, licencje źródeł.
