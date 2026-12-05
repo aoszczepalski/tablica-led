@@ -81,7 +81,8 @@ Rgbf nightColor(const Rgb& day, uint8_t cls, double moonLight) {
   }
 }
 
-constexpr Rgbf kCityLight[4] = {{0, 0, 0}, {95, 52, 8}, {200, 115, 22}, {255, 200, 95}};
+// Słabsze światła miast (5.12.2026, uwaga właściciela do zdjęć przed i po): poziom 1 ledwo widoczny, 3 nie bieli.
+constexpr Rgbf kCityLight[4] = {{0, 0, 0}, {52, 29, 6}, {128, 74, 16}, {206, 150, 66}};
 
 // Granice płynnego zmierzchu (wysokość Słońca): dzień powyżej +1 stopnia, pełna noc poniżej -12 stopni.
 constexpr double kDuskStartDeg = 1.0;

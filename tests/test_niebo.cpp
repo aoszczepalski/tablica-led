@@ -270,7 +270,7 @@ TEST(mapa_noc_ocean_czarny_swiatla_cieple_zmierzch_plynny) {
   const Rgb o = frame.get(static_cast<int>(ocean.x), static_cast<int>(ocean.y));
   const Rgb p = frame.get(static_cast<int>(paris.x), static_cast<int>(paris.y));
   CHECK(o.r < 6 && o.g < 8 && o.b < 14);
-  CHECK(p.r > 150 && p.r > p.g && p.g > p.b);
+  CHECK(p.r > 100 && p.r > p.g && p.g > p.b);  // słabsze światła (5.12.2026): poziom 2 ma r 128
   // Kolejne diody oceanu w jednym wierszu: jasność zmienia się stopniowo od dnia do nocy.
   const int y = 40;
   int maxJump = 0;
