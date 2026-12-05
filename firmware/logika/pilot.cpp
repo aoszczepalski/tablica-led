@@ -57,7 +57,11 @@ bool parseInt(std::string_view text, int& out) {
   return true;
 }
 
-void put(std::string& out, long long value) { out += std::to_string(value); }
+void put(std::string& out, long long value) {
+  char buffer[24];  // bez tymczasowego std::string przy każdej liczbie
+  std::snprintf(buffer, sizeof buffer, "%lld", value);
+  out += buffer;
+}
 
 void putFixed(std::string& out, double value, int digits) {
   char buffer[32];
@@ -228,7 +232,7 @@ std::string statusJson(const PilotStatus& s) {
 
 void statusJsonInto(const PilotStatus& s, std::string& out) {
   out.clear();
-  if (out.capacity() < 8192) out.reserve(8192);  // jeden duży blok (w PSRAM na tablicy), bez rosnących kopii
+  if (out.capacity() < kStatusJsonCapacity) out.reserve(kStatusJsonCapacity);  // jeden duży blok, bez rosnących kopii
   out += "{";
   putKey(out, "wersja");
   putString(out, s.version);
@@ -495,7 +499,7 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     putString(out, s.spolkiDiag[i]);
   }
   out += ']';
-  const auto list = [&](const char* key, const std::vector<std::string>& v) {
+  const auto list = [&](const char* key, const LineList& v) {
     putKey(out, key);
     out += '[';
     for (size_t i = 0; i < v.size(); ++i) {
@@ -575,10 +579,55 @@ void fillCalendarStatus(const BoardData& data, PilotStatus& status) {
   if (data.calendar != nullptr) status.calendarUndated = data.calendar->undated;
 }
 
+void taskStackLineInto(char* out, size_t capacity, const char* name, int sizeBytes, uint32_t freeBytes) {
+  std::snprintf(out, capacity, "%s: stos %d B, wolne co najmniej %u B", name, sizeBytes, static_cast<unsigned>(freeBytes));
+}
+
 std::string taskStackLine(const char* name, int sizeBytes, uint32_t freeBytes) {
   char text[96];
-  std::snprintf(text, sizeof text, "%s: stos %d B, wolne co najmniej %u B", name, sizeBytes, static_cast<unsigned>(freeBytes));
+  taskStackLineInto(text, sizeof text, name, sizeBytes, freeBytes);
   return text;
+}
+
+void PilotStatus::recycle() {
+  // Wszystko, co trzyma pamięć, przechodzi do nowego obiektu przez zamianę (bez kopii), liczby biorą się z domyślnych.
+  PilotStatus fresh;
+  fresh.version.swap(version);
+  fresh.resetReason.swap(resetReason);
+  fresh.slot.swap(slot);
+  fresh.fetchFailure.swap(fetchFailure);
+  fresh.fetchTrace.swap(fetchTrace);
+  fresh.tlsAllocStats.swap(tlsAllocStats);
+  fresh.ip.swap(ip);
+  fresh.panelMode.swap(panelMode);
+  fresh.screenTimings.swap(screenTimings);
+  fresh.quarantine.swap(quarantine);
+  fresh.calendarUndated.swap(calendarUndated);
+  fresh.spolkiDiag.swap(spolkiDiag);
+  fresh.crashLog.swap(crashLog);
+  fresh.memStages.swap(memStages);
+  fresh.memHistory.swap(memHistory);
+  fresh.taskStacks.swap(taskStacks);
+  fresh.pilotMemory.swap(pilotMemory);
+  fresh.stalls.swap(stalls);
+  fresh.fetchHistory.swap(fetchHistory);
+  *this = std::move(fresh);
+  version.clear();
+  resetReason.clear();
+  slot.clear();
+  fetchFailure.clear();
+  fetchTrace.clear();
+  tlsAllocStats.clear();
+  ip.clear();
+  panelMode.clear();
+  screenTimings.clear();
+  crashLog.clear();
+  memStages.clear();
+  memHistory.clear();
+  taskStacks.clear();
+  pilotMemory.clear();
+  stalls.clear();
+  fetchHistory.clear();
 }
 
 }  // namespace fw

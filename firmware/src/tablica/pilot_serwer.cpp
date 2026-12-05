@@ -13,10 +13,12 @@
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <string_view>
 
 #include "dziennik_awarii.h"
 #include "lacze.h"
 #include "nadzor_lacza.h"
+#include "pilot_odpowiedz.h"
 #include "stosy.h"
 #include "pilot_strona.h"
 #include "samoloty.h"
@@ -48,7 +50,7 @@ const char* resetReasonName(esp_reset_reason_t reason) {
 SemaphoreHandle_t lock = nullptr;  // chroni stan sterowania, stan do pokazania i parowanie
 Remote remote;
 ChoiceAvailability choiceAvail;  // pod Guard; ustawiane z pętli rysowania (remoteSetAvailability)
-fw::PilotStatus reported;
+fw::StatusBuffer* statusBuffer = nullptr;  // stan do pokazania i stały bufor JSON; tworzony w beginRemote (po ustawieniu progu PSRAM)
 fw::PilotAuth auth;
 fw::RefreshLimiter refreshLimiter;
 
@@ -99,25 +101,22 @@ const char* statusLine(int code) {
   }
 }
 
-// Nagłówek zapytania (pusty, gdy go nie ma albo jest podejrzanie długi).
-std::string headerValue(const char* name) {
+// Nagłówek zapytania do bufora na stosie (bez alokacji). Zwraca długość, 0: brak nagłówka, -1: za długi na bufor.
+int headerInto(const char* name, char* buffer, size_t capacity) {
   const size_t length = httpd_req_get_hdr_value_len(req, name);
-  if (length == 0 || length > 700) return {};
-  std::string value(length + 1, '\0');
-  if (httpd_req_get_hdr_value_str(req, name, &value[0], length + 1) != ESP_OK) return {};
-  value.resize(length);
-  return value;
+  if (length == 0) return 0;
+  if (length + 1 > capacity) return -1;
+  if (httpd_req_get_hdr_value_str(req, name, buffer, capacity) != ESP_OK) return 0;
+  return static_cast<int>(length);
 }
 
 bool hasHeader(const char* name) { return httpd_req_get_hdr_value_len(req, name) > 0; }
 
-// Parametr z adresu (?c=...&v=...); wartości pilota to nazwy, liczby i PIN, więc bez dekodowania znaków %.
-std::string queryArg(const char* key) {
-  char query[200];
-  if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) return {};
-  char value[80];
-  if (httpd_query_key_value(query, key, value, sizeof value) != ESP_OK) return {};
-  return value;
+// Parametr z już wczytanego adresu (?c=...&v=...); wartości pilota to nazwy, liczby i PIN, więc bez dekodowania znaków %.
+// Widok wskazuje na `value` (pusty, gdy parametru nie ma).
+std::string_view queryArg(const char* query, const char* key, char* value, size_t capacity) {
+  if (query == nullptr || httpd_query_key_value(query, key, value, capacity) != ESP_OK) return std::string_view();
+  return std::string_view(value);
 }
 
 // Pamięć wewnętrzna wokół obsługi zapytań (Diagnostyka). Mierzymy stan netto: po serii zapytań i pauzie
@@ -132,15 +131,23 @@ struct RequestMemory {
   int32_t worstDrop = 0;        // największe zajęcie w trakcie jednego zapytania (bajty)
   uint32_t worstBlockLoss = 0;  // największy spadek największego wolnego bloku w jednym zapytaniu
   uint32_t stackFree = 0xffffffffu;  // najmniej wolnego stosu zadania serwera (bajty)
+  int32_t settledNet = 0;       // wolne po 70 s ciszy (gniazda po zamknięciu zwolnione) minus wolne przed serią
+  uint32_t settledCount = 0;    // ile takich pomiarów
+  uint32_t openSockets = 0;     // otwarte połączenia klientów teraz (po ostatnim zapytaniu)
+  uint32_t peakSockets = 0;     // najwięcej naraz
 };
 RequestMemory requestMemory;
 bool burstOpen = false;
 bool startFreeKnown = false;
 uint32_t burstStartFree = 0, startFree = 0, burstLastMs = 0, requestFree = 0, requestBlock = 0;
+bool settlePending = false;
+constexpr uint32_t kSettleMs = 70000;  // lwIP trzyma zamknięte połączenia w TIME_WAIT do 60 s
+constexpr int kMaxSockets = 4;
 
 void noteRequestStart() {
   requestFree = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   requestBlock = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  settlePending = false;  // nowa seria przed upływem 70 s: poprzedniej nie rozliczamy po ciszy
   if (!burstOpen) {
     burstOpen = true;
     burstStartFree = requestFree;
@@ -163,12 +170,24 @@ void noteRequestEnd() {
   const uint32_t stack = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
   if (stack < requestMemory.stackFree) requestMemory.stackFree = stack;
   burstLastMs = millis();
+  int fds[kMaxSockets];
+  size_t clients = kMaxSockets;
+  if (httpServer != nullptr && httpd_get_client_list(httpServer, &clients, fds) == ESP_OK) {
+    requestMemory.openSockets = static_cast<uint32_t>(clients);
+    if (requestMemory.openSockets > requestMemory.peakSockets) requestMemory.peakSockets = requestMemory.openSockets;
+  }
 }
 
 // Wołane z zadania pilota co 50 ms: po pauzie bez zapytań zamyka serię i liczy stan netto.
 void noteQuietPeriod() {
+  if (!burstOpen && settlePending && millis() - burstLastMs >= kSettleMs) {
+    settlePending = false;
+    requestMemory.settledNet = static_cast<int32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) - static_cast<int32_t>(burstStartFree);
+    requestMemory.settledCount = requestMemory.settledCount + 1;
+  }
   if (!burstOpen || millis() - burstLastMs < kPauseMs) return;
   burstOpen = false;
+  settlePending = true;
   const int32_t freeNow = static_cast<int32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   requestMemory.bursts = requestMemory.bursts + 1;
   requestMemory.lastNet = freeNow - static_cast<int32_t>(burstStartFree);
@@ -205,47 +224,60 @@ void sendText(int code, const char* type, const std::string& body, bool page = f
 }
 
 void sendJson(int code, const std::string& body) { sendText(code, "application/json; charset=utf-8", body); }
-
-// Adres i, dla poleceń, nagłówki przeciw cudzym stronom. false: odpowiedź już wysłana.
-bool checkRequest(bool post) {
-  requestsHandled = requestsHandled + 1;
-  const std::string host = headerValue("Host");
-  if (!fw::hostAllowed(host.c_str())) {
-    sendJson(421, "{\"blad\":\"zly adres\"}");
-    return false;
-  }
-  if (post) {
-    if (!hasHeader("X-Pilot") || !fw::originAllowed(headerValue("Origin").c_str(), host)) {
-      sendJson(403, "{\"blad\":\"odrzucone\"}");
-      return false;
-    }
-  }
-  return true;
+// Stałe teksty bez tymczasowego std::string (dłuższe niż 15 znaków alokowałyby przy każdej odpowiedzi).
+void sendJson(int code, const char* body) {
+  httpd_resp_set_status(req, statusLine(code));
+  httpd_resp_set_type(req, "application/json; charset=utf-8");
+  securityHeaders(false);
+  httpd_resp_send(req, body, HTTPD_RESP_USE_STRLEN);
 }
 
-bool checkAuthorized() {
-  bool ok = false;
+// Adres, dla poleceń nagłówki przeciw cudzym stronom, a przy needsAuth także ciasteczko parowania. Nagłówki idą do
+// buforów na stosie, werdykt wydaje przenośna logika (fw::judgeRequest, ta sama w teście pamięci). false: odpowiedź
+// już wysłana.
+bool admit(bool post, bool needsAuth) {
+  requestsHandled = requestsHandled + 1;
+  char host[64], origin[160], cookie[704];
+  const int hostLen = headerInto("Host", host, sizeof host);
+  const int originLen = post ? headerInto("Origin", origin, sizeof origin) : 0;
+  const int cookieLen = needsAuth ? headerInto("Cookie", cookie, sizeof cookie) : 0;
+  const bool pilotHeader = post && hasHeader("X-Pilot");
+  // Zbyt długi Origin nie może uchodzić za brak Origin: wpisujemy wartość, która nigdy nie jest tą tablicą.
+  const std::string_view originView = originLen < 0 ? std::string_view("?") : std::string_view(origin, originLen > 0 ? static_cast<size_t>(originLen) : 0);
+  fw::RequestVerdict verdict;
   {
     Guard guard;
-    ok = auth.authorized(headerValue("Cookie").c_str());
+    verdict = fw::judgeRequest(auth, std::string_view(host, hostLen > 0 ? static_cast<size_t>(hostLen) : 0), originView, pilotHeader,
+                               std::string_view(cookie, cookieLen > 0 ? static_cast<size_t>(cookieLen) : 0), post, needsAuth);
   }
-  if (!ok) sendJson(401, "{\"blad\":\"nie sparowano\"}");
-  return ok;
+  switch (verdict) {
+    case fw::RequestVerdict::kOk: return true;
+    case fw::RequestVerdict::kWrongHost: sendJson(421, "{\"blad\":\"zly adres\"}"); return false;
+    case fw::RequestVerdict::kRejected: sendJson(403, "{\"blad\":\"odrzucone\"}"); return false;
+    case fw::RequestVerdict::kNotPaired: sendJson(401, "{\"blad\":\"nie sparowano\"}"); return false;
+  }
+  return false;
 }
+
+// Dziennik awarii z pamięci nieulotnej: czytany tylko po zmianie (wpis dopisuje pilotLogEvent), nie przy zapytaniu.
+fw::LineList crashLogCached;
+volatile bool crashLogDirty = true;
 
 void handleStatus() {
-  if (!checkRequest(false) || !checkAuthorized()) return;
-  // Obiekt i bufor tekstu żyją stale (tylko zadanie serwera): kopia po kopii nie rusza pamięci wewnętrznej.
-  static fw::PilotStatus status;
-  static std::string json;
-  {
-    Guard guard;
-    status = reported;
+  if (!admit(false, true)) return;
+  if (statusBuffer == nullptr) {
+    sendJson(503, "{\"blad\":\"brak stanu\"}");
+    return;
   }
-  status.nowMs = utcNowMs();
-  status.freeHeap = ESP.getFreeHeap();
-  status.minFreeInternal = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
-  status.wifiRssi = WiFi.RSSI();
+  // Wszystko poniżej używa stałych buforów (stan, JSON, listy wierszy): zapytanie nie alokuje, więc nie rozdrabnia
+  // pamięci wewnętrznej. Wartości chwilowe zbieramy poza blokadą, JSON budujemy pod nią, wysyłamy bez niej.
+  fw::LiveFields live;
+  live.nowMs = utcNowMs();
+  live.freeHeap = ESP.getFreeHeap();
+  live.minFreeInternal = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+  live.wifiRssi = WiFi.RSSI();
+  const std::string ip = wifiIpText();
+  live.ip = ip;
   {
     const WifiEvents events = wifiEvents();
     fw::LinkStats link;
@@ -253,55 +285,65 @@ void handleStatus() {
       Guard guard;
       link = supervisor.stats();
     }
-    status.ip = wifiIpText();
-    status.wifiDisconnects = events.disconnects;
-    status.wifiLastReason = events.lastReason;
-    status.wifiLastDisconnectAgoS =
+    live.wifiDisconnects = events.disconnects;
+    live.wifiLastReason = events.lastReason;
+    live.wifiLastDisconnectAgoS =
         events.disconnects == 0 ? -1 : esp_timer_get_time() / 1000000 - static_cast<int64_t>(events.lastDisconnectS);
-    status.wifiDownS = link.downSinceMs < 0 ? 0 : (monotonicMs() - link.downSinceMs) / 1000;
-    status.wifiLongestDownS = link.longestDownMs / 1000;
-    status.wifiReconnectTries = link.reconnectTries;
-    status.serverRestarts = link.serverRestarts;
-    status.serverProbeFails = link.serverProbeFails;
-    status.serverRequests = requestsHandled;
-    status.mdnsRunning = mdnsRunning;
-    status.mdnsRestarts = link.mdnsRestarts;
+    live.wifiDownS = link.downSinceMs < 0 ? 0 : (monotonicMs() - link.downSinceMs) / 1000;
+    live.wifiLongestDownS = link.longestDownMs / 1000;
+    live.wifiReconnectTries = link.reconnectTries;
+    live.serverRestarts = link.serverRestarts;
+    live.serverProbeFails = link.serverProbeFails;
+    live.serverRequests = requestsHandled;
+    live.mdnsRunning = mdnsRunning;
+    live.mdnsRestarts = link.mdnsRestarts;
   }
-  static uint32_t crashLogReadMs = 0;  // dziennik zmienia się rzadko: czytamy go z pamięci nieulotnej co 5 s
-  static std::vector<std::string> crashLogCached;
-  if (crashLogReadMs == 0 || millis() - crashLogReadMs >= 5000) {
-    crashLogReadMs = millis() | 1;
+  if (crashLogDirty) {
+    crashLogDirty = false;
     crashLogCached = fw::crashLogLines(loadCrashLog());
   }
-  status.crashLog = crashLogCached;
-  status.pilotMemory.clear();
-  for (int i = 0; i < startStageCount; ++i) status.pilotMemory.push_back(startStages[i]);
+  live.crashLog = &crashLogCached;
+  static fw::LineList memoryLines;  // wiersze "pamięć pilota": start i zapytania, stała pojemność
+  memoryLines.clear();
+  for (int i = 0; i < startStageCount; ++i) memoryLines.push_back(startStages[i]);
   {
-    char text[280];
+    char text[420];
     snprintf(text, sizeof text,
              "zapytania %u w %u seriach; netto po pauzie 2 s: ostatnia seria %d B, od pierwszego zapytania %d B, najgorsza seria %d B; "
-             "w trakcie zapytania najwięcej %d B, spadek bloku %u B; stos serwera wolny min %u B",
+             "po 70 s ciszy: %d B (serii %u); w trakcie zapytania najwięcej %d B, spadek bloku %u B; stos serwera wolny min %u B; "
+             "gniazda otwarte teraz %u, najwięcej %u",
              static_cast<unsigned>(requestMemory.count), static_cast<unsigned>(requestMemory.bursts),
              static_cast<int>(requestMemory.lastNet), static_cast<int>(requestMemory.sinceStartNet),
-             static_cast<int>(requestMemory.worstNet), static_cast<int>(requestMemory.worstDrop),
+             static_cast<int>(requestMemory.worstNet), static_cast<int>(requestMemory.settledNet),
+             static_cast<unsigned>(requestMemory.settledCount), static_cast<int>(requestMemory.worstDrop),
              static_cast<unsigned>(requestMemory.worstBlockLoss),
-             static_cast<unsigned>(requestMemory.stackFree == 0xffffffffu ? 0 : requestMemory.stackFree));
-    status.pilotMemory.push_back(text);
-  }  status.uptimeS = esp_timer_get_time() / 1000000;
-  status.resetReason = resetReasonName(esp_reset_reason());
+             static_cast<unsigned>(requestMemory.stackFree == 0xffffffffu ? 0 : requestMemory.stackFree),
+             static_cast<unsigned>(requestMemory.openSockets), static_cast<unsigned>(requestMemory.peakSockets));
+    memoryLines.push_back(text);
+  }
+  live.pilotMemory = &memoryLines;
+  live.uptimeS = esp_timer_get_time() / 1000000;
+  live.resetReason = resetReasonName(esp_reset_reason());
   const PlanesDiag planes = planesDiag();
-  status.planesMs = planes.lastMs;
-  status.planesStatus = planes.lastStatus;
-  status.planesErrorMs = planes.errorMs;
-  status.planesErrorStatus = planes.errorStatus;
-  fw::statusJsonInto(status, json);
-  sendJson(200, json);
+  live.planesMs = planes.lastMs;
+  live.planesStatus = planes.lastStatus;
+  live.planesErrorMs = planes.errorMs;
+  live.planesErrorStatus = planes.errorStatus;
+  const std::string* json = nullptr;
+  {
+    Guard guard;
+    json = &statusBuffer->build(live);
+  }
+  sendJson(200, *json);  // tekst w buforze czyta tylko zadanie serwera (jedno); pilotReport dotyka stanu, nie tekstu
 }
 
 void handleCommand() {
-  if (!checkRequest(true) || !checkAuthorized()) return;
+  if (!admit(true, true)) return;
   Command command;
-  if (!fw::commandFromArgs(queryArg("c").c_str(), queryArg("v").c_str(), queryArg("min").c_str(), command)) {
+  char query[200], nameBuf[80], valueBuf[80], minBuf[80];
+  if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) query[0] = '\0';
+  if (!fw::commandFromArgs(queryArg(query, "c", nameBuf, sizeof nameBuf), queryArg(query, "v", valueBuf, sizeof valueBuf),
+                           queryArg(query, "min", minBuf, sizeof minBuf), command)) {
     sendJson(400, "{\"blad\":\"zle polecenie\"}");
     return;
   }
@@ -317,7 +359,7 @@ void handleCommand() {
 }
 
 void handleFrame() {
-  if (!checkRequest(false) || !checkAuthorized()) return;
+  if (!admit(false, true)) return;
   if (frameSource == nullptr) {
     sendJson(503, "{\"blad\":\"brak klatki\"}");
     return;
@@ -328,7 +370,7 @@ void handleFrame() {
 }
 
 void handleRefresh() {
-  if (!checkRequest(true) || !checkAuthorized()) return;
+  if (!admit(true, true)) return;
   bool allowed = false;
   {
     Guard guard;
@@ -343,7 +385,7 @@ void handleRefresh() {
 }
 
 void handleShowPin() {
-  if (!checkRequest(true)) return;
+  if (!admit(true, false)) return;
   std::string pin;
   {
     Guard guard;
@@ -358,14 +400,17 @@ void handleShowPin() {
 }
 
 void handlePair() {
-  if (!checkRequest(true)) return;
+  if (!admit(true, false)) return;
   const uint32_t random[4] = {esp_random(), esp_random(), esp_random(), esp_random()};
+  char query[200], pinBuf[80];
+  if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) query[0] = '\0';
+  const std::string_view pin = queryArg(query, "pin", pinBuf, sizeof pinBuf);
   std::string token;
   fw::PairResult result;
   std::string saved;
   {
     Guard guard;
-    result = auth.tryPin(queryArg("pin").c_str(), monotonicMs(), random, token);
+    result = auth.tryPin(pin, monotonicMs(), random, token);
     if (result == fw::PairResult::kOk) saved = auth.serialize();
   }
   switch (result) {
@@ -387,7 +432,7 @@ void handlePair() {
 }
 
 void handleLogoutAll() {
-  if (!checkRequest(true) || !checkAuthorized()) return;
+  if (!admit(true, true)) return;
   {
     Guard guard;
     auth.revokeAll();
@@ -397,7 +442,7 @@ void handleLogoutAll() {
 }
 
 void servePage(const char* type, const char* body, bool page) {
-  if (!checkRequest(false)) return;
+  if (!admit(false, false)) return;
   httpd_resp_set_type(req, type);
   securityHeaders(page);
   httpd_resp_send(req, body, HTTPD_RESP_USE_STRLEN);
@@ -408,7 +453,7 @@ void handleCss() { servePage("text/css; charset=utf-8", kPilotCss, false); }
 void handleJs() { servePage("text/javascript; charset=utf-8", kPilotJs, false); }
 void handleManifest() { servePage("application/manifest+json; charset=utf-8", kPilotManifest, false); }
 void handleIcon() {
-  if (!checkRequest(false)) return;
+  if (!admit(false, false)) return;
   httpd_resp_set_type(req, "image/png");
   securityHeaders(false);
   httpd_resp_send(req, reinterpret_cast<const char*>(kPilotIcon), static_cast<ssize_t>(kPilotIconSize));
@@ -439,7 +484,7 @@ bool startHttpServer() {
   cfg.stack_size = fw::kStackHttpd;
   cfg.task_priority = 1;
   cfg.core_id = 0;
-  cfg.max_open_sockets = 4;      // zapas na gniazda pobierania danych i samolotów (LWIP_MAX_SOCKETS 10)
+  cfg.max_open_sockets = kMaxSockets;      // zapas na gniazda pobierania danych i samolotów (LWIP_MAX_SOCKETS 10)
   cfg.max_uri_handlers = 16;
   cfg.lru_purge_enable = true;   // pełna tablica gniazd: zamyka najdawniej używane zamiast odrzucać nowe
   cfg.recv_wait_timeout = 4;
@@ -575,7 +620,8 @@ void supervisorTask(void*) {
 
 bool beginRemote() {
   lock = xSemaphoreCreateMutex();
-  return lock != nullptr;
+  statusBuffer = new fw::StatusBuffer();  // bufor JSON 16 KB: po ustawieniu progu PSRAM (setup), więc trafia do PSRAM
+  return lock != nullptr && statusBuffer != nullptr;
 }
 
 bool remoteApply(const Command& command, int64_t nowMs, const Settings& settings) {
@@ -623,8 +669,9 @@ bool beginPilot(const fw::DeviceConfig& deviceConfig, const FrameBuffer* frame, 
 }
 
 void pilotReport(const fw::PilotStatus& status) {
+  if (statusBuffer == nullptr) return;
   Guard guard;
-  reported = status;
+  statusBuffer->publish(status);
 }
 
 std::string pilotPin() {
@@ -646,7 +693,10 @@ void pilotFillLogTimes() {
   const int64_t bootEpochS = now / 1000 - esp_timer_get_time() / 1000000;
   const std::string stored = loadCrashLog();
   const std::string filled = fw::fillUntimedEntries(stored, logTag(), bootEpochS);
-  if (filled != stored) saveCrashLog(filled);
+  if (filled != stored) {
+    saveCrashLog(filled);
+    crashLogDirty = true;
+  }
 }
 
 void pilotLogEvent(const char* text, bool merge) {
@@ -674,4 +724,5 @@ void pilotLogEvent(const char* text, bool merge) {
            static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
            resetReasonName(esp_reset_reason()));
   appendCrashLogEntry(line, merge);
+  crashLogDirty = true;
 }

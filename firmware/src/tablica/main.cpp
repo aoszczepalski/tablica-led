@@ -779,7 +779,10 @@ void loop() {
   static uint32_t statusSent = 0;
   if (settings.remoteEnabled && millis() - statusSent >= 1000) {
     statusSent = millis();
-    fw::PilotStatus status;
+    // Jeden stały obiekt stanu: co sekundę wypełniany od nowa, bez zwalniania i alokowania napisów i list (wcześniej nowy
+    // obiekt z kilkudziesięcioma małymi blokami przy każdym obiegu rozdrabniał pamięć wewnętrzną).
+    static fw::PilotStatus status;
+    status.recycle();
     status.version = WERSJA;
     status.screen = static_cast<int>(screen);
     status.manual = shown.manual;
@@ -893,7 +896,9 @@ void loop() {
       for (const auto& t : tasks) {
         TaskHandle_t handle = xTaskGetHandle(t.name);
         if (handle == nullptr) continue;
-        status.taskStacks.push_back(fw::taskStackLine(t.name, t.size, static_cast<uint32_t>(uxTaskGetStackHighWaterMark(handle))));
+        char stackLine[96];
+        fw::taskStackLineInto(stackLine, sizeof stackLine, t.name, t.size, static_cast<uint32_t>(uxTaskGetStackHighWaterMark(handle)));
+        status.taskStacks.push_back(stackLine);
       }
     }
     {
@@ -911,9 +916,16 @@ void loop() {
     status.f8Enabled = settings.f8Enabled;
     xSemaphoreTake(boardLock, portMAX_DELAY);
     status.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
-    status.quarantine = fw::quarantineEntries(board);
-    fw::fillCalendarStatus(board, status);
-    fw::fillSpolkiStatus(board, status);
+    // Listy z danych (kwarantanna, spółki, kalendarz) zmieniają się najwyżej przy pobraniu: odświeżamy co 10 s, a nie co sekundę.
+    static uint32_t slowListsMs = 0;
+    status.calendarLoaded = board.calendar != nullptr;
+    status.spolkiLoaded = board.spolki != nullptr;
+    if (slowListsMs == 0 || millis() - slowListsMs >= 10000) {
+      slowListsMs = millis() | 1;
+      status.quarantine = fw::quarantineEntries(board);
+      fw::fillCalendarStatus(board, status);
+      fw::fillSpolkiStatus(board, status);
+    }
     status.spolkiFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kSpolki));
     status.calendarFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kCalendar));
     status.accessDenied = board.accessDenied;
