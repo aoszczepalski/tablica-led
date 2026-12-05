@@ -382,7 +382,11 @@ int gTickerSpeed = 1;
 
 void advanceTickerShift(int64_t nowMs) {
   const int64_t dt = gTickerLastMs < 0 || nowMs < gTickerLastMs ? 0 : nowMs - gTickerLastMs;
+  const bool restart = gTickerLastMs < 0 || nowMs < gTickerLastMs;
   gTickerLastMs = nowMs;
+  if (restart) gTickerShift = 0;
+  // Przerwa w rysowaniu (inny ekran, nowy pokaz, kolejny test) kończy ciągłość: pasek wraca do wzoru bez przesunięcia.
+  if (dt > 2000) gTickerShift = 0;
   const double base = dt > 2000 ? 0 : static_cast<double>(dt) * kTickerSpeed / 1000.0;  // diody przy tempie 1x
   if (gTickerPaused) gTickerShift -= base;
   else if (gTickerSpeed == 0) gTickerShift -= base / 2;

@@ -1,0 +1,23 @@
+# Stan projektu
+
+Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
+
+## Tablica
+- Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgrywa dbb889e i odeśle odczyt.
+- Ostatnie wydanie na main: dbb889e (nowy serwer pilota, C7, C9, pomiary pierwszego pobrania i pamięci netto, mapa: morze i noc, beż, A, C8, C4, C12, B, C1). Instalator pokazuje dbb889e.
+
+## Czeka na gałęziach
+- `pilot2` / `firmware`: C3 (pokaz, przypięty kraj, pasek), makieta heat map, poprawka stanu paska w golden `dzien_*` (testy lokalnie OK, do wypchnięcia i sprawdzenia w CI).
+
+## Otwarte sprawy i decyzje
+- Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.
+- Heat mapy: akceptacja makiety `docs/img/heat_makieta.png`. Do rozstrzygnięcia: kryptowaluty ze stablecoinami, legalne źródło kapitalizacji, pokrycie etykiet STOXX.
+- Pilot 2.0 dalej: C5 i C6 (potrzebny wygląd), C10 (harmonogram), C11 Rysowanie (makieta do akceptacji), na końcu C2 (OTA z pilota).
+- Zasilanie płytki: zmierzone jałowe 5,33 V, wg oceny w porządku (INSTRUKCJA, rozdz. 12); wariant stałego zasilania z Wago dalej niesprawdzony.
+- Poniedziałek 7.12 ok. 9:30: sprawdzić "Pierwsza cena dnia" (WIG).
+- Twardy limit 4,0 A jest modelowy: wymaga kalibracji watomierzem.
+- Prywatne repo z danymi: etap 3 dopiero po osobnym słowie właściciela.
+
+## Ostatnie liczby z Diagnostyki (9ed7016, 18 min, ok. 280 zapytań pilota)
+- Pamięć przed pobraniem 49-50 KB, największy blok 30 KB, minimum 27-28 KB.
+- Zawieszenia 0, restarty nadzorcy 0, wolny stos pobierania 6,2 KB, nadzorcy 2,9 KB, zamiana bufora 9 ms.
