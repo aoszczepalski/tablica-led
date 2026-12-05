@@ -132,6 +132,9 @@ def buduj(kompilator=None, podglad=False):
     heat = KORZEN / "mock" / "heatmapy.json"
     if heat.exists():
         shutil.copy2(heat, WYNIK / "dane" / "heatmapy.json")
+    spolki = KORZEN / "mock" / "spolki.json"
+    if spolki.exists():
+        shutil.copy2(spolki, WYNIK / "dane" / "spolki.json")
     informacja = {"commit": wersja(), "zbudowano_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   "kompilator": kompilator, "galaz": galaz(), "podglad": podglad}
     (WYNIK / "wersja.json").write_text(json.dumps(informacja) + "\n", encoding="utf-8")

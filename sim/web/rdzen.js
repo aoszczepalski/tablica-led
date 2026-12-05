@@ -1,7 +1,7 @@
 // Ładuje rdzeń C++ (WebAssembly) i daje stronie wygodne funkcje. Używa go też test w Node.
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
-export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy'];
+export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'WIG20', 'MAG 7'];
 const PIKSELE = 128 * 64;
 // Kolejność jak CommandKind w core/remote.h.
 const POLECENIA = ['ekran', 'plan', 'nastepny', 'poprzedni', 'jasniej', 'ciemniej', 'wygas', 'wlacz', 'paleta', 'f8'];
@@ -61,6 +61,13 @@ export async function wczytajRdzen(bajty) {
       wpisz(tekst);
       if (x.tl_heat_data(dlugosc(tekst)) !== 1) throw new Error('to nie jest poprawny heatmapy.json');
       return liczby(1)[0];
+    },
+
+    // WIG20 i MAG 7: treść spolki.json. Zwraca liczby pozycji [WIG20, MAG 7].
+    wczytajSpolki(tekst) {
+      wpisz(tekst);
+      if (x.tl_spolki_data(dlugosc(tekst)) !== 1) throw new Error('to nie jest poprawny spolki.json');
+      return liczby(2);
     },
 
     bezDanych() {

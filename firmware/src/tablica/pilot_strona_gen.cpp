@@ -678,7 +678,7 @@ function opisKodu(kod) {
   return kod === -1 ? 'brak połączenia' : `HTTP ${kod}`;
 }
 
-const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy'];
+const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy', 'WIG20', 'MAG 7'];
 
 function czasyEkranow() {
   const lista = stan.klatkiEkranow || [];

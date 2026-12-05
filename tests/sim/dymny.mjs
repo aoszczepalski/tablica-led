@@ -70,8 +70,16 @@ for (const [g, m, ekran] of plan) {
   assert.notEqual(r.rysuj({ teraz: t0 }).pokazany, 8);
   assert.equal(r.wczytajHeat(fs.readFileSync('mock/heatmapy.json', 'utf8')), 4);
   assert.equal(r.dostepnoscWyboru(2), 0);
-  assert.equal(r.dostepnoscWyboru(5), 1, 'OMOWIENIA: w budowie');
+  assert.equal(r.dostepnoscWyboru(5), 3, 'WIG20 bez wczytanego spolki.json: brak danych');
   assert.equal(r.wybierzEkran(5, t0), false);
+  assert.deepEqual(Array.from(r.wczytajSpolki(fs.readFileSync('mock/spolki.json', 'utf8'))), [20, 7]);
+  assert.equal(r.dostepnoscWyboru(5), 0);
+  assert.equal(r.dostepnoscWyboru(6), 0);
+  assert.equal(r.wybierzEkran(6, t0), true);
+  assert.equal(r.rysuj({ teraz: t0 }).pokazany, 10, 'MAG 7 zostaje bez wygasania');
+  assert.equal(r.wybierzEkran(5, t0), true);
+  assert.equal(r.rysuj({ teraz: t0 + 86400000 }).pokazany, 9, 'WIG20 zostaje bez wygasania');
+  assert.equal(r.wybierzEkran(0, t0), true);
   assert.equal(r.wybierzEkran(2, t0), true);
   for (const dni of [0, 1, 9]) assert.equal(r.rysuj({ teraz: t0 + dni * 86400000 }).pokazany, 8, 'heat zostaje bez wygasania');
   assert.equal(r.wybierzEkran(0, t0), true, 'NOTOWANIA czyści wybór');

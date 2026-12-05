@@ -28,6 +28,7 @@ const u = wczytajUstawienia();
 const PROBY = location.pathname.includes('/proby/');
 const DANE_JSON = PROBY ? '../dane.json' : 'dane.json';
 const HEAT_JSON = PROBY ? '../heatmapy.json' : 'heatmapy.json';
+const SPOLKI_JSON = PROBY ? '../spolki.json' : 'spolki.json';
 function zapiszUstawienia() {
   try { localStorage.setItem(KLUCZ, JSON.stringify(u)); } catch { /* tryb prywatny */ }
 }
@@ -660,6 +661,12 @@ async function start() {
     rdzen.wczytajHeat(await pobierzTekst(HEAT_JSON).catch(() => pobierzTekst('dane/heatmapy.json')));
   } catch (e) {
     console.warn('heat mapy: ' + e.message);
+  }
+  // WIG20 i MAG 7: plik z paczki (mock, liczby zmyślone) albo publikowany obok dane.json.
+  try {
+    rdzen.wczytajSpolki(await pobierzTekst(SPOLKI_JSON).catch(() => pobierzTekst('dane/spolki.json')));
+  } catch (e) {
+    console.warn('spolki: ' + e.message);
   }
   dopasujSkale();
   podlaczKontrolki();

@@ -237,3 +237,30 @@ Sprawdzone na żywo: zamknięcia z obu źródeł są te same do zaokrąglenia (n
 też (NDX 31224,47 i 31224,69; N225 72366,34 w obu), więc zmiany M, W, D i ATH nie skaczą na styku. Szczyt bierze się z historii
 Yahoo (`szczyt_^NDX`, `szczyt_^N225`), a zapamiętany wyższy szczyt z FRED zostaje (maksimum). Test: `test_nasdaq_i_nikkei_z_yahoo_a_fred_zapasem_bez_skoku_na_styku`.
 Okna po otwarciu i kolor ceny liczą się według sesji Nasdaq (Nowy Jork) i Tokio jak dla pozostałych.
+
+## Format `spolki.json` (wersja 1, 5.12.2026)
+
+Osobny plik dla ekranów WIG20 i MAG 7 (`docs/14_spolki_makiety.md`), poza budżetem 28 KB `dane.json`. Czyta go `core/spolki_data.cpp` (`parseSpolki`), jak `parseHeatBoards`; `BoardData::spolki` to wskaźnik ustawiany przez tablicę albo symulator (nie znika po wczytaniu nowego `dane.json`). Wzór pliku: `mock/spolki.json` (generuje go `node tools/mock/spolki.js` z `tools/podglad/dane_spolki_przyklad.json`, `"mock": true`, liczby zmyślone).
+
+```json
+{
+"wersja":1, "mock":false, "zrodlo":"opis źródeł i wersji automatu", "wygenerowano_utc":"2026-12-04T21:05:00Z",
+"wig20":{"zm":{"Y":24,"M":2.6,"W":1.9,"D":0.7},"spolki":[
+  {"t":"PKO","waga":14.2,"kurs":63.4,"kurs_utc":"2026-12-04T16:00:00Z","szara_od_utc":"2026-12-07T16:05:00Z",
+   "zolta_od_utc":"2026-12-08T16:05:00Z","zm":{"Y":28,"M":4.2,"W":1.9,"D":0.4},"ath":-6.1,"dyw":true,"zam":true}]},
+"m7":{"kap_bln":20.0,"zm":{"Y":-2,"M":-7.4,"W":-3.1,"D":-1.9},"akcje":[
+  {"t":"NVDA","kap_bln":4.2,"kurs":118.4,"kurs_utc":"2026-12-04T21:00:00Z","szara_od_utc":"...","zolta_od_utc":"...",
+   "zm":{"Y":-16,"M":-22,"W":-5.6,"D":-4.1},"ath":-35}]}
+}
+```
+
+- `wersja` musi być 1, inaczej plik jest odrzucony (`kNotData`). `zrodlo`, `wygenerowano_utc`, `mock`: opis i czas, ekran ich nie rysuje.
+- `wig20.zm` i `m7.zm`: tracker indeksu WIG20 i koszyka M7 ważonego kapitalizacją, Y M W D w procentach (`null` albo brak pola: `B/D`). `m7.kap_bln`: kapitalizacja koszyka w BLN $ (bilionach, czyli 10^12 dolarów), liczona przez nas z kursu i liczby akcji.
+- Pozycja: `t` skrót na ekranie (WIG20 do 7 znaków, w praktyce 3; MAG 7 do 4 liter F5, `GOOG`, nie `GOOGL`), `waga` (WIG20, waga GPW Benchmark w %) albo `kap_bln` (MAG 7, kapitalizacja spółki w BLN $); rdzeń sortuje malejąco po tym polu (stabilnie, brak pola na końcu) i bierze najwyżej 20 pozycji WIG20 i 7 MAG 7. `kurs` nominalny (close), `kurs_utc` zamknięcie sesji, z której jest kurs. `zm` Y M W D z kursów korygowanych o dywidendy i splity (Yahoo `adjclose`), `ath` odległość od najwyższego zamknięcia w % (<= 0, od -0,05 i wyżej ekran pokazuje `TERAZ`). `dyw`: dzień odcięcia dywidendy w dniu pokazanych kursów (na pasku `DYW`). `zam`: seria źródła zamrożona (wolumen 0 przez 2 sesje i więcej).
+- **Świeżość liczy automat, nie tablica:** `szara_od_utc` to chwila zamknięcia pierwszej sesji po sesji kursu (kurs o sesję w tyle, ciepły szary), `zolta_od_utc` zamknięcia drugiej (dwie sesje i więcej, żółty z datą). Reguła jak na Notowaniach: biały do zamknięcia następnej sesji, dni bez sesji (weekendy, święta) nie postarzają; zamknięcie GPW 17:05 i USA 22:00 czasu warszawskiego, kalendarz giełd z `exchange_calendars`. Brak znaczników: zawsze biało. Czas kursów w nagłówku i kapitalizacja M7 biorą świeżość najstarszej pozycji.
+- **`B/D` i Diagnostyka:** automat wpisuje `null` w pola, których nie da się wiarygodnie policzyć (brak danych, baza zmiany starsza niż 5 dni od granicy, ATH przy więcej niż 5 odrzuconych świecach). Rdzeń pokazuje `B/D` i nie zgaduje. Flaga `zam` nie zmienia rysowania (wartość z zapasowego źródła zostaje widoczna), tylko generuje wpis dla Diagnostyki: `spolkiDiagnostics` zwraca teksty `WIG20 PKN: seria zamrozona (wolumen 0), B/D` oraz `... brak danych, B/D` dla pozycji bez żadnej liczby.
+- Brakujące pozycje: ekran rysuje tyle komórek, ile jest w pliku; brak planszy (WIG20 albo MAG 7) pokazuje `BRAK DANYCH`.
+
+**Rozmiar i pamięć.** `mock/spolki.json` (20 spółek WIG20 i 7 akcji MAG 7) ma 5,7 KB; plik prawdziwy będzie niewiele większy (flagi `zam` i `dyw` tylko przy wyjątkach), do ok. 7 KB. Parsowanie w całości (nie strumieniowe, na tym etapie wystarcza): tablica pobiera plik do bufora tekstu (do ok. 7 KB, zwalniany po odczycie) i `parseSpolki` buduje struktury: `SpolkaPosition` ma 96 bajtów, 27 pozycji to ok. 2,6 KB (z zapasem wektorów do ok. 4 KB) trwale w pamięci. Razem szczyt ok. 11 KB podczas odczytu, potem 4 KB. Czytnik JSON (`json_reader`) nie buduje drzewa, więc strumieniowanie da się dodać później bez zmiany formatu. Pomiar na płytce: Etap 6.
+
+**Co zostaje do zrobienia (osobne zadania, nie ten commit):** automat pobierający i liczący plik (GPW Benchmark ajaxPortfolio dla składu i wag, archiwum GPW XLS i Yahoo chart v8 dla kursów, SEC EDGAR dla liczby akcji M7, kalendarze sesji, reguła zamrożonej serii z `docs/14_spolki_makiety.md`, publikacja `spolki.json` do prywatnego repo), pobieranie pliku w firmware (`data.spolki` na tablicy jest puste, więc przyciski WIG20 i MAG 7 w pilocie są nieaktywne z powodem "brak danych"), wpisy `spolkiDiagnostics` na stronę Diagnostyka pilota, zgoda GPW i decyzja o licencji.
