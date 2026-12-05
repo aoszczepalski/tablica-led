@@ -245,6 +245,8 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.changeColors);
   putKey(out, "wygaszoneDo");
   put(out, s.blankUntilMs);
+  putKey(out, "pokazDo");
+  put(out, s.showUntilMs);
   putKey(out, "kinoDo");
   put(out, s.cinemaUntilMs);
   putKey(out, "suwak");

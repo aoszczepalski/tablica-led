@@ -27,6 +27,7 @@
 
   <section id="pilot" hidden>
     <canvas id="podglad" width="128" height="64" role="img" aria-label="Podgląd tablicy"></canvas>
+    <p id="laczenie" class="opis" role="status" hidden>Łączenie z tablicą...</p>
     <p id="alarm" class="komunikat" role="alert" hidden></p>
     <div id="baner" class="komunikat" role="status" hidden>
       <span id="baner-tekst"></span>
@@ -66,6 +67,7 @@
       <button type="button" id="pokaz">Pokaż</button>
       <button type="button" data-pilot="plan">Wróć do planu</button>
     </div>
+    <button type="button" id="pokaz-wszystkie" aria-pressed="false">Pokaz wszystkich ekranów (po 20 s)</button>
     <button type="button" data-pilot="f8">Próba F8 (5 minut)</button>
     <p id="reczny" class="opis"></p>
 
