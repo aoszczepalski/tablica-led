@@ -23,7 +23,7 @@ from .skladanie import KATALOG, na_tekst, zloz, zrodla_orbity
 from .stan import Stan
 
 # Docelowy rozmiar pliku (docs/02_sprzet.md); przekroczenie to uwaga w raporcie.
-CEL_ROZMIARU = 16 * 1024
+CEL_ROZMIARU = 28 * 1024
 
 
 def sprawdz_schemat(dane):

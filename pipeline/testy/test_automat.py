@@ -25,6 +25,7 @@ for klucz_api in ("FRED_API_KEY", "ECOS_API_KEY"):
     os.environ.pop(klucz_api, None)  # nagrania powstały bez kluczy
 NAGRANIA = Path(__file__).resolve().parent / "nagrania"
 TERAZ = datetime(2026, 11, 29, 18, 40, tzinfo=timezone.utc)
+BUDZET_ROZMIARU = 28 * 1024  # dane.json (limit tablicy 200 KB)
 
 
 class Podmiana(Odtwarzanie):
@@ -145,10 +146,25 @@ class Automat(unittest.TestCase):
     def test_plik_jest_maly_i_zgodny_ze_schematem(self):
         tekst = (self.katalog / "dane.json").read_text(encoding="utf-8")
         self.assertEqual(json.loads(tekst), self.dane)
-        self.assertLess(len(tekst.encode("utf-8")), 20 * 1024)
+        self.assertLess(len(tekst.encode("utf-8")), BUDZET_ROZMIARU)
         zepsute = json.loads(tekst)
         zepsute["rentownosci_10y"][0]["wartosc"] = 400
         self.assertTrue(sprawdz_schemat(zepsute))
+
+    def test_plik_w_dzien_roboczy_miesci_sie_w_budzecie(self):
+        # Pełny zestaw z fixtury (37 stóp i 10Y, 20 pozycji paska, wszystkie kraje) z sesjami giełd z 48 h
+        # poniedziałkowego południa (najdłuższa sekcja "gieldy"). Budżet 28 KB (limit tablicy 200 KB);
+        # audyt 12.2026 (B12) zmierzył 19,9 KB w sobotę.
+        d = json.loads(json.dumps(self.dane))
+        gieldy, fazy, _ = kalendarz(TERAZ.replace(day=30, hour=10, minute=0), 48)
+        d["gieldy"] = [{"kod": k, "sesje_utc": v} for k, v in gieldy.items()]
+        d["gpw_fazy_utc"] = fazy
+        self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 20)
+        self.assertEqual(len(d["gieldy"]), 37)
+        self.assertFalse(sprawdz_schemat(d))
+        rozmiar = len(na_tekst(d).encode("utf-8"))
+        self.assertLess(rozmiar, BUDZET_ROZMIARU)
+        self.assertGreater(rozmiar, len(na_tekst(self.dane).encode("utf-8")))
 
     def test_bez_sieci_po_chwili_nie_ma_ostrzezen(self):
         # Krótki zanik: wartości z pamięci źródeł, nic nie straszy na tablicy.
