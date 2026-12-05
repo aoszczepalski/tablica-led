@@ -6,6 +6,10 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgrywa dbb889e i odeśle odczyt.
 - Ostatnie wydanie na main: dbb889e (nowy serwer pilota, C7, C9, pomiary pierwszego pobrania i pamięci netto, mapa: morze i noc, beż, A, C8, C4, C12, B, C1). Instalator pokazuje dbb889e.
 
+## Symulator
+- Strona główna: https://aoszczepalski.github.io/tablica-led/ (z main). Podgląd prób z gałęzi firmware: https://aoszczepalski.github.io/tablica-led/proby/ (baner z gałęzią, commitem i datą budowy; powstaje workflow `proby`, który wywołuje `strona`).
+- Przycisk "Tylko tablica (pełny ekran)": sam obraz, dotknięcie pokazuje wybór ekranu i odświeżenie danych. Numer wersji rdzenia w prawym dolnym rogu.
+
 ## Czeka na gałęziach
 - `pilot2` / `firmware`: C3 (pokaz, przypięty kraj, pasek), makieta heat map, poprawka stanu paska w golden `dzien_*` (testy lokalnie OK, do wypchnięcia i sprawdzenia w CI).
 

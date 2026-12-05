@@ -99,6 +99,30 @@ button[aria-pressed="true"] { background: var(--akcent); border-color: var(--akc
 .legenda li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--kolor); border-radius: 2px; }
 
 .nota { margin-top: 16px; }
+
+.baner-proby { margin: 0 -16px 12px; padding: 8px 16px; background: #5a3a00; border-bottom: 2px solid #ffc400; color: #ffe08a; font-weight: 600; }
+.naglowek-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rog-wersji { position: fixed; right: 6px; bottom: 4px; z-index: 5; color: #7b8088; font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+/* Tryb "tylko tablica": sam obraz, największy jaki się mieści w ekranie, 2:1, z miejscem na wersję pod spodem. */
+body.tylko-tablica { max-width: none; padding: 0; overflow: hidden; background: #000; }
+body.tylko-tablica > :not(.rama):not(.nakladka):not(.rog-wersji) { display: none !important; }
+body.tylko-tablica .rama {
+  position: fixed; inset: 0; z-index: 1; margin: 0; padding: 0 0 20px; border: 0; border-radius: 0;
+  display: flex; align-items: center; justify-content: center; background: #000;
+}
+body.tylko-tablica canvas {
+  width: min(100vw, calc((100vh - 20px) * 2)); width: min(100vw, calc((100dvh - 20px) * 2));
+  height: auto; aspect-ratio: 2 / 1;
+}
+.nakladka {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 4; display: none; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; background: rgba(16, 17, 19, 0.92); border-bottom: 1px solid var(--ramka);
+}
+body.tylko-tablica .nakladka.widoczna { display: flex; }
+.nakladka label { flex-direction: row; align-items: center; gap: 6px; }
+.n-znacznik { margin-left: auto; color: var(--cichy); font-size: 12px; }
+
 footer { margin-top: 8px; color: var(--cichy); font-size: 12px; }
 
 /* Telefon: tablica na całą szerokość, zostaje na górze przy przewijaniu ustawień. */

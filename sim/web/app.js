@@ -24,6 +24,9 @@ function wczytajUstawienia() {
   }
 }
 const u = wczytajUstawienia();
+// Strona prób (/proby/) leży pod stroną główną i bierze dane stamtąd.
+const PROBY = location.pathname.includes('/proby/');
+const DANE_JSON = PROBY ? '../dane.json' : 'dane.json';
 function zapiszUstawienia() {
   try { localStorage.setItem(KLUCZ, JSON.stringify(u)); } catch { /* tryb prywatny */ }
 }
@@ -546,7 +549,7 @@ function wybierzDane(rodzaj) {
   }
   if (rodzaj === 'mock') pobierz(nr, 'z paczki', 'dane/mock.json', 'brak pliku mock.json');
   else if (rodzaj === 'siec') {
-    pobierz(nr, 'publikowane', 'dane.json', 'na tej stronie nie ma pliku dane.json');
+    pobierz(nr, 'publikowane', DANE_JSON, 'na tej stronie nie ma pliku dane.json');
   } else if ($('plik').files[0]) wczytajPlik($('plik').files[0]);
   else brakDanych('z pliku', 'Wybierz plik.');
 }
@@ -561,7 +564,7 @@ async function wybierzDomyslne() {
   }
   const nr = ++wyborDanych;
   try {
-    const odpowiedz = await fetch('dane.json', { cache: 'no-cache' });
+    const odpowiedz = await fetch(DANE_JSON, { cache: 'no-cache' });
     if (!odpowiedz.ok) throw new Error('błąd ' + odpowiedz.status);
     const tekst = await odpowiedz.text();
     if (nr !== wyborDanych) return;
@@ -582,6 +585,61 @@ async function wczytajPlik(plik) {
   } catch (e) {
     if (nr === wyborDanych) brakDanych('z pliku', 'Nie wczytano: ' + e.message);
   }
+}
+
+// ---------- tryb "tylko tablica" ----------
+let ukryjNakladke = 0;
+function pokazNakladke() {
+  $('nakladka').classList.add('widoczna');
+  $('n-znacznik').textContent = $('znacznik-danych').textContent;
+  clearTimeout(ukryjNakladke);
+  ukryjNakladke = setTimeout(() => $('nakladka').classList.remove('widoczna'), 5000);
+}
+function ustawTylkoTablica(wlacz) {
+  document.body.classList.toggle('tylko-tablica', wlacz);
+  $('nakladka').hidden = !wlacz;
+  if (wlacz) {
+    $('n-ekran').value = $('ekran').value;
+    pokazNakladke();
+  } else {
+    clearTimeout(ukryjNakladke);
+    $('nakladka').classList.remove('widoczna');
+  }
+  dopasujSkale();
+  odswiez();
+}
+function podlaczTylkoTablica() {
+  const lista = $('n-ekran');
+  for (const o of $('ekran').options) lista.add(new Option(o.textContent, o.value));
+  $('tylko-tablica').addEventListener('click', () => {
+    ustawTylkoTablica(true);
+    // Pełny ekran tam, gdzie przeglądarka pozwala (iPhone nie pozwala: zostaje sam widok strony).
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+  $('n-wyjdz').addEventListener('click', () => {
+    ustawTylkoTablica(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && document.body.classList.contains('tylko-tablica')) ustawTylkoTablica(false);
+  });
+  lista.addEventListener('change', () => {
+    $('ekran').value = lista.value;
+    $('ekran').dispatchEvent(new Event('change'));
+    pokazNakladke();
+  });
+  $('n-dane').addEventListener('click', () => {
+    wybierzDane(document.querySelector('input[name="zrodlo"]:checked')?.value ?? 'siec');
+    pokazNakladke();
+  });
+  // Dotknięcie albo ruch myszy pokazuje pasek na 5 s; w trybie na TV nic nie zasłania obrazu na stałe.
+  document.addEventListener('pointerdown', (e) => {
+    if (document.body.classList.contains('tylko-tablica') && !e.target.closest('.nakladka')) pokazNakladke();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('tylko-tablica')) ustawTylkoTablica(false);
+  });
+  window.addEventListener('resize', () => { dopasujSkale(); odswiez(); });
 }
 
 // ---------- start ----------
@@ -611,8 +669,18 @@ async function start() {
   // Przeglądarka wstrzymuje animacje w ukrytej karcie; po powrocie rysujemy od razu.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) odswiez(); });
   fetch('wersja.json', { cache: 'no-cache' }).then((o) => o.json()).then((w) => {
-    $('wersja').textContent = `Wersja ${w.commit}, zbudowana ${w.zbudowano_utc} (UTC), kompilator ${w.kompilator}.`;
+    const galaz = w.galaz || 'nieznana';
+    $('wersja').textContent = `Wersja ${w.commit}, gałąź ${galaz}, zbudowana ${w.zbudowano_utc} (UTC), kompilator ${w.kompilator}.`;
+    $('rog-wersji').textContent = `rdzeń ${w.commit} (${galaz})`;
+    if (PROBY || w.podglad) {
+      const baner = $('baner-proby');
+      baner.hidden = false;
+      baner.textContent = `PRÓBA, nie wydanie. Gałąź ${galaz}, commit ${w.commit}, zbudowana ${w.zbudowano_utc} (UTC). ` +
+        'Wersja z main jest pod adresem nadrzędnym.';
+      document.title = `PRÓBA ${galaz} ${w.commit}: ${document.title}`;
+    }
   }).catch(() => {});
+  podlaczTylkoTablica();
 }
 
 start();

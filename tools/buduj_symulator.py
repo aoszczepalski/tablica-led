@@ -34,6 +34,17 @@ def polecenie(kompilator, zrodla, cel):
             "-s", "-I", "core", *zrodla, "-o", cel]
 
 
+def galaz():
+    """Gałąź, z której powstaje kompilacja (pokazuje ją strona, ważne przy podglądzie prób)."""
+    if os.environ.get("GITHUB_REF_NAME"):
+        return os.environ["GITHUB_REF_NAME"]
+    try:
+        return subprocess.run(["git", "branch", "--show-current"], cwd=KORZEN, capture_output=True,
+                              text=True, check=True).stdout.strip() or "nieznana"
+    except (OSError, subprocess.CalledProcessError):
+        return "nieznana"
+
+
 def wersja():
     # W GitHub Actions kompilacja biegnie w kontenerze, gdzie git bywa niedostępny.
     if os.environ.get("GITHUB_SHA"):
@@ -87,7 +98,8 @@ def kopiuj_nagrania():
     (cel / "lista.json").write_text(json.dumps(lista, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def buduj(kompilator=None):
+def buduj(kompilator=None, podglad=False):
+
     if kompilator is None:
         if shutil.which("emcc"):
             kompilator = "emcc"
@@ -118,7 +130,7 @@ def buduj(kompilator=None):
     (WYNIK / "dane" / "mock.json").write_text(json.dumps(mock, separators=(",", ":")), encoding="utf-8")
     kopiuj_nagrania()
     informacja = {"commit": wersja(), "zbudowano_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                  "kompilator": kompilator}
+                  "kompilator": kompilator, "galaz": galaz(), "podglad": podglad}
     (WYNIK / "wersja.json").write_text(json.dumps(informacja) + "\n", encoding="utf-8")
     print(f"symulator zbudowany ({kompilator}, {cel.stat().st_size // 1024} KB) w {WYNIK.relative_to(KORZEN)}")
 
@@ -126,4 +138,6 @@ def buduj(kompilator=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--kompilator", choices=["emcc", "zig"])
-    buduj(parser.parse_args().kompilator)
+    parser.add_argument("--podglad", action="store_true", help="wersja do /proby/: baner z gałęzią i commitem")
+    argumenty = parser.parse_args()
+    buduj(argumenty.kompilator, argumenty.podglad)
