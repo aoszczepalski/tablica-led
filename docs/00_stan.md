@@ -1,6 +1,6 @@
 # Stan projektu
 
-Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
+Aktualizacja: 5.12.2026 (reguła świeżości na main). Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
 
 ## Tablica
 - Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgrywa dbb889e i odeśle odczyt.
@@ -9,6 +9,9 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Symulator
 - Strona główna: https://aoszczepalski.github.io/tablica-led/ (z main). Podgląd prób z gałęzi firmware: https://aoszczepalski.github.io/tablica-led/proby/ (baner z gałęzią, commitem i datą budowy; powstaje workflow `proby`, który wywołuje `strona`).
 - Przycisk "Tylko tablica (pełny ekran)": sam obraz, dotknięcie pokazuje wybór ekranu i odświeżenie danych. Numer wersji rdzenia w prawym dolnym rogu.
+
+## Świeżość wartości
+- Od tego wydania jedna reguła wg kalendarza rynku: biała, ciepła szara `#b0a690` (o sesję w tyle), żółta z datą (10Y, dwie sesje w tyle). Opóźnienia publikacji rentowności w `pipeline/opoznienia_publikacji.json` to mediana z kilku dni (próbki krótkie, do poprawy po dłuższym pomiarze). Zmiana dotyka też firmware (parser pól `szara_od_utc`, `zolta_od_utc`): do wgrania po następnym wydaniu, bez niego tablica używa dawnych reguł.
 
 ## Czeka na gałęziach
 - `pilot2` / `firmware`: C3 (pokaz, przypięty kraj, pasek), makieta heat map, poprawka stanu paska w golden `dzien_*` (testy lokalnie OK, do wypchnięcia i sprawdzenia w CI).
