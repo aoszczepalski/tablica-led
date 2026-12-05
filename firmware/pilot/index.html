@@ -86,6 +86,11 @@
     <div class="wiersz">
       <button type="button" id="odblokuj" aria-pressed="false">Odblokuj wyższą jasność</button>
     </div>
+    <h2>Pobór prądu i koszt</h2>
+    <label>Cena prądu (zł za kWh):
+      <input type="text" inputmode="decimal" id="cena-kwh" placeholder="np. 1,10" aria-describedby="prad-opis" style="letter-spacing:0;font-size:1rem">
+    </label>
+    <p id="prad-opis" class="opis" role="status"></p>
     <h2>Wygaszanie i kino</h2>
     <div class="wiersz">
       <button type="button" data-wygas="15">Wyłącz na 15 min</button>

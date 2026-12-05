@@ -101,6 +101,9 @@ struct PilotStatus {
   int64_t timeUntilMs = 0;       // kiedy maszyna czasu wróci do "teraz" (UTC)
   double ampsAt100 = 0;          // szacowany prąd bieżącej klatki przy 100% jasności (model)
   double idleAmps = 0;           // prąd spoczynkowy z modelu
+  double avgAmps = 0;            // średni szacowany prąd paneli od uruchomienia (model, próbka co 1 s)
+  int64_t avgSeconds = 0;        // z ilu sekund liczona średnia
+  double nowAmps = 0;            // szacowany prąd bieżącej klatki po ograniczniku
   double currentLimitAmps = 0;   // limit prądu faktycznie stosowany (min z ustawień i twardego sufitu)
   int brightnessDelta = 0;
   bool blank = false;

@@ -566,6 +566,16 @@ void loop() {
     status.timeUntilMs = remote.timeShifted ? remote.timeUntilMs : 0;
     status.ampsAt100 = estimateAmps(frame, settings.colorBits, 100, settings.power);
     status.idleAmps = settings.power.idleAmps;
+    {
+      // Średnia z próbek co 1 s (model, nie pomiar): zasila rachunek kWh i zł na stronie pilota.
+      static double ampsSum = 0;
+      static int64_t ampsCount = 0;
+      status.nowAmps = estimateAmps(frame, settings.colorBits, brightness, settings.power);
+      ampsSum += status.nowAmps;
+      ++ampsCount;
+      status.avgAmps = ampsSum / static_cast<double>(ampsCount);
+      status.avgSeconds = ampsCount;
+    }
     status.blank = shown.blank;
     status.palette = shown.palette;
     status.lastFetchMs = lastFetchMs;

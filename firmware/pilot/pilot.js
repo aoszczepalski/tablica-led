@@ -79,6 +79,7 @@ async function odswiezStan() {
     ? 'Płynnie w zmierzchu cywilnym, według wysokości Słońca dla lokalizacji z ustawień.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '')
     : 'Obowiązuje plan godzinowy.' + (stan.slonceTryb >= 0 ? ' Przełączone w pilocie do polecenia "Wróć do planu".' : '');
   pokazJasnosc();
+  pokazPrad();
   pokazWygaszanieIKolory();
   pokazCzas();
   pokazBaner();
@@ -113,6 +114,23 @@ function limitJasnosci() {
   const zakres = stan.pradPrzy100 - stan.pradSpoczynek;
   if (!(zakres > 0)) return 100;
   return Math.max(0, Math.min(100, (stan.limitPradu - stan.pradSpoczynek) / zakres * 100));
+}
+
+// Pobór prądu: dane z modelu tablicy (nie pomiar z watomierza). Cenę kWh wpisuje właściciel, zapis tylko w telefonie.
+function pokazPrad() {
+  const el = $('prad-opis');
+  if (!(stan.pradSekund > 0)) { el.textContent = 'Brak danych o poborze.'; return; }
+  const fmt = (x, d) => x.toLocaleString('pl-PL', { maximumFractionDigits: d });
+  const wat = stan.pradTeraz * 5 / 0.9;
+  const sred = stan.pradSredni * 5 / 0.9;
+  const kwhDoba = sred * 24 / 1000;
+  const tekst = [`Teraz ok. ${fmt(stan.pradTeraz, 2)} A (${fmt(wat, 1)} W z gniazdka).`,
+    `Średnio od uruchomienia (${fmt(stan.pradSekund / 3600, 1)} h): ${fmt(stan.pradSredni, 2)} A, ${fmt(kwhDoba, 2)} kWh na dobę.`];
+  const cena = parseFloat(String($('cena-kwh').value).replace(',', '.'));
+  if (cena > 0) tekst.push(`Przy ${fmt(cena, 2)} zł/kWh: ${fmt(kwhDoba * cena * 365, 0)} zł rocznie.`);
+  else tekst.push('Wpisz cenę kWh, żeby zobaczyć koszt roczny.');
+  tekst.push('Szacunek z modelu (sprawność zasilacza 90%), do potwierdzenia watomierzem.');
+  el.textContent = tekst.join(' ');
 }
 
 function pokazJasnosc() {
@@ -348,6 +366,11 @@ function start() {
     $('widok-nazwa').value = '';
   });
   pokazWidoki();
+  try { $('cena-kwh').value = localStorage.getItem('cenaKwh') || ''; } catch { /* brak pamięci przeglądarki */ }
+  $('cena-kwh').addEventListener('input', () => {
+    try { localStorage.setItem('cenaKwh', $('cena-kwh').value); } catch { /* jw. */ }
+    if (stan) pokazPrad();
+  });
   $('suwak').addEventListener('input', () => { suwakAktywny = true; if (stan) pokazJasnosc(); });
   $('suwak').addEventListener('change', () => {
     suwakAktywny = false;
