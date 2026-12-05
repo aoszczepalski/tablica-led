@@ -81,7 +81,11 @@ def squarify(pola: list[float], x: float, y: float, w: float, h: float) -> list[
     return wynik
 
 
-def uloz(pozycje: list[dict], max_pozycji: int = 200) -> list[dict]:
+# Kafelki układamy w przestrzeni węższej o ten współczynnik, więc na ekranie są szersze niż wysokie (napis jest szerszy niż wysoki).
+ROZCIAGNIECIE = 2.2
+
+
+def uloz(pozycje: list[dict], max_pozycji: int = 200, rozciagniecie: float = ROZCIAGNIECIE) -> list[dict]:
     """pozycje: [{'nazwa', 'kap', 'zmiana'}...]. Zwraca kafelki {'nazwa','zmiana','x','y','w','h'} w diodach ekranu.
 
     Bierze największe max_pozycji i takie, których kafelek ma co najmniej 2 diody pola po odjęciu czarnej linii.
@@ -95,7 +99,9 @@ def uloz(pozycje: list[dict], max_pozycji: int = 200) -> list[dict]:
         if len(lista) <= 1 or pola[-1] >= 4.0:  # 2x2 diody razem z linią to jeszcze 1 dioda koloru
             break
         lista = lista[:-1]
-    prost = squarify(pola, MAPA_X, MAPA_Y, MAPA_W, MAPA_H)
+    k = rozciagniecie
+    prost = [(x * k + MAPA_X, y, w * k, h) for x, y, w, h in squarify(
+        [p / k for p in pola], 0.0, float(MAPA_Y), MAPA_W / k, float(MAPA_H))]
     wynik = []
     for p, (x, y, w, h) in zip(lista, prost):
         x0, y0 = round(x), round(y)
