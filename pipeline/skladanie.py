@@ -348,6 +348,11 @@ def zloz(pob: Pobieracz, ustawienia=None):
     wynik.uwagi += pob.stan.uwagi
     if pob.stan.pusty_po_uszkodzeniu:
         wynik.awarie.append(("STAN", "STAN_AUTOMATU", "AUTOMAT", "PAMIEC AUTOMATU", None))
+    kopia = pob.stan.dane.get("kopia_prywatna")
+    if kopia:
+        # Tablica czyta prywatną kopię: gdy zapis zawiedzie, dostaje stary plik (audyt 12.2026, B11).
+        wynik.awarie.append(("KOPIA", "KOPIA_PRYWATNA", "GITHUB", "KOPIA PRYWATNA", None))
+        wynik.uwagi.append(f"kopia w prywatnym repo nie powiodła się od {kopia.get('blad_od')}")
     lista_stop = stopy(pob, wynik, reczne)
     lista_10y = rentownosci(pob, wynik)
     notowania = pasek(pob, wynik)

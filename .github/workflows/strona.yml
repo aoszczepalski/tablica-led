@@ -82,6 +82,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write  # zapis pamięci automatu na gałęzi "dane"
+    outputs:
+      kopia: ${{ steps.kopia.outcome }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -128,9 +130,12 @@ jobs:
             git push -q origin HEAD:refs/heads/dane
           fi
 
-      # Równoległa kopia w prywatnym repo (docs/10_prywatne_repo.md, etap 1). Bez sekretu krok nic nie robi,
-      # a jego błąd nie wstrzymuje publikacji: widać go jako ostrzeżenie przebiegu.
+      # Kopia w prywatnym repo (docs/10_prywatne_repo.md, etap 1): stamtąd czyta TABLICA (Contents API), publiczne
+      # Pages służą symulatorowi i jako kopia. Bez sekretu krok nic nie robi. Jego błąd nie wstrzymuje publikacji
+      # strony, ale nie jest cichy: znacznik w pamięci automatu daje ostrzeżenie w `ostrzezenia` następnego
+      # pliku, a zadanie "kopia_kontrola" po publikacji kończy przebieg na czerwono.
       - name: Kopia danych w prywatnym repo
+        id: kopia
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
@@ -138,6 +143,19 @@ jobs:
         run: >
           python tools/prywatne_repo.py build/stan
           --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
+
+      - name: Znacznik kopii w pamięci automatu
+        if: always() && github.ref == 'refs/heads/main' && (steps.kopia.outcome == 'failure' || steps.kopia.outcome == 'success')
+        run: |
+          set -euo pipefail
+          python -m pipeline.kopia_znacznik build/stan "${{ steps.kopia.outcome }}"
+          cd build/stan
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="automat danych" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "znacznik kopii $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q origin HEAD:refs/heads/dane
+          fi
 
       # Symulator buduje się tylko po zmianie jego źródeł; przy odświeżaniu danych bierzemy gotowy.
       - name: Gotowy symulator z poprzednich przebiegów
@@ -195,3 +213,14 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v5
         id: wdrozenie
+
+  # Czerwony przebieg, gdy kopia w prywatnym repo zawiodła. Działa po publikacji strony, więc awaria kopii
+  # nie wstrzymuje publicznych danych, a właściciel widzi ją na liście przebiegów (audyt 12.2026, B11).
+  kopia_kontrola:
+    needs: [budowa, publikacja]
+    if: needs.budowa.outputs.kopia == 'failure'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "::error title=Prywatne repo::Kopia danych w prywatnym repo nie powiodla sie: tablica dostaje stary plik. Sprawdz sekret klucza zapisu (docs/10_prywatne_repo.md)."
+          exit 1

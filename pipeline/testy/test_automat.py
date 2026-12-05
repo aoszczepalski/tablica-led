@@ -674,6 +674,34 @@ class UszkodzonyStan(unittest.TestCase):
         self.assertTrue(any("poprzedniego commitu" in u for u in stan.uwagi))
 
 
+class ZnacznikKopii(unittest.TestCase):
+    """Audyt 12.2026, B11: nieudana kopia w prywatnym repo nie jest cicha."""
+
+    def test_znacznik_daje_ostrzezenie_a_udana_kopia_je_kasuje(self):
+        from pipeline.kopia_znacznik import zapisz
+        k = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, k, ignore_errors=True)
+        self.assertFalse(zapisz(k, "success"))  # nic do kasowania
+        self.assertTrue(zapisz(k, "failure", TERAZ))
+        self.assertFalse(zapisz(k, "failure", TERAZ + timedelta(hours=1)))  # zostaje czas pierwszej awarii
+        self.assertEqual(Stan(k).dane["kopia_prywatna"]["blad_od"], "2026-11-29T18:40:00Z")
+        kod, d, w, _ = uruchom(Podmiana(), TERAZ, k)
+        self.assertEqual(kod, 0)  # ostrzeżenie przechodzi schemat
+        self.assertEqual([o["tekst"] for o in d["ostrzezenia"]], ["BRAK: KOPIA PRYWATNA (GITHUB)"])
+        self.assertTrue(any("prywatnym repo" in u for u in w.uwagi))
+        self.assertTrue(zapisz(k, "success"))
+        _, d2, _, _ = uruchom(Podmiana(), TERAZ + timedelta(hours=1), k)
+        self.assertEqual(d2["ostrzezenia"], [])
+
+    def test_workflow_ma_czerwony_krok_po_publikacji(self):
+        # Bez biblioteki YAML: sprawdzamy kluczowe linie. Samego przebiegu w Actions lokalnie nie da się uruchomić.
+        tekst = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "strona.yml").read_text(encoding="utf-8")
+        for fragment in ("id: kopia\n", "kopia: ${{ steps.kopia.outcome }}", "kopia_kontrola:",
+                         "needs: [budowa, publikacja]", "needs.budowa.outputs.kopia == 'failure'",
+                         "python -m pipeline.kopia_znacznik"):
+            self.assertIn(fragment, tekst)
+
+
 class Czesci(unittest.TestCase):
     def test_benchmark_dziesiecioletni(self):
         seria = {"DS1033": 5.69, "DS1035": 6.01, "DS0436": 6.05, "WZ1138": 4.0, "PS0731": 5.0}
