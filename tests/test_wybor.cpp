@@ -129,7 +129,8 @@ TEST(wybor_heat_zostaje_bez_wygasania_i_wskazuje_plansze) {
   Remote r;
   CHECK(applyCommand(r, pin(entry("heat.wig")), t0, s, boards(4)));
   // Po dobie, tygodniu i miesiącu, w dzień i w nocy: dalej heat, plansza WIG, bez końca, bez "ręcznie".
-  for (const int64_t later : {t0 + 30 * kMinuteMs, t0 + 6 * 3600000LL, t0 + 7 * kDayMs, t0 + 40 * kDayMs}) {
+  const int64_t laterTimes[] = {t0 + 30 * kMinuteMs, t0 + 6 * 3600000LL, t0 + 7 * kDayMs, t0 + 40 * kDayMs};
+  for (const int64_t later : laterTimes) {
     expireRemote(r, later);
     const Shown shown = resolve(r, later, s, AutoLight(), boards(4));
     CHECK(shown.pinned && !shown.manual && !shown.show);
