@@ -334,6 +334,91 @@ class WKalendarzu(unittest.TestCase):
             self.assertEqual(p.uwagi, [])
 
 
+class DziennikDecyzji(unittest.TestCase):
+    """Dziennik w stan["kalendarz"]["dziennik"]: minuty decyzji, pojawienia sie w RSS, przyjecia WYN i odpowiedzi zrodla."""
+
+    def przebieg(self, teraz, stan, siec, pozycja=EBC):
+        return Przebieg(self, [pozycja], siec, teraz, stan=stan, klucz="")
+
+    def stan_przed(self):
+        stan = stan_ze_stopa("DE", 2.5, "2026-12-16", "ebc_stopa")
+        self.przebieg("2026-12-17T13:10:00Z", stan, SiecFix())
+        return stan
+
+    def test_minuty_rss_i_wyn_oraz_linia_decyzji_po_przyjeciu(self):
+        stan = self.stan_przed()
+        self.assertEqual(stan.dane["kalendarz"].get("dziennik", {}), {})  # przed decyzja nic nie zapisujemy
+        po = self.przebieg("2026-12-17T13:17:00Z", stan, siec_ebc())
+        wpis = stan.dane["kalendarz"]["dziennik"]["ebc"]
+        self.assertEqual((wpis["decyzja"], wpis["rss"], wpis["wyn"], wpis["wyn_zrodlo"]),
+                         ("2026-12-17T13:15:00Z", "2026-12-17T13:17:00Z", "2026-12-17T13:17:00Z", "komunikat"))
+        self.assertEqual(wpis["proby"], {"ok": 1, "blokada": 0, "blad": 0})
+        self.assertEqual(auto.linie_decyzji(stan.dane, po.teraz),
+                         ["DECYZJA ebc: decyzja 13:15Z, RSS 13:17Z (+2 min), WYN 13:17Z (+2 min), zrodlo OK"])
+        self.assertEqual(po.uwagi, [])
+        # Dziennik zawiera same minuty i liczniki: zadnej stopy.
+        self.assertNotRegex(str(wpis), r"\d\.\d")
+        # Kolejny przebieg nie zmienia zapisu i nie powtarza linii.
+        pozniej = self.przebieg("2026-12-17T13:22:00Z", stan, SiecFix())
+        self.assertEqual(stan.dane["kalendarz"]["dziennik"]["ebc"], wpis)
+        self.assertEqual(auto.linie_decyzji(stan.dane, pozniej.teraz), [])
+
+    def test_rss_pojawia_sie_pozniej_niz_decyzja(self):
+        stan = self.stan_przed()
+        stary = lambda: SiecFix(("rss/press.xml", ebc_kanal(czas="Wed, 16 Dec 2026 14:15:00 +0100",
+                                                           adres="https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.mp261216~1a2b3c4d5e.en.html")),
+                                ("ecb.mp261216~1a2b3c4d5e", ebc_strona("16 December 2026", EBC_BEZ)))
+        self.przebieg("2026-12-17T13:17:00Z", stan, stary())
+        wpis = stan.dane["kalendarz"]["dziennik"]["ebc"]
+        self.assertNotIn("rss", wpis)  # w kanale jeszcze komunikat z poprzedniego dnia
+        self.assertNotIn("wyn", wpis)
+        po = self.przebieg("2026-12-17T13:30:00Z", stan, siec_ebc())
+        self.assertEqual((wpis["rss"], wpis["wyn"]), ("2026-12-17T13:30:00Z", "2026-12-17T13:30:00Z"))
+        self.assertEqual(wpis["proby"], {"ok": 2, "blokada": 0, "blad": 0})
+        self.assertEqual(auto.linie_decyzji(stan.dane, po.teraz),
+                         ["DECYZJA ebc: decyzja 13:15Z, RSS 13:30Z (+15 min), WYN 13:30Z (+15 min), zrodlo OK"])
+
+    def test_blokada_403_i_brak_wyn_po_30_minutach_jako_ostrzezenie(self):
+        stan = self.stan_przed()
+        siec = SiecFix(("rss/press.xml", BladZrodla("HTTP 403: https://www.ecb.europa.eu/rss/press.xml", wstrzymaj_h=6)))
+        pierwszy = self.przebieg("2026-12-17T13:17:00Z", stan, siec)
+        wpis = stan.dane["kalendarz"]["dziennik"]["ebc"]
+        self.assertEqual(wpis["proby"], {"ok": 0, "blokada": 1, "blad": 0})
+        self.assertFalse([u for u in pierwszy.uwagi if "BRAK WYN" in u])  # to dopiero 2 minuty po decyzji
+        self.assertFalse([u for u in self.przebieg("2026-12-17T13:44:00Z", stan, siec).uwagi if "BRAK WYN" in u])  # 29 minut
+        pozno = self.przebieg("2026-12-17T13:46:00Z", stan, siec)
+        ost = [u for u in pozno.uwagi if "BRAK WYN po 30 min" in u]
+        self.assertEqual(len(ost), 1)
+        self.assertEqual(ost[0], "kalendarz: BRAK WYN po 30 min: ebc: decyzja 13:15Z, RSS brak, WYN brak, zrodlo BLOKADA")
+        self.assertEqual(auto.linie_decyzji(stan.dane, pozno.teraz), [])
+        # Po 12 godzinach nie ostrzegamy (okno odswiezania zamkniete).
+        self.assertFalse([u for u in self.przebieg("2026-12-18T01:30:00Z", stan, SiecFix()).uwagi if "BRAK WYN" in u])
+
+    def test_wyn_ze_stop_gdy_komunikatu_nie_ma_zapisuje_zrodlo_stopy(self):
+        stan = self.stan_przed()
+        stan_ze_stopa("DE", 2.25, "2026-12-17", "ebc_stopa", stan=stan)
+        po = self.przebieg("2026-12-17T13:17:00Z", stan, SiecFix(("rss/press.xml", BladZrodla("ReadTimeout: https://x", wstrzymaj_h=1))))
+        wpis = stan.dane["kalendarz"]["dziennik"]["ebc"]
+        self.assertEqual((wpis["wyn_zrodlo"], wpis["proby"]["blokada"]), ("stopy", 1))
+        self.assertEqual(auto.linie_decyzji(stan.dane, po.teraz),
+                         ["DECYZJA ebc: decyzja 13:15Z, RSS brak, WYN 13:17Z (+2 min), zrodlo BLOKADA"])
+
+    def test_klasy_pobrania(self):
+        k = auto.klasa_pobrania
+        self.assertEqual([k(x) for x in (None, "z pamięci (0.0 h)", "pobrane")], [None, None, "ok"])
+        self.assertEqual([k(x) for x in ("BŁĄD: HTTP 403: https://x", "BŁĄD: HTTP 429: x", "BŁĄD: ReadTimeout: x", "BŁĄD: Timeout",
+                                         "BŁĄD: wstrzymane do 2026-12-17T20:00:00Z po odmowie", "BŁĄD, użyta odpowiedź sprzed 0.1 h: HTTP 403: x")],
+                         ["blokada"] * 6)
+        self.assertEqual([k(x) for x in ("BŁĄD: HTTP 503: x", "BŁĄD: ConnectionError: x")], ["blad", "blad"])
+        self.assertEqual(k("BŁĄD: w kanale brak komunikatu o decyzji"), "ok")  # serwer odpowiedzial, parser nie znalazl komunikatu
+
+    def test_stare_wpisy_dziennika_sa_usuwane_po_60_dniach(self):
+        stan = self.stan_przed()
+        stan.dane["kalendarz"].setdefault("dziennik", {})["stary"] = {"decyzja": "2026-10-01T13:15:00Z", "proby": {}}
+        self.przebieg("2026-12-17T13:17:00Z", stan, siec_ebc())
+        self.assertNotIn("stary", stan.dane["kalendarz"]["dziennik"])
+
+
 class Okna(unittest.TestCase):
     def test_cykl_co_5_minut_od_5_minut_przed_do_30_po_dla_bankow_z_godzina(self):
         p = Przebieg(self, [EBC], SiecFix(), "2026-12-17T13:00:00Z", stan=Stan(), klucz="")

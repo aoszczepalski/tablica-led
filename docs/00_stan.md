@@ -26,6 +26,7 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - Poniedziałek 7.12 ok. 9:30: sprawdzić "Pierwsza cena dnia" (WIG).
 - Twardy limit 4,0 A jest modelowy: wymaga kalibracji watomierzem.
 - Prywatne repo z danymi: etap 3 dopiero po osobnym słowie właściciela.
+- Żywe sprawdziany decyzji banków (FOMC 9.12, EBC i BoE 17.12): tabela do wypełnienia po zdarzeniu, NIESPRAWDZONE: `docs/16_zywe_sprawdziany_decyzji.md`.
 
 ## Ostatnie liczby z Diagnostyki (9ed7016, 18 min, ok. 280 zapytań pilota)
 - Pamięć przed pobraniem 49-50 KB, największy blok 30 KB, minimum 27-28 KB.

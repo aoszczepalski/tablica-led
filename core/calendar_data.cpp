@@ -1,6 +1,7 @@
 #include "calendar_data.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 #include "civil_time.h"
@@ -58,6 +59,7 @@ void readEvent(JsonReader& r, CalendarData& out) {
   bool hasDay = false;
   std::string kind, country, label, week, month, pop, actual, note, timeText;
   double importance = 0;
+  double noResult = 0;
   int64_t utc = kNoTime;
   r.object([&](std::string_view key) {
     if (key == "dzien") hasDay = readDay(r, e.day);
@@ -72,6 +74,7 @@ void readEvent(JsonReader& r, CalendarData& out) {
     else if (key == "wyn") r.string(actual);
     else if (key == "opis") r.string(note);
     else if (key == "godzina_tekst") r.string(timeText);
+    else if (key == "bez_zrodla") r.number(noResult);
     else if (key == "gwiazdka") {
       double v = 0;
       r.number(v);
@@ -85,6 +88,7 @@ void readEvent(JsonReader& r, CalendarData& out) {
   if (!hasDay || label.empty()) return;
   e.importance = static_cast<uint8_t>(importance < 0 ? 0 : importance > 3 ? 3 : importance);
   e.bank = kind == "bank";
+  e.noResult = noResult != 0;
   if (utc != kNoTime) setTime(e, utc);
   copyText(e.country, country);
   copyText(e.label, label);
@@ -170,6 +174,23 @@ std::vector<const CalEvent*> calendarDay(const CalendarData& data, int32_t day, 
     return a->importance > b->importance;
   });
   return list;
+}
+
+std::vector<std::string> calendarDiagnostics(const CalendarData& data, int64_t nowMs) {
+  std::vector<std::string> lines;
+  if (nowMs < 0) return lines;
+  for (const CalEvent& e : data.events) {
+    if (!e.bank || e.session || e.noResult || e.utcMs == kNoTime || e.importance < 2 || e.actual[0] != '\0') continue;
+    const int64_t late = nowMs - e.utcMs;
+    if (late <= kBankLateAfterMs || late >= kBankLateUntilMs) continue;
+    if (lines.size() >= static_cast<std::size_t>(kCalMaxLate)) break;
+    const LocalTime t = toWarsaw(e.utcMs);
+    char text[96];
+    std::snprintf(text, sizeof text, "%s %s: decyzja %02d:%02d (%02d.%02d), brak WYN %lld min po terminie", e.country, e.label,
+                  t.hour, t.minute, t.day, t.month, static_cast<long long>(late / kMinuteMs));
+    lines.push_back(text);
+  }
+  return lines;
 }
 
 int64_t calendarEventMinute(const CalEvent& e) { return e.utcMs == kNoTime ? -1 : e.utcMs / kMinuteMs; }

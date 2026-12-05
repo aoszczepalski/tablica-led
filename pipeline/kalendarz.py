@@ -267,6 +267,8 @@ def zbuduj(yaml_dane, wartosci=None, teraz=None, mock=False, uwaga=None):
                 z[pole] = p[pole]
         if p.get("gwiazdka"):
             z["gwiazdka"] = 1
+        if p["rodzaj"] == "bank" and utc and not p.get("wartosc") and not mock:
+            z["bez_zrodla"] = 1  # bank z godziną, ale bez zrodla WYN (np. konferencja NBP): Diagnostyka pilota nie ostrzega
         zdarzenia.append(z)
     wynik = {"wersja": 1, "wygenerowano_utc": _iso(teraz)}
     if mock:

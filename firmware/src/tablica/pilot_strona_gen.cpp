@@ -733,6 +733,7 @@ function pokazDiagnostyke() {
     `Pamięć wewnętrzna przy ostatnim pobraniu: ${stan.pobranieSlad || 'brak'}. Alokacje bufory mbedTLS: ${stan.tlsAlokacje || 'brak danych'}.`,
     `Kwarantanna automatu danych (wartość odrzucona jako podejrzany skok, tablica pokazuje ostatnią dobrą): ${opisKwarantanny()}`,
     `Kalendarz: ${opisKalendarza()}`,
+    `Decyzje banków bez WYN po terminie: ${(stan.kalendarzBezWyn || []).length === 0 ? 'brak.' : 'UWAGA, ' + stan.kalendarzBezWyn.join('; ') + '.'}`,
     opisPobraniaPliku('Pobieranie spolki.json', stan.spolkiPobranie),
     opisPobraniaPliku('Pobieranie kalendarz.json', stan.kalendarzPobranie),
     `Spółki WIG20 i MAG 7 (serie zamrożone, brak danych): ${opisSpolek()}`,
