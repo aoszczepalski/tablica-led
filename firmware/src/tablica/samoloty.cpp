@@ -16,6 +16,7 @@
 #include "f8_siec.h"
 #include "lacze.h"
 #include "siec.h"
+#include "stosy.h"
 
 using namespace tablica;
 
@@ -233,7 +234,7 @@ bool beginPlanes(const fw::DeviceConfig& deviceConfig) {
   planes = new (memory) Planes();
   config = &deviceConfig;
   lock = xSemaphoreCreateMutex();
-  return lock != nullptr && xTaskCreatePinnedToCore(task, "samoloty", 8192, nullptr, 1, nullptr, 0) == pdPASS;
+  return lock != nullptr && xTaskCreatePinnedToCore(task, "samoloty", fw::kStackPlanes, nullptr, 1, nullptr, 0) == pdPASS;
 }
 
 void planesWanted(bool value) { wanted = value; }

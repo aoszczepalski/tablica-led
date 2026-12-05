@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "remote.h"
+#include "stosy.h"
 
 namespace tablica {
 namespace fw {

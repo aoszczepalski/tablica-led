@@ -36,6 +36,7 @@
 #include "screens/xmas_screen.h"
 #include "siec.h"
 #include "siec_probna.h"
+#include "stosy.h"
 #include "swiatlo.h"
 #include "wifi_icon.h"
 #include "text.h"
@@ -46,7 +47,7 @@
 
 using namespace tablica;
 
-SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+SET_LOOP_TASK_STACK_SIZE(tablica::fw::kStackLoop);
 
 // Samoczynny powrót po nieudanej aktualizacji OTA (docs/11_odpornosc.md, punkt 3). Bez tego Arduino
 // potwierdza nowy program od razu przy starcie. Tu potwierdza go dopiero loop() po kilku minutach pracy.
@@ -426,7 +427,7 @@ void setup() {
   if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
   memMark("po lacznosci i pilocie (stan)");
-  xTaskCreatePinnedToCore(fetchTask, "pobieranie", 10240, nullptr, 1, &fetchHandle, 0);
+  xTaskCreatePinnedToCore(fetchTask, "pobieranie", fw::kStackFetch, nullptr, 1, &fetchHandle, 0);
   // Pilot z telefonu (próba, domyślnie wyłączona): serwer w sieci domowej i stałe WiFi.
   if (config.settings.remoteEnabled && config.hasWifi() && !beginPilot(config, &frame, refreshNow)) {
     Serial.println("BLAD: pilot sie nie uruchomil");
@@ -683,18 +684,17 @@ void loop() {
       }
       for (int i = 0; i < memStageCount; ++i) status.memStages.push_back(memStage[i]);
       xSemaphoreGive(boardLock);
+      // Rozmiary z tych samych stałych, co xTaskCreate (stosy.h); httpd to zadanie esp_http_server.
       static const struct {
         const char* name;
         int size;
-      } tasks[] = {{"loopTask", 8192}, {"pobieranie", 10240}, {"nadzor", 6144}, {"pilot", 10240},
-                   {"liczenie", 4096}, {"samoloty", 8192}};
+      } tasks[] = {{"loopTask", fw::kStackLoop},   {"pobieranie", fw::kStackFetch}, {"nadzor", fw::kStackSupervisor},
+                   {"pilot", fw::kStackPilot},     {"httpd", fw::kStackHttpd},       {"liczenie", fw::kStackCompute},
+                   {"samoloty", fw::kStackPlanes}};
       for (const auto& t : tasks) {
         TaskHandle_t handle = xTaskGetHandle(t.name);
         if (handle == nullptr) continue;
-        char text[80];
-        snprintf(text, sizeof text, "%s: %d B, wolne co najmniej %u B", t.name, t.size,
-                 static_cast<unsigned>(uxTaskGetStackHighWaterMark(handle)));
-        status.taskStacks.push_back(text);
+        status.taskStacks.push_back(fw::taskStackLine(t.name, t.size, static_cast<uint32_t>(uxTaskGetStackHighWaterMark(handle))));
       }
     }
     {

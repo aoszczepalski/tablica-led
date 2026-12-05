@@ -235,3 +235,12 @@ TEST(pilot_ustawienie_w_formularzu_portalu) {
   CHECK(applyForm(config, "limit=3").empty() && config.settings.sunBrightness);  // formularz bez tego pola nie zmienia
   CHECK(applyForm(config, "dom_szer=&dom_dlug=").empty() && !config.settings.sunBrightness);
 }
+
+TEST(diagnostyka_etykiety_stosow_zgodne_z_prawdziwymi_rozmiarami) {
+  // Rozmiary z kodu tworzącego zadania (audyt C-09): loopTask 16 KB (nie 8 KB), pilot 5120 (nie 10240), httpd 7168.
+  CHECK(kStackLoop == 16384 && kStackFetch == 10240 && kStackSupervisor == 6144);
+  CHECK(kStackPilot == 5120 && kStackHttpd == 7168 && kStackCompute == 4096 && kStackPlanes == 8192);
+  CHECK(taskStackLine("loopTask", kStackLoop, 5000) == "loopTask: stos 16384 B, wolne co najmniej 5000 B");
+  CHECK(taskStackLine("pilot", kStackPilot, 900) == "pilot: stos 5120 B, wolne co najmniej 900 B");
+  CHECK(taskStackLine("httpd", kStackHttpd, 2048) == "httpd: stos 7168 B, wolne co najmniej 2048 B");
+}

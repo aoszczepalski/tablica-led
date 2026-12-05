@@ -365,7 +365,7 @@ function pokazDiagnostyke() {
     ...(stan.pamiecStart || []),
     `Pamięć wewnętrzna co 10 minut (najnowsza pierwsza; rosnące "bloki zajęte" to narastanie, rosnące "bloki wolne" to fragmentacja):`,
     ...(stan.pamiecCo10min || []).slice().reverse(),
-    `Zadania (stos: rozmiar, najmniejszy wolny zapas):`,
+    `Zadania (rozmiar stosu, najmniejszy wolny zapas od startu; httpd to serwer pilota):`,
     ...(stan.stosy || []),
     `Pilot: pamięć wewnętrzna przy starcie i przy obsłudze zapytań (suma zmian powinna zostać bliska zera):`,
     ...(stan.pilotPamiec || []),

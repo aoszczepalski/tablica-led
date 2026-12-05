@@ -17,6 +17,7 @@
 #include "dziennik_awarii.h"
 #include "lacze.h"
 #include "nadzor_lacza.h"
+#include "stosy.h"
 #include "pilot_strona.h"
 #include "samoloty.h"
 #include "siec.h"
@@ -432,7 +433,7 @@ esp_err_t notFound(httpd_req_t* request, httpd_err_code_t) {
 bool startHttpServer() {
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.server_port = 80;
-  cfg.stack_size = 7168;
+  cfg.stack_size = fw::kStackHttpd;
   cfg.task_priority = 1;
   cfg.core_id = 0;
   cfg.max_open_sockets = 4;      // zapas na gniazda pobierania danych i samolotów (LWIP_MAX_SOCKETS 10)
@@ -517,7 +518,7 @@ void pilotTask(void*) {
     markStart(note);
   }
   savedIp = config->lastIp;
-  xTaskCreatePinnedToCore(supervisorTask, "nadzor", 6144, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(supervisorTask, "nadzor", fw::kStackSupervisor, nullptr, 1, nullptr, 0);
   markStart("pilot: po zadaniu nadzoru");
 
   for (;;) {
@@ -591,7 +592,7 @@ bool beginPilot(const fw::DeviceConfig& deviceConfig, const FrameBuffer* frame, 
   frameSource = frame;
   refreshHook = refreshData;
   auth.load(loadPilotTokens());
-  return xTaskCreatePinnedToCore(pilotTask, "pilot", 5120, nullptr, 1, nullptr, 0) == pdPASS;
+  return xTaskCreatePinnedToCore(pilotTask, "pilot", fw::kStackPilot, nullptr, 1, nullptr, 0) == pdPASS;
 }
 
 void pilotReport(const fw::PilotStatus& status) {

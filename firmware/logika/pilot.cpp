@@ -1,4 +1,5 @@
 #include "pilot.h"
+#include "stosy.h"
 
 #include <cstdio>
 #include <cstring>
@@ -432,6 +433,12 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   putKey(out, "powrot");
   out += s.rolledBack ? "true" : "false";
   out += '}';
+}
+
+std::string taskStackLine(const char* name, int sizeBytes, uint32_t freeBytes) {
+  char text[96];
+  std::snprintf(text, sizeof text, "%s: stos %d B, wolne co najmniej %u B", name, sizeBytes, static_cast<unsigned>(freeBytes));
+  return text;
 }
 
 }  // namespace fw
