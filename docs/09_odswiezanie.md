@@ -1,6 +1,6 @@
 # 09. Odświeżanie danych
 
-Automat (`.github/workflows/strona.yml`) budzi zewnętrzny serwis cron-job.org: co 10 minut wysyła do GitHuba jedno zapytanie. Automat buduje nowy `dane.json` tylko wtedy, gdy opublikowany ma co najmniej 25 minut, więc dane odświeżają się mniej więcej co pół godziny. Oprócz tego automat rusza po każdym wypchnięciu zmian na `main` i ręcznie. Harmonogramu GitHuba nie używamy: od 29.11.2026 nie uruchomił się ani razu, a GitHub sam wyłącza takie harmonogramy po 60 dniach bez zmian w publicznym repo.
+Automat (`.github/workflows/strona.yml`) budzi zewnętrzny serwis cron-job.org: co 5 minut wysyła do GitHuba jedno zapytanie. Automat buduje nowy `dane.json` tylko wtedy, gdy opublikowany ma co najmniej 25 minut, więc dane odświeżają się mniej więcej co pół godziny. Oprócz tego automat rusza po każdym wypchnięciu zmian na `main` i ręcznie. Harmonogramu GitHuba nie używamy: od 29.11.2026 nie uruchomił się ani razu, a GitHub sam wyłącza takie harmonogramy po 60 dniach bez zmian w publicznym repo.
 
 ## Tokeny i daty ważności
 
@@ -19,7 +19,7 @@ Klucz zapisu `automat tablicy (zapis)` (sekret `DANE_DEPLOY_KEY`) nie ma daty wa
 |---|---|
 | Metoda | `POST` |
 | Adres | `https://api.github.com/repos/aoszczepalski/tablica-led/actions/workflows/strona.yml/dispatches` |
-| Co ile | co 10 minut |
+| Co ile | co 5 minut |
 
 Nagłówki (nazwa i wartość):
 
@@ -101,8 +101,8 @@ w pierwszych 35 minutach po otwarciu każdego z nich (GPW i Xetra 9:00, USA 15:3
 kontrakty na złoto, srebro i ropę: niedziela-czwartek 18:00 czasu Nowego Jorku) dane budują się od nowa po każdym punkcie
 +2, +7, +15 i +30 minut (`pipeline/okna_otwarcia.py`, godziny z kalendarzy giełd, święta i zmiana czasu wliczone;
 święta CME dla kontraktów pominięte). Bieżące kursy paska biorą się wtedy ze źródeł, a nie z pamięci automatu.
-Przy budzeniu co 10 minut punkty łapią się przy kolejnych budzeniach; **żeby trafić bliżej punktów, można ustawić w
-cron-job.org budzenie co 5 minut** (poza oknami nic się wtedy nie buduje, tylko jedno szybkie sprawdzenie). Tablica w tych
+Budzenie jest co 5 minut (zmierzone z odstępów przebiegów 5.12.2026: mediana 5,0 min), więc punkty +2, +7, +15 i +30 łapią się
+przy najbliższym budzeniu (poza oknami nic się nie buduje, tylko jedno szybkie sprawdzenie). Tablica w tych
 oknach pyta o plik co 5 minut, a przed otwarciem budzi się 3 minuty po nim (`minutesToNextFetchNearOpens`).
 Kontrakty nie mają okna po stronie tablicy (zwykły odstęp).
 

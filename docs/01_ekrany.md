@@ -265,7 +265,7 @@ Wzorzec: `design/finalna/F8_Warszawa.dc.html`. 32 wzorce golden `f8_*` (14 sameg
 
 ## Pilot z telefonu (ręczne sterowanie)
 
-**Stan: zaprogramowane 2.12.2026** (decyzja właściciela, zatwierdzona warunkowo: `docs/06_decyzje.md`). Rdzeń i symulator są sprawdzone testami. Serwer w firmware kompiluje się w GitHub Actions, ale **na sprzęcie nieuruchomiony** (zasilacza jeszcze nie ma).
+**Stan: zaprogramowane 2.12.2026** (decyzja właściciela, zatwierdzona warunkowo: `docs/06_decyzje.md`). Rdzeń i symulator są sprawdzone testami. Serwer w firmware kompiluje się w GitHub Actions i **działa na tablicy** (pomiary z 3-5.12.2026: `docs/11_odpornosc.md`, `docs/00_stan.md`); miganie paneli przy stałym WiFi i stabilność przez godziny dalej do sprawdzenia (lista niżej).
 
 **Rdzeń (`core/remote`):** polecenia nadpisujące plan: ekran na 15 minut, 1 godzinę albo do odwołania (potem powrót do planu), następny i poprzedni ekran (lista: dzień, mapa, niebo, układ, świąteczny w sezonie, Mandelbrot, F8 tylko gdy włączone próby F8; bez wzornika; z planu bez nadpisania zaczyna od ekranu z planu i trwa godzinę), jasność w krokach po 10 punktów procentowych, wygaszenie i włączenie, paleta Mandelbrota, próba F8 (5 minut), "wróć do planu" (kończy nadpisanie, zeruje jasność ręczną i wygaszenie). Stan jest tylko w pamięci: po restarcie tablica wraca do planu. Nadpisany ekran dostaje jasność pory doby; ogranicznik prądu działa jak zawsze.
 

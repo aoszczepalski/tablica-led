@@ -45,6 +45,7 @@ TEST(pilot_zle_pin_i_przerwa_po_pieciu_probach) {
   std::string token;
   const std::string pin = auth.beginPairing(0, 111111u);
   const std::string wrong = pin == "000000" ? "000001" : "000000";
+  CHECK(kMaxPinTries == 5 && kPinDigits == 6);  // liczby z nazwy testu i z dokumentacji: pętla niżej bierze stałą, więc sama jej nie przypina
   for (int i = 0; i < kMaxPinTries - 1; ++i) CHECK(auth.tryPin(wrong, 100 + i, kRandomA, token) == PairResult::kWrongPin);
   CHECK(auth.tryPin("12ab56", 200, kRandomA, token) == PairResult::kLocked);  // piąta próba
   CHECK(auth.tryPin(pin, 300, kRandomA, token) == PairResult::kLocked);       // nawet dobry PIN już nie działa
