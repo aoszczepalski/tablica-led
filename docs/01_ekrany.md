@@ -363,7 +363,8 @@ Szerokość geograficzna po wierszach jest nieliniowa (3.12.2026, decyzja właś
 - Cena na pasku Notowań jest **biała**, gdy pochodzi z dzisiejszej sesji, i **przygaszona szara `#a0a0a0`**, gdy to poprzednie
   zamknięcie. Dzień sesji to data notowania w pliku porównywana z dzisiejszym dniem warszawskim (`isCurrentSessionPrice`
   w `core/screens/day_screen.cpp`, test `notowania_kolor_ceny_wedlug_sesji`). Skutek: o 8:00 WIG, WIG20, mWIG40, sWIG80, DAX,
-  MDAX i STOXX600 są szare, od pierwszej ceny po 9:00 białe; SPX i NASDAQ szare do pierwszej ceny po 15:30 (NASDAQ (^NDX) i
+  MDAX i STOXX600 są szare, od pierwszej ceny po 9:00 białe (DAX, MDAX, STOXX600; **WIG, WIG20, mWIG40 i sWIG80 dopiero po
+  sesji**: GPW Benchmark publikuje ich wartości ok. 18:00-19:45 UTC, więc szare są prawie cały dzień sesji, `docs/03_dane.md`); SPX i NASDAQ szare do pierwszej ceny po 15:30 (NASDAQ (^NDX) i
   NIKKEI (^N225) idą od 4.12.2026 z Yahoo jak SPX, FRED jest zapasem z datą poprzedniego dnia, więc przy awarii Yahoo są szare); w weekend i
   święta wszystko szare. Kursy walut (NBP, EBC) bieleją po dzisiejszej publikacji (NBP ok. 12:00, EBC ok. 16:00).
   Złoto, srebro, ropa: białe przy dzisiejszej dacie notowania. Kryptowaluty handlują całą dobę: białe, dopóki dane
@@ -406,7 +407,7 @@ zegar, więc kolor zmienia się o właściwej porze także między odświeżenia
   i świąt na następny dzień sesji). Kryptowaluty: biała, gdy dane młodsze niż godzina, inaczej szara.
 - Kolory zmian M, W, D bez zmian. Żółty kolor awarii źródła ma pierwszeństwo. Bez pól `szara_od_utc` (dane przykładowe,
   stary plik, kraje miesięczne) działają dawne reguły (dzień notowania dla paska, 2 dni robocze dla rentowności).
-- **Okna odświeżania:** automat odświeża dane tuż po otwarciu każdej sesji rynku z paska (punkty +2, +7, +15, +30 minut),
+- **Okna odświeżania:** automat odświeża dane tuż po otwarciu każdej sesji rynku z paska poza GPW (punkty +2, +7, +15, +30 minut),
   po każdym fixingu (NBP, EBC) i po typowej godzinie publikacji rentowności każdego kraju z dziennym źródłem
   (`pipeline/okna_otwarcia.py`, `docs/09_odswiezanie.md`).
 

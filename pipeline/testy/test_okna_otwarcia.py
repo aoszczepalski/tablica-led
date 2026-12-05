@@ -23,6 +23,14 @@ class OknaOtwarcia(unittest.TestCase):
         self.assertTrue(o.potrzebne(t("2026-12-04T08:33:00Z"), t("2026-12-04T08:23:00Z"))[0])  # +30
         self.assertFalse(o.potrzebne(t("2026-12-04T08:43:00Z"), t("2026-12-04T08:33:00Z"))[0])
 
+    def test_gpw_nie_ma_okna_po_otwarciu(self):
+        # GPW Benchmark publikuje indeksy po sesji, więc otwarcie GPW nie jest powodem odświeżania.
+        self.assertNotIn("XWAR", o.GIELDY)
+        self.assertEqual({r for r, _ in o.otwarcia(t("2026-12-04T08:03:00Z"))}, {"XETR", "XLON"})
+        # Xetra i Londyn otwierają się o tej samej godzinie, więc okno zostaje, ale już nie z powodu GPW.
+        self.assertTrue(o.potrzebne(t("2026-12-04T08:03:00Z"), t("2026-12-04T07:50:00Z"))[0])
+        self.assertNotIn("XWAR", o.potrzebne(t("2026-12-04T08:03:00Z"), t("2026-12-04T07:50:00Z"))[1])
+
     def test_usa_lato_i_zima_wedlug_kalendarza(self):
         # 15:30 czasu warszawskiego: zimą 14:30 UTC, latem (obie strefy w DST) też 13:30 UTC.
         self.assertTrue(o.potrzebne(t("2026-12-04T14:33:00Z"), t("2026-12-04T14:20:00Z"))[0])

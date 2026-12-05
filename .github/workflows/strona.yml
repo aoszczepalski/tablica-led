@@ -1,8 +1,8 @@
 name: strona
 
 # Jedna publikacja na GitHub Pages: symulator i dane.json. Dane odświeżają się co pół godziny.
-# Budzi go z zewnątrz cron-job.org co 10 minut (docs/09_odswiezanie.md), bo harmonogram GitHuba
-# nie uruchamiał przebiegów. Zadanie "sprawdz" kończy przebieg, gdy opublikowane dane są młodsze
+# Budzi go z zewnątrz cron-job.org co 5 minut (zmierzona mediana odstępu 5,0 min, docs/09_odswiezanie.md),
+# bo harmonogram GitHuba nie uruchamiał przebiegów. Zadanie "sprawdz" kończy przebieg, gdy opublikowane dane są młodsze
 # niż 25 minut, chyba że trwa okno po otwarciu rynku z paska, po fixingu kursów albo po terminie publikacji rentowności (pierwsze 35 minut: pipeline/okna_otwarcia.py).
 on:
   push:
