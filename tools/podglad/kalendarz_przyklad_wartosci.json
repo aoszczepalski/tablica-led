@@ -1,0 +1,12 @@
+{
+  "_uwaga": "WARTOSCI PRZYKLADOWE, wymyslone, tylko do makiet. Nie sa danymi z zadnego zrodla. Klucz: dzien_kraj_etykieta.",
+  "4_US_NFP": {"pop": "+100K", "wyn": "+60K"},
+  "9_US_FOMC": {"pop": "3.50"},
+  "10_US_CPI M/M": {"pop": "+0.3%"},
+  "15_US_PPI": {"pop": "+0.2%"},
+  "16_US_SPRZ.DET": {"pop": "+0.5%"},
+  "17_GB_BOE": {"pop": "3.00"},
+  "17_EZ_EBC": {"pop": "2.00"},
+  "23_US_PCE": {"pop": "3.0%"},
+  "23_US_PKB": {"pop": "2.5%"}
+}
