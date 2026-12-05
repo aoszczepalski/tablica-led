@@ -81,3 +81,10 @@ Przejrzane i bez zmian: US (BLS, Census 8:30 ET potwierdzone; BEA 8:30 ET zwycza
 2. Czy zwyczajowe godziny EBC 14:15 i BoE 13:00 zostaja bez gwiazdki.
 3. Daty PL i EZ, ktorych nie ma w PDF GUS ani w kalendarzu Eurostatu (null w yaml): czy wpisac recznie, gdy GUS dopisze grudzien.
 4. Rozroznienie CPI i PKB roznych krajow w widoku miesiaca (te same trzy litery).
+
+## Decyzje wlasciciela po rundzie 4 (5.12.2026)
+
+- Etykiety spoza pierwotnej listy zaakceptowane: **RET** (sprzedaz detaliczna), **W20** (rewizja WIG20), **WYG** (wygasanie kontraktow). Pelna lista etykiet miesiaca: CPI, PKB, FED, NFP, EBC, BOE, BOJ, BOK, RPP, PCE, PPI, HCP, RET, W20, WYG.
+- Eurostat (HICP flash i ostateczny): godzina 11:00 CET, `godzina_status: potwierdzona` na podstawie badania wlasciciela (znacznik publikacji 09:00Z). Uwaga: w pobranym tekscie stron produktow Eurostatu (np. `2-01092026-ap`, `2-01122026-ap`) godziny nie ma, tylko data; zrodlo godziny to badanie wlasciciela, nie ta strona.
+- PKB strefy euro 7.12.2026 to trzeci odczyt Q3 z zatrudnieniem (pierwszy szybki szacunek byl 13.11.2026); godzina 11:00 CET zwyczajowa. Bezrobocie EZ: ostatnia publikacja 2.12.2026, nastepnej daty nie ma w dostepnych zrodlach.
+- Wolumen w XLS GPW: test na wierszu PZU przy wdrozeniu. Pomiar godziny publikacji archiwum GPW: poniedzialek 7.12.2026 od 17:05.

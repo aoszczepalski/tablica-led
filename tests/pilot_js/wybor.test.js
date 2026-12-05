@@ -92,11 +92,11 @@ const powod = (e) => (e.children.find((k) => k.className === 'powod') || {}).tex
   grupy[2].click();
   widoki = p.elements['wybor-widoki'].children;
   assert.deepStrictEqual(widoki.map(nazwy), ['WIG20', 'MAG 7']);
-  assert.ok(widoki.every((w) => w.disabled && powod(w) === 'ekran jeszcze nie zaprogramowany'));
+  assert.ok(widoki.every((w) => w.disabled && powod(w) === 'w budowie'));
   p.run(`otwartaGrupa = 3; pokazWybor()`);
   widoki = p.elements['wybor-widoki'].children;
   assert.deepStrictEqual(widoki.map(nazwy), ['DZIEŃ', 'TYDZIEŃ', 'MIESIĄC']);
-  assert.ok(widoki.every((w) => w.disabled && powod(w) === 'ekran jeszcze nie zaprogramowany'));
+  assert.ok(widoki.every((w) => w.disabled && powod(w) === 'w budowie'));
   widoki.forEach((w) => w.click());
   await new Promise((r) => setTimeout(r, 30));
   assert.strictEqual(p.posts.length, 1, 'niezaprogramowane widoki nie wysłały nic');

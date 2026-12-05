@@ -279,7 +279,7 @@ const WYBOR = [
   ['kalendarz.tydzien', 3, 'TYDZIEŃ'],
   ['kalendarz.miesiac', 3, 'MIESIĄC'],
 ];
-const POWODY_WYBORU = ['', 'ekran jeszcze nie zaprogramowany', 'wyłączone w ustawieniach', 'brak danych', 'czekam na dane z sieci'];
+const POWODY_WYBORU = ['', 'w budowie', 'wyłączone w ustawieniach', 'brak danych', 'czekam na dane z sieci'];
 let otwartaGrupa = null;  // grupa, której widoki widać (null: grupa wybranego ekranu)
 let ostatniOpisWyboru = '';
 
