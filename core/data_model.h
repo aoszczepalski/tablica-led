@@ -27,6 +27,12 @@ struct DataDate {
   int year = 0;
 };
 
+// Zakończona albo najbliższa sesja giełdy kraju: dzień sesji i jej zamknięcie (UTC).
+struct SessionClose {
+  DataDate date;
+  int64_t closeMs = kNoTime;
+};
+
 struct CountryData {
   std::string code;  // dwie wielkie litery
   double rate = kNoValue;
@@ -39,6 +45,7 @@ struct CountryData {
   bool noBenchmark = false;  // kraj bez dziennego benchmarku 10Y: wartość jest miesięczna
   bool hasCalendar = false;  // czy plik zawiera sesje tej giełdy
   std::vector<Interval> sessions;
+  std::vector<SessionClose> closes;  // rosnąco: ostatnia zakończona sesja i najbliższe; puste: brak w pliku
 };
 
 struct TickerItem {

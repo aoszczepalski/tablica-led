@@ -37,8 +37,9 @@ constexpr int kRotationReplaySlots = 240;
 // Kraje w rotacji (bez PL i USA, które są zawsze na ekranie).
 constexpr int kRotationCountries = 36;
 
-// Czy rentowność przekroczyła próg świeżości (data liczona w Warszawie). Dane przykładowe nie
-// starzeją się: liczone są względem chwili ich wygenerowania. Bez daty: false.
+// Czy rentowność jest starsza niż ostatnia zakończona sesja giełdy kraju (zamknięcia z pliku, `closes`);
+// bez nich i jako bezpiecznik dla starego pliku: więcej niż kFreshYieldMaxBusinessDays dni roboczych (data liczona
+// w Warszawie). Dane przykładowe nie starzeją się: liczone są względem chwili ich wygenerowania. Bez daty: false.
 bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs);
 
 // Kraj z bieżącą, dzienną rentownością (częściej pokazywany w rotacji).

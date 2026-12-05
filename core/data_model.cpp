@@ -129,6 +129,7 @@ void readSessions(JsonReader& r, BoardData& data) {
   r.array([&]() {
     std::string code;
     std::vector<Interval> sessions;
+    std::vector<SessionClose> closes;
     bool listed = false;
     r.object([&](std::string_view key) {
       if (key == "kod") {
@@ -145,10 +146,22 @@ void readSessions(JsonReader& r, BoardData& data) {
             sessions.push_back({edge[0], edge[1]});
           }
         });
+      } else if (key == "zamkniecia") {
+        // Zamknięcia sesji (UTC); dzień sesji to dzień UTC zamknięcia (pipeline sprawdza, że tak jest).
+        r.array([&]() {
+          int64_t closeMs = kNoTime;
+          readTime(r, closeMs);
+          if (closeMs == kNoTime || closes.size() >= 4) return;
+          int year = 0, month = 0, day = 0;
+          civilFromDays(closeMs / kDayMs, year, month, day);
+          closes.push_back({{month, day, year}, closeMs});
+        });
       }
     });
     CountryData* c = countryFor(data, code);
-    if (c == nullptr || !listed) return;
+    if (c == nullptr) return;
+    c->closes = std::move(closes);
+    if (!listed) return;
     c->hasCalendar = true;
     c->sessions = std::move(sessions);
   });

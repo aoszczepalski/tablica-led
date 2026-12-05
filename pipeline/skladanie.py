@@ -9,7 +9,7 @@ from .pobieracz import CZAS, Pobieracz, Zrodlo
 from .serie import data_iso, miesiac_wstecz, wartosc_przed, zmiana_miesieczna, zmiana_proc_od
 from .siec import BladZrodla
 from .zrodla import niebo
-from .zrodla.kalendarze import kalendarz, ostatnia_sesja
+from .zrodla.kalendarze import kalendarz, ostatnia_sesja, zamkniecia
 
 KATALOG = Path(__file__).resolve().parent
 WARSZAWA = ZoneInfo("Europe/Warsaw")
@@ -324,6 +324,7 @@ def zloz(pob: Pobieracz, ustawienia=None):
     lista_10y = rentownosci(pob, wynik)
     notowania = pasek(pob, wynik)
     gieldy, fazy, bledy = kalendarz(pob.teraz, GODZIN_KALENDARZA)
+    zam = zamkniecia(pob.teraz, set(plan.DZIENNE))
     wynik.uwagi += ["kalendarz: " + b for b in bledy]
     if "PL" not in gieldy:
         wynik.awarie.append(("KALENDARZ", "KALENDARZ_GPW", "XWAR", "KALENDARZ GPW", None))
@@ -336,7 +337,7 @@ def zloz(pob: Pobieracz, ustawienia=None):
         "stopy": lista_stop,
         "rentownosci_10y": lista_10y,
         "pasek": notowania,
-        "gieldy": [{"kod": k, "sesje_utc": v} for k, v in gieldy.items()],
+        "gieldy": [{"kod": k, "sesje_utc": v, **({"zamkniecia": zam[k]} if k in zam else {})} for k, v in gieldy.items()],
         "gpw_fazy_utc": fazy,
         "pogoda": pogoda,
         "ostrzezenia": ostrzezenia(wynik.awarie),

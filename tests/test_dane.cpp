@@ -287,6 +287,30 @@ TEST(swiezosc_rentownosci_liczona_w_dniach) {
   CHECK(!yieldIsOutdated(data, de, warsaw(20, 12, 0)));
 }
 
+TEST(swiezosc_rentownosci_wedlug_zamkniecia_sesji) {
+  BoardData data;
+  // USA: ostatnia zakończona sesja piątek 27.11, najbliższa poniedziałek 30.11 (zamknięcie 21:00 UTC).
+  const std::string closes = "{\"kod\":\"US\",\"sesje_utc\":[],\"zamkniecia\":[\"2026-11-27T21:00:00Z\",\"2026-11-30T21:00:00Z\"]}";
+  CHECK(parseBoardData(wrap("\"rentownosci_10y\":[" + yieldEntry("US", "2026-11-27") + "]," + "\"gieldy\":[" + closes + "]"),
+                       data) == ParseStatus::kOk);
+  CountryData us = *data.country("US");
+  CHECK(us.closes.size() == 2 && us.closes[0].date.day == 27 && us.closes[1].closeMs > us.closes[0].closeMs);
+  // Wartość z piątku jest biała przez weekend i w poniedziałek do zamknięcia giełdy (22:00 w Warszawie), potem żółta
+  // aż do publikacji wartości z poniedziałku.
+  CHECK(!yieldIsOutdated(data, us, warsaw(-2, 12, 0)));   // sobota 28.11
+  CHECK(!yieldIsOutdated(data, us, warsaw(0, 21, 59)));   // poniedziałek przed zamknięciem
+  CHECK(yieldIsOutdated(data, us, warsaw(0, 22, 1)));     // poniedziałek po zamknięciu, wartości z 30.11 jeszcze nie ma
+  us.yieldDate = {11, 30, 2026};
+  CHECK(!yieldIsOutdated(data, us, warsaw(0, 23, 0)));    // wartość z poniedziałku jest już biała
+  // Wartość z czwartku 26.11 jest żółta już w sobotę (reguła dwóch dni uznałaby ją jeszcze za świeżą).
+  us.yieldDate = {11, 26, 2026};
+  CHECK(yieldIsOutdated(data, us, warsaw(-2, 12, 0)));
+  // Kraj bez zamknięć w pliku: dotychczasowa reguła dwóch dni roboczych.
+  CountryData nocal = us;
+  nocal.closes.clear();
+  CHECK(!yieldIsOutdated(data, nocal, warsaw(-2, 12, 0)));
+}
+
 namespace {
 std::string isoUtc(int64_t ms) {
   int y = 0, m = 0, d = 0;

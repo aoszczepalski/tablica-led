@@ -14,7 +14,8 @@
   "gieldy": {"type": "array", "maxItems": 64, "items": {
    "type": "object", "required": ["kod", "sesje_utc"], "additionalProperties": false,
    "properties": {"kod": {"$ref": "#/$defs/kraj"}, "sesje_utc": {"type": "array", "maxItems": 16, "items": {
-    "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/czas"}}}}}},
+    "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/czas"}}},
+    "zamkniecia": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/czas"}}}}},
   "gpw_fazy_utc": {"type": "array", "maxItems": 32, "items": {
    "type": "object", "required": ["od", "do", "faza"], "additionalProperties": false,
    "properties": {"od": {"$ref": "#/$defs/czas"}, "do": {"$ref": "#/$defs/czas"},
