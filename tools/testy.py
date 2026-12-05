@@ -150,6 +150,8 @@ def main():
     krok("automat danych: testy na nagranych odpowiedziach",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne",
           "pipeline.testy.test_okna_otwarcia", "pipeline.testy.test_kalendarz"])
+    krok("automat danych: ekrany SPOLKI (fixtury, bez sieci)",
+         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_spolki"])
     krok("nagrywarka F8: przerabianie odpowiedzi", [sys.executable, "-m", "unittest", "-q", "tools.f8.test_nagraj"])
     krok("automat danych: plik z nagrań dla testu rdzenia",
          [sys.executable, "-m", "pipeline", "--odtworz", "pipeline/testy/nagrania", "--teraz", "2026-11-29T18:40:00Z",

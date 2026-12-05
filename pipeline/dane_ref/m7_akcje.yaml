@@ -1,0 +1,17 @@
+# Liczba akcji spolek MAG 7 do kapitalizacji ("M7 21.2 BLN $" = suma kurs x liczba akcji, w bilionach dolarow).
+# WPISUJE WLASCICIEL RECZNIE raz na kwartal, po publikacji 10-Q i 10-K (strona tytulowa raportu: liczba akcji w obrocie).
+# Liczby w milionach akcji. GOOG i META: suma wszystkich klas akcji (dla Alphabet klasy A, B i C, kurs bierzemy z GOOG).
+# Po zmianie ustaw data_aktualizacji na dzien wpisu (RRRR-MM-DD).
+# Gdy data jest starsza niz 100 dni albo jej brak, automat dopisuje ostrzezenie (pole ostrz w spolki.json i adnotacja
+# przebiegu). Spolka bez liczby akcji ma kapitalizacje B/D, a bez niej tracker koszyka M7 tez jest B/D: liczb nie zgadujemy.
+# Wartosci ponizej sa puste celowo: do wpisania recznie z raportow.
+data_aktualizacji: null
+zrodlo: "10-Q i 10-K spolek, strona tytulowa"
+akcje_mln:
+  NVDA: null
+  AAPL: null
+  MSFT: null
+  GOOG: null
+  AMZN: null
+  META: null
+  TSLA: null

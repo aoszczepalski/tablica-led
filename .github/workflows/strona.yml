@@ -224,3 +224,22 @@ jobs:
       - run: |
           echo "::error title=Prywatne repo::Kopia danych w prywatnym repo nie powiodla sie: tablica dostaje stary plik. Sprawdz sekret klucza zapisu (docs/10_prywatne_repo.md)."
           exit 1
+
+  # Ekrany SPOLKI (workflow spolki.yml, docs/03_dane.md): budzik z cron-job.org wywoluje i to zadanie. Co 15 minut w
+  # godzinach po sesjach GPW i USA (15:00-01:00 UTC, dni robocze) uruchamia osobny workflow, ktory sam sprawdza w prywatnej
+  # pamieci, czy cos czeka, i konczy sie od razu, gdy nie. Nie dotyka danych strony.
+  spolki_wyzwalacz:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          godzina=$(date -u +%-H); minuta=$(date -u +%-M); dzien=$(date -u +%u)
+          if { { [ "$godzina" -ge 15 ] && [ "$dzien" -le 5 ]; } || { [ "$godzina" -le 1 ] && [ "$dzien" -ge 2 ] && [ "$dzien" -le 6 ]; }; } && [ $((minuta % 15)) -lt 5 ]; then
+            gh workflow run spolki.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
