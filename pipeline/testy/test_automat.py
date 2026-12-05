@@ -494,6 +494,61 @@ class BondSpotFixing(unittest.TestCase):
         self.assertEqual(wynik["DS0436"], 6.05)
 
 
+class CofanieDaty(unittest.TestCase):
+    """Audyt 12.2026, A2: kandydat starszy niż pokazywana wartość nie zastępuje jej i nie daje fałszywej nowości."""
+    TERAZ = datetime(2026, 12, 4, 19, 46, tzinfo=timezone.utc)
+
+    def wartosc(self, ostatnia, zrodla, rodzaj="10y", teraz=None, klucz="10y_NZ"):
+        from pipeline.plan_zrodel import Ogniwo
+        from pipeline.pobieracz import Pobieracz, Zrodlo
+        from pipeline.skladanie import Wynik, _wartosc
+        stan = Stan()
+        stan.dane["ostatnie"][klucz] = ostatnia
+        stan.dane["historia"][klucz] = [[ostatnia["data"], ostatnia["wartosc"]]]
+
+        def zrodlo(nazwa, szereg, miesieczne):
+            def pobierz(siec, dzis):
+                if szereg is None:
+                    raise BladZrodla("udawana awaria")
+                return szereg
+            return Ogniwo(Zrodlo(nazwa, nazwa.upper(), pobierz, miesieczne=miesieczne))
+        lancuch = [zrodlo(n, s, m) for n, s, m in zrodla]
+        pob = Pobieracz(None, stan, teraz or self.TERAZ)
+        wynik = Wynik()
+        return _wartosc(pob, wynik, klucz, lancuch, rodzaj), wynik, stan
+
+    def test_nz_i_cr_4_12_oecd_bez_listopada_nie_cofa_wartosci(self):
+        for kod, listopad, pazdziernik in (("NZ", 4.78, 5.01), ("CR", 6.194, 6.226)):
+            ostatnia = {"wartosc": listopad, "zmiana_1m": -0.23, "data": date(2026, 11, 30), "zrodlo": "oecd_10y"}
+            oecd = [(date(2026, 9, 30), 4.9), (date(2026, 10, 31), pazdziernik)]
+            wpis, wynik, stan = self.wartosc(ostatnia, [("oecd_10y", oecd, True), ("fred_10y_" + kod, oecd, True)],
+                                             klucz="10y_" + kod)
+            self.assertEqual((wpis["wartosc"], wpis["data"]), (listopad, date(2026, 11, 30)), kod)
+            self.assertNotIn("nowe_od", wpis)
+            self.assertEqual(wynik.awarie, [])
+            self.assertEqual(stan.dane["ostatnie"]["10y_" + kod], ostatnia)  # pamięć bez zmian
+
+    def test_us_1_12_zapas_fred_starszy_nie_cofa_wartosci(self):
+        ostatnia = {"wartosc": 4.93, "zmiana_1m": -0.02, "data": date(2026, 11, 30), "zrodlo": "ustreasury"}
+        fred = [(date(2026, 11, 25), 4.9), (date(2026, 11, 27), 4.94)]
+        wpis, wynik, _ = self.wartosc(ostatnia, [("ustreasury", None, False), ("fred_dgs10", fred, False)],
+                                      teraz=datetime(2026, 12, 1, 21, 11, tzinfo=timezone.utc), klucz="10y_US")
+        self.assertEqual((wpis["wartosc"], wpis["data"], wpis["zrodlo"]), (4.93, date(2026, 11, 30), "ustreasury"))
+        self.assertNotIn("nowe_od", wpis)
+        self.assertEqual(wynik.awarie, [])
+
+    def test_nowsza_data_i_ta_sama_data_przechodza(self):
+        ostatnia = {"wartosc": 4.78, "zmiana_1m": 0.0, "data": date(2026, 11, 30), "zrodlo": "oecd_10y"}
+        nowsza = [(date(2026, 10, 31), 5.01), (date(2026, 12, 31), 4.7)]
+        wpis, _, _ = self.wartosc(ostatnia, [("oecd_10y", nowsza, True)], teraz=datetime(2027, 1, 2, tzinfo=timezone.utc))
+        self.assertEqual((wpis["wartosc"], wpis["data"]), (4.7, date(2026, 12, 31)))
+        self.assertIn("nowe_od", wpis)
+        ta_sama = [(date(2026, 10, 31), 5.01), (date(2026, 11, 30), 4.80)]
+        wpis, _, _ = self.wartosc(ostatnia, [("oecd_10y", ta_sama, True)])
+        self.assertEqual((wpis["wartosc"], wpis["data"]), (4.8, date(2026, 11, 30)))  # korekta wsteczna
+        self.assertNotIn("nowe_od", wpis)
+
+
 class Czesci(unittest.TestCase):
     def test_benchmark_dziesiecioletni(self):
         seria = {"DS1033": 5.69, "DS1035": 6.01, "DS0436": 6.05, "WZ1138": 4.0, "PS0731": 5.0}

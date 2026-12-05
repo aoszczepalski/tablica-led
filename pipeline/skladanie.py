@@ -46,7 +46,9 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
     dzis = pob.teraz.date()
     kategoria, kod = ("STOPA", klucz[6:]) if rodzaj == "stopa" else ("10Y", klucz[4:])
     zakres = ZAKRES_STOPY if rodzaj == "stopa" else ZAKRES_10Y
+    ostatnia = pob.stan.dane["ostatnie"].get(klucz)
     kandydat = None
+    starsze = False  # źródło odpowiedziało, ale datą starszą niż to, co już pokazujemy
     for ogniwo in lancuch:
         z = ogniwo.zrodlo
         try:
@@ -60,10 +62,17 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
         except BladZrodla as e:
             wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
             continue
+        if ostatnia and szereg[-1][0] < ostatnia["data"]:
+            # Cofnięcie daty (zapas, niekompletna odpowiedź OECD) nie zastępuje nowszej wartości i nie
+            # ustawia "nowe_od" (fałszywa nowość w rotacji, audyt 12.2026, A2). Ta sama data przechodzi (korekta).
+            wynik.uwagi.append(f"{klucz}: {z.nazwa}: data {szereg[-1][0]} starsza niż pokazywana {ostatnia['data']}, pominięte"[:200])
+            starsze = True
+            continue
         kandydat = (z, szereg)
         break
 
-    ostatnia = pob.stan.dane["ostatnie"].get(klucz)
+    if kandydat is None and starsze:
+        return dict(ostatnia)
     if kandydat:
         z, szereg = kandydat
         # Średnia miesięczna nie zastępuje nowszej wartości dziennej: lepiej pokazać tamtą z datą.
