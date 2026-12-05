@@ -386,9 +386,9 @@ class DecyzjeBankow(unittest.TestCase):
         ok, opis, rodzaje = okna_otwarcia.potrzebne(t("2026-12-17T13:18:00Z"), t("2026-12-17T13:10:00Z"))
         self.assertTrue(ok)
         self.assertIn("kalendarz", rodzaje)
-        # Dane zbudowane po punkcie +2 nie wymuszaja nastepnego przed +7.
-        self.assertFalse(okna_otwarcia.potrzebne(t("2026-12-17T13:20:00Z"), t("2026-12-17T13:18:00Z"))[0]
-                         and "kalendarz" in okna_otwarcia.potrzebne(t("2026-12-17T13:20:00Z"), t("2026-12-17T13:18:00Z"))[2])
+        # Dane zbudowane po punkcie +5 (cykl co 5 minut dla decyzji bankow, komunikaty) nie wymuszaja nastepnego przed +7.
+        self.assertFalse(okna_otwarcia.potrzebne(t("2026-12-17T13:21:00Z"), t("2026-12-17T13:20:30Z"))[0]
+                         and "kalendarz" in okna_otwarcia.potrzebne(t("2026-12-17T13:21:00Z"), t("2026-12-17T13:20:30Z"))[2])
         # Zrodla stop decyzji (lancuch EBC, potem BIS) sa brane od nowa w 12 h po terminie, przed i po nie.
         self.assertEqual(auto.zrodla_stop_w_oknie(t("2026-12-17T13:17:00Z"), p.plik), ["ebc_stopa", "bis"])
         self.assertEqual(auto.zrodla_stop_w_oknie(t("2026-12-17T13:10:00Z"), p.plik), [])
