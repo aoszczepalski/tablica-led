@@ -587,12 +587,14 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
   std::printf("  najwiekszy mozliwy stan: %zu B z %zu B bufora (zapas %zu B)\n", json.size(),
               static_cast<size_t>(fw::kStatusJsonCapacity), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size());
   CHECK(json.size() + 1024 <= fw::kStatusJsonCapacity);
-  // Skrajność poza testem zapasu: wszystkie listy z danych pełne (27 + 20 + 10 pozycji). Odpowiedź zostaje poprawna,
-  // przekroczenie bufora to jedna alokacja (zmiana pojemności widoczna w Diagnostyce), nie błąd.
+  // Skrajność poza testem zapasu: wszystkie listy z danych pełne (27 + 20 + 10 pozycji). Bufor 20 KB musi
+  // to zmieścić bez realokacji (z zapasem 1 KB).
   fill(st.spolkiDiag, 19, 55, 'd');
   fill(st.calendarUndated, 10, 30, 'u');
   fill(st.calendarLate, 5, 80, 'w');
-  std::printf("  skrajnosc (listy z danych pelne): %zu B\n", fw::statusJson(st).size());
+  const size_t extreme = fw::statusJson(st).size();
+  std::printf("  skrajnosc (listy z danych pelne): %zu B z %zu B bufora\n", extreme, static_cast<size_t>(fw::kStatusJsonCapacity));
+  CHECK(extreme + 1024 <= fw::kStatusJsonCapacity);  // bez realokacji nawet przy pelnych listach z danych
   // Tabela stanu przycisków to zwięzła tablica liczb, nie obiekty: 2 bajty na wiersz.
   const size_t at = json.find("\"wyborDost\":[");
   CHECK(at != std::string::npos);

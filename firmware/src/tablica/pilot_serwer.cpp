@@ -621,7 +621,7 @@ void supervisorTask(void*) {
 
 bool beginRemote() {
   lock = xSemaphoreCreateMutex();
-  statusBuffer = new fw::StatusBuffer();  // bufor JSON 16 KB: po ustawieniu progu PSRAM (setup), więc trafia do PSRAM
+  statusBuffer = new fw::StatusBuffer();  // bufor JSON 20 KB: po ustawieniu progu PSRAM (setup), więc trafia do PSRAM
   return lock != nullptr && statusBuffer != nullptr;
 }
 

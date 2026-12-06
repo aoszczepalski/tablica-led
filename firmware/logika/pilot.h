@@ -21,7 +21,7 @@ constexpr int kMaxPinTries = 5;                  // błędnych prób, po któryc
 constexpr int64_t kPinCooldownMs = 60 * 1000;    // przerwa przed następnym PIN-em po zbyt wielu próbach
 constexpr int kMaxPaired = 4;                    // sparowanych telefonów naraz (najstarszy wypada)
 constexpr int kTokenHexChars = 32;               // 128 bitów
-constexpr size_t kStatusJsonCapacity = 16384;      // stały bufor odpowiedzi /api/stan (jeden blok, ponad progiem PSRAM)
+constexpr size_t kStatusJsonCapacity = 20480;      // stały bufor odpowiedzi /api/stan (jeden blok, ponad progiem PSRAM)
 constexpr int64_t kRefreshCooldownMs = 30 * 1000;  // "odśwież dane teraz" najczęściej co 30 s
 
 enum class PairResult : uint8_t { kOk, kWrongPin, kNoPin, kLocked };
