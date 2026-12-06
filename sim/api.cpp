@@ -1,8 +1,10 @@
 // Mostek między rdzeniem a stroną. Sam niczego nie rysuje i nie decyduje: przekazuje wywołania.
 // Układ tablicy wyników musi zgadzać się z sim/web/rdzen.js.
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "calendar_data.h"
 #include "civil_time.h"
@@ -17,6 +19,7 @@
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
+#include "rysunki.h"
 #include "scheduler.h"
 #include "settings.h"
 
@@ -64,6 +67,59 @@ int heatBoardSelected = -1;
 // Kalendarz: plik kalendarz.json wpisany pod tl_data_ptr i wybrany widok (0 dzień, 1 tydzień, 2 miesiąc).
 CalendarData calendarData;
 int calendarViewSelected = 0;
+
+// Rysowanie z telefonu (C11): ta sama usługa co na tablicy (firmware/logika/rysunki.cpp), pamięć plików w zwykłych tablicach
+// (rysunki giną po odświeżeniu strony). Strona pilota dostaje ją przez przejściówkę (sim/web/pilot_adapter.js).
+class SimFiles : public fw::RysFiles {
+ public:
+  int32_t size(int slot) override { return valid(slot) && present_[slot] ? static_cast<int32_t>(data_[slot].size()) : -1; }
+  bool read(int slot, uint32_t offset, uint8_t* dst, size_t count) override {
+    if (!valid(slot) || !present_[slot] || static_cast<size_t>(offset) + count > data_[slot].size()) return false;
+    std::memcpy(dst, data_[slot].data() + offset, count);
+    return true;
+  }
+  bool writeBegin(int) override { tmp_.clear(); writing_ = true; return true; }
+  bool write(const uint8_t* data, size_t count) override {
+    if (!writing_) return false;
+    tmp_.insert(tmp_.end(), data, data + count);
+    return true;
+  }
+  bool writeCommit(int slot) override {
+    if (!writing_ || !valid(slot)) return false;
+    data_[slot] = tmp_;
+    present_[slot] = true;
+    writing_ = false;
+    return true;
+  }
+  void writeAbort() override { writing_ = false; tmp_.clear(); }
+  bool remove(int slot) override {
+    if (!valid(slot)) return false;
+    data_[slot].clear();
+    present_[slot] = false;
+    return true;
+  }
+  uint32_t freeBytes() override { return 1u << 20; }
+
+ private:
+  static bool valid(int slot) { return slot >= 0 && slot <= fw::kDrawSlots; }
+  std::vector<uint8_t> data_[fw::kDrawSlots + 1];
+  bool present_[fw::kDrawSlots + 1] = {};
+  std::vector<uint8_t> tmp_;
+  bool writing_ = false;
+};
+SimFiles simFiles;
+fw::DrawingService drawingService(simFiles);
+bool drawingLiveShown = false;  // ostatnia klatka pokazywała bieżące płótno (wybór na czas)
+int drawingSlotOut = 0;
+std::string drawingJson;
+
+// Dostępność wyboru jak na tablicy: rysowanie ma pamięć, a "na stałe" wymaga zapisanego rysunku w buforze do pokazania.
+ChoiceAvailability simAvailability() {
+  ChoiceAvailability avail = choiceAvailability(board, true);
+  avail.drawingReady = true;
+  avail.drawingPinned = drawingService.pinnedSlot() >= 0 ? 1 : 0;
+  return avail;
+}
 
 }  // namespace
 
@@ -246,20 +302,20 @@ int tl_remote(int kind, int value, int minutes, double nowMs) {
 TL_EXPORT(tl_choice)
 int tl_choice(int entry, double nowMs) {
   const Command command{CommandKind::kPinScreen, entry, 0};
-  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, choiceAvailability(board, true)) ? 1 : 0;
+  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, simAvailability()) ? 1 : 0;
 }
 
 // Status wiersza tabeli wyboru (ChoiceStatus: 0 dostępny, 1 niezaprogramowany, 2 wyłączony, 3 brak danych, 4 czekam).
 TL_EXPORT(tl_choice_status)
 int tl_choice_status(int entry) {
-  return static_cast<int>(choiceStatus(entry, settings, choiceAvailability(board, true)));
+  return static_cast<int>(choiceStatus(entry, settings, simAvailability()));
 }
 
 // Wybór ekranu z pilota z czasem (kPinScreen): minutes 0 na stałe, więcej: na tyle minut. 1 = przyjęty.
 TL_EXPORT(tl_choice_timed)
 int tl_choice_timed(int entry, int minutes, double nowMs) {
   const Command command{CommandKind::kPinScreen, entry, minutes};
-  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, choiceAvailability(board, true)) ? 1 : 0;
+  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, simAvailability()) ? 1 : 0;
 }
 
 // Wybór na stałe do zapisu w przeglądarce (jak klucz "wybor" w NVS tablicy): tekst "1:identyfikator" albo pusty. Tryby
@@ -311,7 +367,7 @@ int tl_pilot_command(int nameLen, int valueLen, int minLen, double nowMs) {
   }
   const int64_t now = static_cast<int64_t>(nowMs);
   if (command.kind == CommandKind::kChangeColors) { changePaletteSel = command.value; settings.changePalette = command.value; }
-  return applyCommand(remote, command, now, settings, choiceAvailability(board, true)) ? 1 : 0;
+  return applyCommand(remote, command, now, settings, simAvailability()) ? 1 : 0;
 }
 
 // Stan jako /api/stan tablicy: ten sam kod (fw::statusJsonInto), pola z rdzenia. Diagnostyka sprzętu zostaje pusta.
@@ -320,7 +376,7 @@ TL_EXPORT(tl_pilot_status)
 int tl_pilot_status(double nowMs) {
   const int64_t now = static_cast<int64_t>(nowMs);
   const AutoLight autoLight = lightController.state(now, settings);
-  const ChoiceAvailability avail = choiceAvailability(board, true);
+  const ChoiceAvailability avail = simAvailability();
   const Shown shown = resolve(remote, now, settings, autoLight, avail);
   fw::PilotStatus st;
   st.version = "symulator";
@@ -369,6 +425,10 @@ int tl_pilot_status(double nowMs) {
   st.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
   st.accessDenied = board.accessDenied;
   st.f8Enabled = settings.f8Enabled;
+  st.drawSession = drawingService.sessionActive();
+  st.drawSaved = drawingService.savedCount();
+  st.drawPinned = drawingService.pinnedSlot();
+  st.drawUndo = drawingService.undoCount();
   st.lux = -1;
   st.autoPercent = autoLight.valid ? autoLight.percent : -1;
   fw::statusJsonInto(st, pilotJson);
@@ -383,14 +443,14 @@ TL_EXPORT(tl_render)
 void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, int panelLook) {
   const auto now = static_cast<int64_t>(nowMs);
   expireRemote(remote, now);
-  validateChoice(remote, settings, choiceAvailability(board, true));  // jak tablica: wybór bez danych wraca do NOTOWAN
+  validateChoice(remote, settings, simAvailability());  // jak tablica: wybór bez danych wraca do NOTOWAN
   const Segment segment = segmentAt(now, settings.schedule);
   const bool forced = screen >= 0 && screen < kScreenCount;
   if (settings.autoBrightness) {
     lightController.update(now, lightLux, estimateSelfLux(frame, lastShownBrightness, settings), settings);
   }
   const AutoLight autoLight = lightController.state(now, settings);
-  Shown shown = resolve(remote, now, settings, autoLight, choiceAvailability(board, true));
+  Shown shown = resolve(remote, now, settings, autoLight, simAvailability());
   if (forced) {  // wymuszenie z testów: jasność pory doby bez wygaszenia na brzegach planu
     shown.screen = static_cast<Screen>(screen);
     double base = segment.night ? settings.brightnessNight : settings.brightnessDay;
@@ -407,8 +467,12 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
       drawF8Recording(frame, static_cast<int64_t>(screenMs), board, home, playback, routes, *layers);
     }
   } else {
+    board.drawingPixels = shown.timed ? drawingService.livePixels() : drawingService.pinnedPixels();
     renderScreen(frame, shown.screen, screenTimeMs(remote, shown.screen, now), static_cast<int64_t>(screenMs), board, drawing);
+    board.drawingPixels = nullptr;
   }
+  drawingLiveShown = shown.screen == Screen::kDrawing && shown.timed;
+  drawingService.tick(now, now > 0 ? static_cast<uint32_t>(now / 1000) : 0, drawingLiveShown);
 
   double brightness = shown.brightness;
   if (brightnessMode == 1) brightness = settings.brightnessDay;
@@ -472,6 +536,49 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
                          remote.timedChoice >= 0 ? static_cast<double>(remote.timedUntilMs) : 0.0};
   for (unsigned i = 0; i < sizeof(info) / sizeof(info[0]); ++i) result[i] = info[i];
 }
+
+
+// Rysowanie z telefonu. op: 0 start sesji, 1 koniec, 2 paczka (bajty pod tl_data_ptr, size), 3 zapis (nazwa pod tl_data_ptr,
+// size bajtów; slot 0: pierwszy wolny), 4 otwarcie, 5 usunięcie, 6 rysunek na stałe, 7 zwolnienie rysunku na stałe, 8 dotknięcie
+// (odnawia czas). Zwraca fw::DrawStatus jako liczbę (0 = ok, 1 = powtórka paczki). Numer właściciela to liczba bez znaku.
+TL_EXPORT(tl_draw)
+int tl_draw(int op, double owner, int slot, int size, double nowMs) {
+  const auto ownerId = static_cast<uint32_t>(owner);
+  const auto now = static_cast<int64_t>(nowMs);
+  const uint32_t epoch = now > 0 ? static_cast<uint32_t>(now / 1000) : 0;
+  if (size < 0 || size > kDataCapacity) return static_cast<int>(fw::DrawStatus::kBadPacket);
+  fw::DrawStatus status = fw::DrawStatus::kBadPacket;
+  switch (op) {
+    case 0: status = drawingService.start(ownerId, now); break;
+    case 1: status = drawingService.stop(ownerId, now, epoch); break;
+    case 2: status = drawingService.packet(ownerId, reinterpret_cast<const uint8_t*>(dataText), static_cast<size_t>(size), now); break;
+    case 3: {
+      char name[kRysNameBytes + 1];
+      const size_t cleaned = rysNameClean(dataText, static_cast<size_t>(size), name, sizeof name);
+      name[cleaned] = '\0';
+      status = drawingService.save(ownerId, slot, name, epoch, now, &drawingSlotOut);
+      break;
+    }
+    case 4: status = drawingService.open(ownerId, slot, now); break;
+    case 5: status = drawingService.remove(ownerId, slot); break;
+    case 6: status = drawingService.pin(slot); break;
+    case 7: drawingService.unpin(); status = fw::DrawStatus::kOk; break;
+    case 8: status = drawingService.touch(ownerId, now); break;
+    default: break;
+  }
+  return static_cast<int>(status);
+}
+TL_EXPORT(tl_draw_seq) int tl_draw_seq() { return drawingService.lastSeq(); }
+TL_EXPORT(tl_draw_slot) int tl_draw_slot() { return drawingSlotOut; }
+// Bieżące płótno (24 576 B RGB) albo 0, gdy go nie ma.
+TL_EXPORT(tl_draw_canvas_ptr) const uint8_t* tl_draw_canvas_ptr() { return reinterpret_cast<const uint8_t*>(drawingService.livePixels()); }
+// Lista rysunków jak GET /api/rysunki; wskaźnik do tekstu: tl_draw_json_ptr.
+TL_EXPORT(tl_draw_list)
+int tl_draw_list() {
+  drawingService.listJson(drawingJson);
+  return static_cast<int>(drawingJson.size());
+}
+TL_EXPORT(tl_draw_json_ptr) const char* tl_draw_json_ptr() { return drawingJson.data(); }
 
 // Plan doby warszawskiej: w tablicy wyników trójki (początek, koniec, ekran). Zwraca liczbę trójek.
 TL_EXPORT(tl_day)

@@ -69,6 +69,54 @@
     return s;
   }
 
+  // Rysowanie: te same adresy i odpowiedzi co w tablicy (firmware/src/tablica/pilot_serwer.cpp), usługa z rdzenia. Kody DrawStatus
+  // (firmware/logika/rysunki.h) tłumaczymy na pole "kod" jak w tablicy.
+  const KODY_RYSOWANIA = [[200, 'ok'], [200, 'powtorka'], [409, 'zajete'], [409, 'brak_sesji'], [400, 'paczka'], [409, 'seq'], [429, 'za_czesto'],
+    [503, 'pamiec'], [400, 'nazwa'], [400, 'numer'], [409, 'pelne'], [503, 'miejsce'], [500, 'zapis'], [404, 'brak'], [500, 'uszkodzony']];
+  const odpowiedzRysowania = (wynik) => {
+    const [http, kod] = KODY_RYSOWANIA[wynik.status] ?? [500, 'blad'];
+    return json({ ok: http === 200, kod, seq: wynik.seq, n: wynik.slot }, http);
+  };
+  async function bajtyTresci(opcje) {
+    const t = opcje?.body;
+    if (t === undefined || t === null) return new Uint8Array(0);
+    return typeof t === 'string' ? new TextEncoder().encode(t) : new Uint8Array(await new Response(t).arrayBuffer());
+  }
+  async function rysowanie(sciezka, url, opcje, teraz) {
+    const wlasciciel = Number(url.searchParams.get('o')) || 0;
+    const slot = Number(url.searchParams.get('n')) || 0;
+    switch (sciezka) {
+      case '/api/rysuj': {
+        const b = await bajtyTresci(opcje);
+        if (b.length > 256) return json({ ok: false, kod: 'za_duze' }, 413);
+        return odpowiedzRysowania(rdzen.rysunekOp(2, wlasciciel, 0, b, teraz));
+      }
+      case '/api/rysuj/sesja': {
+        const k = url.searchParams.get('k');
+        if (k !== 'start' && k !== 'stop') return json({ ok: false, kod: 'paczka' }, 400);
+        return odpowiedzRysowania(rdzen.rysunekOp(k === 'start' ? 0 : 1, wlasciciel, 0, undefined, teraz));
+      }
+      case '/api/plotno': {
+        const wynik = rdzen.rysunekOp(8, wlasciciel, 0, undefined, teraz);
+        const plotno = wynik.status === 0 ? rdzen.plotnoRysowania() : null;
+        if (!plotno) return odpowiedzRysowania(wynik.status === 0 ? { ...wynik, status: 3 } : wynik);
+        return new Response(plotno, { headers: { 'Content-Type': 'application/octet-stream', 'X-Seq': String(wynik.seq) } });
+      }
+      case '/api/rysunki':
+        return new Response(rdzen.listaRysunkow(), { headers: { 'Content-Type': 'application/json' } });
+      case '/api/rysunki/zapisz':
+        return odpowiedzRysowania(rdzen.rysunekOp(3, wlasciciel, slot, await bajtyTresci(opcje), teraz));
+      case '/api/rysunki/otworz':
+        return odpowiedzRysowania(rdzen.rysunekOp(4, wlasciciel, slot, undefined, teraz));
+      case '/api/rysunki/usun':
+        return odpowiedzRysowania(rdzen.rysunekOp(5, wlasciciel, slot, undefined, teraz));
+      case '/api/rysunki/stale':
+        return odpowiedzRysowania(rdzen.rysunekOp(slot === 0 ? 7 : 6, wlasciciel, slot, undefined, teraz));
+      default:
+        return null;
+    }
+  }
+
   const json = (obiekt, status = 200) => new Response(JSON.stringify(obiekt), { status, headers: { 'Content-Type': 'application/json' } });
 
   window.fetch = async (wejscie, opcje) => {
@@ -94,6 +142,9 @@
         rysuj(teraz);
         return json({ ok: true });
       }
+      case '/api/rysuj': case '/api/rysuj/sesja': case '/api/plotno': case '/api/rysunki': case '/api/rysunki/zapisz':
+      case '/api/rysunki/otworz': case '/api/rysunki/usun': case '/api/rysunki/stale':
+        return rysowanie(url.pathname, url, opcje, teraz);
       case '/api/odswiez':
         await wczytajWszystko();
         return json({ ok: true });
