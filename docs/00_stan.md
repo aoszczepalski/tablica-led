@@ -43,6 +43,8 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - Poprawka OTA w portalu (6.12.2026, niesprawdzona na sprzęcie): odmowa zapisu przy niepotwierdzonej wersji, instalacja tylko nowszego numeru wydania, powrót do starszej z potwierdzeniem; `firmware/logika/ota_zasady`, `docs/wydanie_lista_zmian_2026-12-06.md`.
 - Żywe sprawdziany decyzji banków (FOMC 9.12, EBC i BoE 17.12): tabela do wypełnienia po zdarzeniu, NIESPRAWDZONE: `docs/16_zywe_sprawdziany_decyzji.md`.
 
+- Diagnostyka 4 h 33 min (6.12.2026, aef37bd), poprawki w kodzie, niewgrane: (1) ubytek pamięci wewnętrznej to rosnące listy Diagnostyki w trzech kopiach, teraz stałe sloty w PSRAM (`tekst_pierscien.h`, `LineList::reserve`), zbieranie odpowiedzi jednym blokiem; (2) pilot: okno pomiaru 70 s było krótsze niż TIME_WAIT lwIP (120 s), zmienione na 130 s, licznik kto zamyka połączenie, `Connection: close` świadomie bez; (3) progi zgody dla plików dodatkowych 26 KB / blok 16 KB; (4) pasek Notowań płynie dalej po nowych danych, pogoda "teraz" z prognozy i zatrzymywana do 6 h. Szczegóły i co odczytać po wgraniu: `docs/wydanie_lista_zmian_2026-12-06.md`. Pomiar na sprzęcie nadal potrzebny (szczególnie pilot i prawdziwy największy blok).
+
 ## Ostatnie liczby z Diagnostyki (9ed7016, 18 min, ok. 280 zapytań pilota)
 - Pamięć przed pobraniem 49-50 KB, największy blok 30 KB, minimum 27-28 KB.
 - Zawieszenia 0, restarty nadzorcy 0, wolny stos pobierania 6,2 KB, nadzorcy 2,9 KB, zamiana bufora 9 ms.

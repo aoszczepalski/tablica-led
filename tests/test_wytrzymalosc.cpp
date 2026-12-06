@@ -1,7 +1,9 @@
 // Test wytrzymałościowy rdzenia: plan doby w przyspieszonym czasie przez dwa okna po 14 dni (Sylwester oraz zmiana czasu
 // 28.03.2027), z brakiem danych przez dobę, uszkodzonym i pustym dane.json, starymi danymi i nadpisaniami z pilota
 // wygasającymi w trakcie. Sprawdza: brak awarii, stałą pamięć, poprawne przejścia ekranów i limit prądu w każdej klatce.
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -14,7 +16,10 @@
 #include "framebuffer.h"
 #include "heat_data.h"
 #include "pilot_odpowiedz.h"
+#include "odpowiedz_http.h"
 #include "plan_zapis.h"
+#include "pliki_dodatkowe.h"
+#include "pobieranie.h"
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
@@ -22,6 +27,7 @@
 #include "rysunki.h"
 #include "scheduler.h"
 #include "settings.h"
+#include "tekst_pierscien.h"
 #include "testing.h"
 #include "user_plan.h"
 
@@ -779,4 +785,267 @@ TEST(rysowanie_500_polecen_i_cykle_sesji_netto_zero_pamiec_wewnetrzna_bez_zmian)
   }
   std::printf("  rysowanie, 50 cykli sesji po 100 polecen: pamiec po cyklu wraca do stanu sprzed sesji (wewnetrzna %+lld B, PSRAM %+lld B)\n",
               static_cast<long long>(liveInternal) - static_cast<long long>(internal0), static_cast<long long>(livePsram) - static_cast<long long>(psram0));
+}
+
+// ---------- pobieranie: 200 cykli wszystkich plikow, netto zero w pamieci wewnetrznej ----------
+// Jeden cykl to dokladnie to, co robi zadanie pobierania i petla rysowania na tablicy (main.cpp, siec.cpp): odpowiedzi
+// HTTP zbierane kawalkami (BodyCollector), dane.json wczytywany do nowego obiektu pod ModelInPsram i podmieniany razem
+// z przeniesieniem pogody, spolki.json, kalendarz.json i heatmapy.json przez te same funkcje oceny, plan pobran, wpisy
+// Diagnostyki (pierscienie, stan petli, bufor pilota) i zbudowanie odpowiedzi stanu. Co 3. cykl serwer odpowiada 304.
+// "Pamiec wewnetrzna" to tu alokacje ponizej progu PSRAM (2048 B, poza zakresem ModelInPsram). Nie da sie tu zmierzyc
+// prawdziwego najwiekszego bloku sterty ESP-IDF, wiec pilnujemy jego warunku koniecznego: liczba i suma zywych
+// alokacji wewnetrznych nie rosna (nic nowego nie zostaje miedzy starymi blokami) i szczyt chwilowy jest niewielki.
+namespace {
+
+std::string readFileText(const char* path) {
+  std::ifstream in(path, std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// Odpowiedz serwera 200 w kawalkach po 1460 B (jak segment TCP), z naglowkami ETag i opcjonalnie Content-Length.
+std::string receive(const std::string& body, std::size_t maxBody, bool withLength, const char* etag, bool* tooLong = nullptr) {
+  fw::BodyCollector reply(maxBody);
+  reply.header("ETag", etag);
+  reply.header("X-RateLimit-Remaining", "4990");
+  if (withLength) reply.header("Content-Length", std::to_string(body.size()));
+  for (std::size_t at = 0; at < body.size(); at += 1460) {
+    reply.data(body.data() + at, body.size() - at < 1460 ? body.size() - at : 1460);
+  }
+  CHECK(reply.rateRemaining == 4990);
+  if (tooLong != nullptr) *tooLong = reply.tooLong;
+  return std::move(reply.body);
+}
+
+struct FetchWorld {
+  std::string dane = readFileText("mock/dane.json"), spolki = readFileText("mock/spolki.json"),
+              calendar = readFileText("mock/kalendarz.json"), heat = readFileText("mock/heatmapy.json");
+  BoardData board;
+  std::unique_ptr<SpolkiData> spolkiHeld;
+  std::unique_ptr<CalendarData> calendarHeld;
+  std::unique_ptr<HeatBoards> heatHeld;
+  fw::FetchQueue queue;
+  fw::TextRing fetchHistory, memHistory;
+  std::string fetchTrace, fetchFailure, etag;
+  fw::StatusBuffer buffer;
+  fw::PilotStatus loop;
+  fw::LineList crash, memory;
+  int cycle = 0;
+
+  FetchWorld() {
+    CHECK(!dane.empty() && !spolki.empty() && !calendar.empty() && !heat.empty());
+    {
+      ModelInPsram inPsram;  // jak setup(): rezerwacje Diagnostyki w PSRAM, raz
+      fetchHistory.init(5, 256);
+      memHistory.init(18, 200);
+      fetchTrace.reserve(400);
+      fetchFailure.reserve(500);
+      loop.reserveDiagnostics();
+    }
+    for (int i = 0; i < 10; ++i) crash.push_back(filler('s', 230));
+    for (int i = 0; i < 6; ++i) memory.push_back(filler('m', 100 + static_cast<std::size_t>(i) * 40));
+    etag.assign("W/\"0123456789abcdef0123456789abcdef\"");
+    CHECK(parseBoardData(dane, board) == ParseStatus::kOk);
+  }
+
+  // Jeden cykl: wszystkie cztery pliki. notModified: serwer odpowiada 304 (bez tresci).
+  void run(bool notModified) {
+    ++cycle;
+    if (!notModified) {
+      const std::string body = receive(dane, 200 * 1024, cycle % 2 == 0, etag.c_str());
+      std::unique_ptr<BoardData> fresh;
+      {
+        ModelInPsram inPsram;
+        fresh.reset(new BoardData());
+        CHECK(parseBoardData(body, *fresh) == ParseStatus::kOk);
+      }
+      fresh->generatedMs = board.generatedMs + 20 * kMinuteMs;
+      if (!std::isnan(fresh->weather.temp)) fresh->weather.observedMs = fresh->generatedMs;  // jak w parserze (tu czas pliku sztuczny)
+      if (cycle % 4 == 0) fresh->weather = Weather();  // co 4. cykl nowy plik bez pogody: poprzednia zostaje
+      {
+        ModelInPsram inPsram;
+        carryOverWeather(board.weather, fresh->generatedMs, fresh->weather);
+      }
+      fresh->heat = board.heat;
+      fresh->spolki = board.spolki;
+      fresh->calendar = board.calendar;
+      board = std::move(*fresh);
+    } else {
+      fw::BodyCollector reply(200 * 1024);
+      reply.header("etag", etag);
+      CHECK(reply.body.empty());
+    }
+    // pliki dodatkowe: jak adoptExtra w main.cpp
+    for (int f = 0; f < 3; ++f) {
+      if (notModified && cycle % 2 == 0) continue;
+      const std::string& text = f == 0 ? spolki : f == 1 ? calendar : heat;
+      const std::string body = receive(text, fw::kExtraMaxBody, cycle % 2 == 1, etag.c_str());
+      ModelInPsram inPsram;
+      if (f == 0) {
+        std::unique_ptr<SpolkiData> fresh(new SpolkiData());
+        CHECK(fw::judgeSpolki(body, kNoTime, *fresh) == fw::LoadVerdict::kAccepted);
+        spolkiHeld = std::move(fresh);
+        board.spolki = spolkiHeld.get();
+      } else if (f == 1) {
+        std::unique_ptr<CalendarData> fresh(new CalendarData());
+        CHECK(fw::judgeCalendar(body, kNoTime, *fresh) == fw::LoadVerdict::kAccepted);
+        calendarHeld = std::move(fresh);
+        board.calendar = calendarHeld.get();
+      } else {
+        std::unique_ptr<HeatBoards> fresh(new HeatBoards());
+        CHECK(fw::judgeHeat(body, kNoTime, *fresh) == fw::LoadVerdict::kAccepted);
+        heatHeld = std::move(fresh);
+        board.heat = heatHeld.get();
+      }
+    }
+    const int64_t now = 1764670000000 + static_cast<int64_t>(cycle) * 1800000;
+    for (int f = 0; f < fw::kExtraFiles; ++f) {
+      queue.extras().answered(static_cast<fw::ExtraFile>(f), notModified ? fw::FileResult::kNotModified : fw::FileResult::kNew,
+                              notModified ? 304 : 200, 5900, now, now - 600000, nullptr);
+    }
+    // Diagnostyka: wpis o pobraniu, historia pamieci, napisy ostatniego pobrania, stan petli, bufor pilota
+    char line[240];
+    fw::FetchTrace trace;
+    trace.valid = true;
+    trace.before = {40000, 24000, 14000};
+    trace.during = {29000, 9000, 14000};
+    trace.after = {39000 - static_cast<uint32_t>(cycle % 3) * 100, 24000, 14000};
+    fetchTrace.assign(fw::describeHeapTrace(trace));
+    snprintf(line, sizeof line, "%d s od startu: wynik %d, WiFi %u, czas %u, pobranie %u, parsowanie %u, zapis %u ms; po pobraniu wolne %u KB",
+             cycle * 1800, notModified ? 2 : 1, 900u + static_cast<unsigned>(cycle % 7), 300u, 1500u, 40u, 120u, 31u);
+    fetchHistory.push(line);
+    if (cycle % 3 == 0) {
+      snprintf(line, sizeof line, "%d min od startu: %u KB / %u KB / %u / %u (najmniej 14 KB)", cycle * 30, 31u, 21u,
+               600u + static_cast<unsigned>(cycle % 40), 25u);
+      memHistory.push(line);
+    }
+    fetchFailure.assign(cycle % 5 == 0 ? "HTTP 503 (odpowiedz: blad); pamiec wewnetrzna wolna 31 KB, najwiekszy blok 21 KB" : "");
+    loop.recycle();
+    loop.version = "abc1234";
+    loop.fetchTrace = fetchTrace;
+    loop.fetchFailure = fetchFailure;
+    for (std::size_t i = 0; i < world_size(fetchHistory); ++i) loop.fetchHistory.push_back(fetchHistory.at(i));
+    for (std::size_t i = 0; i < world_size(memHistory); ++i) loop.memHistory.push_back(memHistory.at(i));
+    buffer.publish(loop);
+  }
+
+  static std::size_t world_size(const fw::TextRing& ring) { return ring.size(); }
+};
+
+}  // namespace
+
+TEST(pobieranie_200_cykli_wszystkich_plikow_netto_zero_w_pamieci_wewnetrznej) {
+  static FetchWorld world;  // statyczny: jego pamiec nie wchodzi do pomiaru innych testow
+  fw::PilotAuth auth;
+  uint32_t random[4] = {1, 2, 3, 4};
+  std::string token;
+  const std::string pin = auth.beginPairing(1000, 123456);
+  CHECK(auth.tryPin(pin, 2000, random, token) == fw::PairResult::kOk);
+  const std::string cookie = "x=1; pilot=" + token;
+  const std::string* json = nullptr;
+  // Rozgrzewka: pelne pierscienie (18 wpisow historii pamieci), pojemnosci napisow, pierwsze obiegi bufora.
+  for (int i = 0; i < 60; ++i) {
+    world.run(i % 3 == 2);
+    CHECK(oneRequest(world.buffer, auth, cookie.c_str(), world.crash, world.memory, i, &json) == fw::RequestVerdict::kOk);
+  }
+  const std::size_t baseInternal = liveInternal, baseBlocksInternal = blocksInternal;
+  const std::size_t basePsram = livePsram;
+  std::size_t peakInternal = baseInternal, peakBlocks = baseBlocksInternal;
+  const std::size_t ringBytes = world.fetchHistory.capacityBytes() + world.memHistory.capacityBytes();
+  for (int i = 60; i < 260; ++i) {  // 200 cykli
+    world.run(i % 3 == 2);
+    CHECK(oneRequest(world.buffer, auth, cookie.c_str(), world.crash, world.memory, i, &json) == fw::RequestVerdict::kOk);
+    if (liveInternal > peakInternal) peakInternal = liveInternal;
+    if (blocksInternal > peakBlocks) peakBlocks = blocksInternal;
+    CHECK(liveInternal == baseInternal);          // po cyklu netto zero (bajty)
+    CHECK(blocksInternal == baseBlocksInternal);  // i zadnego nowego bloku miedzy starymi (liczba)
+    CHECK(livePsram + 1024 >= basePsram && livePsram <= basePsram + 1024);  // PSRAM tez bez trendu (wahania o rozmiar napisow)
+  }
+  std::printf("  200 cykli: wewnetrzna netto %lld B (bloki %lld), po cyklu najwiecej +%zu B (+%zu blokow); PSRAM netto %lld B; pierscienie %zu B\n",
+              static_cast<long long>(liveInternal) - static_cast<long long>(baseInternal),
+              static_cast<long long>(blocksInternal) - static_cast<long long>(baseBlocksInternal), peakInternal - baseInternal,
+              peakBlocks - baseBlocksInternal, static_cast<long long>(livePsram) - static_cast<long long>(basePsram), ringBytes);
+  CHECK(world.fetchHistory.capacityBytes() + world.memHistory.capacityBytes() == ringBytes);  // pojemnosci slotow stale
+  CHECK(world.fetchHistory.size() == 5 && world.memHistory.size() == 18);
+  CHECK(world.board.weather.observedMs != kNoTime && !std::isnan(world.board.weather.temp));  // pogoda przetrwala braki
+}
+
+// Dla porownania: zbieranie odpowiedzi "po staremu" (append od pustego napisu) daje wiele malych realokacji w pamieci
+// wewnetrznej, czego BodyCollector nie robi. Test pilnuje, ze pomiar to widzi.
+TEST(pobieranie_dawne_zbieranie_tresci_rozdrabnialo_pamiec_wewnetrzna) {
+  const std::string text = readFileText("mock/spolki.json");
+  CHECK(text.size() > 4000);
+  std::size_t oldAllocs = 0, newAllocs = 0, oldInternal = 0, newInternal = 0;
+  {
+    std::string body;
+    const std::size_t start = totalAllocs, startInternal = blocksInternal;
+    for (std::size_t at = 0; at < text.size(); at += 1460) body.append(text, at, 1460);
+    oldAllocs = totalAllocs - start;
+    oldInternal = blocksInternal - startInternal;  // zywe po zakonczeniu: 0 (PSRAM), wiec liczymy alokacje
+  }
+  {
+    const std::size_t start = totalAllocs;
+    fw::BodyCollector reply(fw::kExtraMaxBody);
+    reply.header("Content-Length", std::to_string(text.size()));
+    for (std::size_t at = 0; at < text.size(); at += 1460) reply.data(text.data() + at, text.size() - at < 1460 ? text.size() - at : 1460);
+    newAllocs = totalAllocs - start;
+    CHECK(reply.body == text);
+  }
+  (void)oldInternal;
+  (void)newInternal;
+  std::printf("  zbieranie tresci %zu B: dawniej %zu alokacji, teraz %zu\n", text.size(), oldAllocs, newAllocs);
+  CHECK(oldAllocs >= 3 && newAllocs <= 2);
+}
+
+TEST(pobieranie_zbieranie_tresci_naglowki_limit_i_brak_dlugosci) {
+  fw::BodyCollector a(1000);
+  a.header("CONTENT-LENGTH", "5000");  // zapowiedz ponad limit
+  CHECK(a.tooLong);
+  fw::BodyCollector b(1000);
+  b.header("etag", "W/\"x\"");
+  b.header("X-RateLimit-Remaining", "0");
+  b.data("abc", 3);
+  b.data("def", 3);
+  CHECK(b.body == "abcdef" && b.etag == "W/\"x\"" && b.rateRemaining == 0 && !b.tooLong && b.body.capacity() >= 1000);
+  fw::BodyCollector c(10);
+  c.data("0123456", 7);
+  c.data("789ABC", 6);
+  CHECK(c.tooLong && c.body == "0123456");
+  bool tooLong = false;
+  CHECK(receive(std::string(3000, 'x'), 2000, false, "e", &tooLong).size() <= 2000 && tooLong);
+}
+
+TEST(pierscien_tekstu_nie_alokuje_po_init_i_ciecie_utf8) {
+  fw::TextRing ring;
+  ring.init(3, 10);
+  const std::size_t capacity = ring.capacityBytes();
+  const std::size_t allocs = totalAllocs;
+  for (int i = 0; i < 100; ++i) ring.push("zażółć gęślą jaźń");
+  CHECK(totalAllocs == allocs);
+  CHECK(ring.capacityBytes() == capacity && ring.size() == 3 && ring.total() == 100);
+  // tekst skrocony do 10 B nie konczy sie w polowie znaku wielobajtowego
+  for (std::size_t i = 0; i < ring.size(); ++i) {
+    const std::string& s = ring.at(i);
+    CHECK(s.size() <= 10 && !s.empty());
+    CHECK((static_cast<unsigned char>(s.back()) & 0xC0) != 0xC0);  // nie zostal sam bajt wiodacy
+  }
+  ring.push("a");
+  ring.push("b");
+  ring.push("c");
+  CHECK(ring.at(0) == "a" && ring.at(1) == "b" && ring.at(2) == "c");
+}
+
+TEST(wiersze_stanu_po_rezerwacji_nie_rosna_i_skracaja_dlugie) {
+  fw::PilotStatus status;
+  status.reserveDiagnostics();
+  const std::size_t reserved = status.memHistory.reservedBytes() + status.fetchHistory.reservedBytes();
+  const std::size_t allocs = totalAllocs;
+  for (int round = 0; round < 50; ++round) {
+    status.recycle();
+    status.memHistory.push_back(filler('m', 400));  // ponad dlugosc wiersza: skrocone, bez nowych alokacji
+    for (int i = 1; i < 18; ++i) status.memHistory.push_back(filler('m', 190));
+    for (int i = 0; i < 5; ++i) status.fetchHistory.push_back(filler('h', 250));
+  }
+  CHECK(totalAllocs == allocs);
+  CHECK(status.memHistory.reservedBytes() + status.fetchHistory.reservedBytes() == reserved);
+  CHECK(status.memHistory[0].size() <= 200);
 }

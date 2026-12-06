@@ -13,6 +13,10 @@ int dayWeatherIconX(const BoardData& data);
 
 // Prędkość paska w diodach na sekundę.
 constexpr int kTickerSpeed = 28;
+// Położenie i długość paska z ostatnio narysowanej klatki (diody od początku paska; do testów ciągłości: po nowych
+// danych pasek ma dalej płynąć od bieżącego miejsca, nie zaczynać od nowa).
+int tickerOffsetNow();
+int tickerLengthNow();
 
 // PRÓG ŚWIEŻOŚCI (do zmiany tutaj): rentowność jest bieżąca (biała), gdy ma najwyżej tyle dni
 // roboczych (poniedziałek-piątek, bez świąt), licząc dni po dacie wartości aż do dzisiaj włącznie.

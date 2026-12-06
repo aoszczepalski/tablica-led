@@ -66,7 +66,7 @@ Do tego tekst pliku (do 8 KB) w buforze odpowiedzi pobierania, jak dla spółek.
 ### Pobieranie przez tablicę
 
 `firmware/logika/pliki_dodatkowe`: `ExtraFile::kHeat`, adres `.../contents/heatmapy.json?ref=heatmapy` (prywatne repo, ten sam token), czwarte źródło w
-`FetchQueue` (po dane.json, spolki.json, kalendarz.json, zawsze jedno połączenie naraz). Zgoda pamięci jak dla spółek (36 KB wolnej i blok 20 KB), brak pamięci to
+`FetchQueue` (po dane.json, spolki.json, kalendarz.json, zawsze jedno połączenie naraz). Zgoda pamięci jak dla spółek (26 KB wolnej i blok 16 KB od 6.12.2026), brak pamięci to
 odłożenie 2/5/10 minut, nie restart. ETag i 304; plik uszkodzony albo starszy od posiadanego nie zastępuje dobrego; ostatni dobry plik leży w LittleFS
 (`/heatmapy.json`) i wraca przy starcie. Tablica pyta co godzinę (`kHeatRegularMin`), co z godzinnym krypto i raz-na-dobę akcjami daje świeżość do ok. 1 h; po błędzie
 sieci za 20 minut, po 404 co godzinę. Pobieranie tylko przy `Settings::heatEnabled` (portal: sekcja "Heat mapy", domyślnie wyłączone); wyłączony plik nie ma terminu.

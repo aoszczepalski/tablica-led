@@ -253,6 +253,12 @@ struct PilotStatus {
   // sa puste, ale zachowuja pojemnosc (nic nie jest zwalniane ani alokowane). Kwarantanna, spolkiDiag i
   // calendarUndated zostaja bez zmian: odswieza je wolajacy rzadziej.
   void recycle();
+
+  // Rezerwuje raz, na starcie (na tablicy w zakresie ModelInPsram, czyli w PSRAM), pojemność list wierszy Diagnostyki
+  // i napisów o znanej górnej długości. Od tej chwili wypełnianie stanu nie alokuje i nie zmienia pojemności, a dłuższe
+  // wiersze są skracane. Bez tego każda lista rosła wiersz po wierszu w pamięci wewnętrznej (przez 3 godziny dla
+  // historii pamięci), w dwóch kopiach stanu (pętla rysowania i bufor pilota).
+  void reserveDiagnostics();
 };
 
 // Wpisuje do stanu wpisy Diagnostyki spółek (zamrożone serie i pozycje bez danych); brak pliku: spolkiLoaded false.

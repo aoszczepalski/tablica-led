@@ -37,6 +37,22 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | C11 | Miernik pradu na telefonie | liczony w telefonie tym samym modelem co rdzen (0,8 A pusty, 16 A biel, limit z `/api/stan`), tylko ostrzezenie | ostrzezenie przed pokazaniem; prawde i tak wymusza ogranicznik na tablicy |
 | C11 | Symulator | usluga z rdzenia w WASM, pamiec plikow w RAM strony (rysunki znikaja po odswiezeniu) | to samo zachowanie co na tablicy bez LittleFS |
 
+## Diagnostyka tablicy po 4 h 33 min (6.12.2026, wydanie aef37bd)
+
+| Punkt | Pytanie | Wybor | Powod |
+|---|---|---|---|
+| Pamiec 1 | Gdzie trzymac listy Diagnostyki (historia pamieci, ostatnie pobrania, etapy startu, zaciecia klatek, stan pilota)? | Stale sloty zarezerwowane raz na starcie w PSRAM (`TextRing`, `LineList::reserve`, `PilotStatus::reserveDiagnostics`), dluzsze wiersze skracane na granicy znaku UTF-8 | kazdy wpis byl osobnym blokiem w pamieci wewnetrznej tworzonym dopiero przy pierwszym uzyciu slotu, w trzech kopiach; to tlumaczy wzrost "blokow zajetych" o 24 do 180 min (18 wpisow historii co 10 min) i ubytek ok. 5 KB |
+| Pamiec 1 | Czy wspolna blokade 16 B (`ModelInPsram`) zostawic jak byla? | Licznik zagniezdzen (`pamiec_modelu.h`) | dwa zakresy w roznych zadaniach przywracaly sobie nawzajem prog 2048 B zanim drugi skonczyl |
+| Pamiec 1 | Zbieranie odpowiedzi HTTP | `BodyCollector`: rezerwacja z `Content-Length` albo 8 KB jednym blokiem (PSRAM) zamiast podwajania od pustego napisu | okolo 7 realokacji ponizej progu 2 KB na kazde pobranie, zwalnianych miedzy pracujacymi zadaniami |
+| Pamiec 1 | Czy ograniczyc `configTime` (SNTP) do raz na 2 h? | Tak, poza tym SNTP dziala samo | `configTime` przy kazdym pobraniu restartuje SNTP i ustawia TZ (prawdopodobny maly wyciek newlib); niezmierzone na sprzecie, ryzyko dryfu zegara pomijalne (minuty, nie sekundy) |
+| Pamiec 1 | Wspolne polaczenie TLS dla dane.json, spolki, kalendarza, heat (jedno zestawienie zamiast czterech) | NIE zrobione, do rozwazenia po pomiarze | zmniejszyloby koszt i TIME_WAIT, ale to wieksza zmiana w sesjach TLS bez mozliwosci sprawdzenia na sprzecie |
+| Pilot 2 | `Connection: close` w odpowiedziach pilota (zalecenie dowodcy) | NIE dodane | TIME_WAIT zostaje po stronie tego, kto zamyka pierwszy; zamykanie przez serwer po kazdej odpowiedzi przeniosloby TIME_WAIT na tablice przy kazdym zapytaniu (gorzej niz keep-alive, gdzie zwykle zamyka telefon). Zamiast tego pomiar, kto zamyka (licznik w close_fn) i okno pomiaru 130 s |
+| Pilot 2 | Okno pomiaru "po ciszy" | 70 s -> 130 s | TIME_WAIT w lwIP to 2 x MSL, domyslnie MSL 60 s, czyli 120 s; 70 s bylo za wczesne i pokazywalo jeszcze nie zwolnione bloki |
+| Kalendarz | Progi zgody pamieci dla plikow dodatkowych | 26 KB wolnej i blok 16 KB (bylo 36 KB i 20 KB); F8 bez zmian | koszt polaczenia 11 KB (zmierzony) + 15 KB zapasu; blok 16 KB to ok. 1,8 razy blok 9 KB w trakcie polaczenia; patrz `pliki_dodatkowe.h` |
+| Ekran | Pasek Notowan po zmianie dlugosci paska | Polozenie jako calka z przyrostow, trzymana w zakresie biezacej dlugosci; przy stalej dlugosci identyczne ze wzorem | wzor "czas ekranu modulo dlugosc" po zmianie dlugosci przesuwa pasek o (liczba okrazen x roznica dlugosci); wzorce golden bez zmian |
+| Ekran | Skok zegara ekranu (nowy pokaz tego samego ekranu) | zostaje jak dawniej: pasek zaczyna od poczatku | to decyzja o animacji (zegar rusza od zera przy nowym pokazie), nie objaw ze zgloszenia |
+| Pogoda | Co robic, gdy Open-Meteo milczy ponad 3 h | Pipeline bierze "teraz" z zapisanej prognozy godzinowej (do 24 h; ostrzezenie dopiero po 12 h); tablica zatrzymuje poprzednia pogode do 6 h, gdy plik jej nie ma | temperatura z prognozy mylila sie o 1-2 stopnie, a brak kafla jest gorszy; ikona dnia/nocy z przyblizenia dlugosci dnia |
+
 ## Blokady
 
 Tu zapisuje sie punkty kolejki, ktore utknely (czerwone CI po 2 probach, brak dostepu, decyzja z listy "pytaj"). Punkt jest pomijany, praca idzie dalej.

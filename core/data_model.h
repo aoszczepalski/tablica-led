@@ -83,7 +83,18 @@ struct Weather {
   // Teraz: zachmurzenie w trzech warstwach (%), opad (mm) i kod pogody; dla ekranu świątecznego.
   double low = kNoValue, mid = kNoValue, high = kNoValue, precipitation = kNoValue;
   std::vector<NightPoint> night;  // rosnąco według czasu
+  int64_t observedMs = kNoTime;   // chwila wygenerowania pliku, z którego pochodzi "teraz" (kNoTime: brak temperatury)
 };
+
+// Jak długo (od chwili pliku, z którego pochodzi) tablica zatrzymuje pogodę "teraz", gdy kolejny plik jej nie zawiera.
+// Źródło pogody (Open-Meteo) potrafi milczeć kilka godzin; kafel pogody znikający przy każdym takim braku był gorszy niż
+// temperatura sprzed kilku godzin. Dłużej niż to: brak temperatury (nie pokazujemy przeterminowanej).
+constexpr int64_t kWeatherCarryMaxMs = 6 * 60 * 60 * 1000;
+
+// Przenosi z `previous` do `fresh` to, czego nowy plik nie ma: pogodę "teraz" (gdy nie starsza niż kWeatherCarryMaxMs
+// względem chwili nowego pliku `freshGeneratedMs`) i prognozę nocy (gdy pusta; punkty mają własne czasy, więc ekran
+// sam je odrzuci, gdy się zestarzeją). true: coś przeniesiono.
+bool carryOverWeather(const Weather& previous, int64_t freshGeneratedMs, Weather& fresh);
 
 struct VoyagerFix {
   int64_t timeMs = kNoTime;
