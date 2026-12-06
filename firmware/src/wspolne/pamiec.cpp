@@ -29,6 +29,17 @@ void loadConfig(DeviceConfig& config) {
     config.wifiPassword = read(p, "haslo", config.wifiPassword).c_str();
     config.token = read(p, "token", config.token).c_str();
   }
+  // Druga sieć (z wyprzedzeniem): osobny klucz; brak klucza (stary zapis) albo uszkodzony wpis to brak drugiej sieci.
+  {
+    const std::string packed2 = p.isKey("siec2") ? p.getString("siec2").c_str() : "";
+    std::string unusedToken;
+    if (!tablica::fw::unpackCredentials(packed2, config.wifi2Name, config.wifi2Password, unusedToken)) {
+      config.wifi2Name.clear();
+      config.wifi2Password.clear();
+    }
+    config.wifiPreferred = p.isKey("siecost") ? p.getInt("siecost", 0) : 0;
+    if (config.wifiPreferred < 0 || config.wifiPreferred >= config.wifiCount()) config.wifiPreferred = 0;
+  }
   tablica::Settings& s = config.settings;
   s.brightnessDay = p.getInt("jd", s.brightnessDay);
   s.brightnessNight = p.getInt("jn", s.brightnessNight);
@@ -87,6 +98,13 @@ void saveConfig(const DeviceConfig& config) {
   Preferences p;
   if (!p.begin(kSpace, false)) return;
   p.putString("siec", tablica::fw::packCredentials(config.wifiName, config.wifiPassword, config.token).c_str());
+  // Druga sieć: ten sam format i ta sama suma kontrolna co "siec", osobny klucz (zapis jednej sieci się nie zmienia).
+  if (config.hasWifi2()) {
+    p.putString("siec2", tablica::fw::packCredentials(config.wifi2Name, config.wifi2Password, "").c_str());
+  } else if (p.isKey("siec2")) {
+    p.remove("siec2");
+  }
+  // "siecost" (ostatnia działająca sieć) zapisuje portal po zmianie sieci i łączenie (saveLastNetwork), nie ten zapis.
   const tablica::Settings& s = config.settings;
   p.putInt("jd", s.brightnessDay);
   p.putInt("jn", s.brightnessNight);
@@ -120,6 +138,13 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("kolory", config.colorOrder);
   p.putInt("sterownik", config.driver);
   p.putInt("pamiecp2", config.panelMemory);  // nowy klucz: stara wartość 0 z wersji b5d7e5c (8 bitów) nie wraca
+  p.end();
+}
+
+void saveLastNetwork(int number) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (p.getInt("siecost", 0) != number) p.putInt("siecost", number);
   p.end();
 }
 

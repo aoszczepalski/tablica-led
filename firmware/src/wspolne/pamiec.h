@@ -6,6 +6,8 @@
 void loadConfig(tablica::fw::DeviceConfig& config);
 void saveConfig(const tablica::fw::DeviceConfig& config);
 
+// Numer ostatniej działającej sieci WiFi (0: pierwsza, 1: druga), zapisywany tylko przy zmianie.
+void saveLastNetwork(int number);
 // Ostatni adres IP tablicy w sieci domowej (zapisywany tylko przy zmianie, czyta go loadConfig).
 void saveLastIp(const std::string& ip);
 // Kolory zmian z pilota (0 zielony/czerwony, 1 cyjan/pomarańcz): trwały wybór, przeżywa restart.

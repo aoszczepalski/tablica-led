@@ -221,6 +221,45 @@ std::string applyForm(DeviceConfig& config, std::string_view body, std::string* 
     skipped += "Pola sieci WiFi pominięte: nie zaznaczono \"Zmień sieć\".\n";
   }
 
+  // Druga sieć (z wyprzedzeniem): te same zasady co pierwsza, osobne pola.
+  field("zmien_siec2");
+  const bool changeNetwork2 = has;
+  const std::string name2 = field("nowa_siec2");
+  const std::string password2 = field("nowe_haslo2");
+  field("siec2_otwarta");
+  const bool openNetwork2 = has;
+  field("usun_siec2");
+  const bool removeNetwork2 = has;
+  if (removeNetwork2 && changeNetwork2) return "Druga sieć: zaznaczono i zmianę, i usunięcie. Wybierz jedno.";
+  if (removeNetwork2) {
+    next.wifi2Name.clear();
+    next.wifi2Password.clear();
+  } else if (changeNetwork2) {
+    if (!next.hasWifi()) return "Druga sieć: najpierw zapisz pierwszą sieć.";
+    if (name2.empty()) return "Druga sieć: podaj nazwę sieci albo odznacz \"Zmień drugą sieć\".";
+    if (name2.size() > kMaxName) return "Nazwa drugiej sieci WiFi jest za długa.";
+    if (openNetwork2) {
+      next.wifi2Password.clear();
+    } else if (!password2.empty()) {
+      if (password2.size() < 8 || password2.size() > kMaxPassword) return "Hasło drugiej sieci ma od 8 do 64 znaków.";
+      next.wifi2Password = password2;
+    } else if (name2 != next.wifi2Name) {
+      return "Druga sieć: podaj hasło albo zaznacz \"Druga sieć bez hasła\".";
+    }
+    next.wifi2Name = name2;
+  } else if ((!name2.empty() && name2 != next.wifi2Name) || !password2.empty() || openNetwork2) {
+    skipped += "Pola drugiej sieci pominięte: nie zaznaczono \"Zmień drugą sieć\".\n";
+  }
+  if (next.hasWifi() && !next.wifi2Name.empty() && next.wifi2Name == next.wifiName) {
+    return "Druga sieć ma taką samą nazwę jak pierwsza. Podaj inną albo zaznacz usunięcie drugiej.";
+  }
+  if (next.wifi2Name.empty()) next.wifi2Password.clear();
+  // Zmiana którejkolwiek sieci zeruje "ostatnią działającą": numery znaczą już coś innego.
+  if (next.wifiName != config.wifiName || next.wifiPassword != config.wifiPassword ||
+      next.wifi2Name != config.wifi2Name || next.wifi2Password != config.wifi2Password) {
+    next.wifiPreferred = 0;
+  }
+
   field("zmien_token");
   const bool changeToken = has;
   const std::string token = trimmed(field("nowy_token"));
@@ -367,6 +406,21 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   check("Sieć bez hasła", "siec_otwarta", false);
   h += "<p class=\"opis\">Nowa sieć jest próbna: jeśli tablica nie połączy się z nią w ciągu 2 minut od "
        "uruchomienia, wróci do poprzedniej i pokaże to na ekranie.</p>";
+
+  // Druga sieć: obie nazwy widać, haseł nigdy (tylko "zapisane").
+  h += "<h2>Druga sieć (z wyprzedzeniem)</h2>";
+  h += "<p class=\"opis\">Na przeprowadzkę: wpisz tu sieć nowego miejsca, zanim tam pojedziesz. Tablica łączy się "
+       "z tą z dwóch sieci, która ostatnio działała, a gdy jej nie widzi, próbuje drugiej. Niczego nie kasuje i nie "
+       "trzeba nic robić po zmianie sieci. Hasło nigdzie nie jest pokazywane.</p>";
+  h += config.hasWifi2() ? "<p>Druga sieć: <b>" + htmlEscape(config.wifi2Name) + "</b> (hasło " +
+                               (config.wifi2Password.empty() ? "brak" : "zapisane") + ")</p>"
+                         : std::string("<p>Druga sieć: nie zapisana.</p>");
+  check("Zmień drugą sieć", "zmien_siec2", false);
+  input("Nazwa drugiej sieci", "nowa_siec2", "", "text", (std::string("maxlength=\"32\" ") + noFill).c_str());
+  input("Hasło drugiej sieci", "nowe_haslo2", "", "text",
+        (std::string("style=\"-webkit-text-security:disc\" placeholder=\"od 8 do 64 znaków\" ") + noFill).c_str());
+  check("Druga sieć bez hasła", "siec2_otwarta", false);
+  check("Usuń drugą sieć", "usun_siec2", false);
 
   h += "<h2>Token do odczytu danych</h2>";
   h += std::string("<p class=\"opis\">") + (config.token.empty() ? "Brak tokenu." : "Token jest zapisany.") +

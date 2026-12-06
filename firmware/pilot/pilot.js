@@ -478,6 +478,17 @@ function opisSpolek() {
   return lista.length === 0 ? 'wszystkie pozycje mają dane.' : `${lista.length} pozycji z kłopotem: ${lista.join('; ')}.`;
 }
 
+// Dwie znane sieci WiFi: która działa teraz i kiedy ostatnio tablica przełączyła się na inną. Tylko nazwy sieci, bez haseł.
+function opisSieciWifi() {
+  const ile = stan.wifiSieci || 0;
+  if (ile === 0) return 'WiFi: brak zapisanej sieci.';
+  const zapisane = ile > 1 ? ` Zapisane sieci: 1 (${stan.wifiSiec1}), 2 (${stan.wifiSiec2}).` : ` Zapisana sieć: ${stan.wifiSiec1}.`;
+  if (!stan.wifiSiecNr) return `WiFi: brak połączenia.${zapisane}`;
+  const przelaczenie = stan.wifiPrzelaczenieMs > 0 ? `ostatnie przełączenie ${godzina.format(stan.wifiPrzelaczenieMs)}` :
+    'bez przełączeń od startu';
+  return `WiFi: sieć ${stan.wifiSiecNr} z ${ile} (${stan.wifiSiecNazwa}), ${przelaczenie}.${zapisane}`;
+}
+
 function pokazDiagnostyke() {
   const wiersze = [
     `Czas klatki (najdłuższa z ostatnich sekund): ${stan.klatkaMs} ms.`,
@@ -494,6 +505,7 @@ function pokazDiagnostyke() {
     `Spółki WIG20 i MAG 7 (serie zamrożone, brak danych): ${opisSpolek()}`,
     `Przyczyna ostatniego nieudanego pobrania danych: ${stan.pobranieBladOpis || 'brak (ostatnie się udało albo jeszcze nie było)'}.`,
     `Adres tablicy: ${stan.ip ? 'http://' + stan.ip : 'brak (WiFi nie działa)'}. Siła WiFi: ${stan.rssi} dBm. WiFi nie działa od: ${stan.wifiBrakS > 0 ? czasTrwania(stan.wifiBrakS) : 'działa'}.`,
+    opisSieciWifi(),
     `Rozłączenia WiFi od startu: ${stan.wifiRozlaczenia}` +
       (stan.wifiRozlaczenia > 0 ? ` (ostatnie ${czasTrwania(stan.wifiRozlaczenieTemuS)} temu, kod ${stan.wifiRozlaczenieKod}; najdłuższa przerwa ${czasTrwania(stan.wifiNajdluzszaPrzerwaS)})` : '') +
       `. Próby przywrócenia WiFi przez nadzór: ${stan.wifiProby}.`,

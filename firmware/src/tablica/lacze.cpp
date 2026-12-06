@@ -14,6 +14,7 @@ SemaphoreHandle_t wifiMutex = nullptr;
 SemaphoreHandle_t tlsMutex = nullptr;
 tablica::fw::WifiUsers users;
 esp_http_client_handle_t kept = nullptr;
+uint32_t keptGotIp = 0;  // licznik "dostaliśmy adres" z chwili ostatniego użycia utrzymywanego połączenia
 
 std::atomic<uint32_t> disconnects{0};
 std::atomic<int> lastReason{0};
@@ -78,8 +79,14 @@ void wifiRelease() {
 void tlsLock(esp_http_client_handle_t keep) {
   xSemaphoreTake(tlsMutex, portMAX_DELAY);
   if (kept != nullptr && kept != keep) esp_http_client_close(kept);
+  // Po nowym połączeniu z WiFi (też z inną siecią i innym adresem) utrzymywane połączenie TLS jest martwe:
+  // zamykamy je, a następne zapytanie otworzy nowe.
+  else if (kept != nullptr && keptGotIp != gotIp.load()) esp_http_client_close(kept);
 }
 
 void tlsUnlock() { xSemaphoreGive(tlsMutex); }
 
-void tlsKeeping(esp_http_client_handle_t client) { kept = client; }
+void tlsKeeping(esp_http_client_handle_t client) {
+  kept = client;
+  keptGotIp = gotIp.load();
+}

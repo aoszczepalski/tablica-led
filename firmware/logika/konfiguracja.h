@@ -29,6 +29,11 @@ const char* panelMemoryName(int mode);
 struct DeviceConfig {
   std::string wifiName;
   std::string wifiPassword;
+  // Druga sieć z wyprzedzeniem (przeprowadzka): tablica próbuje ostatniej działającej, potem drugiej
+  // (firmware/logika/wifi_sieci). Zapis w pamięci: osobny klucz, stary zapis jednej sieci działa bez zmian.
+  std::string wifi2Name;
+  std::string wifi2Password;
+  int wifiPreferred = 0;  // którą sieć próbować pierwszą (0 albo 1): ostatnia, z którą się połączono
   std::string token;  // token odczytu prywatnego repo
   Settings settings = firstRunSettings();
   PanelLayout layout;
@@ -44,6 +49,8 @@ struct DeviceConfig {
   // Pierwsze uruchomienie: niska jasność, dopóki ktoś jej świadomie nie podniesie.
   static Settings firstRunSettings();
   bool hasWifi() const { return !wifiName.empty(); }
+  bool hasWifi2() const { return hasWifi() && !wifi2Name.empty(); }
+  int wifiCount() const { return hasWifi2() ? 2 : hasWifi() ? 1 : 0; }
 };
 
 // Siec i token zapisujemy jednym kluczem pamieci, zeby przerwany zapis (zanik zasilania) nie zostawil
@@ -58,7 +65,8 @@ std::string formField(std::string_view body, std::string_view name, bool& found)
 
 // Wpisuje do `config` pola formularza. Pola puste dla sekretów zostawiają dotychczasową wartość,
 // liczby poza zakresem są przycinane albo pomijane. Zwraca pusty napis albo opis problemu.
-// Sieć zmienia się tylko przy polu "zmien_siec" (nowa_siec, nowe_haslo, siec_otwarta), token tylko przy
+// Sieć zmienia się tylko przy polu "zmien_siec" (nowa_siec, nowe_haslo, siec_otwarta); druga sieć tak samo przy
+// "zmien_siec2" (nowa_siec2, nowe_haslo2, siec2_otwarta) i jest usuwana przez "usun_siec2"; token tylko przy
 // "zmien_token" (nowy_token); samo wypełnione pole (autouzupełnianie) jest pomijane, a `notes` (jeśli podane)
 // dostaje o tym uwagę dla strony potwierdzenia.
 std::string applyForm(DeviceConfig& config, std::string_view body, std::string* notes = nullptr);

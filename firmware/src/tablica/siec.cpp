@@ -8,13 +8,50 @@
 #include <sys/time.h>
 #include <time.h>
 
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <strings.h>
+#include <esp_timer.h>
+
+#include "wifi_sieci.h"
+#include "wspolne/pamiec.h"
 
 namespace fw = tablica::fw;
 
 namespace {
+
+// Dwie znane sieci: decyzje w firmware/logika/wifi_sieci, tutaj tylko jedna próba połączenia przez Arduino WiFi.
+class ArduinoRadio : public fw::WifiRadio {
+ public:
+  bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs) override {
+    WiFi.mode(WIFI_STA);
+    WiFi.setHostname("tablica");
+    WiFi.setAutoReconnect(true);
+    if (!first_) WiFi.disconnect(false, false);  // zostawia radio włączone, kończy poprzednią (nieudaną) próbę
+    first_ = false;
+    WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str());
+    const uint32_t start = millis();
+    while (WiFi.status() != WL_CONNECTED) {
+      if (millis() - start > timeoutMs) return false;
+      delay(200);
+    }
+    return true;
+  }
+
+ private:
+  bool first_ = true;
+};
+
+fw::WifiNetworks networks;  // dotykane tylko pod blokadą WiFi (lacze.cpp: wifiAcquire, wifiEnsure)
+bool networksStarted = false;
+std::atomic<int> netCount{0};
+std::atomic<int> netActive{-1};
+std::atomic<uint32_t> netSwitches{0};
+std::atomic<bool> netHasSwitch{false};
+std::atomic<uint32_t> netSwitchUptimeS{0};
+
+uint32_t uptimeSeconds() { return static_cast<uint32_t>(esp_timer_get_time() / 1000000); }
 
 constexpr const char* kDataUrl = "https://api.github.com/repos/aoszczepalski/tablica-led-dane/contents/dane.json";
 constexpr std::size_t kMaxBody = 200 * 1024;
@@ -72,16 +109,41 @@ int64_t utcNowMs() {
 }
 
 bool connectWifi(const fw::DeviceConfig& config) {
-  WiFi.mode(WIFI_STA);
-  WiFi.setHostname("tablica");
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(config.wifiName.c_str(), config.wifiPassword.empty() ? nullptr : config.wifiPassword.c_str());
-  const uint32_t start = millis();
-  while (WiFi.status() != WL_CONNECTED) {
-    if (millis() - start > 25000) return false;
-    delay(200);
+  if (!networksStarted) {
+    networks.begin(config, uptimeSeconds());
+    networksStarted = true;
   }
-  return true;
+  ArduinoRadio radio;
+  const bool ok = networks.connect(config, radio, uptimeSeconds());
+  const fw::WifiNetState& state = networks.state();
+  netCount = config.wifiCount();
+  netActive = state.active;
+  netSwitches = state.switches;
+  netHasSwitch = state.hasSwitch;
+  netSwitchUptimeS = state.lastSwitchUptimeS;
+  int preferred = 0;
+  if (networks.takePersist(preferred)) saveLastNetwork(preferred);  // tylko numer sieci, nigdy hasło
+  if (ok) {
+    // Tylko nazwa sieci (nie hasło).
+    Serial.printf("WiFi: siec %d z %d (%s)
+", state.active + 1, config.wifiCount(),
+                  fw::wifiNetworkName(config, state.active).c_str());
+  } else if (config.wifiCount() > 0) {
+    Serial.printf("WiFi: brak polaczenia (%d sieci sprobowano, rundy nieudane: %u)
+", config.wifiCount(),
+                  static_cast<unsigned>(state.failedRounds));
+  }
+  return ok;
+}
+
+WifiNetInfo wifiNetInfo() {
+  WifiNetInfo info;
+  info.count = netCount;
+  info.active = netActive;
+  info.switches = netSwitches;
+  info.hasSwitch = netHasSwitch;
+  info.lastSwitchUptimeS = netSwitchUptimeS;
+  return info;
 }
 
 void disconnectWifi() {
