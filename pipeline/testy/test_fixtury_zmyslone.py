@@ -403,6 +403,15 @@ class Fixtury(unittest.TestCase):
         self.assertEqual(zamrozenie.zamrozona_wg_sesji(punkty, "XWAR", czas), date(2026, 12, 1))
         self.assertIsNone(zamrozenie.zamrozona_wg_sesji(punkty[:-1], "XWAR", czas))  # dwie sesje: jeszcze nie
 
+    def test_10y_prog_cztery_fixingi_indeksy_trzy(self):
+        czas = datetime(2026, 12, 3, 22, 0, tzinfo=timezone.utc)
+        trzy = [(date(2026, 11, 30), 5.0), (date(2026, 12, 1), 5.0), (date(2026, 12, 2), 5.0)]
+        cztery = [(date(2026, 11, 27), 5.0)] + trzy
+        # 10Y PL liczy fixingi BondSpot: 3 jeszcze nie, 4 tak (decyzja wlasciciela 6.12.2026); indeksy zostaja na 3 sesjach
+        self.assertIsNone(zamrozenie.zamrozona_wg_sesji(trzy, None, czas, fixingi=True, prog=zamrozenie.ZAMROZENIE_SESJI_10Y))
+        self.assertEqual(zamrozenie.zamrozona_wg_sesji(cztery, None, czas, fixingi=True, prog=zamrozenie.ZAMROZENIE_SESJI_10Y), date(2026, 11, 27))
+        self.assertEqual(zamrozenie.ZAMROZENIE_SESJI, 3)
+        self.assertEqual(zamrozenie.ZAMROZENIE_SESJI_10Y, 4)
 
 if __name__ == "__main__":
     unittest.main()
