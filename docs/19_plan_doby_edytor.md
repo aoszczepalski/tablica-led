@@ -1,6 +1,6 @@
 # 19. Pilot: edytor planu doby (makieta do akceptacji)
 
-Stan 6.12.2026: **tylko makieta i opis, bez zmian w rdzeniu, firmware i pilocie.** Kod dopiero po akceptacji właściciela. Dokument i makieta uzgodnione z kodem gałęzi `pilot2` (po scaleniu: 17 wierszy tabeli wyboru, wybór z czasem, bufor stanu 20 KB, F8 tylko na czas).
+Stan 6.12.2026: **makieta zaakceptowana (decyzje niżej), kodu jeszcze nie ma:** tylko makieta i opis, bez zmian w rdzeniu, firmware i pilocie.** Kod dopiero po akceptacji właściciela. Dokument i makieta uzgodnione z kodem gałęzi `pilot2` (po scaleniu: 17 wierszy tabeli wyboru, wybór z czasem, bufor stanu 20 KB, F8 tylko na czas).
 
 - Makieta: `docs/makiety/pilot_plan_doby.html` (jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą, szerokość 390 px). Dane i godziny są zmyślone. Na dole ramka "Tylko makieta": dzień (środa, piątek, sobota, lato), godzina, co robi pilot, stan tablicy, plan startowy. Układ początkowy z adresu, np. `#p=przyklad&dz=pt&h=23:30&o=stale` (parametry: `p` plan, `dz` dzień, `h` godzina, `o` pilot, `tab`, `s`, `f=add|edit`, `od`, `do`, `fs`).
 - Zrzuty 390 px (skala 2) w `docs/img/`: `pilot_plan_domyslny.png` (plan domyślny, jak dziś), `pilot_plan_przyklad.png` (przykład właściciela: 7-17 Notowania, 17-22 mapa, 22-7 niebo; oś doby, lista, "Teraz" i "Za godzinę"), `pilot_plan_weekend.png` (zakładka Weekend, inny plan), `pilot_plan_dodaj.png` (formularz, przedział przez północ 22-7), `pilot_plan_blad.png` (walidacja: początek równy końcowi), `pilot_plan_limit.png` (12 przedziałów, limit), `pilot_plan_pilot.png` (wybór na stałe z pilota ma pierwszeństwo, niezapisane zmiany, piątek 23:30 i plan weekendu o północy).
@@ -123,7 +123,32 @@ C10 brzmi: "Harmonogram ekranów: włączanie ekranów i godzin, F5 święta wł
 
 Ryzyko C10 zostaje: zmiana `core/scheduler` i testów 14-dobowych (opisane wyżej, razem z planem testów). Kolejność w `docs/pilot2/ocena.md`: C10 w tym samym miejscu (po C5 i C6), na końcu C2. Edytor nie zmienia kolejności; wymaga tylko akceptacji makiety.
 
-## Pytania do właściciela
+## Decyzje właściciela 6.12.2026
+
+Makieta (`docs/makiety/pilot_plan_doby.html`, commit e202c0e) zaakceptowana. Odpowiedzi na pytania z następnej sekcji (numery te same). Makieta zgadza się ze wszystkimi odpowiedziami, więc **nie zmieniła się**.
+
+1. Domyślnie same Notowania (jak dziś). Plan własny włącza się po pierwszym zapisie.
+2. Plan własny ma pierwszeństwo nad "tylko Notowania" z portalu. "Tylko Mandelbrot" zostaje ponad planem.
+3. Doba kalendarzowa: o północy obowiązuje plan następnego dnia (z piątku na sobotę plan weekendu).
+4. Święta w środku tygodnia: bez kalendarza świąt, liczą się jak dni robocze.
+5. F5 jako przedział poza sezonem 1.12-6.01 pokazuje Notowania.
+6. W planie mogą być WIG20, MAG 7, kalendarz i heat; przy braku danych tablica wraca do Notowań. F8 i wzornik diod poza planem.
+7. Siatka 15 minut.
+8. 12 przedziałów na rodzaj dnia.
+9. Okienka mapy tylko przy Notowaniach (2 min co 30), jak w makiecie.
+10. Cykl nocny jako gotowy wzór (bez układania kroków).
+11. Jasność nie jest w planie: dalej według Słońca i godzin, osobno.
+12. "Wróć do planu doby" bez zmian (kasuje nadpisanie, pokaz, wybór z czasem i wybór na stałe).
+
+Plan idzie pod **osobnym endpointem** (`GET /api/plan`, polecenia `plan`, `plan-podglad`, `plan-domyslny`); do `/api/stan` tylko pola `planWlasny` i `planZmiana`.
+
+**Rozmiar zapisu NVS:** jeden blob, klucz `planu`: 6 B + 3 B na przedział, czyli 12 B (po jednym przedziale na rodzaj dnia) do **78 B** (2 x 12). Przykład z makiety (3 + 2 przedziały): 21 B. Brak klucza (plan domyślny): 0 B. We flashu blob zajmuje ok. 4 wpisy NVS po 32 B (128 B z partycji 64 KB `firmware/partycje.csv`).
+
+**Koszt pamięci:** pamięć wewnętrzna ok. 0 (stała struktura `UserPlan` ok. 80 B w `Settings`, bez alokacji w pętli, odpowiedź `GET /api/plan` ze stałego bufora w PSRAM, kawałkami po 1 KB); flash: kilka KB strony pilota i kilkadziesiąt linii rdzenia. Niesprawdzone na sprzęcie.
+
+**Kod:** jeszcze nie. Rdzeń, firmware i pilot dopiero po skończeniu drugiej sieci WiFi i makiety rysowania, na osobne polecenie.
+
+## Pytania do właściciela (odpowiedzi w sekcji wyżej)
 
 1. Czy **domyślnie** zostaje "same Notowania całą dobę" (dziś), a własny plan włącza się dopiero po pierwszym zapisie? (rekomendacja: tak)
 2. Czy plan własny ma **zastępować** ustawienie "Pokazuj tylko Notowania" z portalu (po zapisie planu własnego portal wygasza ten przełącznik), czy oba mają współistnieć? Rekomendacja: plan własny ma pierwszeństwo nad "tylko Notowania"; "tylko Mandelbrot" zostaje ponad planem.
