@@ -20,6 +20,7 @@
 #include "nadzor_lacza.h"
 #include "pilot_odpowiedz.h"
 #include "plan_zapis.h"
+#include "rysowanie.h"
 #include "stosy.h"
 #include "pilot_strona.h"
 #include "samoloty.h"
@@ -60,6 +61,7 @@ fw::RefreshLimiter refreshLimiter;
 // używa ich tylko zadanie serwera (jedno), więc zapytania o plan nie alokują.
 UserPlan livePlan;
 uint32_t planVersion = 0;
+std::string drawJson;  // stały bufor odpowiedzi /api/rysunki (kDrawListJsonCapacity, jeden blok w PSRAM)
 std::string planJson;  // stały bufor odpowiedzi /api/plan (kPlanJsonCapacity, jeden blok w PSRAM)
 UserPlan planDraft;
 Settings planScratch;
@@ -104,6 +106,8 @@ const char* statusLine(int code) {
     case 401: return "401 Unauthorized";
     case 403: return "403 Forbidden";
     case 404: return "404 Not Found";
+    case 409: return "409 Conflict";
+    case 413: return "413 Payload Too Large";
     case 410: return "410 Gone";
     case 421: return "421 Misdirected Request";
     case 429: return "429 Too Many Requests";
@@ -500,6 +504,267 @@ void handlePlanDefault() {
   sendPlan(settingsWithLivePlan(), false);
 }
 
+// ---- Rysowanie z telefonu (C11, docs/18_rysowanie.md) ----
+// Wszystkie zapytania niosą numer strony (?o=, losowy, z localStorage). Usługa (logika/rysunki.h) stoi pod mutexem
+// DrawingLock; odpowiedzi to krótkie JSON-y z polem "kod" (strona tłumaczy je na polski), a numer ostatniej paczki
+// ("seq") pozwala stronie zsynchronizować licznik po błędzie.
+struct DrawReply {
+  int http;
+  const char* kod;
+};
+
+DrawReply drawReply(fw::DrawStatus status) {
+  switch (status) {
+    case fw::DrawStatus::kOk: return {200, "ok"};
+    case fw::DrawStatus::kDuplicate: return {200, "powtorka"};
+    case fw::DrawStatus::kBusy: return {409, "zajete"};
+    case fw::DrawStatus::kNoSession: return {409, "brak_sesji"};
+    case fw::DrawStatus::kBadPacket: return {400, "paczka"};
+    case fw::DrawStatus::kBadSeq: return {409, "seq"};
+    case fw::DrawStatus::kTooMany: return {429, "za_czesto"};
+    case fw::DrawStatus::kNoMemory: return {503, "pamiec"};
+    case fw::DrawStatus::kBadName: return {400, "nazwa"};
+    case fw::DrawStatus::kBadSlot: return {400, "numer"};
+    case fw::DrawStatus::kFull: return {409, "pelne"};
+    case fw::DrawStatus::kNoSpace: return {503, "miejsce"};
+    case fw::DrawStatus::kIo: return {500, "zapis"};
+    case fw::DrawStatus::kNotFound: return {404, "brak"};
+    case fw::DrawStatus::kCorrupt: return {500, "uszkodzony"};
+  }
+  return {500, "blad"};
+}
+
+void sendDrawReply(fw::DrawStatus status, unsigned seq, int slot) {
+  const DrawReply reply = drawReply(status);
+  char text[112];
+  std::snprintf(text, sizeof text, "{\"ok\":%s,\"kod\":\"%s\",\"seq\":%u,\"n\":%d}", reply.http == 200 ? "true" : "false", reply.kod, seq, slot);
+  sendJson(reply.http, text);
+}
+
+// Liczba dziesiętna z parametru adresu. -1: nie liczba albo za duża.
+int64_t drawNumber(std::string_view text) {
+  if (text.empty()) return -1;
+  int64_t value = 0;
+  for (const char c : text) {
+    if (c < '0' || c > '9') return -1;
+    value = value * 10 + (c - '0');
+    if (value > 0xffffffffll) return -1;
+  }
+  return value;
+}
+
+// Numer strony (?o=, niezerowy) i numer rysunku (?n=, brak: 0). false: odpowiedź już wysłana.
+bool drawArgs(uint32_t& owner, int& slot) {
+  char query[96], a[24], b[16];
+  if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) query[0] = '\0';
+  const int64_t o = drawNumber(queryArg(query, "o", a, sizeof a));
+  const std::string_view n = queryArg(query, "n", b, sizeof b);
+  const int64_t number = n.empty() ? 0 : drawNumber(n);
+  if (o <= 0) {
+    sendDrawReply(fw::DrawStatus::kNoSession, 0, 0);
+    return false;
+  }
+  if (number < 0 || number > 1000) {
+    sendDrawReply(fw::DrawStatus::kBadSlot, 0, 0);
+    return false;
+  }
+  owner = static_cast<uint32_t>(o);
+  slot = static_cast<int>(number);
+  return true;
+}
+
+// POST /api/rysuj: jedna paczka (do 256 B, rdzeń sprawdza format i numer kolejny).
+void handleDrawPacket() {
+  if (!admit(true, true)) return;
+  uint32_t owner = 0;
+  int slot = 0;
+  if (!drawArgs(owner, slot)) return;
+  if (req->content_len > kDrawPacketMax) {
+    sendJson(413, "{\"ok\":false,\"kod\":\"za_duze\"}");
+    return;
+  }
+  uint8_t body[kDrawPacketMax];
+  size_t length = 0;
+  if (!readBody(reinterpret_cast<char*>(body), sizeof body, length)) {
+    sendDrawReply(fw::DrawStatus::kBadPacket, 0, 0);
+    return;
+  }
+  fw::DrawStatus status;
+  unsigned seq;
+  {
+    DrawingLock drawing;
+    status = drawing.service().packet(owner, body, length, monotonicMs());
+    seq = drawing.service().lastSeq();
+  }
+  sendDrawReply(status, seq, 0);
+}
+
+// POST /api/rysuj/sesja?o=&k=start|stop
+void handleDrawSession() {
+  if (!admit(true, true)) return;
+  uint32_t owner = 0;
+  int slot = 0;
+  if (!drawArgs(owner, slot)) return;
+  char query[96], kind[12];
+  if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) query[0] = '\0';
+  const std::string_view k = queryArg(query, "k", kind, sizeof kind);
+  fw::DrawStatus status;
+  unsigned seq;
+  {
+    DrawingLock drawing;
+    const int64_t wall = utcNowMs();
+    if (k == "start") {
+      status = drawing.service().start(owner, monotonicMs());
+    } else if (k == "stop") {
+      status = drawing.service().stop(owner, monotonicMs(), wall > 0 ? static_cast<uint32_t>(wall / 1000) : 0);
+    } else {
+      status = fw::DrawStatus::kBadPacket;
+    }
+    seq = drawing.service().lastSeq();
+  }
+  sendDrawReply(status, seq, 0);
+}
+
+// GET /api/plotno?o=: surowe płótno (128x64 RGB, 24 576 B) dla strony właściciela, po kawałkach (mutex tylko na czas
+// kopiowania kawałka do bufora na stosie). Nagłówek X-Seq: numer ostatniej paczki.
+void handleCanvas() {
+  if (!admit(false, true)) return;
+  uint32_t owner = 0;
+  int slot = 0;
+  if (!drawArgs(owner, slot)) return;
+  unsigned seq = 0;
+  fw::DrawStatus status;
+  {
+    DrawingLock drawing;
+    status = drawing.service().touch(owner, monotonicMs());
+    seq = drawing.service().lastSeq();
+    if (status == fw::DrawStatus::kOk && drawing.service().livePixels() == nullptr) status = fw::DrawStatus::kNoSession;
+  }
+  if (status != fw::DrawStatus::kOk) {
+    sendDrawReply(status, seq, 0);
+    return;
+  }
+  char seqText[12];
+  std::snprintf(seqText, sizeof seqText, "%u", seq);
+  httpd_resp_set_type(req, "application/octet-stream");
+  httpd_resp_set_hdr(req, "X-Seq", seqText);
+  securityHeaders(false);
+  constexpr size_t kPart = 1536;
+  uint8_t part[kPart];
+  const size_t total = kDrawCanvasBytes;
+  for (size_t at = 0; at < total; at += kPart) {
+    const size_t count = total - at < kPart ? total - at : kPart;
+    {
+      DrawingLock drawing;
+      const Rgb* pixels = drawing.service().livePixels();
+      if (pixels == nullptr) return;
+      std::memcpy(part, reinterpret_cast<const uint8_t*>(pixels) + at, count);
+    }
+    if (httpd_resp_send_chunk(req, reinterpret_cast<const char*>(part), static_cast<ssize_t>(count)) != ESP_OK) return;
+  }
+  httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+// GET /api/rysunki: lista zapisanych (tylko nazwy i liczniki, bez numeru strony).
+void handleDrawList() {
+  if (!admit(false, true)) return;
+  {
+    DrawingLock drawing;
+    drawing.service().listJson(drawJson);
+  }
+  sendJson(200, drawJson);  // tekst w buforze czyta tylko zadanie serwera
+}
+
+// POST /api/rysunki/zapisz?o=&n=: nazwa w treści (UTF-8, do 24 B). n=0: pierwszy wolny numer.
+void handleDrawSave() {
+  if (!admit(true, true)) return;
+  uint32_t owner = 0;
+  int slot = 0;
+  if (!drawArgs(owner, slot)) return;
+  char raw[kRysNameBytes * 2];
+  size_t length = 0;
+  if (!readBody(raw, sizeof raw, length)) {
+    sendDrawReply(fw::DrawStatus::kBadName, 0, 0);
+    return;
+  }
+  char name[kRysNameBytes + 1];
+  const size_t cleaned = rysNameClean(raw, length, name, sizeof name);
+  name[cleaned] = '\0';
+  fw::DrawStatus status;
+  int saved = 0;
+  unsigned seq;
+  {
+    DrawingLock drawing;
+    const int64_t wall = utcNowMs();
+    status = drawing.service().save(owner, slot, name, wall > 0 ? static_cast<uint32_t>(wall / 1000) : 0, monotonicMs(), &saved);
+    seq = drawing.service().lastSeq();
+  }
+  sendDrawReply(status, seq, saved);
+}
+
+// POST /api/rysunki/otworz?o=&n=: wczytuje rysunek na płótno sesji (strona potem pobiera /api/plotno).
+void handleDrawOpen() {
+  if (!admit(true, true)) return;
+  uint32_t owner = 0;
+  int slot = 0;
+  if (!drawArgs(owner, slot)) return;
+  fw::DrawStatus status;
+  unsigned seq;
+  {
+    DrawingLock drawing;
+    status = drawing.service().open(owner, slot, monotonicMs());
+    seq = drawing.service().lastSeq();
+  }
+  sendDrawReply(status, seq, slot);
+}
+
+// POST /api/rysunki/usun?o=&n=
+void handleDrawDelete() {
+  if (!admit(true, true)) return;
+  uint32_t owner = 0;
+  int slot = 0;
+  if (!drawArgs(owner, slot)) return;
+  fw::DrawStatus status;
+  unsigned seq;
+  bool wasPinned = false;
+  {
+    DrawingLock drawing;
+    wasPinned = drawing.service().pinnedSlot() == slot;
+    status = drawing.service().remove(owner, slot);
+    seq = drawing.service().lastSeq();
+  }
+  if (status == fw::DrawStatus::kOk && wasPinned) {
+    Guard guard;  // plik zniknął: wybór na stałe traci rysunek, pętla rysowania go anuluje (validateChoice)
+    choiceAvail.drawingPinned = 0;
+  }
+  sendDrawReply(status, seq, slot);
+}
+
+// POST /api/rysunki/stale?o=&n=: n>0 wczytuje rysunek do pokazywania na stałe, n=0 zwalnia bufor. Samo przypięcie ekranu
+// robi potem zwykłe polecenie "wybor" (minuty 0), które sprawdza, że rysunek jest gotowy.
+void handleDrawPin() {
+  if (!admit(true, true)) return;
+  uint32_t owner = 0;
+  int slot = 0;
+  if (!drawArgs(owner, slot)) return;
+  fw::DrawStatus status = fw::DrawStatus::kOk;
+  bool pinned = false;
+  {
+    DrawingLock drawing;
+    if (slot == 0) {
+      drawing.service().unpin();
+    } else {
+      status = drawing.service().pin(slot);
+    }
+    pinned = drawing.service().pinnedSlot() >= 0;
+  }
+  if (status == fw::DrawStatus::kOk) {
+    Guard guard;
+    choiceAvail.drawingPinned = pinned ? 1 : 0;
+  }
+  sendDrawReply(status, 0, slot);
+}
+
 void handleFrame() {
   if (!admit(false, true)) return;
   if (frameSource == nullptr) {
@@ -590,6 +855,7 @@ void servePage(const char* type, const char* body, bool page) {
   httpd_resp_send(req, body, HTTPD_RESP_USE_STRLEN);
 }
 
+void handleDrawJs() { servePage("text/javascript; charset=utf-8", kPilotDrawJs, false); }
 void handlePlanJs() { servePage("text/javascript; charset=utf-8", kPilotPlanJs, false); }
 void handlePage() { servePage("text/html; charset=utf-8", kPilotIndex, true); }
 void handleCss() { servePage("text/css; charset=utf-8", kPilotCss, false); }
@@ -648,6 +914,15 @@ bool startHttpServer() {
       {"/manifest.webmanifest", HTTP_GET, handleManifest},
       {"/ikona.png", HTTP_GET, handleIcon},
       {"/plan.js", HTTP_GET, handlePlanJs},
+      {"/rysuj.js", HTTP_GET, handleDrawJs},
+      {"/api/rysuj", HTTP_POST, handleDrawPacket},
+      {"/api/rysuj/sesja", HTTP_POST, handleDrawSession},
+      {"/api/plotno", HTTP_GET, handleCanvas},
+      {"/api/rysunki", HTTP_GET, handleDrawList},
+      {"/api/rysunki/zapisz", HTTP_POST, handleDrawSave},
+      {"/api/rysunki/otworz", HTTP_POST, handleDrawOpen},
+      {"/api/rysunki/usun", HTTP_POST, handleDrawDelete},
+      {"/api/rysunki/stale", HTTP_POST, handleDrawPin},
       {"/api/plan", HTTP_GET, handlePlanGet},
       {"/api/plan", HTTP_POST, handlePlanSave},
       {"/api/plan/podglad", HTTP_POST, handlePlanPreview},
@@ -720,6 +995,7 @@ void pilotTask(void*) {
   for (;;) {
     noteQuietPeriod();
     serverHeartbeat = serverHeartbeat + 1;
+    drawingTick();
     if (serverRestartRequested) {
       serverRestartRequested = false;
       restartServer();
@@ -769,6 +1045,7 @@ void supervisorTask(void*) {
 bool beginRemote() {
   lock = xSemaphoreCreateMutex();
   statusBuffer = new fw::StatusBuffer();  // bufor JSON 20 KB: po ustawieniu progu PSRAM (setup), więc trafia do PSRAM
+  drawJson.reserve(fw::kDrawListJsonCapacity);
   planJson.reserve(fw::kPlanJsonCapacity);  // stały bufor odpowiedzi planu (2 KB: od progu PSRAM, jeden blok)
   return lock != nullptr && statusBuffer != nullptr;
 }

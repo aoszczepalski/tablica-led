@@ -190,6 +190,8 @@ function wybierz(indeks) {
     return Promise.resolve(false);
   }
   podpowiedz = '';
+  // Kafel RYSOWANIE otwiera sekcję rysowania (rysuj.js) i pokazuje rysunek w wybranym czasie.
+  if (WYBOR[indeks][0] === 'inne.rysowanie' && typeof RYS_KAFEL === 'function') return RYS_KAFEL();
   return polecenie('wybor', indeks, tryb).then(() => true);
 }
 
@@ -503,7 +505,7 @@ function opisKodu(kod) {
   return kod === -1 ? 'brak połączenia' : `HTTP ${kod}`;
 }
 
-const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz'];
+const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysowanie'];
 
 function czasyEkranow() {
   const lista = stan.klatkiEkranow || [];
