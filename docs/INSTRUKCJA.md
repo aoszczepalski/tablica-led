@@ -205,6 +205,8 @@ Na sprzęcie niesprawdzone. Analiza i decyzja: `docs/12_obudowa_czujnik_zasilani
 
 **Na przyszłość: stałe zasilanie płytki z zasilacza paneli (kabel micro-USB z Wago).** Na sprzęcie niesprawdzone, robić dopiero po moim potwierdzeniu.
 
+**Uwaga: płytka ma gniazda micro-USB, nie USB-C** (USB-C jest tylko na nakładce i ma zostać puste). Do tego zasilania potrzebny jest więc kabel albo wtyk micro-USB. **Nie podłączaj płytki do zasilacza paneli, dopóki nie zmierzysz napięcia na Wago (krok 2) i nie masz wyniku w zakresie.** Zasilacz daje ok. 5,33 V (zmierzone), czyli blisko górnej granicy: zbyt wysokie napięcie na szynie 5 V płytki może ją uszkodzić, a nie ma tam ochrony przed przepięciem.
+
 1. Wszystko odłącz od prądu (zasilacz paneli wyjęty z gniazdka). Przygotuj kabel micro-USB z wolnymi końcówkami albo wtyk micro-USB z przewodami, na drugim końcu przewody do Wago.
 2. Miernikiem (zakres DC) zmierz napięcie na Wago, z którego pójdzie zasilanie. Zasilacz włącz tylko na czas pomiaru. Ma być 5 V: bez obciążenia dopuszczalnie 4,75 do 5,5 V (zmierzone 5,33 V mieści się w tym zakresie, zapas 0,17 V do górnej granicy), a pod obciążeniem (panele świecą) nie mniej niż 4,5 V na wtyku płytki. To ocena inżynierska z danych katalogowych (USB dopuszcza do ok. 5,25 V nominalnie, układ CP2102N płytki wytrzymuje na VBUS do 5,8 V wg producenta, do potwierdzenia w karcie), nie gwarancja. Jeśli wychodzi powyżej 5,5 V albo poniżej 4,5 V pod obciążeniem, nie podłączaj płytki. Sprawdź też, który zacisk to plus, a który minus.
 3. Zasilacz wyłącz. Zasilanie weź z Wago ZA bezpiecznikiem, nie przed nim. Plus kabla do plusa 5 V, minus do GND.
