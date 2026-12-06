@@ -58,13 +58,18 @@ let lancuch = Promise.resolve();
 let bledyZRzedu = 0;
 const CZEKANIA_PONOWIEN = [250, 600, 1200];
 
-async function wyslijRaz(adres, metoda) {
-  const odpowiedz = await fetch(adres, {
+async function wyslijRaz(adres, metoda, tresc) {
+  const opcje = {
     method: metoda,
     credentials: 'same-origin',
     cache: 'no-store',
     headers: metoda === 'POST' ? { 'X-Pilot': '1' } : {},
-  });
+  };
+  if (tresc !== undefined) {  // plan doby: ładunek szesnastkowy w treści (polecenia z ?c= treści nie mają)
+    opcje.body = tresc;
+    opcje.headers['Content-Type'] = 'text/plain';
+  }
+  const odpowiedz = await fetch(adres, opcje);
   if (odpowiedz.status === 401) {
     pokazParowanie();
     throw new Error('brak parowania');
@@ -82,10 +87,10 @@ function polaczono(ok) {
   }
 }
 
-async function zPonowieniami(adres, metoda) {
+async function zPonowieniami(adres, metoda, tresc) {
   for (let proba = 0; ; proba++) {
     try {
-      const odpowiedz = await wyslijRaz(adres, metoda);
+      const odpowiedz = await wyslijRaz(adres, metoda, tresc);
       if (odpowiedz.status >= 500 && proba < CZEKANIA_PONOWIEN.length) throw new TypeError('tablica zajęta');
       polaczono(true);
       return odpowiedz;
@@ -98,10 +103,10 @@ async function zPonowieniami(adres, metoda) {
   }
 }
 
-function wyslij(adres, metoda = 'GET') {
+function wyslij(adres, metoda = 'GET', tresc) {
   if (metoda !== 'POST') return zPonowieniami(adres, metoda);
   wKolejce++;
-  const wynik = lancuch.then(() => zPonowieniami(adres, metoda));
+  const wynik = lancuch.then(() => zPonowieniami(adres, metoda, tresc));
   lancuch = wynik.then(() => {}, () => {}).then(() => { wKolejce--; });
   return wynik;
 }

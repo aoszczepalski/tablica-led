@@ -1,6 +1,6 @@
 # 19. Pilot: edytor planu doby (makieta do akceptacji)
 
-Stan 6.12.2026: **makieta zaakceptowana (decyzje niżej), kodu jeszcze nie ma:** tylko makieta i opis, bez zmian w rdzeniu, firmware i pilocie.** Kod dopiero po akceptacji właściciela. Dokument i makieta uzgodnione z kodem gałęzi `pilot2` (po scaleniu: 17 wierszy tabeli wyboru, wybór z czasem, bufor stanu 20 KB, F8 tylko na czas).
+Stan 6.12.2026: **makieta zaakceptowana (decyzje niżej), kod napisany i przetestowany na komputerze (sekcja "Wdrożenie" na końcu); na tablicy i w telefonie nieuruchomiony.** Dokument i makieta uzgodnione z kodem gałęzi `pilot2` (po scaleniu: 17 wierszy tabeli wyboru, wybór z czasem, bufor stanu 20 KB, F8 tylko na czas).
 
 - Makieta: `docs/makiety/pilot_plan_doby.html` (jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą, szerokość 390 px). Dane i godziny są zmyślone. Na dole ramka "Tylko makieta": dzień (środa, piątek, sobota, lato), godzina, co robi pilot, stan tablicy, plan startowy. Układ początkowy z adresu, np. `#p=przyklad&dz=pt&h=23:30&o=stale` (parametry: `p` plan, `dz` dzień, `h` godzina, `o` pilot, `tab`, `s`, `f=add|edit`, `od`, `do`, `fs`).
 - Zrzuty 390 px (skala 2) w `docs/img/`: `pilot_plan_domyslny.png` (plan domyślny, jak dziś), `pilot_plan_przyklad.png` (przykład właściciela: 7-17 Notowania, 17-22 mapa, 22-7 niebo; oś doby, lista, "Teraz" i "Za godzinę"), `pilot_plan_weekend.png` (zakładka Weekend, inny plan), `pilot_plan_dodaj.png` (formularz, przedział przez północ 22-7), `pilot_plan_blad.png` (walidacja: początek równy końcowi), `pilot_plan_limit.png` (12 przedziałów, limit), `pilot_plan_pilot.png` (wybór na stałe z pilota ma pierwszeństwo, niezapisane zmiany, piątek 23:30 i plan weekendu o północy).
@@ -163,9 +163,18 @@ Plan idzie pod **osobnym endpointem** (`GET /api/plan`, polecenia `plan`, `plan-
 11. Czy jasność też ma mieć osobne ustawienia w planie? Dziś plan tylko wybiera ekrany, a jasność idzie za Słońcem lub godzinami 7 i 22 (edytor jej nie rusza).
 12. "Wróć do planu doby" kasuje dziś nadpisanie, pokaz, wybór z czasem i wybór na stałe; makieta bez zmian. Czy tak zostaje?
 
+## Wdrożenie (6.12.2026)
+
+- Rdzeń: `Schedule::plan` (`UserPlan` w `core/settings.h`), odcinki planu w `core/scheduler.cpp` (`userSegment`; pierwszeństwo: `onlyMandelbrot`, plan własny, `onlyQuotes`, plan wbudowany), sprawdzanie i podgląd w `core/user_plan.*`, brak danych zamienia na NOTOWANIA `resolve` w `core/remote.cpp` (`Segment::choice`, `Shown::planBoard`, `planCalendarView`, `applyPlanView`). `sanitized` odrzuca cały zły plan (wraca domyślny).
+- Zapis: `firmware/logika/plan_zapis.*` (ładunek, blob z CRC16 CCITT-FALSE, szesnastkowa treść polecenia, JSON), blob "planu" w NVS (`firmware/src/wspolne/pamiec.cpp`), brak klucza to plan domyślny. Rozmiar 12 do 78 B (plan 12 + 12 przedziałów: 78 B, treść polecenia 152 znaki).
+- Serwer: `GET /api/plan`, `POST /api/plan` (zapis, najwyżej co 2 s), `POST /api/plan/podglad` (szkic bez zapisu), `POST /api/plan/domyslny`, `/plan.js`. Ładunek w treści, bo polecenie "plan" w `/api/polecenie` to od dawna "wróć do planu". Stałe bufory: odpowiedź 2 KB, treść do 256 B, ładunek na stosie. Do `/api/stan` doszły tylko `planWlasny` i `planZmiana` (+8 B).
+- Strona: `firmware/pilot/plan.js`, sekcja "Plan doby" w `index.html`, style w `pilot.css`. Strona niczego nie liczy: "Teraz", "Za godzinę", "Następna zmiana" i "Po zapisie" przychodzą z tablicy. Wyjątek od listy z zadania: **Mandelbrot jest dozwolony w planie** (jest w zaakceptowanej makiecie).
+- Jasność nie zależy od planu własnego (`Segment::night` według godzin dnia i nocy z ustawień); odcinki planu są cięte na 7:00 i 22:00.
+- Testy: `tests/test_plan_uzytkownika.cpp` (przedziały, północ, święto, F5 poza sezonem, brak danych, okienka, pierwszeństwo, doby 23 h i 25 h, równoważność z planem wbudowanym co minutę przez 16 dób, walidacja, kodek, JSON), `tests/test_wytrzymalosc.cpp` (3 okna po 14 dób z planem użytkownika; 500 zapytań i poleceń planu bez alokacji; największy stan z nowymi polami), `tests/pilot_js/plan.test.js`. Liczby z testów wypisuje `tools/testy.py` ("plan, 500 zapytan i 500 polecen", "najwiekszy stan").
+
 ## Niesprawdzone
 
-- Wszystko po stronie kodu: nic nie zostało zaprogramowane. Format, rozmiary (12-78 B, 4 wpisy NVS) i testy to projekt, nie pomiar.
+- Kompilacja `main.cpp` i `pilot_serwer.cpp` (ESP-IDF) tylko w CI; na komputerze skompilowany i przetestowany jest rdzeń i logika. Zapis w NVS, serwer, restart z planem i działanie na tablicy: sprzęt, nieuruchomione.
 - Partycja NVS ma 64 KB (`firmware/partycje.csv`); nie sprawdzałem, ile z niej jest zajęte dziś ani ile wpisów zużywają istniejące klucze.
 - Bufor stanu 20 KB odczytany z kodu `pilot2` (`firmware/logika/pilot.h`); nie sprawdzałem, ile z niego zajmuje największa odpowiedź po ostatnich zmianach (`docs/11_odpornosc.md` ma liczby sprzed zmian).
 - Zachowanie granic przedziałów przy zmianie czasu opisałem z reguł `fromWarsaw` i istniejących testów dób 23 h i 25 h; test z planem użytkownika dopiero do napisania.
