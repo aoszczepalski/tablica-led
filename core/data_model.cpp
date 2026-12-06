@@ -370,12 +370,34 @@ ParseStatus parseBoardData(std::string_view json, BoardData& out) {
 
   std::stable_sort(data.weather.night.begin(), data.weather.night.end(),
                    [](const NightPoint& a, const NightPoint& b) { return a.timeMs < b.timeMs; });
+  if (!std::isnan(data.weather.temp) && data.generatedMs != kNoTime) data.weather.observedMs = data.generatedMs;
   data.loaded = true;
   data.heat = out.heat;
   data.spolki = out.spolki;
   data.calendar = out.calendar;
   out = std::move(data);
   return ParseStatus::kOk;
+}
+
+bool carryOverWeather(const Weather& previous, int64_t freshGeneratedMs, Weather& fresh) {
+  bool carried = false;
+  if (std::isnan(fresh.temp) && !std::isnan(previous.temp) && previous.observedMs != kNoTime &&
+      freshGeneratedMs != kNoTime && freshGeneratedMs >= previous.observedMs &&
+      freshGeneratedMs - previous.observedMs <= kWeatherCarryMaxMs) {
+    fresh.temp = previous.temp;
+    fresh.icon = previous.icon;
+    fresh.low = previous.low;
+    fresh.mid = previous.mid;
+    fresh.high = previous.high;
+    fresh.precipitation = previous.precipitation;
+    fresh.observedMs = previous.observedMs;
+    carried = true;
+  }
+  if (fresh.night.empty() && !previous.night.empty()) {
+    fresh.night = previous.night;
+    carried = true;
+  }
+  return carried;
 }
 
 std::vector<Warning> activeWarnings(const BoardData& data, int64_t nowMs) {

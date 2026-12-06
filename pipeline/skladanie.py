@@ -1,5 +1,6 @@
 """Składa dane.json: wybiera wartości, sprawdza zakresy, pilnuje ostatnich dobrych i pisze ostrzeżenia."""
 import json
+import math
 from functools import lru_cache
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -480,6 +481,35 @@ def noc_prognozy(godziny, teraz):
     return [g for g in godziny if g["czas_utc"] in chwile and all(k in g for k in wymagane)]
 
 
+# Najdłuższy wiek zapisanej prognozy, z której wolno odtworzyć "temperaturę teraz", gdy Open-Meteo nie odpowiada.
+POGODA_Z_PROGNOZY_MAX_H = 24
+# Do tylu godzin braku odpowiedzi tablica pokazuje pogodę z prognozy bez ostrzeżenia; dłużej: żółte ostrzeżenie (jak dawniej).
+POGODA_BEZ_OSTRZEZENIA_H = 12
+
+
+def _czy_dzien(teraz):
+    """Przybliżenie: czy Słońce jest nad horyzontem w Warszawie (długość dnia z pory roku, południe słoneczne ok. 10:35 UTC).
+    Potrzebne tylko do wyboru ikony księżyca albo słońca przy bezchmurnym niebie."""
+    utc = teraz.astimezone(timezone.utc)
+    doba = utc.timetuple().tm_yday
+    dlugosc_dnia = 12 + 4.4 * math.sin(2 * math.pi * (doba - 80) / 365)  # godziny, w grudniu ok. 7,6, w czerwcu ok. 16,4
+    godzina = utc.hour + utc.minute / 60
+    return abs(godzina - 10.6) < dlugosc_dnia / 2
+
+
+def teraz_z_prognozy(godziny, teraz):
+    """Pogoda "teraz" z zapisanej prognozy godzinowej (godzina obejmująca `teraz`), gdy bieżąca odpowiedź Open-Meteo
+    nie przyszła. Prognoza na bieżącą godzinę myli się zwykle o 1-2 stopnie, a brak kafla pogody na tablicy jest gorszy.
+    None, gdy w prognozie nie ma tej godziny, temperatury albo kodu pogody."""
+    chwila = teraz.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0).strftime(CZAS)
+    for g in godziny:
+        if g.get("czas_utc") == chwila and "T" in g and "kod" in g:
+            wynik = {"temp": g["T"], "ikona": niebo.ikona(g["kod"], _czy_dzien(teraz))}
+            wynik.update({k: g[k] for k in ("chm_n", "chm_s", "chm_w", "opad") if k in g})
+            return wynik
+    return None
+
+
 def zrodla_orbity():
     return [Zrodlo("celestrak", "CELESTRAK", lambda siec, dzis: niebo.tle_iss(siec), co_ile_h=20),
             Zrodlo("wheretheiss", "WHERETHEISS", lambda siec, dzis: niebo.tle_iss_zapas(siec), co_ile_h=20)]
@@ -496,9 +526,20 @@ def niebo_i_orbita(pob, wynik, ustawienia):
     except BladZrodla:
         # Starsza prognoza (do doby) nadal opisuje noc, ale nie "temperaturę teraz".
         wiek = pob.wiek_h(meteo.nazwa)
+        ostrzegaj = True
         if wiek is not None and wiek <= 24:
-            pogoda["noc"] = noc_prognozy(pob.stan.dane["zrodla"][meteo.nazwa]["wynik"]["godziny"], pob.teraz)
-        wynik.awarie.append(("POGODA", "POGODA", meteo.etykieta, "POGODA", None))
+            godziny = pob.stan.dane["zrodla"][meteo.nazwa]["wynik"]["godziny"]
+            pogoda["noc"] = noc_prognozy(godziny, pob.teraz)
+            # Kafel pogody znikał (na tablicy "brak pogody"), gdy Open-Meteo milczał dłużej niż 3 h, choć zapisana prognoza
+            # nadal zna bieżącą godzinę: temperaturę teraz bierzemy wtedy z niej, oznaczając to w uwagach.
+            if wiek <= POGODA_Z_PROGNOZY_MAX_H:
+                z_prognozy = teraz_z_prognozy(godziny, pob.teraz)
+                if z_prognozy is not None:
+                    pogoda["teraz"] = z_prognozy
+                    wynik.uwagi.append(f"pogoda teraz z prognozy sprzed {wiek:.1f} h (Open-Meteo nie odpowiada)")
+                    ostrzegaj = wiek > POGODA_BEZ_OSTRZEZENIA_H
+        if ostrzegaj:
+            wynik.awarie.append(("POGODA", "POGODA", meteo.etykieta, "POGODA", None))
 
     tle = None
     orbity = zrodla_orbity()
