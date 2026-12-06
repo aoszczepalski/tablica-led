@@ -22,6 +22,7 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | C2 | Rollback | blokada instalacji, gdy biezaca wersja czeka na potwierdzenie (takze w portalu, poprawka luki); zakaz potwierdzania i skracania 5 minut z pilota | drugi slot to jedyna znana dobra kopia |
 | C2 | Pamiec i panele | panele wygaszone na czas zapisu, bufor 4 KB wewnetrzny, operacja w istniejacym zadaniu pobierania, odmowa przy najwiekszym bloku ponizej 21 KB (do zmierzenia) | nie dokladamy stosu zadania; prog z liczb Diagnostyki |
 | C2 | Kolejnosc wdrozenia | proby na galezi firmware, na main po czterech udanych probach na sprzecie, opis wydania reczny w firmware/opis_wydania.txt | najbardziej ryzykowna pozycja Pilota 2.0 |
+| 1. Plan doby | Mandelbrot w planie wlasnym | dozwolony | jest w zaakceptowanej makiecie (docs/makiety/pilot_plan_doby.html); lista decyzji wlasciciela go nie wymieniala, ale nie wykluczala |
 
 ## Blokady
 
