@@ -11,7 +11,6 @@ from pathlib import Path
 
 from pipeline import heatmapy
 from pipeline.siec import BladZrodla
-from pipeline.spolki_zrodla import YAHOO
 
 TERAZ = datetime(2026, 12, 4, 22, 40, tzinfo=timezone.utc)  # piatek po sesji USA (23:40 w Warszawie)
 PREFIKS = {"sp500": ("S", "", "XNYS"), "wig": ("W", ".WA", "XWAR"), "stoxx": ("E", ".DE", "XETR")}
@@ -52,18 +51,25 @@ def ostatnie_sesje(teraz, ile=5):
     return sorted(wynik)
 
 
-def odpowiedz_yahoo(symbol, plansza, teraz=TERAZ, dryf=0.0):
-    i = int("".join(c for c in symbol.split(".")[0] if c.isdigit()) or 1) - 1
-    sufiks = "." + symbol.split(".")[1] if "." in symbol else ""
-    skala = 1 + 0.4 * math.sin(i * 1.3 + dryf)  # poziom kursu dryfuje, wiec zywe kapitalizacje zmieniaja kolejnosc
+def odpowiedz_spark(symbole, teraz=TERAZ, dryf=0.0):
+    """Zmyslona odpowiedz Yahoo spark (range=5d, interval=1d) w ksztalcie prawdziwej: slownik symbol -> swiece dzienne.
+    Znacznik swiecy to poczatek sesji dnia (tu godzina z CZAS_KURSU), nie zamkniecie; chartPreviousClose i
+    fulldayChangePercent celowo NIEZGODNE ze swiecami (jak w prawdziwych odpowiedziach: nie wolno ich uzywac)."""
     SESJE = ostatnie_sesje(teraz)
-    ostatni = 100.0 * skala * (1 + zmiana_zmyslona(i, plansza) / 100)
-    godz, minuta = (int(x) for x in CZAS_KURSU[sufiks].split(":"))
-    znaczniki = [int(datetime(d.year, d.month, d.day, godz, minuta, tzinfo=timezone.utc).timestamp()) for d in SESJE]
-    zamkniecia = [98.0 * skala, 99.0 * skala, 101.0 * skala, 100.0 * skala, ostatni]
-    return json.dumps({"chart": {"result": [{"meta": {"gmtoffset": 0, "regularMarketPrice": ostatni,
-                                                       "regularMarketTime": znaczniki[-1]},
-                                              "timestamp": znaczniki, "indicators": {"quote": [{"close": zamkniecia}]}}]}})
+    wynik = {}
+    for symbol in symbole:
+        plansza = 1 if symbol.endswith(".WA") else 2 if symbol.endswith(".DE") else 0
+        i = int("".join(c for c in symbol.split(".")[0] if c.isdigit()) or 1) - 1
+        sufiks = "." + symbol.split(".")[1] if "." in symbol else ""
+        skala = 1 + 0.4 * math.sin(i * 1.3 + dryf)  # poziom kursu dryfuje, wiec zywe kapitalizacje zmieniaja kolejnosc
+        ostatni = 100.0 * skala * (1 + zmiana_zmyslona(i, plansza) / 100)
+        godz, minuta = (int(x) for x in CZAS_KURSU[sufiks].split(":"))
+        znaczniki = [int(datetime(d.year, d.month, d.day, godz, minuta, tzinfo=timezone.utc).timestamp()) for d in SESJE]
+        zamkniecia = [98.0 * skala, 99.0 * skala, 101.0 * skala, 100.0 * skala, ostatni]
+        wynik[symbol] = {"timestamp": znaczniki, "close": zamkniecia, "symbol": symbol, "previousClose": None,
+                         "chartPreviousClose": 90.0 * skala, "fulldayChangePercent": 9.99, "fulldayChange": 9.99,
+                         "fulldayPrice": ostatni, "start": None, "end": None, "dataGranularity": 300}
+    return json.dumps(wynik)
 
 
 def odpowiedz_krypto():
@@ -80,18 +86,21 @@ def odpowiedz_krypto():
 class Swiat:
     """Udaje Siec: Yahoo, CoinGecko. `awarie`: fragmenty adresow, ktore rzucaja BladZrodla (np. 429 z wstrzymaniem)."""
 
-    def __init__(self, awarie=(), wstrzymaj_h=None, teraz=TERAZ, dryf=0.0):
-        self.awarie, self.wstrzymaj_h, self.zapytania = tuple(awarie), wstrzymaj_h, []
-        self.teraz, self.dryf = teraz, dryf
+    def __init__(self, awarie=(), wstrzymaj_h=None, teraz=TERAZ, dryf=0.0, awaria_paczki=None, kod_odmowy=429):
+        self.awarie, self.wstrzymaj_h, self.zapytania, self.paczki = tuple(awarie), wstrzymaj_h, [], []
+        self.teraz, self.dryf, self.awaria_paczki, self.kod_odmowy = teraz, dryf, awaria_paczki, kod_odmowy
 
     def tekst(self, url, params=None, naglowki=None):
         self.zapytania.append(url)
         if any(a in url for a in self.awarie):
-            raise BladZrodla("HTTP 429: " + url.split("?")[0], self.wstrzymaj_h)
-        if url.startswith(YAHOO):
-            symbol = url[len(YAHOO):]
-            plansza = 1 if symbol.endswith(".WA") else 2 if symbol.endswith(".DE") else 0
-            return odpowiedz_yahoo(symbol, plansza, self.teraz, self.dryf)
+            raise BladZrodla(f"HTTP {self.kod_odmowy}: " + url.split("?")[0], self.wstrzymaj_h)
+        if url.startswith(heatmapy.SPARK):
+            symbole = params["symbols"].split(",")
+            assert len(symbole) <= heatmapy.PACZKA_SPARK
+            self.paczki.append(symbole)
+            if self.awaria_paczki and self.awaria_paczki(symbole):
+                raise BladZrodla(f"HTTP {self.kod_odmowy}: " + url, self.wstrzymaj_h)
+            return odpowiedz_spark(symbole, self.teraz, self.dryf)
         if url.endswith("coins/markets"):
             return odpowiedz_krypto()
         if url.endswith("global"):

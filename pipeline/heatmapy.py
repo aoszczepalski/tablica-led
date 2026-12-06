@@ -6,8 +6,9 @@
 
 Dwa rytmy w jednym przebiegu (workflow budzony co godzine, `--czy-potrzebne` mowi, czy cos jest do zrobienia):
   - akcje (S&P 500, WIG, STOXX 600): jedno pobranie na dobe po sesji USA (cykl od 22:30 czasu warszawskiego), ponowienia
-    co 30 minut, najwyzej 8 prob na cykl; kursy z archiwum notowan GPW (WIG, po ISIN) i z Yahoo chart v8 (reszta, jedno
-    zapytanie na spolke, odstep 1 s, wyniki w pamieci stanu na czas cyklu);
+    co 30 minut, najwyzej 8 prob na cykl; kursy z archiwum notowan GPW (WIG w calosci, po ISIN; Yahoo .WA tylko jako
+    zapas) i z Yahoo spark v8 (S&P 500, STOXX 600: paczki do 20 symboli, odstep 1 s miedzy paczkami, bez crumb i cookie;
+    wyniki w pamieci stanu; symbol gieldy bez sesji dzis, np. po swiecie lokalnym, nie jest pytany);
   - krypto: co godzine z CoinGecko /coins/markets i /global (publiczne API bez klucza).
 Tylko odczyt publicznych stron, nazwa klienta z pipeline/siec.py. Odmowa (403, 429) albo timeout wstrzymuje zrodlo na 6 h
 (1 h po timeoucie, N6), niczego nie obchodzimy i nie ponawiamy: plansza zostaje z poprzedniego pliku z jego data.
@@ -32,7 +33,6 @@ from . import heat, swiezosc
 from .siec import BladZrodla, Nagrywanie, Odtwarzanie, Siec
 from .spolki import czytaj_m7, oczekiwana_sesja
 from .spolki_zrodla import NiePublikowane, pobierz_archiwum
-from .spolki_zrodla import YAHOO
 
 KORZEN = Path(__file__).resolve().parent
 CZAS = "%Y-%m-%dT%H:%M:%SZ"
@@ -56,6 +56,7 @@ KRYPTO_SZARA_PO_H = 2           # krypto bez sesji: szare po 2 h bez nowych dany
 KRYPTO_ZOLTA_PO_H = 24
 LIMIT_ZMIANY_PROC = 60          # dzienna zmiana ponad to to blad danych (split) i pozycja wypada, jak w spolki.py
 BUDZET_B = 8 * 1024
+KURS_PAMIEC_DNI = 14            # tyle dni trzymamy w stanie ostatni kurs symbolu (swieta lokalne, patrz kursy_yahoo)
 UKLAD_PRZESUNIECIE_MIN = 90     # przebieg o 22:30 w niedziele liczy sie jako poniedzialek (uklad na nowy tydzien)
 LAG_MIN = {"XNYS": 15, "XWAR": 5, "XETR": 30}
 STREFY = {"XNYS": "America/New_York", "XWAR": "Europe/Warsaw", "XETR": "Europe/Berlin"}
@@ -102,39 +103,52 @@ class Kontekst:
             self.ostatnie = time.monotonic()
 
 
-# ---------- Yahoo chart v8 ----------
-def parsuj_kurs(tekst, symbol=""):
-    """{"kurs", "poprzedni", "data" (sesja kursu), "czas" (UTC, realny czas kursu)} z odpowiedzi chart range=5d.
-    Zmiana to kurs wobec zamkniecia poprzedniej swiecy dziennej (close jest korygowane o splity, bez dywidend)."""
+# ---------- Yahoo spark v8 (paczki do 20 symboli, bez crumb i cookie) ----------
+SPARK = "https://query1.finance.yahoo.com/v8/finance/spark"
+PACZKA_SPARK = 20
+LAG_DOMYSLNY_MIN = 30
+# Sufiks symbolu Yahoo -> gielda z exchange_calendars (bez sufiksu: gielda planszy). F (Frankfurt) liczy sie jak XETR.
+GIELDA_SUFIKSU = {"WA": "XWAR", "DE": "XETR", "F": "XETR", "L": "XLON", "PA": "XPAR", "SW": "XSWX", "MC": "XMAD", "ST": "XSTO",
+                  "MI": "XMIL", "AS": "XAMS", "CO": "XCSE", "BR": "XBRU", "OL": "XOSL", "HE": "XHEL"}
+
+
+def gielda_symbolu(symbol, domyslna):
+    return GIELDA_SUFIKSU.get(symbol.rsplit(".", 1)[-1], domyslna) if "." in symbol else domyslna
+
+
+def parsuj_spark(tekst, symbole):
+    """{symbol: {"kurs", "poprzedni", "data" (sesja kursu), "czas" (UTC, znacznik ostatniej swiecy)}} z odpowiedzi spark
+    (range=5d, interval=1d). Zmiana jak dla dawnego chart v8: ostatnia swieca dzienna wobec swiecy z poprzedniej sesji
+    (close korygowany o splity, bez dywidend). NIE uzywamy chartPreviousClose (zamkniecie sprzed okna, nie z poprzedniej sesji)
+    ani fulldayChangePercent (inna baza niz swiece, np. AAPL 4.12.2026: -0,55% przy -0,28% ze swiec i z chart).
+    Symbol bez danych (brak w odpowiedzi, mniej niz 2 swiece) po prostu nie wchodzi do wyniku."""
     try:
-        wynik = json.loads(tekst)["chart"]["result"][0]
-        meta = wynik["meta"]
-        przesuniecie = int(meta.get("gmtoffset") or 0)
-        znaczniki = wynik["timestamp"]
-        zamkniecia = wynik["indicators"]["quote"][0]["close"]
-        bary = [(datetime.fromtimestamp(t + przesuniecie, timezone.utc).date(), int(t), float(c))
-                for t, c in zip(znaczniki, zamkniecia) if c is not None and c > 0]
-        rynek = meta.get("regularMarketTime")
-        cena = meta.get("regularMarketPrice")
-    except (ValueError, KeyError, TypeError, IndexError, AttributeError) as e:
-        raise BladZrodla(f"Yahoo: zla odpowiedz dla {symbol}") from e
-    if len(bary) < 2:
-        raise BladZrodla(f"Yahoo: za malo swiec dla {symbol}")
-    ostatnia = bary[-1]
-    poprzednia = next((b for b in reversed(bary[:-1]) if b[0] < ostatnia[0]), None)
-    if poprzednia is None:
-        raise BladZrodla(f"Yahoo: brak poprzedniej sesji dla {symbol}")
-    czas = datetime.fromtimestamp(ostatnia[1], timezone.utc)
-    kurs = ostatnia[2]
-    if isinstance(rynek, (int, float)) and isinstance(cena, (int, float)) and cena > 0:
-        r = datetime.fromtimestamp(rynek, timezone.utc)
-        if (r + timedelta(seconds=przesuniecie)).date() == ostatnia[0]:
-            czas, kurs = r, float(cena)  # swieca z dnia ostatniego kursu: kurs i czas z meta
-    return {"kurs": kurs, "poprzedni": poprzednia[2], "data": ostatnia[0], "czas": czas.replace(microsecond=0)}
+        doc = json.loads(tekst)
+    except ValueError as e:
+        raise BladZrodla("Yahoo spark: odpowiedz nie jest JSON") from e
+    if not isinstance(doc, dict):
+        raise BladZrodla("Yahoo spark: zly ksztalt odpowiedzi")
+    wynik = {}
+    for sym in symbole:
+        w = doc.get(sym)
+        try:
+            bary = [(datetime.fromtimestamp(t, timezone.utc).date(), int(t), float(c))
+                    for t, c in zip(w["timestamp"], w["close"]) if c is not None and c > 0]
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        if len(bary) < 2:
+            continue
+        ostatnia = bary[-1]
+        poprzednia = next((b for b in reversed(bary[:-1]) if b[0] < ostatnia[0]), None)
+        if poprzednia is None:
+            continue
+        wynik[sym] = {"kurs": ostatnia[2], "poprzedni": poprzednia[2], "data": ostatnia[0],
+                      "czas": datetime.fromtimestamp(ostatnia[1], timezone.utc)}
+    return wynik
 
 
-def pobierz_kurs(siec, symbol):
-    return parsuj_kurs(siec.tekst(YAHOO + symbol, {"interval": "1d", "range": "5d"}), symbol)
+def pobierz_spark(siec, paczka):
+    return parsuj_spark(siec.tekst(SPARK, {"symbols": ",".join(paczka), "range": "5d", "interval": "1d"}), paczka)
 
 
 def _do_stanu(k, cykl_id):
@@ -145,33 +159,78 @@ def _ze_stanu(w):
     return {"kurs": w["k"], "poprzedni": w["p"], "data": date.fromisoformat(w["d"]), "czas": t_utc(w["c"])}
 
 
-def kursy_yahoo(ctx, symbole, nazwa, cykl_id):
-    """{symbol: kurs}. Odpowiedzi z tego cyklu bierze z pamieci stanu (ponowienie nie pyta drugi raz). Odmowa serwera
-    (403, 429) i timeout wstrzymuja Yahoo (N6) i przerywaja petle; pozycje bez kursu po prostu nie sa rysowane."""
+class _Sesje:
+    """Kalendarze gield symboli (jedno wyliczenie na gielde): ostatnia oczekiwana sesja i czas zamkniecia sesji."""
+
+    def __init__(self, teraz):
+        self.teraz, self.dni, self.oczekiwana = teraz, {}, {}
+
+    def _dni(self, g):
+        if g not in self.dni:
+            self.dni[g] = swiezosc.dni_sesji(g, self.teraz.date())
+        return self.dni[g]
+
+    def oczekiwana_data(self, g):
+        if g not in self.oczekiwana:
+            w = oczekiwana_sesja(g, self.teraz, LAG_MIN.get(g, LAG_DOMYSLNY_MIN))
+            self.oczekiwana[g] = w[0] if w else None
+        return self.oczekiwana[g]
+
+    def czas_kursu(self, g, dzien, znacznik):
+        """Czas, z ktorego jest kurs sesji `dzien`: zamkniecie sesji wg kalendarza (spark daje tylko poczatek swiecy dziennej),
+        a gdy sesja jeszcze trwa, znacznik swiecy."""
+        for d, _, zamkniecie in self._dni(g):
+            if d == dzien:
+                return zamkniecie if zamkniecie <= self.teraz else znacznik
+        return znacznik
+
+
+def kursy_yahoo(ctx, symbole, nazwa, cykl_id, gielda):
+    """{symbol: kurs}. Zrodlo: Yahoo spark, paczki do PACZKA_SPARK symboli, odstep ODSTEP_YAHOO_S miedzy paczkami.
+    Bez zapytania zostaja symbole, ktorych kurs mamy juz z tego cyklu (ponowienie) albo z sesji nie starszej od ostatniej
+    oczekiwanej sesji GIELDY SYMBOLU (swieto lokalne: kafel zostaje z ostatnim kursem i data). Odmowa serwera (401, 403, 429)
+    i timeout wstrzymuja Yahoo (N6) i przerywaja pobieranie; pozycje bez kursu po prostu nie sa rysowane."""
     cache = ctx.stan["kursy"]
-    wynik, bledy, pominiete = {}, [], 0
+    sesje = _Sesje(ctx.teraz)
+    wynik, do_pobrania, z_pamieci = {}, [], 0
     for s in symbole:
         w = cache.get(s)
-        if w and w["cykl"] == cykl_id:
-            wynik[s] = _ze_stanu(w)
-            continue
+        if w:
+            oczek = sesje.oczekiwana_data(gielda_symbolu(s, gielda))
+            if w["cykl"] == cykl_id or (oczek is not None and date.fromisoformat(w["d"]) >= oczek):
+                wynik[s] = _ze_stanu(w)
+                z_pamieci += w["cykl"] != cykl_id
+                continue
+        do_pobrania.append(s)
+    bledy = []
+    for n in range(0, len(do_pobrania), PACZKA_SPARK):
+        paczka = do_pobrania[n:n + PACZKA_SPARK]
         if ctx.wstrzymane("yahoo"):
-            pominiete += 1
-            continue
+            bledy += do_pobrania[n:]
+            ctx.uwagi.append(f"{nazwa}: Yahoo wstrzymane, pominieto {len(do_pobrania) - n} pozycji")
+            break
         ctx.odczekaj()
         try:
-            k = pobierz_kurs(ctx.siec, s)
+            pobrane = pobierz_spark(ctx.siec, paczka)
         except BladZrodla as e:
-            bledy.append(s)
-            if e.wstrzymaj_h:
-                ctx.wstrzymaj("yahoo", e.wstrzymaj_h, nazwa)
+            bledy += paczka
+            godziny = e.wstrzymaj_h or (6 if "HTTP 401" in str(e) else None)
+            if godziny:
+                ctx.wstrzymaj("yahoo", godziny, nazwa)
             continue
-        cache[s] = _do_stanu(k, cykl_id)
-        wynik[s] = k
-    if pominiete:
-        ctx.uwagi.append(f"{nazwa}: Yahoo wstrzymane, pominieto {pominiete} pozycji")
+        for s in paczka:
+            k = pobrane.get(s)
+            if k is None:
+                bledy.append(s)
+                continue
+            g = gielda_symbolu(s, gielda)
+            k["czas"] = sesje.czas_kursu(g, k["data"], k["czas"]).replace(microsecond=0)
+            cache[s] = _do_stanu(k, cykl_id)
+            wynik[s] = k
     if bledy:
         ctx.uwagi.append(f"{nazwa}: bez kursu {len(bledy)} z {len(symbole)} (" + " ".join(bledy[:6]) + ("..." if len(bledy) > 6 else "") + ")")
+    if z_pamieci:
+        ctx.uwagi.append(f"{nazwa}: {z_pamieci} pozycji bez zapytania (kurs z ostatniej sesji gieldy symbolu)")
     return wynik
 
 
@@ -272,7 +331,7 @@ def plansza_akcji(ctx, klucz, nazwa, sklad, m7, cykl_id, wig_arch=None):
     if klucz == "wig" and wig_arch:
         kursy.update(wig_arch)
     reszta = [p for p in poz if p[0] not in kursy]
-    pobrane = kursy_yahoo(ctx, [p[1] for p in reszta], nazwa, cykl_id)
+    pobrane = kursy_yahoo(ctx, [p[1] for p in reszta], nazwa, cykl_id, gielda)
     for p in reszta:
         if p[1] in pobrane:
             kursy[p[0]] = pobrane[p[1]]
@@ -491,8 +550,10 @@ def uruchom(siec, teraz, katalog, wyjscie=None, odstep_s=0.0, sklad=None, m7_tek
     if akcje_do:
         pr = stan["proby"]
         stan["proby"] = {"cykl": c, "n": (pr["n"] + 1 if pr.get("cykl") == c else 1), "ost": teraz.strftime(CZAS)}
-        # Pamiec kursow z poprzednich cykli jest zbedna (cache ponowien dotyczy tylko biezacego cyklu).
-        stan["kursy"] = {s: w for s, w in stan["kursy"].items() if w["cykl"] == c}
+        # Pamiec kursow: ostatnie kursy zostaja (kafel gieldy, ktora dzis nie handlowala, nie wymaga zapytania), starsze niz
+        # KURS_PAMIEC_DNI wypadaja (wycofane spolki, zmiany skladu).
+        granica = (teraz.date() - timedelta(days=KURS_PAMIEC_DNI)).isoformat()
+        stan["kursy"] = {s: w for s, w in stan["kursy"].items() if w["d"] >= granica}
     wig_arch = None
     nowe, bledy = {}, []
     for klucz, nazwa in PLANSZE:

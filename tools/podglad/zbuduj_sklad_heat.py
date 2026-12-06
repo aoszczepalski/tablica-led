@@ -50,6 +50,14 @@ def symbol_yahoo(klucz, ticker):
     return ticker.replace(".", "-") if klucz == "sp500" else ticker
 
 
+def zapisz_sklad(sklad, wyjscie):
+    wyjscie.write_text("{\n" + ",\n".join(
+        f' "{k}": ' + (json.dumps(v, ensure_ascii=False) if k.startswith("_") or k == "krypto" else
+                       "{" + ", ".join(f'"{a}": {json.dumps(b, ensure_ascii=False)}' for a, b in v.items() if a != "poz")
+                       + ',\n  "poz": [\n   ' + ",\n   ".join(json.dumps(p, ensure_ascii=False) for p in v["poz"]) + "\n  ]}")
+        for k, v in sklad.items()) + "\n}\n", encoding="utf-8", newline="\n")
+
+
 def main():
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
     dane = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
@@ -65,20 +73,24 @@ def main():
         if klucz == "sp500":  # GOOGL (klasa A) zastepuje GOOG z listy M7 jako jedna pozycja, alias GOOG
             spolki = [s for s in spolki]
         wynik, ile = [], LIMITY[klucz]
+        symbole = ["GOOG" if s["ticker"] == "GOOGL" else symbol_yahoo(klucz, s["ticker"]) for s in spolki[:ile]]
+        kursy = {}
+        for n in range(0, len(symbole), heatmapy.PACZKA_SPARK):  # Yahoo spark: paczki do 20 symboli, 1 s odstepu
+            try:
+                kursy.update(heatmapy.pobierz_spark(siec, symbole[n:n + heatmapy.PACZKA_SPARK]))
+            except BladZrodla as e:
+                print("brak kursow paczki", symbole[n], str(e)[:60])
+            time.sleep(1.0)
         for i, s in enumerate(spolki):
             alias = alias_z_tickera(s["ticker"])
             sym = "GOOG" if s["ticker"] == "GOOGL" else symbol_yahoo(klucz, s["ticker"])
             kap = round(s["kapitalizacja"] / 1e9, 2)
-            if i >= ile:
+            k = kursy.get(sym) if i < ile else None
+            if k is None:
+                if i < ile:
+                    print("brak kursu", sym)
                 wynik.append([alias, "", kap, 0])
                 continue
-            try:
-                k = heatmapy.pobierz_kurs(siec, sym)
-            except BladZrodla as e:
-                print("brak kursu", sym, str(e)[:60])
-                wynik.append([alias, "", kap, 0])
-                continue
-            time.sleep(1.0)
             poz = [alias, sym, kap, round(k["kurs"], 4)]
             if klucz == "wig":
                 poz.append(mapa_isin.get(sym, ""))
@@ -91,11 +103,7 @@ def main():
     sklad["wig"]["dom"] = {"nazwa": "WIG20", "aliasy": [m["t"] for m in json.loads(
         (KORZEN / "pipeline" / "dane_ref" / "wig20_mapa.json").read_text(encoding="utf-8"))["spolki"].values()]}
     sklad["krypto"] = {"limit": 14, "pobierz": 30, "wyklucz": WYKLUCZ_KRYPTO}
-    wyjscie.write_text("{\n" + ",\n".join(
-        f' "{k}": ' + (json.dumps(v, ensure_ascii=False) if k.startswith("_") or k == "krypto" else
-                       "{" + ", ".join(f'"{a}": {json.dumps(b, ensure_ascii=False)}' for a, b in v.items() if a != "poz")
-                       + ',\n  "poz": [\n   ' + ",\n   ".join(json.dumps(p, ensure_ascii=False) for p in v["poz"]) + "\n  ]}")
-        for k, v in sklad.items()) + "\n}\n", encoding="utf-8", newline="\n")
+    zapisz_sklad(sklad, wyjscie)
     print(wyjscie, wyjscie.stat().st_size, "B", {k: len(v["poz"]) for k, v in sklad.items() if "poz" in v})
 
 

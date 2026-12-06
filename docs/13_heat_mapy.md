@@ -35,14 +35,15 @@ Decyzje właściciela (6.12.2026):
   w niedzielę po 22:30, gdy rusza nowy cykl) i po zmianie składu (hash aliasów i liczba kafli) albo gdy nowa pozycja nie ma miejsca. W pliku są tylko
   prostokąty. W ciągu tygodnia kafel nie zmienia miejsca, rośnie i maleje tylko kolor. Test: `UkladZamrozony` (ten sam układ od poniedziałku do soboty,
   zmiana po niedzielnym przebiegu, zmiana po zmianie składu).
-- **Yahoo: odstęp co najmniej 1 s** między zapytaniami (`ODSTEP_YAHOO_S`), cache kursów w stanie na czas cyklu (ponowienie nie pyta drugi raz o to
-  samo), po 403/429 wstrzymanie źródła na 6 h bez ponawiania (zasada N6), po timeoucie na 1 h; plansza bez świeżych danych zostaje z ostatnim plikiem
-  i jego datą (rośnie szarość i żółć napisu). Niczego nie obchodzimy (żadnego crumb, żadnych nagłówków udających przeglądarkę).
+- **Yahoo spark, odstęp co najmniej 1 s między paczkami** (`ODSTEP_YAHOO_S`): `GET query1.finance.yahoo.com/v8/finance/spark?symbols=A,B,...&range=5d&interval=1d`,
+  paczki do 20 symboli (`PACZKA_SPARK`), bez crumb i cookie (właściciel sprawdził 6.12.2026: 200 bez nich). Cache kursów w stanie, po 403/429 (a także 401)
+  wstrzymanie źródła na 6 h bez ponawiania (zasada N6), po timeoucie na 1 h; plansza bez świeżych danych zostaje z ostatnim plikiem i jego datą (rośnie szarość
+  i żółć napisu). Niczego nie obchodzimy (żadnego crumb, żadnych nagłówków udających przeglądarkę).
 - **STOXX 600 bez żadnych napisów** (w pliku puste skróty, `cfg["napisy"]=False`; rdzeń ich nie rysuje: test `heat_plansza_z_pustymi_skrotami_nie_rysuje_zadnych_napisow`).
   S&P 500 ma 170 kafli, STOXX 131, bez łączenia małych w "resztę", liczby % jak na makietach.
 
-Źródła: S&P 500 i STOXX 600: Yahoo chart v8 (jedno zapytanie na spółkę, `range=5d`); WIG: archiwum notowań GPW (jedno zapytanie, po ISIN) tam, gdzie skład
-ma ISIN, reszta Yahoo `.WA`; krypto: CoinGecko `/coins/markets` i `/global` (publiczne, bez klucza). Pozycja z kursem starszym o ponad 4 dni od najnowszego
+Źródła: S&P 500 i STOXX 600: Yahoo spark (paczki po 20, `range=5d`); WIG w całości z archiwum notowań GPW (jedno zapytanie, po ISIN; Yahoo `.WA` tylko jako
+zapas, gdy archiwum nie odpowiada albo pozycja nie ma ISIN); krypto: CoinGecko `/coins/markets` i `/global` (publiczne, bez klucza). Pozycja z kursem starszym o ponad 4 dni od najnowszego
 na planszy, ze zmianą ponad 60% (split) albo bez ceny nie jest rysowana; plansza z mniej niż 80% wycenionych pozycji nie jest zapisywana.
 
 Kapitalizacja żywa = `kap_ref * kurs / kurs_ref`, MAG 7 z liczby akcji w `m7_akcje.yaml`. Bez kursów walut: dla spółek STOXX spoza strefy euro to przybliżenie.
@@ -76,14 +77,22 @@ Diagnostyka pilota ma wiersz "Pobieranie heatmapy.json" jak dla spółek.
 Budzik cron-job.org co godzinę (`workflow_dispatch` na `heatmapy.yml`, jak `strona.yml`); `--czy-potrzebne` kończy przebieg bez pracy, gdy nic nie jest do zrobienia.
 Nie włączone, workflow nieuruchamiany na GitHubie.
 
-### Opcje zmniejszenia liczby zapytań do Yahoo (bez zmiany liczby kafli)
+### Zapytania do Yahoo i definicja zmiany
 
-Dziś: 170 (S&P) + 131 (STOXX) + ok. 50 (WIG poza WIG20, reszta z archiwum GPW) = ok. 350 zapytań na dobę, odstęp 1 s (ok. 6 minut), raz po sesji.
-1. Jedno zapytanie zbiorcze `v8/finance/spark` na wiele symboli (do ok. 20 w zapytaniu): ok. 18 zapytań zamiast 350. NIE sprawdzone na żywo; wymaga weryfikacji,
-   czy działa bez crumb (jeśli nie, odpada: nie obchodzimy).
-2. Pomijać symbole nienotowane tego dnia (święta lokalne): do kilku procent oszczędności, w dni typu 24.12 nawet połowa.
-3. Dla S&P ponowienie pobiera tylko brakujące symbole (zrobione, cache cyklu): w zwykły dzień 350, przy błędzie nie więcej niż 350 + brakujące.
-4. WIG całkowicie z archiwum GPW (wymaga ISIN w składzie dla wszystkich 65): minus ok. 50 zapytań Yahoo.
+Zmiana % w spark liczona ze świec jak dawniej w chart v8: ostatnia świeca dzienna wobec świecy poprzedniej sesji (close korygowany o splity). NIE używamy
+`chartPreviousClose` (zamknięcie sprzed okna 5 dni) ani `fulldayChangePercent` (inna baza niż świece: 4.12.2026 AAPL -0,55% wobec -0,28% ze świec i z chart).
+Sprawdzone jednym zapytaniem chart dla AAPL i SAP.DE: te same serie, ta sama zmiana. Różnica: spark nie ma `regularMarketTime`, a znacznik świecy dziennej to
+początek sesji (USA 14:30 UTC, Europa 00:00 UTC), więc czas "KURSY Z" to zamknięcie sesji wg kalendarza giełdy symbolu (gdy sesja się skończyła), a gdy trwa, znacznik
+świecy. Data sesji to data UTC znacznika (dla giełd europejskich i amerykańskich zgodna z datą sesji).
+
+Liczba zapytań na dobę (prywatny skład, 6.12.2026): przed 391 zapytań chart (200 S&P, 131 STOXX, 60 WIG bez ISIN) plus 1 archiwum GPW, odstęp 1 s (ok. 6,5 minuty);
+po 18 zapytań spark (10 + 7 + 1) plus 1 archiwum GPW (ok. 20 sekund), czyli ponad 20 razy mniej. WIG ma ISIN dla 79 z 80 pozycji (brakuje CI7.F, notowanie we Frankfurcie bez
+odpowiednika w kursie GPW), uzupełnione narzędziem `tools/podglad/uzupelnij_isin_wig.py` (ISIN z archiwum GPW, tylko przy zgodnym kursie zamknięcia i podanej nazwie;
+nic nie jest zgadywane).
+
+Pomijanie symboli nienotowanych dziś: dla każdego symbolu giełda wynika z sufiksu (`.WA` GPW, `.DE` Xetra, `.L`, `.PA`, `.SW`, `.MC`, `.ST`, `.MI`, `.AS`, `.CO`, `.BR`, `.OL`, `.HE`,
+bez sufiksu giełda planszy). Gdy mamy w stanie kurs z sesji nie starszej niż ostatnia oczekiwana sesja tej giełdy (`exchange_calendars`), symbol nie jest pytany, a kafel zostaje
+z ostatnim kursem i datą (stan trzyma kursy 14 dni). Przykład: 24.12 NYSE handluje, GPW i Xetra nie, więc w tym dniu idą tylko paczki S&P.
 
 ## Co jest w repo
 

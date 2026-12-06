@@ -6,17 +6,18 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from pipeline import heat, heatmapy
 from pipeline.siec import BladZrodla
-from pipeline.spolki_zrodla import YAHOO
 from pipeline.testy.swiat_heat import M7_PUSTY, TERAZ, Swiat, odpowiedz_krypto, uruchom_zmyslony, zmyslony_sklad
 
 KORZEN = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KORZEN / "tools"))
 import prywatne_heat  # noqa: E402
+sys.path.insert(0, str(KORZEN / "tools" / "podglad"))
+import uzupelnij_isin_wig  # noqa: E402
 
 CZAS = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -82,8 +83,8 @@ class Plik(unittest.TestCase):
         self.assertLess(len(tekst.encode()), heatmapy.BUDZET_B)
         sp, wig, stoxx, krypto = doc["plansze"]
         self.assertEqual(sp["kursy_utc"], "2026-12-04T21:00:00Z")
-        self.assertEqual(stoxx["kursy_utc"], "2026-12-04T16:25:00Z")
-        self.assertEqual(wig["kursy_utc"], "2026-12-04T16:00:00Z")  # najstarszy: kurs z Yahoo; archiwum GPW daje zamkniecie sesji (16:05)
+        self.assertEqual(stoxx["kursy_utc"], "2026-12-04T16:30:00Z")  # zamkniecie Xetra 17:30 CET wg kalendarza
+        self.assertEqual(wig["kursy_utc"], "2026-12-04T16:00:00Z")  # zamkniecie sesji GPW wg kalendarza (archiwum i spark)
         self.assertEqual(krypto["kursy_utc"], "2026-12-04T22:30:00Z")  # najstarszy last_updated sposrod narysowanych
         for p in doc["plansze"]:
             self.assertGreater(t_utc(p["szara_od_utc"]), t_utc(p["kursy_utc"]))
@@ -94,7 +95,7 @@ class Plik(unittest.TestCase):
     def test_wig_bierze_kursy_z_archiwum_gpw_po_isin(self):
         swiat = Swiat()
         uruchom_zmyslony(self.katalog, swiat)
-        wig_yahoo = [u for u in swiat.zapytania if u.endswith(".WA")]
+        wig_yahoo = [s for paczka in swiat.paczki for s in paczka if s.endswith(".WA")]
         self.assertEqual(len(wig_yahoo), 15)  # polowa pozycji (bez ISIN) z Yahoo, reszta z archiwum
 
     def test_dominacja_liczona_z_udzialu_grupy(self):
@@ -141,13 +142,13 @@ class Awarie(unittest.TestCase):
         self.katalog = Path(self.tmp.name)
 
     def test_odmowa_yahoo_wstrzymuje_zrodlo_bez_obchodzenia_i_bez_ponawiania(self):
-        swiat = Swiat(awarie=["finance/chart/S"], wstrzymaj_h=6)
+        swiat = Swiat(awarie=["finance/spark"], wstrzymaj_h=6)
         kod, doc, uwagi, _ = uruchom_zmyslony(self.katalog, swiat)
         self.assertEqual(kod, 0)
         # Yahoo wstrzymane w calym przebiegu: jedno zapytanie i koniec (bez petli po 60 + 30 + 40 spolkach); WIG ma tylko pol skladu
         # w archiwum GPW (za malo na plansze), wiec zostaje sama plansza krypto.
         self.assertEqual([p["nazwa"] for p in doc["plansze"]], ["KRYPTO"])
-        self.assertEqual(sum(1 for u in swiat.zapytania if u.startswith(YAHOO)), 1)
+        self.assertEqual(sum(1 for u in swiat.zapytania if u.startswith(heatmapy.SPARK)), 1)
         self.assertTrue(any("wstrzymane" in u for u in uwagi))
         stan = json.loads((self.katalog / "heatmapy_stan.json").read_text(encoding="utf-8"))
         self.assertIsNone(stan["cykl"])  # cykl niezakonczony
@@ -155,12 +156,12 @@ class Awarie(unittest.TestCase):
         # Ponowienie za 31 minut przy dalej wstrzymanym zrodle: zero zapytan do Yahoo (ostatnie dane z data zostaja w pliku).
         zdrowy = Swiat(teraz=TERAZ + timedelta(minutes=31))
         uruchom_zmyslony(self.katalog, zdrowy, TERAZ + timedelta(minutes=31))
-        self.assertEqual([u for u in zdrowy.zapytania if u.startswith(YAHOO)], [])
+        self.assertEqual([u for u in zdrowy.zapytania if u.startswith(heatmapy.SPARK)], [])
         # Po 7 h wstrzymanie wygasa (6 h) i pobieranie rusza od nowa.
         pozniej = TERAZ + timedelta(hours=7)
         zdrowy = Swiat(teraz=pozniej)
         _, doc, _, _ = uruchom_zmyslony(self.katalog, zdrowy, pozniej)
-        self.assertTrue([u for u in zdrowy.zapytania if u.startswith(YAHOO)])
+        self.assertTrue([u for u in zdrowy.zapytania if u.startswith(heatmapy.SPARK)])
         self.assertEqual(len(doc["plansze"]), 4)
 
     def test_plansza_z_awarii_zostaje_z_poprzedniego_pliku(self):
@@ -178,14 +179,20 @@ class Awarie(unittest.TestCase):
         sklad = zmyslony_sklad()
         swiat = Swiat()
         oryginal = swiat.tekst
-        swiat.tekst = lambda url, params=None, naglowki=None: (_ for _ in ()).throw(BladZrodla("HTTP 404")) \
-            if "/E" in url and int(re.search(r"E(\d+)", url).group(1)) % 2 == 0 else oryginal(url, params, naglowki)
+
+        def bez_parzystych(url, params=None, naglowki=None):  # spark bez co drugiej spolki STOXX (jak zawieszone notowania)
+            odp = oryginal(url, params, naglowki)
+            if not url.startswith(heatmapy.SPARK):
+                return odp
+            return json.dumps({k: v for k, v in json.loads(odp).items()
+                               if not (k.startswith("E") and int(re.search(r"E(\d+)", k).group(1)) % 2 == 0)})
+        swiat.tekst = bez_parzystych
         kod, doc, uwagi, _ = uruchom_zmyslony(self.katalog, swiat, sklad=sklad)
         self.assertNotIn("STOXX600", [p["nazwa"] for p in doc["plansze"]])
         self.assertTrue(any("STOXX600" in u and "nie jest zapisana" in u for u in uwagi))
 
     def test_wszystko_pada_kod_2_i_brak_pliku(self):
-        swiat = Swiat(awarie=["finance/chart", "coins"])
+        swiat = Swiat(awarie=["finance/spark", "coins"])
         kod, doc, _, _ = uruchom_zmyslony(self.katalog, swiat)
         self.assertEqual((kod, doc), (2, None))
         self.assertFalse((self.katalog / "heatmapy.json").exists())
@@ -213,7 +220,7 @@ class Cykl(unittest.TestCase):
     def test_ponowienia_co_30_minut_i_limit_prob(self):
         with tempfile.TemporaryDirectory() as t:
             katalog = Path(t)
-            swiat = Swiat(awarie=["finance/chart/S"])  # S&P pada (bez odmowy), reszta ok: cykl niezakonczony
+            swiat = Swiat(awaria_paczki=lambda p: p[0].startswith("S"))  # S&P pada (bez odmowy), reszta ok: cykl niezakonczony
             teraz = TERAZ
             uruchom_zmyslony(katalog, swiat, teraz)
             stan, _ = heatmapy.wczytaj_stan(katalog)
@@ -229,11 +236,10 @@ class Cykl(unittest.TestCase):
     def test_ponowienie_nie_pobiera_ponownie_zrobionych_plansz(self):
         with tempfile.TemporaryDirectory() as t:
             katalog = Path(t)
-            uruchom_zmyslony(katalog, Swiat(awarie=["finance/chart/S"]))
+            uruchom_zmyslony(katalog, Swiat(awaria_paczki=lambda p: p[0].startswith("S")))
             swiat = Swiat(teraz=TERAZ + timedelta(minutes=31))
             uruchom_zmyslony(katalog, swiat, TERAZ + timedelta(minutes=31))
-            yahoo = [u for u in swiat.zapytania if u.startswith(YAHOO)]
-            self.assertTrue(yahoo and all(u[len(YAHOO):].startswith("S") for u in yahoo))  # tylko S&P: WIG i STOXX z poprzedniej proby
+            self.assertTrue(swiat.paczki and all(s.startswith("S") for paczka in swiat.paczki for s in paczka))  # tylko S&P: WIG i STOXX z poprzedniej proby
             self.assertEqual([u for u in swiat.zapytania if "coins" in u], [])  # krypto swieze (godzina jeszcze nie minela)
 
     def test_krypto_co_godzine_reszta_raz_na_cykl(self):
@@ -330,24 +336,74 @@ class Sklad(unittest.TestCase):
         for p in (doc["plansze"][0], doc["plansze"][3]):
             self.assertTrue(any(k[5] for k in p["k"]))
 
+    def test_isin_wig_tylko_przy_zgodnym_kursie_i_podanej_nazwie(self):
+        wiersze = [{"nazwa": "ALFA", "isin": "PLALFA000011", "zamkniecie": 100.0}, {"nazwa": "BETA", "isin": "PLBETA000012", "zamkniecie": 100.2},
+                   {"nazwa": "GAMMA", "isin": "PLGAMMA00013", "zamkniecie": 55.0}, {"nazwa": "DELTA", "isin": "PLDELTA00014", "zamkniecie": 9.0}]
+        sklad = {"wig": {"limit": 4, "poz": [["AAA", "AAA.WA", 1.0, 100.0], ["BBB", "BBB.WA", 1.0, 100.0], ["CCC", "CCC.WA", 1.0, 70.0],
+                                             ["DDD", "DDD.WA", 1.0, 9.0, "PLDELTA00014"]]}}
+        zmienione, otwarte = uzupelnij_isin_wig.dopasuj(sklad, wiersze, {"AAA": "ALFA", "CCC": "GAMMA"})
+        self.assertEqual([z[0] for z in zmienione], ["AAA"])  # CCC: nazwa podana, ale kurs 55 to nie 70: nie zgadujemy
+        self.assertEqual(sklad["wig"]["poz"][0][4], "PLALFA000011")
+        self.assertEqual(len(sklad["wig"]["poz"][1]), 4)  # BBB bez nazwy: dwaj kandydaci, zostaje bez ISIN
+        self.assertEqual(sorted(a for a, _ in otwarte), ["BBB", "CCC"])
+        self.assertEqual(dict(otwarte)["BBB"], ["ALFA", "BETA"])
+
     def test_sklad_trafia_do_prywatnego_repo(self):
         self.assertIn("heat_sklad.json", prywatne_heat.PLIKI)
 
 
 class Zrodla(unittest.TestCase):
-    def test_parsuj_kurs_ostatnia_swieca_i_czas_z_meta(self):
-        tekst = json.dumps({"chart": {"result": [{"meta": {"gmtoffset": 3600, "regularMarketPrice": 51.0,
-                                                           "regularMarketTime": 1780000000},
-                                                  "timestamp": [1779700000, 1779800000, 1780000000],
-                                                  "indicators": {"quote": [{"close": [48.0, None, 50.0]}]}}]}})
-        k = heatmapy.parsuj_kurs(tekst, "X")
-        self.assertEqual(k["poprzedni"], 48.0)
-        self.assertEqual(k["kurs"], 51.0)  # swieca z dnia regularMarketTime: kurs z meta
-        self.assertEqual(int(k["czas"].timestamp()), 1780000000)
+    def test_parsuj_spark_zmiana_ze_swiec_a_nie_z_chartPreviousClose(self):
+        # Ksztalt prawdziwej odpowiedzi (sprawdzony 6.12.2026, zmyslone liczby): swiece dzienne, chartPreviousClose sprzed okna,
+        # fulldayChangePercent z innej bazy. Zmiana ma byc ta sama co z chart v8: ostatnia swieca wobec swiecy poprzedniej sesji.
+        tekst = json.dumps({"AAA": {"timestamp": [1796049000, 1796135400, 1796221800], "close": [10.0, None, 12.0],
+                                    "chartPreviousClose": 5.0, "fulldayChangePercent": 99.0, "symbol": "AAA"},
+                            "BBB": {"timestamp": [1796049000], "close": [10.0]}, "CCC": None})
+        w = heatmapy.parsuj_spark(tekst, ["AAA", "BBB", "CCC", "DDD"])
+        self.assertEqual(list(w), ["AAA"])  # reszta bez danych: nie wchodzi do wyniku
+        self.assertEqual((w["AAA"]["kurs"], w["AAA"]["poprzedni"]), (12.0, 10.0))
+        self.assertEqual(w["AAA"]["data"], date(2026, 12, 2))
         with self.assertRaises(BladZrodla):
-            heatmapy.parsuj_kurs('{"chart":{"result":[{"meta":{},"timestamp":[1],"indicators":{"quote":[{"close":[1.0]}]}}]}}')
+            heatmapy.parsuj_spark("nie json", ["AAA"])
         with self.assertRaises(BladZrodla):
-            heatmapy.parsuj_kurs("nie json")
+            heatmapy.parsuj_spark("[1]", ["AAA"])
+
+    def test_czas_kursu_to_zamkniecie_sesji_nie_poczatek_swiecy(self):
+        with tempfile.TemporaryDirectory() as t:
+            _, doc, _, _ = uruchom_zmyslony(Path(t))
+        sp = doc["plansze"][0]
+        self.assertEqual(sp["kursy_utc"], "2026-12-04T21:00:00Z")  # zamkniecie NYSE 4.12 (16:00 czasu nowojorskiego)
+        stoxx = doc["plansze"][2]
+        self.assertEqual(stoxx["kursy_utc"], "2026-12-04T16:30:00Z")  # zamkniecie Xetra 17:30 CET
+
+    def test_paczki_do_20_symboli_i_odstep_miedzy_paczkami(self):
+        swiat = Swiat()
+        uruchom_zmyslony(Path(tempfile.mkdtemp()), swiat)
+        self.assertEqual([len(p) for p in swiat.paczki], [20, 20, 20, 15, 20, 20])  # S&P 60, WIG 15 (reszta z archiwum), STOXX 40
+        self.assertEqual(sum(1 for u in swiat.zapytania if u.startswith(heatmapy.SPARK)), 6)  # zamiast 115 zapytan chart
+
+    def test_odmowa_401_wstrzymuje_jak_429(self):
+        with tempfile.TemporaryDirectory() as t:
+            swiat = Swiat(awarie=["finance/spark"], kod_odmowy=401)
+            uruchom_zmyslony(Path(t), swiat)
+            self.assertEqual(sum(1 for u in swiat.zapytania if u.startswith(heatmapy.SPARK)), 1)
+            stan = json.loads((Path(t) / "heatmapy_stan.json").read_text(encoding="utf-8"))
+            self.assertIn("yahoo", stan["wstrzymaj"])
+
+    def test_swieto_lokalne_nie_pyta_o_symbole_zamknietej_gieldy(self):
+        # 24.12.2026: NYSE handluje (skrocona sesja), Xetra i GPW zamkniete. Kafle WIG i STOXX zostaja z kursem z 23.12, bez zapytan.
+        with tempfile.TemporaryDirectory() as t:
+            katalog = Path(t)
+            wczoraj = datetime(2026, 12, 23, 22, 40, tzinfo=timezone.utc)
+            uruchom_zmyslony(katalog, Swiat(teraz=wczoraj), wczoraj)
+            dzis = datetime(2026, 12, 24, 22, 40, tzinfo=timezone.utc)
+            swiat = Swiat(teraz=dzis)
+            _, doc, uwagi, _ = uruchom_zmyslony(katalog, swiat, dzis)
+            symbole = [s for paczka in swiat.paczki for s in paczka]
+            self.assertTrue(symbole and all(s.startswith("S") for s in symbole))  # tylko S&P
+            self.assertEqual(len(doc["plansze"]), 4)
+            self.assertEqual(doc["plansze"][2]["kursy_utc"], "2026-12-23T16:30:00Z")  # STOXX: kurs i data z ostatniej sesji
+            self.assertTrue(any("bez zapytania" in u for u in uwagi))
 
 
 class Prywatnosc(unittest.TestCase):
