@@ -29,9 +29,9 @@ def polecenie(kompilator, zrodla, cel):
         eksporty = ",".join("_" + n for n in re.findall(r"^TL_EXPORT\((\w+)\)", API.read_text(encoding="utf-8"), re.M))
         # em++, nie emcc: tylko em++ dołącza bibliotekę standardową C++.
         return [shutil.which("em++") or "em++", *WSPOLNE, "--no-entry", "-sSTANDALONE_WASM",
-                f"-sEXPORTED_FUNCTIONS={eksporty}", "-I", "core", *zrodla, "-o", cel]
+                f"-sEXPORTED_FUNCTIONS={eksporty}", "-I", "core", "-I", "firmware/logika", *zrodla, "-o", cel]
     return [sys.executable, "-m", "ziglang", "c++", "-target", "wasm32-wasi", "-mexec-model=reactor", *WSPOLNE,
-            "-s", "-I", "core", *zrodla, "-o", cel]
+            "-s", "-I", "core", "-I", "firmware/logika", *zrodla, "-o", cel]
 
 
 def galaz():
@@ -98,6 +98,27 @@ def kopiuj_nagrania():
     (cel / "lista.json").write_text(json.dumps(lista, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def kopiuj_pilota():
+    """Strona pilota z firmware/pilot (te same pliki, które tablica serwuje telefonowi) pod /pilot/. Różni się tylko
+    kilkoma wierszami w HTML: adresy bez ukośnika na początku, przejściówka sim/web/pilot_adapter.js przed pilot.js
+    (podaje stan, klatkę i polecenia z rdzenia zamiast tablicy) i CSP. pilot.js i pilot.css są kopiami bez zmian."""
+    zrodlo = KORZEN / "firmware" / "pilot"
+    cel = WYNIK / "pilot"
+    cel.mkdir()
+    html = (zrodlo / "index.html").read_text(encoding="utf-8")
+    html = re.sub(r'\s*<link rel="(?:manifest|icon|apple-touch-icon)" href="[^"]*">', "", html)
+    nowy = html.replace('href="/pilot.css"', 'href="pilot.css">\n  <link rel="stylesheet" href="../pilot_symulator.css"')
+    nowy = nowy.replace('<script src="/pilot.js"></script>', '<script src="../pilot_adapter.js"></script>\n  <script src="pilot.js"></script>')
+    csp = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; "
+           "connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'")
+    nowy = nowy.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="{csp}">', 1)
+    if nowy == html or "pilot_adapter.js" not in nowy or "pilot_symulator.css" not in nowy or "Content-Security-Policy" not in nowy:
+        sys.exit("NIEUDANE: firmware/pilot/index.html ma inny układ, niż zakłada kopiuj_pilota")
+    (cel / "index.html").write_text(nowy, encoding="utf-8")
+    for nazwa in ("pilot.js", "pilot.css"):
+        shutil.copy2(zrodlo / nazwa, cel / nazwa)
+
+
 def buduj(kompilator=None, podglad=False):
 
     if kompilator is None:
@@ -110,7 +131,8 @@ def buduj(kompilator=None, podglad=False):
     shutil.rmtree(WYNIK, ignore_errors=True)
     (WYNIK / "dane").mkdir(parents=True)
 
-    zrodla = [*sorted((KORZEN / "core").rglob("*.cpp")), API]
+    # pilot.cpp z firmware/logika: ten sam kod, który na tablicy składa JSON stanu i rozbiera polecenia pilota.
+    zrodla = [*sorted((KORZEN / "core").rglob("*.cpp")), KORZEN / "firmware" / "logika" / "pilot.cpp", API]
     cel = WYNIK / "symulator.wasm"
     cmd = [str(c) for c in polecenie(kompilator, zrodla, cel)]
     proba = subprocess.run(cmd, cwd=KORZEN, capture_output=True, text=True, errors="replace")
@@ -129,6 +151,7 @@ def buduj(kompilator=None, podglad=False):
     mock = rozciagnij_mock(json.loads((KORZEN / "mock" / "dane.json").read_text(encoding="utf-8")))
     (WYNIK / "dane" / "mock.json").write_text(json.dumps(mock, separators=(",", ":")), encoding="utf-8")
     kopiuj_nagrania()
+    kopiuj_pilota()
     heat = KORZEN / "mock" / "heatmapy.json"
     if heat.exists():
         shutil.copy2(heat, WYNIK / "dane" / "heatmapy.json")

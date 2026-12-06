@@ -1,0 +1,13 @@
+/* Baner nad stroną pilota w symulatorze (pilot.css jest tym samym plikiem co na tablicy). */
+.baner-symulatora {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 2px solid #e0a030;
+  border-radius: 8px;
+  background: #2a2008;
+  color: #f4d58a;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.baner-symulatora.prawdziwe { border-color: #3fa66b; background: #0c2416; color: #a9e3c0; }
+.baner-symulatora a { color: inherit; font-weight: 600; }
