@@ -104,6 +104,9 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.sunMode = -1;
       remote.heatBoard = -2;
       remote.choice = -1;  // "wróć do planu" kończy też wybór ekranu z pilota
+      remote.timedChoice = -1;
+      remote.timedSinceMs = 0;
+      remote.timedUntilMs = 0;
       remote.choiceSinceMs = 0;
       remote.choiceLost = 0;
       remote.choiceLostEntry = -1;
@@ -147,11 +150,14 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       if (command.value < -1 || command.value > 3 || command.minutes > kMaxManualMin) return false;
       if (!settings.heatEnabled) return false;
       remote.heatBoard = command.value;
-      startOverride(Screen::kHeat, command.minutes);
+      if (command.minutes >= 0) startOverride(Screen::kHeat, command.minutes);
       return true;
     case CommandKind::kPinScreen: {
-      if (command.value < 0 || command.value >= kChoiceEntries) return false;
+      if (command.value < 0 || command.value >= kChoiceEntries || command.minutes > kMaxManualMin) return false;
       const ChoiceEntry& entry = choiceEntry(command.value);
+      const bool timed = command.minutes > 0;
+      // Wiersz tylko na czas (F8) bez czasu: odrzucone (stałe odpytywanie adsb.fi poza zgodą).
+      if (entry.timedOnly && !timed) return false;
       // Nieaktywny przycisk nie przełącza (brak ekranu, dane albo ustawienie): stan bez zmian.
       if (entry.group != ChoiceGroup::kQuotes && choiceStatus(command.value, settings, avail) != ChoiceStatus::kAvailable) {
         return false;
@@ -162,6 +168,15 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.showUntilMs = 0;
       remote.choiceLost = 0;
       remote.choiceLostEntry = -1;
+      if (timed) {  // wybór na czas nie rusza wyboru na stałe: po upływie czasu tablica do niego wraca
+        remote.timedChoice = command.value;
+        remote.timedSinceMs = nowMs;
+        remote.timedUntilMs = nowMs + static_cast<int64_t>(command.minutes) * kMinuteMs;
+        return true;
+      }
+      remote.timedChoice = -1;  // wybór na stałe kończy trwający wybór na czas
+      remote.timedSinceMs = 0;
+      remote.timedUntilMs = 0;
       if (entry.group == ChoiceGroup::kQuotes) {
         remote.choice = -1;
         remote.choiceSinceMs = 0;
@@ -268,13 +283,25 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
 }
 
 void restoreChoice(Remote& remote, const Settings& settings) {
-  remote.choice = choiceIndex(settings.pinnedGroup, settings.pinnedView);
+  const int index = choiceIndex(settings.pinnedGroup, settings.pinnedView);
+  remote.choice = choicePersistable(index) ? index : -1;  // wiersz tylko na czas nie wraca po restarcie
+  remote.timedChoice = -1;
+  remote.timedSinceMs = 0;
+  remote.timedUntilMs = 0;
   remote.choiceSinceMs = 0;
   remote.choiceLost = 0;
   remote.choiceLostEntry = -1;
 }
 
 bool validateChoice(Remote& remote, const Settings& settings, const ChoiceAvailability& avail) {
+  if (remote.timedChoice >= 0) {  // wybór na czas, który stracił dane albo został wyłączony: kończy się bez śladu
+    const ChoiceStatus timedStatus = choiceStatus(remote.timedChoice, settings, avail);
+    if (timedStatus != ChoiceStatus::kAvailable && timedStatus != ChoiceStatus::kWaiting) {
+      remote.timedChoice = -1;
+      remote.timedSinceMs = 0;
+      remote.timedUntilMs = 0;
+    }
+  }
   if (remote.choice < 0) return false;
   const ChoiceStatus status = choiceStatus(remote.choice, settings, avail);
   if (status == ChoiceStatus::kAvailable || status == ChoiceStatus::kWaiting) return false;
@@ -286,6 +313,11 @@ bool validateChoice(Remote& remote, const Settings& settings, const ChoiceAvaila
 }
 
 void expireRemote(Remote& remote, int64_t nowMs) {
+  if (remote.timedChoice >= 0 && nowMs >= remote.timedUntilMs) {  // czas minął: wraca wybór na stałe albo plan
+    remote.timedChoice = -1;
+    remote.timedSinceMs = 0;
+    remote.timedUntilMs = 0;
+  }
   if (remote.pinCountry >= 0 && nowMs >= remote.pinUntilMs) {
     remote.pinCountry = -1;
     remote.pinUntilMs = 0;
@@ -363,13 +395,22 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   }
   // Wybór ekranu w pilocie: pod czasowym nadpisaniem i pokazem, nad planem. Bez dostępnego ekranu (dane, ustawienie)
   // zostaje plan, nigdy pusty ekran.
-  const bool pinned = !shown.manual && !shown.show && remote.choice >= 0 &&
-                      choiceStatus(remote.choice, settings, avail) == ChoiceStatus::kAvailable;
+  // Wybór na czas (póki trwa i jest dostępny) jest nad wyborem na stałe.
+  int chosen = remote.choice;
+  bool timed = false;
+  if (remote.timedChoice >= 0 && nowMs < remote.timedUntilMs &&
+      choiceStatus(remote.timedChoice, settings, avail) == ChoiceStatus::kAvailable) {
+    chosen = remote.timedChoice;
+    timed = true;
+  }
+  const bool pinned = !shown.manual && !shown.show && chosen >= 0 &&
+                      choiceStatus(chosen, settings, avail) == ChoiceStatus::kAvailable;
   shown.pinned = pinned;
+  shown.timed = pinned && timed;
   if (pinned) {
-    shown.screen = choiceEntry(remote.choice).screen;
-    shown.startMs = remote.choiceSinceMs;
-    shown.endMs = kUntilCancelled;
+    shown.screen = choiceEntry(chosen).screen;
+    shown.startMs = timed ? remote.timedSinceMs : remote.choiceSinceMs;
+    shown.endMs = timed ? remote.timedUntilMs : kUntilCancelled;
   }
   // Z planu jasność ma wygaszenie na brzegach odcinka; nadpisany ekran dostaje jasność pory doby.
   const bool fixedScreen = shown.manual || shown.pinned;  // bez wygaszenia na brzegach odcinka planu
@@ -396,7 +437,7 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   if (remote.blank) shown.brightness = 0;
   shown.palette = remote.palette >= 0 ? remote.palette : settings.mandelbrotPalette;
   shown.heatBoard = remote.heatBoard >= -1 ? remote.heatBoard : settings.heatBoard;
-  if (shown.pinned && choiceEntry(remote.choice).board >= 0) shown.heatBoard = choiceEntry(remote.choice).board;
+  if (shown.pinned && choiceEntry(chosen).board >= 0) shown.heatBoard = choiceEntry(chosen).board;
   return shown;
 }
 
@@ -405,12 +446,13 @@ Settings withRemote(const Settings& settings, const Remote& remote) {
   if (remote.palette >= 0) s.mandelbrotPalette = clampInt(remote.palette, 0, 2);
   if (remote.heatBoard >= -1) s.heatBoard = clampInt(remote.heatBoard, -1, 3);
   // Widok kalendarza z wyboru ekranu: numer widoku w grupie KALENDARZ (0 dzień, 1 tydzień, 2 miesiąc).
-  if (remote.choice >= 0 && !remote.screenSet && choiceEntry(remote.choice).screen == Screen::kCalendar) {
-    s.calendarView = choiceEntry(remote.choice).view;
+  const int chosen = remote.timedChoice >= 0 ? remote.timedChoice : remote.choice;  // wygasły wybór czasowy czyści expireRemote
+  if (chosen >= 0 && !remote.screenSet && choiceEntry(chosen).screen == Screen::kCalendar) {
+    s.calendarView = choiceEntry(chosen).view;
   }
   // Wybrana plansza heat map wygrywa z planszą z dawnego nadpisania, o ile nic czasowego nie jest teraz ustawione.
-  if (remote.choice >= 0 && !remote.screenSet && choiceEntry(remote.choice).board >= 0) {
-    s.heatBoard = clampInt(choiceEntry(remote.choice).board, -1, 3);
+  if (chosen >= 0 && !remote.screenSet && choiceEntry(chosen).board >= 0) {
+    s.heatBoard = clampInt(choiceEntry(chosen).board, -1, 3);
   }
   if (remote.changeColors >= 0) s.changePalette = clampInt(remote.changeColors, 0, 1);
   s.timeShifted = remote.timeShifted;

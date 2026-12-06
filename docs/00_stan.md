@@ -10,13 +10,21 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - Strona główna: https://aoszczepalski.github.io/tablica-led/ (z main). Podgląd prób z gałęzi firmware: https://aoszczepalski.github.io/tablica-led/proby/ (baner z gałęzią, commitem i datą budowy; powstaje workflow `proby`, który wywołuje `strona`).
 - Przycisk "Tylko tablica (pełny ekran)": sam obraz, dotknięcie pokazuje wybór ekranu i odświeżenie danych. Numer wersji rdzenia w prawym dolnym rogu.
 
+- Pilot w symulatorze (6.12.2026, gałąź robocza, niewypchnięte): `.../pilot/` to ta sama strona co `firmware/pilot/`, z rdzeniem w przeglądarce zamiast tablicy; lista ekranów na stronie symulatora z tabeli rdzenia; token czyta też `spolki.json` i `kalendarz.json` z prywatnego repo. Opis, ograniczenia i niesprawdzone: `docs/04_symulator.md`. CI Emscripten i Safari niesprawdzone.
+
 ## Świeżość wartości
 - Jedna reguła wg kalendarza rynku: biała, ciepła szara `#b0a690` (o sesję w tyle), żółta z datą (10Y, dwie sesje w tyle). Opóźnienia publikacji rentowności w `pipeline/opoznienia_publikacji.json` (mediana z kilku dni, próbki krótkie; bondspot +1,0 h pod drugi fixing). Tolerancja po otwarciu: opóźnienie źródła plus 5 minut, tablica budzi się wokół terminów szarzenia i żółknięcia (firmware: pola `szara_od_utc`, `zolta_od_utc`, do wgrania z kolejnym wydaniem).
+
+## Kontrola serii (6.12.2026, wchodzi z następnym wydaniem)
+- Pasek ma ochronę przed cofnięciem daty jak 10Y i stopy (N5), a pasek i 10Y wykrywają zamrożoną serię (3 sesje bez zmiany wartości; waluty i krypto w godzinach, stopy wyłączone): stara wartość na tablicy i wiersz "Kontrola serii" w Diagnostyce. Progi godzinowe i próg 3 dla 10Y czekają na potwierdzenie właściciela: `docs/03_dane.md`, "Zamrożona seria i cofnięta data". Do wgrania razem z nową wersją firmware (pole `kontrola_serii` czyta rdzeń); niesprawdzone na prawdziwych danych na żywo.
 
 ## Czeka na gałęziach
 - `firmware`: rdzenie ekranów SPÓŁKI (WIG20, MAG 7) i KALENDARZ (dzień, tydzień, miesiąc) w budowie; bez pipeline'u i pobierania pliku w firmware przyciski pokażą "brak danych".
 
 - `firmware` (5.12.2026): pobieranie `spolki.json` (2 razy na dobę po GPW i USA) i `kalendarz.json` (co 45 min i okna publikacji) w firmware, osobnymi połączeniami po `dane.json`, zgoda wg pamięci jak dla F8, przyciski WIG20, MAG 7 i KALENDARZ aktywne po wczytaniu pliku, wiersze w Diagnostyce. Testy komputerowe zielone, kompilacja i sprzęt niesprawdzone, brak automatu publikującego pliki i prywatnego repo z nimi (opis: `docs/09_odswiezanie.md`, sekcja "Pliki dodatkowe").
+
+## Pilot: nowy układ strony (gałąź `firmware`, 5.12.2026)
+- Wdrożony zaakceptowany układ (`docs/17_pilot_uklad.md`): jedna lista kafli w trzech grupach, tryb Na stałe/15 min/1 h/3 h, F8 tylko na czas, wzornik jako "Test paneli 1 min" w Diagnostyce, zwijane sekcje; w rdzeniu 17 wierszy wyboru i polecenie `wybor` z czasem. Strona oglądana tylko w Chrome na 390 px, kompilacja g++ i iPhone Safari niesprawdzone.
 
 ## Otwarte sprawy i decyzje
 - Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.

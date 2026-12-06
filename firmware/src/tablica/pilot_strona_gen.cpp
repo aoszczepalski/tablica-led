@@ -32,56 +32,34 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
     <canvas id="podglad" width="128" height="64" role="img" aria-label="Podgląd tablicy"></canvas>
     <p id="laczenie" class="opis" role="status" hidden>Łączenie z tablicą...</p>
     <p id="alarm" class="komunikat" role="alert" hidden></p>
-    <div id="baner" class="komunikat" role="status" hidden>
-      <span id="baner-tekst"></span>
-      <button type="button" data-pilot="plan">Wróć do teraz i planu</button>
-    </div>
     <dl class="stan">
       <div><dt>Ekran</dt><dd id="s-ekran">-</dd></div>
       <div><dt>Jasność</dt><dd id="s-jasnosc">-</dd></div>
       <div><dt>Prąd (szacunek)</dt><dd id="s-prad">-</dd></div>
       <div><dt>Dane z godziny</dt><dd id="s-dane">-</dd></div>
     </dl>
+    <div id="baner" class="baner" role="status" hidden></div>
+    <div id="wybor-baner" class="baner" role="status" hidden></div>
 
     <h2>Ekrany</h2>
-    <p class="opis">Wybrany ekran zostaje na tablicy, aż go zmienisz (także po restarcie). Nic się nie przełącza samo.</p>
-    <div id="wybor-grupy" class="siatka" role="group" aria-label="Grupy ekranów"></div>
-    <div id="wybor-widoki" class="siatka" role="group" aria-label="Widoki w wybranej grupie"></div>
-    <p id="wybor-opis" class="opis" role="status"></p>
-    <p id="wybor-utrata" class="komunikat" role="status" hidden></p>
-    <button type="button" id="wybor-notowania">Wróć do NOTOWAŃ</button>
-
-    <h2>Ekran na czas</h2>
-    <div class="wiersz">
-      <button type="button" data-pilot="poprzedni">&laquo; Poprzedni</button>
-      <button type="button" data-pilot="nastepny">Następny &raquo;</button>
+    <div class="tryb" role="group" aria-label="Jak długo pokazywać">
+      <button type="button" data-t="0" aria-pressed="true">Na stałe</button>
+      <button type="button" data-t="15" aria-pressed="false">15 min</button>
+      <button type="button" data-t="60" aria-pressed="false">1 h</button>
+      <button type="button" data-t="180" aria-pressed="false">3 h</button>
     </div>
-    <label>Pokaż ekran
-      <select id="ekran">
-        <option value="0">Notowania</option>
-        <option value="1">Mapa świata</option>
-        <option value="2">Księżyc i niebo</option>
-        <option value="3">Układ Słoneczny</option>
-        <option value="5">Świąteczny</option>
-        <option value="6">Mandelbrot</option>
-        <option value="7">Warszawa z samolotami</option>
-        <option value="8">Heat mapy</option>
-      </select>
-    </label>
-    <label>Jak długo
-      <select id="czas">
-        <option value="15">15 minut</option>
-        <option value="60">1 godzinę</option>
-        <option value="0">do odwołania</option>
-      </select>
-    </label>
-    <div class="wiersz">
-      <button type="button" id="pokaz">Pokaż</button>
-      <button type="button" data-pilot="plan">Wróć do planu</button>
-    </div>
-    <button type="button" id="pokaz-wszystkie" aria-pressed="false">Pokaz wszystkich ekranów (po 20 s)</button>
-    <button type="button" data-pilot="f8">Próba F8 (5 minut)</button>
+    <p id="tryb-opis" class="opis" role="status"></p>
+    <p id="wybor-podpowiedz" class="opis" role="status" hidden></p>
+    <div id="wybor-sekcje"></div>
+    <button type="button" id="plan" class="plan" data-pilot="plan">Wróć do planu doby</button>
+    <p id="reczny-stan" class="opis"></p>
     <p id="reczny" class="opis"></p>
+    <p id="wybor-utrata" class="komunikat" role="status" hidden></p>
+    <details id="nied" class="nied" hidden>
+      <summary id="nied-sum">Niedostępne (0)</summary>
+      <ul id="nied-lista" class="nied"></ul>
+    </details>
+    <button type="button" id="pokaz-wszystkie" aria-pressed="false">Pokaz wszystkich ekranów (po 20 s)</button>
 
     <h2>Jasność</h2>
     <div class="wiersz">
@@ -89,120 +67,136 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
       <button type="button" data-pilot="jasniej">Jaśniej</button>
       <button type="button" id="wygas" data-pilot="wygas" aria-pressed="false">Wygaś</button>
     </div>
-    <div class="wiersz">
-      <button type="button" id="slonce" aria-pressed="false">Jasność według Słońca</button>
-    </div>
-    <p id="slonce-opis" class="opis"></p>
     <label>Jasność z suwaka: <output id="suwak-wartosc">-</output>
       <input type="range" id="suwak" min="0" max="70" step="1" value="50" aria-describedby="suwak-opis">
     </label>
     <p id="suwak-opis" class="opis" role="status"></p>
-    <div class="wiersz">
-      <button type="button" id="odblokuj" aria-pressed="false">Odblokuj wyższą jasność</button>
-    </div>
-    <h2>Notowania: kraj i pasek</h2>
-    <label>Kraj w pierwszym wierszu rotacji
-      <select id="kraj"></select>
-    </label>
-    <div class="wiersz">
-      <button type="button" id="tasma-pauza" aria-pressed="false">Zatrzymaj pasek</button>
-    </div>
-    <div class="wiersz">
-      <button type="button" data-tasma="0">Pasek 0,5x</button>
-      <button type="button" data-tasma="1">1x</button>
-      <button type="button" data-tasma="2">2x</button>
-    </div>
-    <p id="tasma-opis" class="opis"></p>
-    <h2>Pobór prądu i koszt</h2>
-    <label>Cena prądu (zł za kWh):
-      <input type="text" inputmode="decimal" id="cena-kwh" placeholder="np. 1,10" aria-describedby="prad-opis" style="letter-spacing:0;font-size:1rem">
-    </label>
-    <p id="prad-opis" class="opis" role="status"></p>
-    <h2>Wygaszanie i kino</h2>
+    <button type="button" id="odblokuj" aria-pressed="false">Odblokuj wyższą jasność</button>
+    <button type="button" id="slonce" aria-pressed="false">Jasność według Słońca</button>
+    <p id="slonce-opis" class="opis"></p>
     <div class="wiersz">
       <button type="button" data-wygas="15">Wyłącz na 15 min</button>
       <button type="button" data-wygas="30">30 min</button>
       <button type="button" data-wygas="60">60 min</button>
     </div>
-    <div class="wiersz">
-      <button type="button" id="kino" aria-pressed="false">Tryb kino</button>
-    </div>
+    <button type="button" id="kino" aria-pressed="false">Tryb kino</button>
     <p id="kino-opis" class="opis"></p>
-    <h2>Kolory zmian (ekran Notowania)</h2>
-    <div class="wiersz">
-      <button type="button" id="kolory0" data-kolory="0" aria-pressed="false">zielony i czerwony</button>
-      <button type="button" id="kolory1" data-kolory="1" aria-pressed="false">cyjan i pomarańcz</button>
-    </div>
 
-    <h2>Maszyna czasu</h2>
-    <p class="opis">Działa na ekranach: Mapa, Księżyc i niebo, Układ Słoneczny i świąteczny. Ekran Notowania pokazuje zawsze to, co jest teraz.</p>
-    <div class="wiersz">
-      <label>Data <input type="date" id="czas-data" min="2000-01-01" max="2101-12-31"></label>
-      <label>Godzina <input type="time" id="czas-godz" value="12:00"></label>
-    </div>
-    <div class="wiersz">
-      <button type="button" id="czas-ustaw">Ustaw</button>
-      <button type="button" id="czas-teraz">Teraz</button>
-    </div>
-    <div class="wiersz">
-      <button type="button" data-skok="-12">-1 rok</button>
-      <button type="button" data-skok="-1">-1 mies.</button>
-      <button type="button" data-skok="1">+1 mies.</button>
-      <button type="button" data-skok="12">+1 rok</button>
-      <button type="button" data-skok="60">+5 lat</button>
-    </div>
-    <div class="wiersz">
-      <button type="button" data-bieg="-1">&laquo; wstecz</button>
-      <button type="button" data-bieg="0">pauza</button>
-      <button type="button" data-bieg="1">naprzód &raquo;</button>
-    </div>
-    <label>Tempo
-      <select id="czas-tempo">
-        <option value="0">minuta na sekundę</option>
-        <option value="1">godzina na sekundę</option>
-        <option value="2" selected>dzień na sekundę</option>
-        <option value="3">tydzień na sekundę</option>
-        <option value="4">miesiąc na sekundę</option>
-        <option value="5">rok na sekundę</option>
-      </select>
-    </label>
-    <p id="czas-opis" class="opis" role="status"></p>
-    <h3>Widoki zapisane (do 10, w tym telefonie)</h3>
-    <div class="wiersz">
-      <input id="widok-nazwa" maxlength="24" placeholder="nazwa widoku">
-      <button type="button" id="widok-zapisz">Zapisz bieżący widok</button>
-    </div>
-    <ul id="widoki" class="opis"></ul>
+    <details class="sekcja">
+      <summary>Maszyna czasu</summary>
+      <div>
+        <p class="opis">Działa na ekranach: Mapa, Księżyc i niebo, Układ Słoneczny i świąteczny. Ekran Notowania pokazuje zawsze to, co jest teraz.</p>
+        <div class="wiersz">
+          <label>Data <input type="date" id="czas-data" min="2000-01-01" max="2101-12-31"></label>
+          <label>Godzina <input type="time" id="czas-godz" value="12:00"></label>
+        </div>
+        <div class="wiersz">
+          <button type="button" id="czas-ustaw">Ustaw</button>
+          <button type="button" id="czas-teraz">Teraz</button>
+        </div>
+        <div class="wiersz">
+          <button type="button" data-skok="-12">-1 rok</button>
+          <button type="button" data-skok="-1">-1 mies.</button>
+          <button type="button" data-skok="1">+1 mies.</button>
+          <button type="button" data-skok="12">+1 rok</button>
+          <button type="button" data-skok="60">+5 lat</button>
+        </div>
+        <div class="wiersz">
+          <button type="button" data-bieg="-1">&laquo; wstecz</button>
+          <button type="button" data-bieg="0">pauza</button>
+          <button type="button" data-bieg="1">naprzód &raquo;</button>
+        </div>
+        <label>Tempo
+          <select id="czas-tempo">
+            <option value="0">minuta na sekundę</option>
+            <option value="1">godzina na sekundę</option>
+            <option value="2" selected>dzień na sekundę</option>
+            <option value="3">tydzień na sekundę</option>
+            <option value="4">miesiąc na sekundę</option>
+            <option value="5">rok na sekundę</option>
+          </select>
+        </label>
+        <p id="czas-opis" class="opis" role="status"></p>
+        <h3>Widoki zapisane (do 10, w tym telefonie)</h3>
+        <div class="wiersz">
+          <input id="widok-nazwa" maxlength="24" placeholder="nazwa widoku">
+          <button type="button" id="widok-zapisz">Zapisz bieżący widok</button>
+        </div>
+        <ul id="widoki" class="opis"></ul>
+      </div>
+    </details>
 
-    <h2>Heat mapy</h2>
-    <label>Plansza (pokazuje ekran na czas z "Jak długo")
-      <select id="heat">
-        <option value="-1">rotacja co 15 s</option>
-        <option value="0">S&amp;P500</option>
-        <option value="1">WIG</option>
-        <option value="2">STOXX600</option>
-        <option value="3">KRYPTO</option>
-      </select>
-    </label>
+    <details class="sekcja">
+      <summary>Notowania: kraj i pasek</summary>
+      <div>
+        <label>Kraj w pierwszym wierszu rotacji
+          <select id="kraj"></select>
+        </label>
+        <button type="button" id="tasma-pauza" aria-pressed="false">Zatrzymaj pasek</button>
+        <div class="wiersz">
+          <button type="button" data-tasma="0">Pasek 0,5x</button>
+          <button type="button" data-tasma="1">1x</button>
+          <button type="button" data-tasma="2">2x</button>
+        </div>
+        <p id="tasma-opis" class="opis"></p>
+        <h3>Kolory zmian</h3>
+        <div class="wiersz">
+          <button type="button" id="kolory0" data-kolory="0" aria-pressed="false">zielony i czerwony</button>
+          <button type="button" id="kolory1" data-kolory="1" aria-pressed="false">cyjan i pomarańcz</button>
+        </div>
+      </div>
+    </details>
 
-    <h2>Mandelbrot</h2>
-    <label>Paleta
-      <select id="paleta">
-        <option value="0">złoto i błękit</option>
-        <option value="1">lód</option>
-        <option value="2">szarości</option>
-      </select>
-    </label>
+    <details class="sekcja">
+      <summary>Pobór prądu i koszt</summary>
+      <div>
+        <label>Cena prądu (zł za kWh)
+          <input type="text" inputmode="decimal" id="cena-kwh" placeholder="np. 1,10" aria-describedby="prad-opis">
+        </label>
+        <p id="prad-opis" class="opis" role="status"></p>
+      </div>
+    </details>
 
-    <h2>Dane</h2>
-    <button type="button" id="odswiez">Odśwież dane teraz</button>
-    <p id="dane-opis" class="opis" role="status"></p>
+    <details class="sekcja">
+      <summary>Ustawienia ekranów</summary>
+      <div>
+        <label>Heat mapy: plansza w pokazie ekranów
+          <select id="heat">
+            <option value="-1">rotacja co 15 s</option>
+            <option value="0">S&amp;P500</option>
+            <option value="1">WIG</option>
+            <option value="2">STOXX600</option>
+            <option value="3">KRYPTO</option>
+          </select>
+        </label>
+        <label>Mandelbrot: paleta
+          <select id="paleta">
+            <option value="0">złoto i błękit</option>
+            <option value="1">lód</option>
+            <option value="2">szarości</option>
+          </select>
+        </label>
+      </div>
+    </details>
 
-    <h2>Tablica</h2>
-    <p id="s-tablica" class="opis"></p>
-    <h2>Diagnostyka</h2>
-    <ul id="diagnostyka" class="opis" role="status"></ul>
-    <button type="button" id="wyloguj" class="ostrozny">Wyloguj wszystkie telefony</button>
+    <details class="sekcja">
+      <summary>Dane</summary>
+      <div>
+        <button type="button" id="odswiez">Odśwież dane teraz</button>
+        <p id="dane-opis" class="opis" role="status"></p>
+      </div>
+    </details>
+
+    <details class="sekcja">
+      <summary>Diagnostyka</summary>
+      <div>
+        <p id="s-tablica" class="opis"></p>
+        <button type="button" id="test-paneli">Test paneli 1 min</button>
+        <p class="opis">Wzornik diod na minutę, potem tablica wraca do poprzedniego ekranu.</p>
+        <ul id="diagnostyka" class="opis" role="status"></ul>
+        <button type="button" id="wyloguj" class="ostrozny">Wyloguj wszystkie telefony</button>
+      </div>
+    </details>
   </section>
 
   <script src="/pilot.js"></script>
@@ -210,37 +204,68 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
 </html>
 )PILOT";
 
-const char kPilotCss[] = R"PILOT(:root { color-scheme: dark; --tlo: #0b0f14; --panel: #151b23; --tekst: #e8edf2; --przygaszony: #93a1b1; --akcent: #5ab4ff; --zly: #ff8a7a; }
-* { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 30rem; padding: 16px; background: var(--tlo); color: var(--tekst); font: 16px/1.4 system-ui, sans-serif; }
+const char kPilotCss[] = R"PILOT(:root { color-scheme: dark; --tlo: #0b0f14; --panel: #151b23; --tekst: #e8edf2; --przygaszony: #93a1b1; --akcent: #5ab4ff; --zly: #ff8a7a; --linia: #2b3744; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0 auto; max-width: 30rem; padding: 16px; background: var(--tlo); color: var(--tekst); font: 16px/1.4 system-ui, sans-serif; overflow-x: hidden; }
 h1 { font-size: 1.3rem; margin: 0 0 12px; }
 h1 span { color: var(--akcent); font-weight: 400; }
-h3 { font-size: 0.9rem; margin: 14px 0 6px; color: #9fb3c8; }
-h2 { font-size: 1rem; margin: 22px 0 8px; color: var(--akcent); }
-canvas { width: 100%; image-rendering: pixelated; background: #000; border: 1px solid #2b3744; border-radius: 6px; display: block; aspect-ratio: 2 / 1; }
+h2 { font-size: 1rem; margin: 24px 0 8px; color: var(--akcent); }
+h3 { font-size: .8rem; margin: 16px 0 6px; color: #9fb3c8; letter-spacing: .06em; text-transform: uppercase; }
+canvas { width: 100%; image-rendering: pixelated; background: #000; border: 1px solid var(--linia); border-radius: 6px; display: block; aspect-ratio: 2 / 1; }
 label { display: block; margin: 10px 0; color: var(--przygaszony); font-size: .9rem; }
-input, select, button { font: inherit; color: var(--tekst); background: var(--panel); border: 1px solid #2b3744; border-radius: 8px; padding: 12px; width: 100%; margin-top: 4px; }
-input { letter-spacing: .3em; text-align: center; font-size: 1.4rem; }
-button { cursor: pointer; margin-top: 8px; }
+input, select, button { font: inherit; color: var(--tekst); background: var(--panel); border: 1px solid var(--linia); border-radius: 8px; padding: 10px 12px; min-height: 44px; width: 100%; max-width: 100%; margin-top: 4px; }
+#pin { letter-spacing: .3em; text-align: center; font-size: 1.4rem; }
+input[type=range] { padding: 0; }
+button { cursor: pointer; margin-top: 8px; touch-action: manipulation; }
 button:active { background: #223041; }
-button[aria-pressed="true"] { background: var(--akcent); color: #06121f; border-color: var(--akcent); }
+button:focus { outline: none; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+button[aria-pressed="true"]:not(.kafel) { background: var(--akcent); color: #06121f; border-color: var(--akcent); }
 button.ostrozny { color: var(--zly); }
 .wiersz { display: flex; gap: 8px; }
-.wiersz > button { flex: 1; }
+.wiersz > * { flex: 1; min-width: 0; }
 .stan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
-.stan div { background: var(--panel); border-radius: 8px; padding: 8px 10px; }
+.stan div { background: var(--panel); border-radius: 8px; padding: 8px 10px; min-width: 0; }
 .stan dt { font-size: .75rem; color: var(--przygaszony); }
 .stan dd { margin: 2px 0 0; font-weight: 600; }
-.opis { color: var(--przygaszony); font-size: .85rem; }
-ul.opis { padding-left: 1.1rem; margin: .3rem 0 1rem; }
-.siatka { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.siatka button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 3.2rem; margin-top: 0; border: 4px solid #2b3744; }
-.siatka button.aktywny { border: 4px solid #ffffff; box-shadow: 0 0 0 2px var(--akcent); font-weight: 700; }
-.siatka button.nieaktywny { border: 4px dashed #3a4654; color: var(--przygaszony); background: transparent; cursor: not-allowed; }
-.siatka button.otwarta { outline: 3px dotted var(--akcent); outline-offset: 2px; }
-.siatka .znacznik { font-size: .7rem; letter-spacing: .08em; }
-.siatka .powod { font-size: .72rem; font-weight: 400; }
-.komunikat { background: #3a1f1a; color: var(--zly); padding: 10px; border-radius: 8px; }
+.opis { color: var(--przygaszony); font-size: .85rem; margin: 6px 0; }
+ul.opis { padding-left: 1.1rem; margin: .3rem 0 1rem; overflow-wrap: anywhere; }
+.komunikat { background: #3a1f1a; color: var(--zly); padding: 10px; border-radius: 8px; margin-top: 8px; }
+.baner { background: #10243a; border: 1px solid var(--akcent); border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: .9rem; }
+[hidden] { display: none !important; }
+/* przełącznik trybu: Na stałe, 15 min, 1 h, 3 h */
+.tryb { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; border: 1px solid var(--linia); border-radius: 10px; overflow: hidden; margin-top: 6px; }
+.tryb button { border: 0; border-left: 1px solid var(--linia); border-radius: 0; min-height: 48px; margin: 0; padding: 8px 4px; font-size: .95rem; }
+.tryb button:first-child { border-left: 0; }
+.tryb button[aria-pressed="true"] { background: var(--akcent); color: #06121f; font-weight: 700; }
+/* kafle ekranów */
+.kafle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kafel { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; min-height: 56px; margin: 0; text-align: left; padding: 8px 10px; min-width: 0; }
+.kafel .n { font-weight: 600; font-size: .95rem; line-height: 1.2; overflow-wrap: anywhere; }
+.kafel .p { font-size: .72rem; color: var(--przygaszony); line-height: 1.2; overflow-wrap: anywhere; }
+.kafel .z { font-size: .68rem; letter-spacing: .08em; font-weight: 700; }
+.kafel.aktywny { background: var(--akcent); border-color: var(--akcent); color: #06121f; }
+.kafel.aktywny .p { color: #0b2a44; }
+.kafel.wroci { border-color: #7a8ea3; }
+.kafel.wroci .z { color: #b9c7d6; }
+.kafel.tylko-czas { border-style: dashed; color: var(--przygaszony); }
+.plan { margin-top: 12px; border-color: #7a8ea3; }
+.plan.wazny { background: #3a2a0a; border-color: #ff8a1a; color: #ffd9a8; font-weight: 700; }
+/* zwijane sekcje */
+details { margin-top: 12px; }
+details.sekcja { border: 1px solid var(--linia); border-radius: 10px; margin-top: 8px; background: #10161d; padding: 0 12px; }
+summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-weight: 600; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: var(--akcent); font-size: 1.3rem; }
+details[open] > summary::after { content: "\2212"; }
+details.sekcja > summary { color: var(--akcent); }
+details.sekcja > div { padding-bottom: 12px; }
+details.nied { border: 1px dashed #3a4654; border-radius: 10px; padding: 0 12px; }
+details.nied > summary { color: var(--przygaszony); }
+ul.nied { list-style: none; margin: 0; padding: 0 0 4px; }
+ul.nied li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid #1e2833; font-size: .9rem; }
+ul.nied .pow { color: var(--przygaszony); text-align: right; font-size: .8rem; }
 )PILOT";
 
 const char kPilotJs[] = R"PILOT(// Pilot tablicy. Strona nie liczy niczego sama: wysyła polecenia i pokazuje stan oraz klatkę z tablicy.
@@ -253,7 +278,6 @@ const dzien = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day:
 let stan = null;
 let sparowany = false;
 let czasKlatki = 0;
-let ostatniEkran = null;
 let ostatniaPaleta = null;
 let ostatniaHeat = null;
 let suwakAktywny = false;
@@ -263,24 +287,37 @@ const MAX_WIDOKOW = 10;
 const KRAJE = ['DE', 'GB', 'JP', 'FR', 'IT', 'ES', 'NL', 'CH', 'SE', 'NO', 'DK', 'FI', 'AT', 'BE', 'IE', 'PT', 'GR', 'CZ', 'HU', 'SK', 'SI', 'EE', 'LV', 'LT', 'LU', 'CA', 'MX', 'CL', 'CO', 'CR', 'AU', 'NZ', 'KR', 'IL', 'TR', 'IS'];
 const TEMPA_PASKA = ['0,5x', '1x', '2x'];
 
-// Wybór ekranów: grupy i widoki. Wiersze (identyfikator, numer grupy, napis) są w tej samej kolejności co tabela
-// w rdzeniu (core/screen_choice.cpp); tests/test_wybor.cpp sprawdza zgodność. Dostępność każdego przycisku
-// przychodzi z tablicy (stan.wyborDost, kody ChoiceStatus), strona niczego sama nie ocenia.
-const GRUPY_WYBORU = ['NOTOWANIA', 'HEAT MAPY', 'OMOWIENIA', 'KALENDARZ'];
+// Wybór ekranów: jedna lista kafli w trzech sekcjach (Rynki, Świat i niebo, Inne). Wiersze (identyfikator, numer grupy
+// rdzenia, napis, podpis) są w tej samej kolejności co tabela w rdzeniu (core/screen_choice.cpp); tests/test_wybor.cpp
+// sprawdza zgodność. Dostępność każdego kafla przychodzi z tablicy (stan.wyborDost, kody ChoiceStatus), strona niczego
+// sama nie ocenia. Tryb "Na stałe | 15 min | 1 h | 3 h" to minuty w poleceniu wybor (0: na stałe).
 const WYBOR = [
-  ['notowania', 0, 'NOTOWANIA'],
-  ['heat.sp500', 1, 'S&P 500'],
-  ['heat.wig', 1, 'WIG'],
-  ['heat.stoxx600', 1, 'STOXX 600'],
-  ['heat.krypto', 1, 'KRYPTO'],
-  ['omowienia.wig20', 2, 'WIG20'],
-  ['omowienia.mag7', 2, 'MAG 7'],
-  ['kalendarz.dzien', 3, 'DZIEŃ'],
-  ['kalendarz.tydzien', 3, 'TYDZIEŃ'],
-  ['kalendarz.miesiac', 3, 'MIESIĄC'],
+  ['notowania', 0, 'NOTOWANIA', 'plan doby'],
+  ['heat.sp500', 1, 'HEAT S&P 500', 'mapa cieplna'],
+  ['heat.wig', 1, 'HEAT WIG', 'mapa cieplna'],
+  ['heat.stoxx600', 1, 'HEAT STOXX 600', 'mapa cieplna'],
+  ['heat.krypto', 1, 'HEAT KRYPTO', 'mapa cieplna'],
+  ['omowienia.wig20', 2, 'WIG20', '20 spółek'],
+  ['omowienia.mag7', 2, 'MAG 7', '7 spółek USA'],
+  ['kalendarz.dzien', 3, 'KALENDARZ DZIEŃ', 'dziś'],
+  ['kalendarz.tydzien', 3, 'KALENDARZ TYDZIEŃ', '7 dni'],
+  ['kalendarz.miesiac', 3, 'KALENDARZ MIESIĄC', 'miesiąc'],
+  ['swiat.mapa', 4, 'MAPA ŚWIATA', 'dzień i noc, zegary, ISS'],
+  ['swiat.niebo', 4, 'KSIĘŻYC I NIEBO', 'faza, planety'],
+  ['swiat.uklad', 4, 'UKŁAD SŁONECZNY', 'z Voyagerem 1'],
+  ['swiat.swieta', 4, 'ŚWIĄTECZNY F5', 'Mikołaj, w planie 1.12-6.01'],
+  ['inne.f8', 5, 'WARSZAWA, SAMOLOTY', 'F8, na żywo'],
+  ['inne.mandelbrot', 5, 'MANDELBROT', 'F7, wzory'],
+  ['inne.rysowanie', 5, 'RYSOWANIE', 'z telefonu'],
 ];
+const SEKCJE = ['Rynki', 'Świat i niebo', 'Inne'];
+const SEKCJA_GRUPY = [0, 0, 0, 0, 1, 2];  // grupa rdzenia (ChoiceGroup) -> sekcja strony
+const KOLEJNOSC = [[0, 5, 6, 1, 2, 3, 4, 7, 8, 9], [10, 11, 12, 13], [14, 15, 16]];  // numery wierszy w kolejności kafli
+const TYLKO_NA_CZAS = ['inne.f8'];  // rdzeń odrzuca je "na stałe" (F8: stałe odpytywanie adsb.fi)
 const POWODY_WYBORU = ['', 'w budowie', 'wyłączone w ustawieniach', 'brak danych', 'czekam na dane z sieci'];
-let otwartaGrupa = null;  // grupa, której widoki widać (null: grupa wybranego ekranu)
+const NAZWY_TRYBU = { 15: '15 minut', 60: '1 godzinę', 180: '3 godziny' };
+let tryb = 0;  // minuty wyboru z przełącznika, 0: na stałe
+let podpowiedz = '';
 let ostatniOpisWyboru = '';
 
 // Zapytania do tablicy. Nagłówek X-Pilot zabezpiecza polecenia przed wysłaniem z cudzej strony.
@@ -339,88 +376,149 @@ function wyslij(adres, metoda = 'GET') {
   return wynik;
 }
 
-// Co pokazać w sekcji Ekrany (czysta funkcja, testowana w tests/pilot_js/wybor.test.js).
+// Co pokazać w sekcji Ekrany (czyste funkcje, testowane w tests/pilot_js/wybor.test.js).
 function kodWyboru(s, indeks) {
   return indeks === 0 ? 0 : (s && s.wyborDost && s.wyborDost[indeks] !== undefined ? s.wyborDost[indeks] : 4);
 }
 
-function opisUtratyWyboru(s) {
-  if (!s || !(s.wyborBrak > 0) || !WYBOR[s.wyborBrakWiersz]) return '';
-  const w = WYBOR[s.wyborBrakWiersz];
-  return `Ekran ${GRUPY_WYBORU[w[1]]}: ${w[2]} przestał być dostępny (${POWODY_WYBORU[s.wyborBrak] ?? 'niedostępny'}). Tablica wróciła do NOTOWAŃ.`;
+function tylkoNaCzas(indeks) {
+  return TYLKO_NA_CZAS.includes(WYBOR[indeks][0]);
 }
 
-function opisWyboru(s, otwarta) {
-  const aktywny = s && s.wybor > 0 && WYBOR[s.wybor] ? s.wybor : 0;
-  const grupaAktywna = WYBOR[aktywny][1];
-  const grupaOtwarta = otwarta === null || otwarta === undefined ? grupaAktywna : otwarta;
+function powodWyboru(s, indeks) {
+  const kod = kodWyboru(s, indeks);
+  if (kod === 2 && tylkoNaCzas(indeks)) return 'próby F8 wyłączone w ustawieniach';
+  return POWODY_WYBORU[kod] ?? 'niedostępny';
+}
+
+function wyborStaly(s) {
+  return s && s.wybor > 0 && WYBOR[s.wybor] ? s.wybor : 0;
+}
+
+// Wiersz wyboru na czas, który jeszcze trwa (wg zegara tablicy), albo -1.
+function wyborCzasowy(s) {
+  return s && s.wyborCzas >= 0 && WYBOR[s.wyborCzas] && s.wyborCzasDo > s.teraz ? s.wyborCzas : -1;
+}
+
+// Jedno źródło prawdy o tym, co jest na tablicy: kafel "Ekran", aktywny kafel, baner i napis pod "Wróć do planu doby"
+// biorą wszystko stąd (wyborCzas, wybor, ekran ze stanu tablicy). Numer wiersza kafla dla ekranu pokazywanego z planu doby.
+const WIERSZ_EKRANU = { 0: 0, 1: 10, 2: 11, 3: 12, 5: 13, 6: 15, 7: 14 };  // EKRANY -> wiersz WYBOR (wzornik i heat bez kafla)
+function naTablicy(s) {
+  const czasowy = wyborCzasowy(s);
+  const staly = wyborStaly(s);
+  if (czasowy >= 0) return { wiersz: czasowy, nazwa: WYBOR[czasowy][2], rodzaj: 'czas', opis: `${WYBOR[czasowy][2]} do ${godzina.format(s.wyborCzasDo)}` };
+  if (staly > 0) return { wiersz: staly, nazwa: WYBOR[staly][2], rodzaj: 'stale', opis: `${WYBOR[staly][2]} na stałe` };
+  const wiersz = s && s.ekran !== undefined ? (WIERSZ_EKRANU[s.ekran] ?? -1) : 0;
+  const nazwa = wiersz >= 0 ? WYBOR[wiersz][2] : String(EKRANY[s && s.ekran] ?? '?').toLocaleUpperCase('pl');
+  return { wiersz, nazwa, rodzaj: s && s.reczny ? 'reczny' : 'plan', opis: s && s.reczny ? `${nazwa} ręcznie${s.recznyDo > 0 ? ' do ' + godzina.format(s.recznyDo) : ''}` : `plan doby (${nazwa})` };
+}
+
+function opisUtratyWyboru(s) {
+  if (!s || !(s.wyborBrak > 0) || !WYBOR[s.wyborBrakWiersz]) return '';
+  return `Ekran ${WYBOR[s.wyborBrakWiersz][2]} przestał być dostępny (${POWODY_WYBORU[s.wyborBrak] ?? 'niedostępny'}). Tablica wróciła do NOTOWAŃ.`;
+}
+
+function opisWyboru(s, minuty) {
+  const staly = wyborStaly(s);
+  const czasowy = wyborCzasowy(s);
+  const aktywny = naTablicy(s).wiersz;
+  const dostepny = (i) => kodWyboru(s, i) === 0;
   return {
-    grupy: GRUPY_WYBORU.map((nazwa, nr) => ({ nr, nazwa, aktywna: nr === grupaAktywna, otwarta: nr === grupaOtwarta })),
-    widoki: WYBOR.map((w, indeks) => ({ indeks, grupa: w[1], napis: w[2], aktywny: indeks === aktywny, powod: POWODY_WYBORU[kodWyboru(s, indeks)] ?? 'niedostępny' }))
-      .filter((w) => w.grupa === grupaOtwarta),
+    sekcje: KOLEJNOSC.map((lista, nr) => ({
+      nazwa: SEKCJE[nr],
+      kafle: lista.filter(dostepny).map((i) => ({
+        indeks: i, napis: WYBOR[i][2], podpis: WYBOR[i][3],
+        aktywny: i === aktywny,
+        wroci: czasowy >= 0 && i === staly && i !== aktywny,
+        tylkoNaCzas: tylkoNaCzas(i) && minuty === 0,
+      })),
+    })),
+    niedostepne: WYBOR.map((w, i) => ({ indeks: i, napis: w[2], powod: powodWyboru(s, i) })).filter((w) => !dostepny(w.indeks)),
+    baner: czasowy >= 0
+      ? `Na tablicy: ${naTablicy(s).opis}, potem wraca: ${staly > 0 ? WYBOR[staly][2] : 'plan doby (NOTOWANIA)'}.`
+      : '',
+    planWazny: czasowy >= 0 || staly > 0,
     utrata: opisUtratyWyboru(s),
-    opis: aktywny === 0
-      ? 'Na tablicy: NOTOWANIA (plan doby).'
-      : `Na tablicy: ${GRUPY_WYBORU[grupaAktywna]} / ${WYBOR[aktywny][2]}. Zostaje do zmiany.` +
-        (s.reczny || s.pokazDo > s.teraz ? ' Teraz czasowo pokazywany jest inny ekran, wybrany wróci po jego końcu.' : ''),
+    opis: minuty === 0
+      ? 'Dotknięty ekran zostaje na tablicy do zmiany, także po restarcie.'
+      : `Dotknięty ekran pokaże się na ${NAZWY_TRYBU[minuty] ?? minuty + ' min'}, potem tablica wróci do poprzedniego.`,
   };
 }
 
-// Nieaktywny przycisk niczego nie wysyła (tablica też by odrzuciła, ale telefon nawet nie pyta).
+// Nieaktywny kafel niczego nie wysyła (tablica też by odrzuciła, ale telefon nawet nie pyta). Kafel "tylko na czas"
+// (F8) bez wybranego czasu podpowiada, jak go użyć.
 function wybierz(indeks) {
   if (kodWyboru(stan, indeks) !== 0) return Promise.resolve(false);
-  return polecenie('wybor', indeks).then(() => true);
+  if (tylkoNaCzas(indeks) && tryb === 0) {
+    podpowiedz = `${WYBOR[indeks][2]} działa tylko na czas: wybierz 15 min, 1 h albo 3 h nad listą.`;
+    pokazWybor();
+    return Promise.resolve(false);
+  }
+  podpowiedz = '';
+  return polecenie('wybor', indeks, tryb).then(() => true);
 }
 
-function przyciskWyboru(napis, aktywny, powod) {
+function znak(klasa, tekst) {
+  const e = document.createElement('span');
+  e.className = klasa;
+  e.textContent = tekst;
+  return e;
+}
+
+function kafel(k) {
   const b = document.createElement('button');
   b.type = 'button';
-  const tekst = document.createElement('span');
-  tekst.textContent = napis;
-  b.append(tekst);
-  if (aktywny) {
-    const znacznik = document.createElement('span');
-    znacznik.className = 'znacznik';
-    znacznik.textContent = 'AKTYWNY';
-    b.append(znacznik);
-  }
-  if (powod) {
-    const opis = document.createElement('span');
-    opis.className = 'powod';
-    opis.textContent = powod;
-    b.append(opis);
-  }
-  b.disabled = Boolean(powod);
-  b.setAttribute('aria-pressed', String(aktywny));
-  b.setAttribute('aria-disabled', String(Boolean(powod)));
-  b.className = (aktywny ? 'aktywny ' : '') + (powod ? 'nieaktywny' : '');
+  b.className = 'kafel' + (k.aktywny ? ' aktywny' : k.wroci ? ' wroci' : '') + (k.tylkoNaCzas ? ' tylko-czas' : '');
+  b.setAttribute('aria-pressed', String(k.aktywny));
+  b.append(znak('n', k.napis), znak('p', k.podpis));
+  if (k.aktywny) b.append(znak('z', 'AKTYWNY'));
+  else if (k.wroci) b.append(znak('z', 'WRÓCI TU'));
+  else if (k.tylkoNaCzas) b.append(znak('z', 'tylko na czas'));
+  if (k.tylkoNaCzas) b.setAttribute('aria-disabled', 'true');
+  b.addEventListener('click', () => { wybierz(k.indeks).catch(() => {}); });
   return b;
 }
 
 function pokazWybor() {
-  const o = opisWyboru(stan, otwartaGrupa);
+  const o = opisWyboru(stan, tryb);
   const slad = JSON.stringify(o);
-  if (slad !== ostatniOpisWyboru) {  // bez przebudowy przycisków, gdy nic się nie zmieniło (klik w trakcie odświeżenia)
+  if (slad !== ostatniOpisWyboru) {  // bez przebudowy kafli, gdy nic się nie zmieniło (klik w trakcie odświeżenia)
     ostatniOpisWyboru = slad;
-    $('wybor-grupy').replaceChildren(...o.grupy.map((g) => {
-      const b = przyciskWyboru(g.nazwa, g.aktywna, '');
-      if (g.otwarta && g.nr !== 0) b.className += ' otwarta';
-      b.addEventListener('click', () => {
-        if (g.nr === 0) { otwartaGrupa = null; wybierz(0).catch(() => {}); return; }
-        otwartaGrupa = g.nr;
-        pokazWybor();
-      });
-      return b;
+    $('wybor-sekcje').replaceChildren(...o.sekcje.map((sekcja) => {
+      const blok = document.createElement('div');
+      const naglowek = document.createElement('h3');
+      naglowek.textContent = sekcja.nazwa;
+      const siatka = document.createElement('div');
+      siatka.className = 'kafle';
+      siatka.append(...sekcja.kafle.map(kafel));
+      blok.append(naglowek, siatka);
+      return blok;
     }));
-    $('wybor-widoki').replaceChildren(...o.widoki.map((w) => {
-      const b = przyciskWyboru(w.napis, w.aktywny, w.powod);
-      b.addEventListener('click', () => { wybierz(w.indeks).catch(() => {}); });
-      return b;
+    $('nied-sum').textContent = `Niedostępne (${o.niedostepne.length})`;
+    $('nied-lista').replaceChildren(...o.niedostepne.map((w) => {
+      const li = document.createElement('li');
+      li.append(znak('', w.napis), znak('pow', w.powod));
+      return li;
     }));
   }
-  $('wybor-opis').textContent = o.opis;
+  $('nied').hidden = o.niedostepne.length === 0;
+  $('tryb-opis').textContent = o.opis;
+  $('wybor-podpowiedz').textContent = podpowiedz;
+  $('wybor-podpowiedz').hidden = !podpowiedz;
+  $('wybor-baner').textContent = o.baner;
+  $('wybor-baner').hidden = !o.baner;
+  $('plan').className = 'plan' + (o.planWazny ? ' wazny' : '');
+  $('s-ekran').textContent = naTablicy(stan).nazwa;
+  $('reczny-stan').textContent = 'Na tablicy: ' + naTablicy(stan).opis + '.';
   $('wybor-utrata').textContent = o.utrata;
   $('wybor-utrata').hidden = !o.utrata;
+}
+
+function ustawTryb(minuty) {
+  tryb = minuty;
+  podpowiedz = '';
+  for (const b of document.querySelectorAll('[data-t]')) b.setAttribute('aria-pressed', String(Number(b.dataset.t) === minuty));
+  pokazWybor();
 }
 
 function pokazParowanie() {
@@ -469,7 +567,6 @@ async function odswiezStan() {
   }
   if (bledyZRzedu === 0 && $('alarm').textContent.startsWith('Brak połączenia')) komunikat('');
   komunikat(stan.brakDostepu ? 'Tablica nie ma dostępu do danych (token). Pokazuje ostatnie dane.' : '');
-  $('s-ekran').textContent = EKRANY[stan.ekran] ?? '?';
   $('s-jasnosc').textContent = stan.wygaszona ? 'wygaszona' : `${Math.round(stan.jasnosc)}%`;
   $('s-prad').textContent = `${stan.prad.toLocaleString('pl-PL')} A`;
   $('s-dane').textContent = opisGodziny(stan.daneZ);
@@ -488,15 +585,9 @@ async function odswiezStan() {
   pokazCzas();
   pokazBaner();
   const czesci = [];
-  if (stan.reczny) czesci.push(`Ręcznie: ${EKRANY[stan.ekran]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + godzina.format(stan.recznyDo)}.`);
-  else czesci.push('Tablica pokazuje plan doby.');
   if (stan.jasnoscReczna) czesci.push(`Jasność ręcznie ${stan.jasnoscReczna > 0 ? '+' : ''}${stan.jasnoscReczna} punktów.`);
   $('reczny').textContent = czesci.join(' ');
   // Listy pokazują faktyczny stan tablicy po każdej zmianie, także gdy zostały zaznaczone w telefonie.
-  if (stan.ekran !== ostatniEkran) {
-    ostatniEkran = stan.ekran;
-    if ($('ekran').querySelector(`option[value="${stan.ekran}"]`)) $('ekran').value = String(stan.ekran);
-  }
   if (stan.paleta !== ostatniaPaleta) {
     ostatniaPaleta = stan.paleta;
     $('paleta').value = String(stan.paleta);
@@ -613,7 +704,6 @@ function pokazBaner() {
   const nadpisania = [];
   const konce = [];
   if (stan.reczny) { nadpisania.push('ekran'); if (stan.recznyDo > 0) konce.push(stan.recznyDo); }
-  if (stan.wybor > 0) nadpisania.push('wybrany ekran (zostaje do zmiany)');
   if (stan.suwak >= 0) { nadpisania.push('jasność z suwaka'); konce.push(stan.suwakDo); }
   if (stan.czasPrzesuniety) { nadpisania.push('maszyna czasu'); konce.push(stan.czasDo); }
   if (stan.pokazDo > teraz) { nadpisania.push('pokaz ekranów'); konce.push(stan.pokazDo); }
@@ -624,7 +714,7 @@ function pokazBaner() {
   $('baner').hidden = nadpisania.length === 0;
   if (nadpisania.length === 0) return;
   const najblizszy = konce.length ? Math.min(...konce) : 0;
-  $('baner-tekst').textContent = `Ręczne sterowanie: ${nadpisania.join(', ')}.` +
+  $('baner').textContent = `Ręczne sterowanie: ${nadpisania.join(', ')}.` +
     (najblizszy > teraz ? ` Najbliższy powrót samoczynny za ${Math.max(1, Math.round((najblizszy - teraz) / 60000))} min.` : ' Bez samoczynnego powrotu.');
 }
 
@@ -694,6 +784,15 @@ function opisKwarantanny() {
   return lista.map((q) => `${q.poz}: odrzucona wartość ${q.wartosc === null ? 'nieznana' : q.wartosc.toLocaleString('pl-PL')}, od ${opisGodziny(q.od)}`).join('; ') + '.';
 }
 
+// Kontrola serii automatu: wartość zamrożona (ta sama przez kilka sesji) albo źródło z datą starszą niż pokazywana.
+function opisKontroliSerii() {
+  const lista = stan.kontrolaSerii || [];
+  if (lista.length === 0) return 'brak (żadna seria nie jest zamrożona, żadne źródło nie cofnęło daty).';
+  return lista.map((k) => k.powod === 'ZAMROZONA'
+    ? `${k.poz}: seria zamrożona, ostatnia prawdziwa zmiana ${k.data} (na tablicy wartość stara)`
+    : `${k.poz}: źródło oddało datę ${k.data}, starszą niż pokazywana (zostaje nowsza wartość)`).join('; ') + '.';
+}
+
 // Przypomnienie z kalendarza: pozycje listy YAML bez daty, do uzupełnienia na najbliższe 30 dni.
 function opisKalendarza() {
   if (!stan.kalendarzWczytany) return 'tablica nie ma pliku kalendarz.json (jeszcze nie pobrany albo go nie ma w repo, powód w wierszu pobierania), więc nie wiadomo, których dat brakuje.';
@@ -732,10 +831,12 @@ function pokazDiagnostyke() {
     `Pobrania danych od północy (czas Warszawy): ${(stan.pobraniaDzis || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200 nowy plik: ${(stan.pobraniaDzis || [])[0] || 0}, 304 bez zmian: ${(stan.pobraniaDzis || [])[1] || 0}, błąd: ${(stan.pobraniaDzis || [])[2] || 0}). Wczoraj: ${(stan.pobraniaWczoraj || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200: ${(stan.pobraniaWczoraj || [])[0] || 0}, 304: ${(stan.pobraniaWczoraj || [])[1] || 0}, błąd: ${(stan.pobraniaWczoraj || [])[2] || 0}). Liczone od uruchomienia tablicy, bez zapisu do pamięci.`,
     `Pamięć wewnętrzna przy ostatnim pobraniu: ${stan.pobranieSlad || 'brak'}. Alokacje bufory mbedTLS: ${stan.tlsAlokacje || 'brak danych'}.`,
     `Kwarantanna automatu danych (wartość odrzucona jako podejrzany skok, tablica pokazuje ostatnią dobrą): ${opisKwarantanny()}`,
+    `Kontrola serii automatu danych: ${opisKontroliSerii()}`,
     `Kalendarz: ${opisKalendarza()}`,
     `Decyzje banków bez WYN po terminie: ${(stan.kalendarzBezWyn || []).length === 0 ? 'brak.' : 'UWAGA, ' + stan.kalendarzBezWyn.join('; ') + '.'}`,
     opisPobraniaPliku('Pobieranie spolki.json', stan.spolkiPobranie),
     opisPobraniaPliku('Pobieranie kalendarz.json', stan.kalendarzPobranie),
+    stan.heatWlaczone ? opisPobraniaPliku('Pobieranie heatmapy.json', stan.heatPobranie) : 'Heat mapy: wyłączone w ustawieniach, heatmapy.json nie jest pobierany (włączenie: portal albo ustawienia).',
     `Spółki WIG20 i MAG 7 (serie zamrożone, brak danych): ${opisSpolek()}`,
     `Przyczyna ostatniego nieudanego pobrania danych: ${stan.pobranieBladOpis || 'brak (ostatnie się udało albo jeszcze nie było)'}.`,
     `Adres tablicy: ${stan.ip ? 'http://' + stan.ip : 'brak (WiFi nie działa)'}. Siła WiFi: ${stan.rssi} dBm. WiFi nie działa od: ${stan.wifiBrakS > 0 ? czasTrwania(stan.wifiBrakS) : 'działa'}.`,
@@ -875,9 +976,11 @@ function start() {
   $('kino').addEventListener('click', () => polecenie('kino', stan && stan.kinoDo > stan.teraz ? 0 : 1).catch(() => {}));
   for (const b of document.querySelectorAll('[data-kolory]')) b.addEventListener('click', () => polecenie('kolory', Number(b.dataset.kolory)).catch(() => {}));
   $('slonce').addEventListener('click', () => polecenie('slonce', stan?.slonce ? 0 : 1).catch(() => {}));
-  $('wybor-notowania').addEventListener('click', () => { otwartaGrupa = null; polecenie('wybor', 0).catch(() => {}); });
-  $('pokaz').addEventListener('click', () => polecenie('ekran', Number($('ekran').value), Number($('czas').value)).catch(() => {}));
-  $('heat').addEventListener('change', () => polecenie('heat', Number($('heat').value), Number($('czas').value)).catch(() => {}));
+  for (const b of document.querySelectorAll('[data-t]')) b.addEventListener('click', () => ustawTryb(Number(b.dataset.t)));
+  // Test paneli: istniejące polecenie "ekran" z wzornikiem diod (ekran 4) na 1 minutę, potem tablica wraca do poprzedniego.
+  $('test-paneli').addEventListener('click', () => polecenie('ekran', 4, 1).catch(() => {}));
+  // Ujemny czas: tylko ustawia planszę dla pokazu ekranów, bez pokazywania heat map teraz.
+  $('heat').addEventListener('change', () => polecenie('heat', Number($('heat').value), -1).catch(() => {}));
   $('paleta').addEventListener('change', () => polecenie('paleta', Number($('paleta').value)).catch(() => {}));
   $('odswiez').addEventListener('click', async () => {
     $('dane-opis').textContent = 'Pobieram dane...';

@@ -1,0 +1,54 @@
+{
+ "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true": {
+  "plik": "fa91ad91432f1cbf.txt",
+  "zmyslone": true
+ },
+ "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true": {
+  "plik": "3e50be3c402e9fc2.txt",
+  "zmyslone": true
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD": {
+  "plik": "a32dfd78fae5f6a7.txt",
+  "zmyslone": true
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CBBTCUSD&cosd=2026-10-14": {
+  "plik": "5f83f4acda22e389.txt",
+  "zmyslone": true
+ },
+ "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=2026-10-14": {
+  "plik": "87343f6c11be502b.txt",
+  "zmyslone": true
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999995%22%2C%22mode%22%3A%22DAY%22%2C%22from%22%3A%222026-12-03%22%2C%22to%22%3A%222026-12-03%22%7D%5D": {
+  "plik": "12ac115da4661eca.txt",
+  "zmyslone": true
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999995%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%221991-01-01%22%2C%22to%22%3A%222026-12-03%22%7D%5D": {
+  "plik": "80d26170dd63a187.txt",
+  "zmyslone": true
+ },
+ "https://gpwbenchmark.pl/chart-json.php?req=%5B%7B%22isin%22%3A%22PL9999999995%22%2C%22mode%22%3A%22RANGE%22%2C%22from%22%3A%222026-10-14%22%2C%22to%22%3A%222026-12-03%22%7D%5D": {
+  "plik": "495e5b97bde36b7c.txt",
+  "zmyslone": true
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?period1=0&period2=1796342400&interval=1d": {
+  "plik": "da0263ea28eb8d60.txt",
+  "zmyslone": true
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=3mo&interval=1d": {
+  "plik": "c6af60f12e555e1a.txt",
+  "zmyslone": true
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^GSPC?period1=0&period2=1796342400&interval=1d": {
+  "plik": "a3bd0086c9828950.txt",
+  "zmyslone": true
+ },
+ "https://query1.finance.yahoo.com/v8/finance/chart/^GSPC?range=3mo&interval=1d": {
+  "plik": "89d0d9a2dd2bf8de.txt",
+  "zmyslone": true
+ },
+ "https://www.bondspot.pl/fixing_obligacji?date=20261203&month=12&year=2026": {
+  "plik": "a6d80fa35bd80199.txt",
+  "zmyslone": true
+ }
+}

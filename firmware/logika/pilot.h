@@ -21,7 +21,7 @@ constexpr int kMaxPinTries = 5;                  // błędnych prób, po któryc
 constexpr int64_t kPinCooldownMs = 60 * 1000;    // przerwa przed następnym PIN-em po zbyt wielu próbach
 constexpr int kMaxPaired = 4;                    // sparowanych telefonów naraz (najstarszy wypada)
 constexpr int kTokenHexChars = 32;               // 128 bitów
-constexpr size_t kStatusJsonCapacity = 16384;      // stały bufor odpowiedzi /api/stan (jeden blok, ponad progiem PSRAM)
+constexpr size_t kStatusJsonCapacity = 20480;      // stały bufor odpowiedzi /api/stan (jeden blok, ponad progiem PSRAM)
 constexpr int64_t kRefreshCooldownMs = 30 * 1000;  // "odśwież dane teraz" najczęściej co 30 s
 
 enum class PairResult : uint8_t { kOk, kWrongPin, kNoPin, kLocked };
@@ -82,7 +82,7 @@ struct QuarantineEntry {
   int64_t sinceMs = 0;        // od kiedy (UTC), 0: nieznane
 };
 
-// Pobieranie pliku dodatkowego (spolki.json albo kalendarz.json) do sekcji Diagnostyka: ostatnia próba, wynik, rozmiar.
+// Pobieranie pliku dodatkowego (spolki.json, kalendarz.json albo heatmapy.json) do sekcji Diagnostyka: ostatnia próba, wynik, rozmiar.
 // result: FileResult z pliki_dodatkowe.h (0 jeszcze nie było, 1 nowy 200, 2 bez zmian 304, 3 błąd, 4 odłożone z powodu
 // pamięci, 5 pliku nie ma (404), 6 odmowa dostępu, 7 plik uszkodzony, 8 plik starszy od posiadanego).
 struct FileFetchStatus {
@@ -157,6 +157,8 @@ struct PilotStatus {
   int choice = -1;
   int choiceLost = 0;
   int choiceLostEntry = -1;
+  int timedChoice = -1;          // wybór na czas: wiersz tabeli, -1 brak
+  int64_t timedChoiceUntilMs = 0;  // do kiedy (UTC), 0: brak
   int choiceState[kChoiceEntries] = {};
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)
@@ -202,12 +204,15 @@ struct PilotStatus {
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
   std::vector<QuarantineEntry> quarantine;  // kwarantanna automatu z ostatniego dane.json (do 8 pozycji)
+  std::vector<SeriesNote> seriesNotes;      // kontrola serii z ostatniego dane.json: zamrożone i cofnięte daty (do 8 pozycji)
   // Kalendarz (kalendarz.json): czy plik jest wczytany i pozycje YAML bez daty ("KRAJ ETYKIETA"), do uzupełnienia na najbliższe 30 dni.
   bool calendarLoaded = false;
   LineList calendarUndated;
   LineList calendarLate;  // decyzje banków bez WYN dłużej niż 30 min po terminie (calendarDiagnostics)
   // Pobieranie dodatkowych plików (pliki_dodatkowe.h) i wpisy spolkiDiagnostics (zamrożone serie, B/D).
-  FileFetchStatus spolkiFetch, calendarFetch;
+  FileFetchStatus spolkiFetch, calendarFetch, heatFetch;
+  bool heatLoaded = false;   // tablica ma heatmapy.json
+  bool heatEnabled = false;  // Settings::heatEnabled: bez włączenia plik nie jest pobierany
   bool spolkiLoaded = false;
   LineList spolkiDiag;
   LineList crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart

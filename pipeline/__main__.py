@@ -96,6 +96,9 @@ def main():
     if "--spolki" in sys.argv[1:]:  # ekrany SPOLKI: osobny plik i osobna pamiec (pipeline/spolki.py)
         from .spolki import main as spolki
         sys.exit(spolki([a for a in sys.argv[1:] if a != "--spolki"]))
+    if "--heatmapy" in sys.argv[1:]:  # heat mapy: osobny plik i osobna pamiec (pipeline/heatmapy.py)
+        from .heatmapy import main as heatmapy
+        sys.exit(heatmapy([a for a in sys.argv[1:] if a != "--heatmapy"]))
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--wyjscie", default="build/dane.json")
     p.add_argument("--stan", help="katalog z pamięcią między uruchomieniami")

@@ -149,9 +149,12 @@ def main():
     krok("mock/spolki.json zgodny z danymi przykładowymi makiet", ["node", "tools/mock/spolki.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne",
-          "pipeline.testy.test_okna_otwarcia", "pipeline.testy.test_kalendarz", "pipeline.testy.test_kalendarz_auto", "pipeline.testy.test_komunikaty"])
+          "pipeline.testy.test_okna_otwarcia", "pipeline.testy.test_kalendarz", "pipeline.testy.test_kalendarz_auto", "pipeline.testy.test_komunikaty",
+          "pipeline.testy.test_fixtury_zmyslone"])
     krok("automat danych: ekrany SPOLKI (fixtury, bez sieci)",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_spolki"])
+    krok("automat danych: heat mapy (zmyslony swiat, bez sieci)",
+         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_heatmapy"])
     krok("nagrywarka F8: przerabianie odpowiedzi", [sys.executable, "-m", "unittest", "-q", "tools.f8.test_nagraj"])
     krok("automat danych: plik z nagrań dla testu rdzenia",
          [sys.executable, "-m", "pipeline", "--odtworz", "pipeline/testy/nagrania", "--teraz", "2026-11-29T18:40:00Z",

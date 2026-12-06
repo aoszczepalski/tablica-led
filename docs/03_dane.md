@@ -32,6 +32,8 @@ Od 29.11.2026 automat zapisuje też kopię w prywatnym repo `tablica-led-dane`, 
 - Pamięć automatu (ostatnie dobre wartości, odpowiedzi źródeł, szczyty, `historia/RRRR.csv`) leży na gałęzi `dane`, nie na `main`.
 - Chwilowy błąd źródła: przez trzy odstępy (co najmniej 3 h) używana jest poprzednia odpowiedź bez ostrzeżenia. Potem źródło zapasowe, a gdy i ono zawiedzie, ostatnia dobra wartość z datą i ostrzeżenie `awaria` (najdłużej 125 dni).
 
+- Cofnięcie daty i zamrożona seria paska i 10Y (decyzja właściciela 6.12.2026, wydanie po 5.12): sekcja "Zamrożona seria i cofnięta data" niżej.
+
 ## Różnice między komputerem a GitHub Actions (29.11.2026)
 
 | Źródło | Na GitHubie | Skutek i wyjście |
@@ -155,6 +157,30 @@ Kostaryki BIS nie ma: `B/D`, można wpisać ręcznie w `pipeline/stopy_override.
 - JPL Horizons API (`ssd.jpl.nasa.gov/api/horizons.api`, `COMMAND='-31'`, obserwator geocentryczny, zasięg `delta` i prędkość radialna `deldot`), raz na dobę. W `dane.json`: czas UTC, odległość km, prędkość radialna km/s. Tablica: `odległość + deldot · (teraz - czas)`.
 - Gdy brak danych: model z makiety (`uklad.js`).
 
+## Zamrożona seria i cofnięta data (6.12.2026)
+
+Kod: `pipeline/zamrozenie.py` i `pipeline/skladanie.py` (`_wartosc`, `pasek`). Testy: `pipeline/testy/test_fixtury_zmyslone.py`.
+
+**Cofnięta data (N5 także dla paska).** Starsza data ze źródła nie nadpisuje nowszej wartości, tak jak dla 10Y i stóp (`_wartosc`, audyt A2): dotyczy też zapasu (FRED po odrzuconej świecy Yahoo, FRED po kwarantannie BTC). Ta sama data przechodzi (korekta). Gdy GŁÓWNE źródło odpowiedziało starszą datą, to nie awaria (źródło działa, tylko jeszcze nie ma nowszej): zostaje ostatnia wartość, w uwagach przebiegu jest wiersz, a w pliku wpis `kontrola_serii` z powodem `COFNIETA` i odrzuconą datą. Gdy główne źródło po prostu zawiodło (świeca odrzucona, kwarantanna), a zapas jest starszy, wartość zostaje z zwykłą awarią (`BRAK: SPX (YAHOO), POKAZUJE dd.mm`) i bez wpisu `COFNIETA`. Skutek uboczny: pozycja nie dostaje fałszywego "nowe_od" i nie cofa się na tablicy o dzień.
+
+**Zamrożona seria (tylko pasek i 10Y).** Ta sama wartość (po zaokrągleniu do 4 miejsc) przez co najmniej `ZAMROZENIE_SESJI` = 3 kolejne sesje rynku dla paska, a dla rentowności 10Y `ZAMROZENIE_SESJI_10Y` = 4 (decyzja właściciela 6.12.2026: mniej fałszywych alarmów przy prawdziwym bezruchu rentowności; na prawdziwych nagraniach z 29.11 źródło z Chile miało 3 równe wartości z rzędu). Sesje liczy kalendarz giełdy pozycji (`exchange_calendars`, ten sam co w `swiezosc.py`); dni bez sesji (weekend, święto) się nie liczą. 10Y PL liczy kolejne fixingi BondSpot, czyli kolejne daty w historii pamięci (`stan.json`, pole `historia`, 45 dni; źródło PL oddaje tylko dwa punkty). Pozostałe pozycje biorą punkty z historii pamięci uzupełnione szeregiem ze źródła (szereg wygrywa), więc wykrycie działa od razu po wdrożeniu, bez nowych pól stanu. Stopy banków centralnych są z tego sprawdzenia WYŁĄCZONE (stoją miesiącami z natury); test `test_stopy_bankow_centralnych_sa_wylaczone_z_kontroli_zamrozenia`.
+
+Sprawdzamy tylko wartość pobraną w tym przebiegu (nie ostatnią dobrą z pamięci po awarii: awaria ma już własne ostrzeżenie) i tylko źródła dzienne (10Y miesięczne, kraje `MIES.`, pomijamy).
+
+*Waluty i krypto: próg w godzinach*, od chwili, gdy automat pierwszy raz zobaczył tę wartość (nowe pole stanu `bez_zmiany`: `{pozycja: {"w": wartość, "od": czas UTC}}`, tylko `stan.json`, nie `dane.json`; dopisane przez `zamrozenie.bez_zmiany_od`, stare pliki stanu go nie mają i to nic nie psuje):
+
+| Rodzaj | Próg | Uzasadnienie |
+|---|---|---|
+| Waluty (NBP, EBC) | 144 h (6 dni) | jeden fixing na dzień roboczy; najdłuższa zwykła przerwa to czwartek przed Wielkanocą do wtorku po niej w kalendarzu TARGET, 5 dni (120 h), więc 144 h daje zapas i żaden zwykły weekend ani święto nie wywoła ostrzeżenia |
+| Krypto, żywe źródło (CoinGecko) | 6 h | cena handlowana całą dobę nie stoi w miejscu 6 godzin; automat pobiera ją co ok. 25 minut, więc to ok. 14 kolejnych pobrań z tą samą liczbą |
+| Krypto, zapas FRED (seria dzienna) | 72 h (3 doby) | jedna liczba na dobę kalendarzową, krypto nie ma dni bez sesji |
+
+**Progi godzinowe to konserwatywna propozycja do potwierdzenia przez właściciela, nie pomiar** (nie ma nagranej historii pobrań co kilkanaście minut, z której dałoby się je wyliczyć). Próg sesyjny 3 to decyzja właściciela. Sprawdzenie na prawdziwych nagraniach z 29.11.2026 (`pipeline/testy/nagrania`, 40-60 punktów na źródło): żaden instrument z paska nie ma dwóch równych kolejnych wartości, a wśród 14 dziennych źródeł 10Y najdłuższy odcinek to 2 równe wartości w większości źródeł (US Treasury, FRED DGS10, Bundesbank, MOF, BdE, Riksbank, NBB, BoC, Sedlabanki) i **3 w Chile (BCCh)**. Ten jeden przypadek to prawdopodobny fałszywy alarm przy progu 3 (rentowności o dwóch miejscach po przecinku mogą się powtórzyć), więc po wdrożeniu warto obserwować pole `kontrola_serii` dla 10Y i ewentualnie podnieść próg 10Y do 4.
+
+**Co widać.** Pole `kontrola_serii` w `dane.json` (powody `ZAMROZONA` i `COFNIETA`, do 8 pozycji) czyta rdzeń (`BoardData::seriesNotes`) i pokazuje sekcja Diagnostyka na stronie pilota (wiersz "Kontrola serii automatu danych"). To NIE jest komunikat w polu `ostrzezenia`: zwykły komunikat dopisałby na ekranie Notowania nowy napis, a zamrożona wartość ma wyglądać jak stara, nie jak awaria. Na tablicy wartość zamrożona jest traktowana regułą świeżości: pasek dostaje `opozniony: true` i `data` = dzień ostatniej prawdziwej zmiany (napis "Z dd.mm", jak przy każdej opóźnionej wartości), a dla pozycji z giełdą `szara_od_utc` = chwila przebiegu (szara od zaraz); krypto szarzeje od `opozniony`. 10Y dostaje `szara_od_utc` i `zolta_od_utc` = chwila przebiegu i `data` = dzień ostatniej prawdziwej zmiany (żółta z datą, jak rentowność o dwie sesje w tyle). Rdzeń C++ nie zmienił się w rysowaniu, tylko w czytaniu pola Diagnostyki.
+
+**Wzorzec porównawczy: SPOLKI (PZU).** W ekranach spółek zamrożenie wykrywa zerowy wolumen (albo obrót) przez 2 sesje (`spolki.ZAMROZENIE_SESJI`, `czysc_zamrozone`): sygnał mocny, bo bez obrotu nie powstaje kurs. Pasek i 10Y nie mają wolumenu, więc patrzą na tę samą wartość przez 3 sesje (sygnał słabszy, stąd wyższy próg). Test `test_wzorzec_pzu_zerowy_wolumen_to_zamrozenie_w_spolkach` (liczby zmyślone) zestawia obie reguły.
+
 ## Format `dane.json` (wersja 2)
 
 Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. Schemat: `pipeline/schemat.json`, publikowany obok pliku jako `schemat.json`.
@@ -176,7 +202,8 @@ Czyta go `core/data_model.cpp`, ten sam kod na tablicy i w symulatorze. Schemat:
   "iss_tle": ["1 25544U ...", "2 25544 ..."],
   "voyager1": {"czas_utc": "2026-12-01T00:00:00Z", "km": 25961234567, "kms": 21.4},
   "ostrzezenia": [{"poziom": "awaria", "tekst": "BRAK: 10Y PL (BONDSPOT), POKAZUJE 27.11", "kody": ["10Y_PL"]}],
-  "kwarantanna": [{"poz": "STOPA TR", "wartosc": 47.5, "od_utc": "2026-12-05T10:30:00Z"}]
+  "kwarantanna": [{"poz": "STOPA TR", "wartosc": 47.5, "od_utc": "2026-12-05T10:30:00Z"}],
+  "kontrola_serii": [{"poz": "SPX", "powod": "ZAMROZONA", "data": "2026-11-17"}]
 }
 ```
 
@@ -186,6 +213,7 @@ Zasady:
 - `pasek`: kolejność z pliku to kolejność na tablicy. Gwiazdka ATH, gdy `wartosc >= ath` albo `od_szczytu_proc >= 0`; waluty bez obu pól. Liczbę miejsc po przecinku zna rdzeń, można ją nadpisać polem `miejsca`.
 - `ostrzezenia`: `poziom` `awaria` (czerwone) albo `stare` (żółte). `kody` (albo pojedynczy `kod`) wskazują wartości do pokazania na żółto: `10Y_PL`, `STOPA_US`, `PASEK_SPX`. Automat daje jeden komunikat na źródło, np. `BRAK: STOPY X36 (BIS), POKAZUJE OSTATNIE`; przy ponad 20 takich parach jeden na rodzaj (`ROZNE ZRODLA`). Przy awarii 10Y pole `data` rentowności to data ostatniej dobrej wartości.
 - `kwarantanna` (opcjonalne, tylko gdy jakaś pozycja jest wstrzymana; do 8 pozycji, najstarsze pierwsze): `poz` (`STOPA TR`, `10Y PL` albo nazwa z paska, np. `SPX`), `wartosc` odrzucona wartość, `od_utc` kiedy pierwszy raz ją odrzucono (zostaje do końca kwarantanny, także przy kolejnych przebiegach). Czyta to rdzeń (`BoardData::quarantine`), pokazuje wyłącznie sekcja Diagnostyka na stronie pilota (wiersz "Kwarantanna automatu danych"); żaden ekran tablicy tego nie rysuje, więc wzorce golden się nie zmieniają. Koszt w pliku: ok. 70 B na pozycję, najwyżej ok. 0,6 KB przy budżecie 28 KB (test `test_plik_w_dzien_roboczy_miesci_sie_w_budzecie` liczy najgorszy przypadek 8 pozycji).
+- `kontrola_serii` (opcjonalne, tylko gdy coś jest zamrożone albo źródło cofnęło datę; do 8 pozycji, zamrożone pierwsze): `poz` (`10Y PL` albo nazwa z paska), `powod` (`ZAMROZONA`: `data` to dzień ostatniej prawdziwej zmiany; `COFNIETA`: `data` to odrzucona starsza data ze źródła), `data`. Czyta to rdzeń (`BoardData::seriesNotes`), pokazuje sekcja Diagnostyka (wiersz "Kontrola serii automatu danych"); ekrany tego nie rysują (sama stara wartość jest rysowana regułą świeżości). Koszt: ok. 70 B na pozycję, 0 gdy pole nieobecne; test budżetu liczy 8 pozycji: 23 170 B przy 22 613 B bez pola (budżet 28 672 B). Opis: sekcja "Zamrożona seria i cofnięta data".
 - Napisy wielkimi literami bez polskich znaków (znak spoza czcionki to spacja).
 - Liczby jako liczby. Formatowanie (miejsca po przecinku, separator tysięcy) robi rdzeń.
 - `rentownosci_10y`: `data` decyduje o wyglądzie (starsza niż ostatnia zakończona sesja giełdy kraju wg `gieldy[].zamkniecia` = żółta z datą; bez tych pól i dla bardzo starego pliku: więcej niż 2 dni robocze), `bez_benchmarku: true` = wartość miesięczna. `gieldy[].zamkniecia`: dwa zamknięcia UTC (ostatniej zakończonej i najbliższej sesji; dzień sesji = dzień UTC zamknięcia), tylko dla krajów z dziennym źródłem 10Y, liczy `pipeline/zrodla/kalendarze.py`.

@@ -2,6 +2,15 @@
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
 export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz'];
+// Napisy do identyfikatorów z tabeli wyboru rdzenia (core/screen_choice.cpp). Które wiersze są i czy działają, mówi rdzeń;
+// test (tests/sim/dymny.mjs) pilnuje, że każdy wiersz ma tu napis.
+export const ETYKIETY_WYBORU = {
+  'notowania': 'NOTOWANIA (plan doby)', 'heat.sp500': 'HEAT S&P 500', 'heat.wig': 'HEAT WIG', 'heat.stoxx600': 'HEAT STOXX 600',
+  'heat.krypto': 'HEAT KRYPTO', 'omowienia.wig20': 'WIG20', 'omowienia.mag7': 'MAG 7', 'kalendarz.dzien': 'KALENDARZ DZIEŃ',
+  'kalendarz.tydzien': 'KALENDARZ TYDZIEŃ', 'kalendarz.miesiac': 'KALENDARZ MIESIĄC', 'swiat.mapa': 'MAPA ŚWIATA',
+  'swiat.niebo': 'KSIĘŻYC I NIEBO', 'swiat.uklad': 'UKŁAD SŁONECZNY', 'swiat.swieta': 'ŚWIĄTECZNY F5',
+  'inne.f8': 'WARSZAWA, SAMOLOTY (F8, tylko na czas)', 'inne.mandelbrot': 'MANDELBROT (F7)', 'inne.rysowanie': 'RYSOWANIE',
+};
 const PIKSELE = 128 * 64;
 // Kolejność jak CommandKind w core/remote.h.
 const POLECENIA = ['ekran', 'plan', 'nastepny', 'poprzedni', 'jasniej', 'ciemniej', 'wygas', 'wlacz', 'paleta', 'f8'];
@@ -114,9 +123,53 @@ export async function wczytajRdzen(bajty) {
       return x.tl_remote(rodzaj, wartosc, minuty, teraz) === 1;
     },
 
-    // Wybór ekranu z pilota (wiersz tabeli core/screen_choice, 0 = NOTOWANIA czyści wybór). true: przyjęty.
+    // Wybór ekranu z pilota (wiersz tabeli core/screen_choice, 0 = NOTOWANIA czyści wybór). minuty: 0 na stałe,
+    // więcej: na tyle minut, potem wraca poprzedni wybór albo plan. true: przyjęty (rdzeń odrzuca wiersze bez danych).
+    wybierzEkranNaCzas(wiersz, minuty, teraz = Date.now()) {
+      return x.tl_choice_timed(wiersz, minuty, teraz) === 1;
+    },
+
+    // To samo na stałe (minuty 0).
     wybierzEkran(wiersz, teraz = Date.now()) {
-      return x.tl_choice(wiersz, teraz) === 1;
+      return x.tl_choice_timed(wiersz, 0, teraz) === 1;
+    },
+
+    // Tabela wyboru z rdzenia (identyfikatory i "tylko na czas"): strona nie ma własnej listy ekranów.
+    tabelaWyboru() {
+      const tekst = (wsk) => {
+        const b = new Uint8Array(x.memory.buffer, wsk);
+        let k = 0;
+        while (b[k] !== 0) k++;
+        return new TextDecoder().decode(b.subarray(0, k));
+      };
+      return Array.from({ length: x.tl_choice_count() }, (_, i) => ({ id: tekst(x.tl_choice_id(i)), tylkoNaCzas: x.tl_choice_timed_only(i) === 1 }));
+    },
+
+    // Wybór na stałe do zapisu w przeglądarce ("1:identyfikator" albo ""), jak zapis w NVS tablicy.
+    tekstWyboru() {
+      const n = x.tl_choice_text();
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_choice_text_ptr(), n));
+    },
+
+    // Jak start tablicy: odtwarza zapisany wybór na stałe. true: odtworzony.
+    przywrocWybor(tekst) {
+      wpisz(tekst);
+      return x.tl_choice_restore(dlugosc(tekst)) === 1;
+    },
+
+    // Polecenie pilota z adresu /api/polecenie (nazwa, v, min jako teksty), rozbiór jak w firmware. true: przyjęte.
+    poleceniePilota(nazwa, wartosc, minuty, teraz = Date.now()) {
+      const bajty = new TextEncoder().encode(`${nazwa}\0${wartosc}\0${minuty}\0`);
+      if (bajty.length > 400) return false;
+      new Uint8Array(x.memory.buffer, x.tl_data_ptr(), bajty.length).set(bajty);
+      const n = (t) => new TextEncoder().encode(t).length;
+      return x.tl_pilot_command(n(nazwa), n(wartosc), n(minuty), teraz) === 1;
+    },
+
+    // Stan jak odpowiedź /api/stan tablicy (JSON). Wołać po rysuj() z tym samym czasem.
+    stanPilota(teraz) {
+      const dl = x.tl_pilot_status(teraz);
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_pilot_json_ptr(), dl));
     },
 
     // Status wiersza tabeli wyboru: 0 dostępny, 1 niezaprogramowany, 2 wyłączony w ustawieniach, 3 brak danych.
@@ -128,13 +181,15 @@ export async function wczytajRdzen(bajty) {
       x.tl_render(teraz, naEkranie, ekran, trybJasnosci, wygladPanelu ? 1 : 0);
       const [pokazany, wedlugPlanu, noc, poczatek, koniec, jasnosc, ampery, rok, miesiac, dzien, godzina, minuta,
         sekunda, przesuniecie, dzienTygodnia, jasnoscUstawiona, amperyBezLimitu,
-        reczny, recznyOd, recznyDo, wygaszona, jasnoscReczna, autoWazna, autoProcent, luksy] = liczby(25);
+        reczny, recznyOd, recznyDo, wygaszona, jasnoscReczna, autoWazna, autoProcent, luksy,
+        wybor, wyborCzas, wyborCzasDo] = liczby(28);
       return {
         pokazany, wedlugPlanu, noc: noc === 1, poczatek, koniec, jasnosc, ampery,
         rok, miesiac, dzien, godzina, minuta, sekunda, przesuniecie, dzienTygodnia,
         jasnoscUstawiona, amperyBezLimitu,
         reczny: reczny === 1, recznyOd, recznyDo, wygaszona: wygaszona === 1, jasnoscReczna,
         autoWazna: autoWazna === 1, autoProcent, luksy,
+        wybor, wyborCzas, wyborCzasDo,
       };
     },
 

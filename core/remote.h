@@ -62,6 +62,11 @@ struct Remote {
   int64_t choiceSinceMs = 0;  // od kiedy (zegar animacji ekranu), 0 po restarcie
   int choiceLost = 0;         // ChoiceStatus, dla którego wybór został cofnięty do NOTOWAN (0: nie cofnięto)
   int choiceLostEntry = -1;   // który wiersz tabeli został cofnięty
+  // Wybór z czasem (kPinScreen z minutami): wiersz tabeli pokazany do timedUntilMs, potem wraca wybór na stałe (choice)
+  // albo plan doby. Tylko w pamięci: po restarcie znika. Wybór na stałe i ten zostają niezależne.
+  int timedChoice = -1;       // wiersz tabeli, -1 brak
+  int64_t timedSinceMs = 0;   // od kiedy (zegar animacji ekranu)
+  int64_t timedUntilMs = 0;   // do kiedy (UTC), 0 gdy brak
   int changeColors = -1;      // kolory zmian: -1 według ustawień, 0 zielony/czerwony, 1 cyjan/pomarańcz (trwałe, nie wraca z planem)
 };
 
@@ -90,8 +95,11 @@ enum class CommandKind : uint8_t {
   kTickerPause,    // value: 1 pasek stoi, 0 rusza; na kPinMin minut
   kTickerSpeed,    // value: 0 = 0,5x, 1 = 1x, 2 = 2x; na kPinMin minut
   kShow,           // value: 1 pokaz wszystkich ekranów po kShowSlotMs przez kShowMin minut, 0 koniec
-  kHeatBoard,      // value: plansza heat map 0-3 albo -1 rotacja; pokazuje ekran heat map na minutes minut (0: do odwołania)
-  kPinScreen,      // value: wiersz tabeli wyboru (screen_choice); 0 (NOTOWANIA) czyści wybór. Nieaktywny wiersz: false
+  kHeatBoard,      // value: plansza heat map 0-3 albo -1 rotacja; pokazuje ekran heat map na minutes minut (0: do odwołania,
+                   // ujemne: tylko ustawia planszę dla pokazu, bez pokazywania ekranu)
+  kPinScreen,      // value: wiersz tabeli wyboru (screen_choice); minutes: 0 i mniej na stałe (0 NOTOWANIA czyści wybór),
+                   // więcej: na tyle minut, potem wraca wybór na stałe albo plan. Nieaktywny wiersz, a także wiersz
+                   // tylko na czas (F8) bez czasu: false
 };
 
 struct Command {
@@ -115,7 +123,8 @@ struct Shown {
   bool cinema = false;     // tryb kino ogranicza jasność
   bool sliderOn = false;   // jasność pochodzi z suwaka pilota
   bool show = false;       // trwa pokaz wszystkich ekranów
-  bool pinned = false;     // ekran z wyboru w pilocie (stały, bez końca), gdy nic go nie nadpisuje
+  bool pinned = false;     // ekran z wyboru w pilocie (na stałe albo na czas), gdy nic go nie nadpisuje
+  bool timed = false;      // pinned, a wybór jest z czasem (endMs to jego koniec)
 };
 
 // Ekrany dostępne dla "następny" i "poprzedni": bez wzornika, świąteczny tylko w sezonie, F8 tylko przy f8Enabled.

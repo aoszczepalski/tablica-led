@@ -83,6 +83,8 @@ def squarify(pola: list[float], x: float, y: float, w: float, h: float) -> list[
 
 # Kafelki układamy w przestrzeni węższej o ten współczynnik, więc na ekranie są szersze niż wysokie (napis jest szerszy niż wysoki).
 ROZCIAGNIECIE = 2.2
+# Najmniejsza widoczna szerokość (bez czarnej linii), przy której F3 mieści choć jednoliterowy skrót z marginesem (heat_screen.cpp).
+ETYKIETA_MIN_W = 4
 
 
 def uloz(pozycje: list[dict], max_pozycji: int = 200, rozciagniecie: float = ROZCIAGNIECIE) -> list[dict]:
@@ -110,13 +112,16 @@ def uloz(pozycje: list[dict], max_pozycji: int = 200, rozciagniecie: float = ROZ
     return wynik
 
 
-def plansza_do_pliku(nazwa: str, dominacja: str, pozycje: list[dict], kursy_utc: str | None = None,
-                     szara_od_utc: str | None = None, max_pozycji: int = 200) -> dict:
-    """Plansza do heatmapy.json (docs/13_heat_mapy.md): kafelki jako [x, y, w, h, zmiana_w_dziesiatych_procenta, "ALIAS"].
+def plansza_z_ukladu(nazwa: str, dominacja: str, uklad: list[dict], kursy_utc: str | None = None,
+                     szara_od_utc: str | None = None, zolta_od_utc: str | None = None,
+                     bez_napisu_maly: bool = False, bez_napisow: bool = False) -> dict:
+    """Plansza do heatmapy.json (docs/13_heat_mapy.md) z gotowego układu: kafelki [x, y, w, h, zmiana_w_dziesiatych_procenta, "ALIAS"].
 
-    pozycje: [{'nazwa' (skrót), 'kap', 'zmiana'}...]. Kolory i podpisy liczy tablica, tu tylko prostokąty.
+    uklad: [{'nazwa', 'zmiana', 'x', 'y', 'w', 'h'}...] (uloz albo układ zamrożony z pamięci automatu). Kolory i podpisy liczy
+    tablica, tu tylko prostokąty. bez_napisu_maly: kafelek, na którym rdzeń i tak nie narysuje napisu (widoczne mniej niż 7 wierszy
+    albo węższy niż ETYKIETA_MIN_W, `drawLabel` w core/screens/heat_screen.cpp), dostaje pusty alias: plik mniejszy o ok. 6 B na kafelek.
+    bez_napisow: plansza bez podpisów (STOXX 600): wszystkie skróty puste, rdzeń nie rysuje wtedy żadnej etykiety.
     """
-    uklad = uloz(pozycje, max_pozycji=max_pozycji)
     plansza: dict = {'nazwa': nazwa}
     if dominacja:
         plansza['dom'] = dominacja
@@ -124,5 +129,17 @@ def plansza_do_pliku(nazwa: str, dominacja: str, pozycje: list[dict], kursy_utc:
         plansza['kursy_utc'] = kursy_utc
     if szara_od_utc:
         plansza['szara_od_utc'] = szara_od_utc
-    plansza['k'] = [[t['x'], t['y'], t['w'], t['h'], round(t['zmiana'] * 10), t['nazwa']] for t in uklad]
+    if zolta_od_utc:
+        plansza['zolta_od_utc'] = zolta_od_utc
+    plansza['k'] = [[t['x'], t['y'], t['w'], t['h'], round(t['zmiana'] * 10),
+                     '' if bez_napisow or (bez_napisu_maly and (t['h'] - 1 < 7 or t['w'] - 1 < ETYKIETA_MIN_W)) else t['nazwa']]
+                    for t in uklad]
     return plansza
+
+
+def plansza_do_pliku(nazwa: str, dominacja: str, pozycje: list[dict], kursy_utc: str | None = None,
+                     szara_od_utc: str | None = None, max_pozycji: int = 200, bez_napisu_maly: bool = False,
+                     zolta_od_utc: str | None = None) -> dict:
+    """Jak plansza_z_ukladu, ale układ liczony od zera z pozycji [{'nazwa' (skrót), 'kap', 'zmiana'}...]."""
+    return plansza_z_ukladu(nazwa, dominacja, uloz(pozycje, max_pozycji=max_pozycji), kursy_utc, szara_od_utc, zolta_od_utc,
+                            bez_napisu_maly)

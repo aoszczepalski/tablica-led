@@ -135,6 +135,7 @@ TEST(pliki_dodatkowe_plik_stary_nie_zastepuje_nowszego_a_swiezosc_szarzeje_i_zol
 TEST(pliki_dodatkowe_brak_pamieci_odklada_bez_polaczenia_i_bez_utraty_pliku) {
   FetchQueue q;
   ExtraFilePlanner& p = q.extras();
+  p.setEnabled(ExtraFile::kHeat, false);  // heat mapy wyłączone (domyślne ustawienie): nie biorą udziału w kolejce
   p.restored(ExtraFile::kSpolki, fromWarsaw(2026, 12, 4, 22, 5), 5719);
   int64_t now = fromWarsaw(2026, 12, 7, 12, 0);
   int connections = 0;
@@ -174,12 +175,12 @@ TEST(pliki_dodatkowe_kolejnosc_polaczen_nigdy_rownolegle) {
   FetchQueue q;
   const int64_t now = fromWarsaw(2026, 12, 7, 18, 0);
   int inFlight = 0, maxInFlight = 0;
-  FetchSource order[6] = {};
+  FetchSource order[8] = {};
   int count = 0;
   bool dataDue = true;
   FetchSource src = FetchSource::kData;
-  // Wszystkie trzy źródła mają termin naraz (start tablicy): najpierw dane, potem spolki, potem kalendarz.
-  while (q.next(now, dataDue, src) && count < 6) {
+  // Wszystkie cztery źródła mają termin naraz (start tablicy): najpierw dane, potem spolki, kalendarz, heat mapy.
+  while (q.next(now, dataDue, src) && count < 8) {
     CHECK(q.begin(src));
     ++inFlight;
     maxInFlight = inFlight > maxInFlight ? inFlight : maxInFlight;
@@ -191,14 +192,16 @@ TEST(pliki_dodatkowe_kolejnosc_polaczen_nigdy_rownolegle) {
     order[count++] = src;
     if (src == FetchSource::kData) dataDue = false;
     else if (src == FetchSource::kSpolki) q.extras().answered(ExtraFile::kSpolki, FileResult::kNotModified, 304, 0, now, kNoTime, nullptr);
-    else q.extras().answered(ExtraFile::kCalendar, FileResult::kNotModified, 304, 0, now, kNoTime, nullptr);
+    else if (src == FetchSource::kCalendar) q.extras().answered(ExtraFile::kCalendar, FileResult::kNotModified, 304, 0, now, kNoTime, nullptr);
+    else q.extras().answered(ExtraFile::kHeat, FileResult::kNotModified, 304, 0, now, kNoTime, nullptr);
     --inFlight;
     q.end(src);
   }
-  CHECK(count == 3);
-  CHECK(order[0] == FetchSource::kData && order[1] == FetchSource::kSpolki && order[2] == FetchSource::kCalendar);
+  CHECK(count == 4);
+  CHECK(order[0] == FetchSource::kData && order[1] == FetchSource::kSpolki && order[2] == FetchSource::kCalendar &&
+        order[3] == FetchSource::kHeat);
   CHECK(maxInFlight == 1);
-  CHECK(q.started() == 3 && q.refused() == 3 * 1);  // po jednej odmowie begin() w każdej turze
+  CHECK(q.started() == 4 && q.refused() == 4 * 1);  // po jednej odmowie begin() w każdej turze
   CHECK(!q.next(now, false, src));                  // nic więcej do zrobienia
   // end() cudzego źródła nie zwalnia miejsca.
   CHECK(q.begin(FetchSource::kData));
@@ -228,6 +231,7 @@ TEST(pliki_dodatkowe_spolki_dwa_razy_na_dobe_i_ponowienie) {
 
   // Dwa terminy na dobę: licznik wyjść z kolejki w ciągu doby roboczej, plik nigdy nie dociera (serwer odpowiada 304).
   ExtraFilePlanner p;
+  p.setEnabled(ExtraFile::kHeat, false);
   p.restored(ExtraFile::kSpolki, thu, 5700);
   p.answered(ExtraFile::kCalendar, FileResult::kNotModified, 304, 0, fromWarsaw(2026, 12, 4, 0, 0), kNoTime, nullptr);
   int fetches = 0;
@@ -338,4 +342,45 @@ TEST(pliki_dodatkowe_dane_json_nie_gubi_wskaznikow_na_pliki_dodatkowe) {
   // Zepsuty dane.json nie rusza niczego.
   CHECK(parseBoardData("{}", board) != ParseStatus::kOk);
   CHECK(board.spolki == &spolki && board.calendar == &cal);
+}
+
+// Heat mapy: heatmapy.json pytane co godzinę (krypto), wyłączone przy heatEnabled == false, błąd ponawia szybciej.
+TEST(pliki_dodatkowe_heat_co_godzine_wylaczone_bez_terminu_i_ponowienie) {
+  ExtraFilePlanner p;
+  const int64_t now = fromWarsaw(2026, 12, 8, 10, 0);
+  p.setEnabled(ExtraFile::kHeat, false);
+  p.setEnabled(ExtraFile::kSpolki, false);
+  p.setEnabled(ExtraFile::kCalendar, false);
+  ExtraFile f = ExtraFile::kSpolki;
+  CHECK(!p.next(now, f));
+  CHECK(p.nextDueMs() == kNoTime);  // nic nie ma terminu
+  p.setEnabled(ExtraFile::kHeat, true);
+  CHECK(p.next(now, f) && f == ExtraFile::kHeat);
+  // Brak pliku w repo: za godzinę; plik przyjęty: co godzinę; 304: co godzinę.
+  p.answered(ExtraFile::kHeat, FileResult::kMissing, 404, 0, now, kNoTime, nullptr);
+  CHECK(p.info(ExtraFile::kHeat).nextDueMs == now + kHeatMissingMin * kMin);
+  p.answered(ExtraFile::kHeat, FileResult::kNew, 200, 7784, now, now - 10 * kMin, nullptr);
+  CHECK(p.info(ExtraFile::kHeat).nextDueMs == now + 60 * kMin);
+  CHECK(p.settled(ExtraFile::kHeat));
+  p.answered(ExtraFile::kHeat, FileResult::kNotModified, 304, 0, now + 60 * kMin, now - 10 * kMin, nullptr);
+  CHECK(p.info(ExtraFile::kHeat).nextDueMs == now + 120 * kMin);
+  // Błąd sieci: szybkie ponowienie, nie godzina.
+  p.answered(ExtraFile::kHeat, FileResult::kError, 0, 0, now + 120 * kMin, now - 10 * kMin, nullptr);
+  CHECK(p.info(ExtraFile::kHeat).nextDueMs - (now + 120 * kMin) < 30 * kMin);
+  // Plik uszkodzony albo starszy od posiadanego: stary zostaje, ponowienie szybciej.
+  p.answered(ExtraFile::kHeat, FileResult::kBadFile, 200, 500, now + 150 * kMin, now - 10 * kMin, nullptr);
+  CHECK(p.info(ExtraFile::kHeat).loaded && p.info(ExtraFile::kHeat).generatedMs == now - 10 * kMin);
+  CHECK(p.info(ExtraFile::kHeat).nextDueMs - (now + 150 * kMin) < 60 * kMin);
+}
+
+TEST(pliki_dodatkowe_heat_sad_nowy_plik_starszy_i_uszkodzony) {
+  const std::string body = readFile("pipeline/testy/heatmapy/przyklad_zmyslony.json");
+  CHECK(!body.empty());
+  HeatBoards fresh;
+  CHECK(judgeHeat(body, kNoTime, fresh) == LoadVerdict::kAccepted);
+  CHECK(fresh.boards.size() == 4 && fresh.generatedMs != kNoTime);
+  HeatBoards later;
+  CHECK(judgeHeat(body, fresh.generatedMs + 3600 * 1000, later) == LoadVerdict::kStale);
+  HeatBoards bad;
+  CHECK(judgeHeat("{\"wersja\":1,\"plansze\":[", kNoTime, bad) == LoadVerdict::kBad);
 }

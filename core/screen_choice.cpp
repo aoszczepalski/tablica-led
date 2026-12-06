@@ -10,19 +10,29 @@ namespace {
 
 constexpr ChoiceEntry kEntries[kChoiceEntries] = {
     // Grupa NOTOWANIA: stan bez wyboru (plan doby; na tablicy domyślnie sam ekran Notowania).
-    {ChoiceGroup::kQuotes, 0, "notowania", true, Screen::kDay, -1, ChoiceNeed::kNothing},
+    {ChoiceGroup::kQuotes, 0, "notowania", true, Screen::kDay, -1, ChoiceNeed::kNothing, false},
     // HEAT MAPY: kolejność plansz jak w heatmapy.json (docs/13_heat_mapy.md).
-    {ChoiceGroup::kHeat, 0, "heat.sp500", true, Screen::kHeat, 0, ChoiceNeed::kHeatBoard},
-    {ChoiceGroup::kHeat, 1, "heat.wig", true, Screen::kHeat, 1, ChoiceNeed::kHeatBoard},
-    {ChoiceGroup::kHeat, 2, "heat.stoxx600", true, Screen::kHeat, 2, ChoiceNeed::kHeatBoard},
-    {ChoiceGroup::kHeat, 3, "heat.krypto", true, Screen::kHeat, 3, ChoiceNeed::kHeatBoard},
+    {ChoiceGroup::kHeat, 0, "heat.sp500", true, Screen::kHeat, 0, ChoiceNeed::kHeatBoard, false},
+    {ChoiceGroup::kHeat, 1, "heat.wig", true, Screen::kHeat, 1, ChoiceNeed::kHeatBoard, false},
+    {ChoiceGroup::kHeat, 2, "heat.stoxx600", true, Screen::kHeat, 2, ChoiceNeed::kHeatBoard, false},
+    {ChoiceGroup::kHeat, 3, "heat.krypto", true, Screen::kHeat, 3, ChoiceNeed::kHeatBoard, false},
     // OMOWIENIA: WIG20 i MAG 7 (docs/14_spolki_makiety.md), wymagają spolki.json.
-    {ChoiceGroup::kDiscussions, 0, "omowienia.wig20", true, Screen::kWig20, -1, ChoiceNeed::kSpolkiWig20},
-    {ChoiceGroup::kDiscussions, 1, "omowienia.mag7", true, Screen::kMag7, -1, ChoiceNeed::kSpolkiMag7},
+    {ChoiceGroup::kDiscussions, 0, "omowienia.wig20", true, Screen::kWig20, -1, ChoiceNeed::kSpolkiWig20, false},
+    {ChoiceGroup::kDiscussions, 1, "omowienia.mag7", true, Screen::kMag7, -1, ChoiceNeed::kSpolkiMag7, false},
     // KALENDARZ: widok w grupie to Settings::calendarView (core/remote.cpp, withRemote); potrzebny wczytany kalendarz.json.
-    {ChoiceGroup::kCalendar, 0, "kalendarz.dzien", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
-    {ChoiceGroup::kCalendar, 1, "kalendarz.tydzien", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
-    {ChoiceGroup::kCalendar, 2, "kalendarz.miesiac", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData},
+    {ChoiceGroup::kCalendar, 0, "kalendarz.dzien", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData, false},
+    {ChoiceGroup::kCalendar, 1, "kalendarz.tydzien", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData, false},
+    {ChoiceGroup::kCalendar, 2, "kalendarz.miesiac", true, Screen::kCalendar, -1, ChoiceNeed::kCalendarData, false},
+    // Nowe wiersze zawsze na końcu (docs/17_pilot_uklad.md). ŚWIAT I NIEBO: ekrany liczone z daty, bez danych z sieci.
+    {ChoiceGroup::kWorld, 0, "swiat.mapa", true, Screen::kMap, -1, ChoiceNeed::kNothing, false},
+    {ChoiceGroup::kWorld, 1, "swiat.niebo", true, Screen::kSky, -1, ChoiceNeed::kNothing, false},
+    {ChoiceGroup::kWorld, 2, "swiat.uklad", true, Screen::kSolar, -1, ChoiceNeed::kNothing, false},
+    // Świąteczny F5 do wyboru cały rok; plan doby pokazuje go sam tylko od 1.12 do 6.01 (core/scheduler.cpp).
+    {ChoiceGroup::kWorld, 3, "swiat.swieta", true, Screen::kXmas, -1, ChoiceNeed::kNothing, false},
+    // INNE: F8 tylko na czas (stałe odpytywanie adsb.fi jest poza zgodą), Mandelbrot, Rysowanie w budowie.
+    {ChoiceGroup::kOther, 0, "inne.f8", true, Screen::kWarsaw, -1, ChoiceNeed::kF8Enabled, true},
+    {ChoiceGroup::kOther, 1, "inne.mandelbrot", true, Screen::kMandelbrot, -1, ChoiceNeed::kNothing, false},
+    {ChoiceGroup::kOther, 2, "inne.rysowanie", false, Screen::kDay, -1, ChoiceNeed::kNothing, false},
 };
 
 constexpr std::string_view kVersionPrefix = "1:";
@@ -49,6 +59,7 @@ ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvail
   if (index < 0 || index >= kChoiceEntries) return ChoiceStatus::kNotProgrammed;
   const ChoiceEntry& e = kEntries[index];
   if (!e.programmed) return ChoiceStatus::kNotProgrammed;
+  if (e.need == ChoiceNeed::kF8Enabled && !settings.f8Enabled) return ChoiceStatus::kDisabled;
   if (e.need == ChoiceNeed::kHeatBoard) {
     if (!settings.heatEnabled) return ChoiceStatus::kDisabled;
     if (avail.heatBoards == kBoardsUnknown) return ChoiceStatus::kWaiting;
@@ -92,16 +103,20 @@ ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled) {
   return choiceAvailability(data, dataSettled, dataSettled, dataSettled);
 }
 
+bool choicePersistable(int index) {
+  return index >= 0 && index < kChoiceEntries && kEntries[index].group != ChoiceGroup::kQuotes && !kEntries[index].timedOnly;
+}
+
 std::string pinnedChoiceText(int index) {
-  // Grupa NOTOWANIA to brak wyboru, więc nie ma czego zapisywać.
-  if (index < 0 || index >= kChoiceEntries || kEntries[index].group == ChoiceGroup::kQuotes) return {};
+  // Grupa NOTOWANIA to brak wyboru, a wiersz tylko na czas (F8) nie przeżywa restartu: nie ma czego zapisywać.
+  if (!choicePersistable(index)) return {};
   return std::string(kVersionPrefix) + kEntries[index].id;
 }
 
 int pinnedChoiceFromText(std::string_view text) {
   if (text.size() <= kVersionPrefix.size() || text.substr(0, kVersionPrefix.size()) != kVersionPrefix) return -1;
   const int index = choiceIndexFromId(text.substr(kVersionPrefix.size()));
-  return index >= 0 && kEntries[index].group != ChoiceGroup::kQuotes ? index : -1;
+  return choicePersistable(index) ? index : -1;
 }
 
 }  // namespace tablica

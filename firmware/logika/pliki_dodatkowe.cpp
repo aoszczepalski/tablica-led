@@ -34,6 +34,14 @@ LoadVerdict judgeCalendar(std::string_view body, int64_t heldGeneratedMs, Calend
   return LoadVerdict::kAccepted;
 }
 
+LoadVerdict judgeHeat(std::string_view body, int64_t heldGeneratedMs, HeatBoards& fresh) {
+  if (parseHeatBoards(body, fresh) != ParseStatus::kOk) return LoadVerdict::kBad;
+  if (heldGeneratedMs != kNoTime && fresh.generatedMs != kNoTime && fresh.generatedMs < heldGeneratedMs) {
+    return LoadVerdict::kStale;
+  }
+  return LoadVerdict::kAccepted;
+}
+
 namespace {
 
 // Zamknięcie giełdy o minucie doby `minuteOfDay` w dniu `dayNumber` (dni od 1.01.1970, data w Warszawie).
@@ -114,6 +122,7 @@ bool ExtraFilePlanner::next(int64_t nowMs, ExtraFile& out) const {
   int64_t best = 0;
   for (int k = 0; k < kExtraFiles; ++k) {
     const FileFetchInfo& i = info_[k];
+    if (disabled_[k]) continue;
     if (i.nextDueMs > nowMs) continue;
     if (!found || i.nextDueMs < best) {
       found = true;
@@ -126,10 +135,18 @@ bool ExtraFilePlanner::next(int64_t nowMs, ExtraFile& out) const {
 
 int64_t ExtraFilePlanner::nextDueMs() const {
   int64_t best = kNoTime;
-  for (const FileFetchInfo& i : info_) {
-    if (best == kNoTime || i.nextDueMs < best) best = i.nextDueMs;
+  for (int k = 0; k < kExtraFiles; ++k) {
+    if (disabled_[k]) continue;
+    if (best == kNoTime || info_[k].nextDueMs < best) best = info_[k].nextDueMs;
   }
   return best;
+}
+
+void ExtraFilePlanner::setEnabled(ExtraFile file, bool enabled) {
+  const int k = static_cast<int>(file);
+  if (disabled_[k] == !enabled) return;
+  disabled_[k] = !enabled;
+  if (enabled) info_[k].nextDueMs = 0;
 }
 
 void ExtraFilePlanner::deferred(ExtraFile file, int64_t nowMs, uint32_t freeBytes, uint32_t largestBlock) {
@@ -202,6 +219,14 @@ int64_t ExtraFilePlanner::dueAfterAnswer(ExtraFile file, FileResult result, int6
     }
     return nowMs + minutesToNextCalendarFetch(kCalendarRegularMin, nowMs, cal) * kMinuteMs;
   }
+  if (file == ExtraFile::kHeat) {
+    if (result == FileResult::kMissing || result == FileResult::kDenied) return nowMs + kHeatMissingMin * kMinuteMs;
+    if (failed || result == FileResult::kBadFile || result == FileResult::kStale) {
+      return nowMs + minutesToNextFetch(FetchOutcome::kRetry, i.failures, kHeatRetryMin) * kMinuteMs;
+    }
+    if (!i.loaded) return nowMs + kHeatNoFileMin * kMinuteMs;
+    return nowMs + kHeatRegularMin * kMinuteMs;
+  }
   // spolki.json
   if (result == FileResult::kMissing || result == FileResult::kDenied) return nowMs + kSpolkiMissingMin * kMinuteMs;
   if (failed) return nowMs + minutesToNextFetch(FetchOutcome::kRetry, i.failures, kSpolkiRetryMin) * kMinuteMs;
@@ -229,7 +254,7 @@ bool FetchQueue::next(int64_t nowMs, bool dataDue, FetchSource& out) const {
   }
   ExtraFile file = ExtraFile::kSpolki;
   if (!extras_.next(nowMs, file)) return false;
-  out = file == ExtraFile::kSpolki ? FetchSource::kSpolki : FetchSource::kCalendar;
+  out = file == ExtraFile::kSpolki ? FetchSource::kSpolki : file == ExtraFile::kCalendar ? FetchSource::kCalendar : FetchSource::kHeat;
   return true;
 }
 
