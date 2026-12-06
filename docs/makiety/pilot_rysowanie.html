@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>MAKIETA: pilot, Rysowanie (C11)</title>
+<!-- MAKIETA do akceptacji (6.12.2026). Jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą i nic nie jest zapisywane
+     w telefonie. Rysunki, godziny, ilości pamięci i "paczki" poniżej są PRZYKŁADOWE albo policzone w przeglądarce.
+     Styl i kolory jak docs/makiety/pilot_uklad.html (zaakceptowany układ pilota). Opis decyzji: docs/18_rysowanie.md.
+     Szacunek prądu używa tego samego wzoru co core/power_estimate (model: 0,8 A pusty, 16 A pełna biel), to przybliżenie.
+     Dotyk: płótno ma touch-action:none, a w pełnym ekranie strona jest zablokowana (body fixed). Na prawdziwym iPhonie NIE sprawdzone. -->
+<style>
+:root { color-scheme: dark; --tlo:#0b0f14; --panel:#151b23; --tekst:#e8edf2; --przygaszony:#93a1b1; --akcent:#5ab4ff; --zly:#ff8a7a; --linia:#2b3744; --ostrz:#ff8a1a; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0 auto; max-width:30rem; padding:16px; background:var(--tlo); color:var(--tekst); font:16px/1.4 system-ui,sans-serif; overflow-x:hidden; }
+body.blok { position:fixed; left:0; right:0; top:0; bottom:0; overflow:hidden; overscroll-behavior:none; max-width:none; padding:0; }
+h1 { font-size:1.3rem; margin:0 0 8px; } h1 span { color:var(--akcent); font-weight:400; }
+h2 { font-size:1rem; margin:24px 0 8px; color:var(--akcent); }
+h3 { font-size:.8rem; margin:14px 0 6px; color:#9fb3c8; letter-spacing:.06em; text-transform:uppercase; }
+.makieta { background:#3a2a0a; border:1px solid var(--ostrz); color:#ffcf9a; border-radius:8px; padding:8px 10px; font-size:.8rem; margin:0 0 12px; }
+button, select, input { font:inherit; color:var(--tekst); background:var(--panel); border:1px solid var(--linia); border-radius:8px; padding:10px 12px; min-height:44px; max-width:100%; }
+button { cursor:pointer; touch-action:manipulation; }
+button:active { background:#223041; }
+button:focus { outline:none; }
+:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+button:disabled { opacity:.45; cursor:not-allowed; }
+.wiersz { display:flex; gap:8px; margin-top:8px; }
+.wiersz > * { flex:1; min-width:0; }
+label { display:block; margin:10px 0; color:var(--przygaszony); font-size:.9rem; }
+label > select { width:100%; margin-top:4px; }
+.opis { color:var(--przygaszony); font-size:.85rem; margin:6px 0; }
+.opis b { color:var(--tekst); }
+.stan { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; padding:0; }
+.stan div { background:var(--panel); border-radius:8px; padding:8px 10px; min-width:0; }
+.stan dt { font-size:.75rem; color:var(--przygaszony); }
+.stan dd { margin:2px 0 0; font-weight:600; }
+.baner { background:#10243a; border:1px solid var(--akcent); border-radius:8px; padding:8px 10px; margin:10px 0; font-size:.9rem; }
+.baner.szary { background:#10161d; border-color:var(--linia); color:var(--przygaszony); }
+.ostrzezenie { background:#3a2a0a; border:1px solid var(--ostrz); color:#ffd9a8; border-radius:8px; padding:8px 10px; margin:10px 0; font-size:.88rem; }
+.ostrzezenie[hidden], .baner[hidden], .komunikat[hidden], button[hidden] { display:none; }
+.komunikat { background:#3a1f1a; color:var(--zly); padding:10px; border-radius:8px; margin-top:8px; font-size:.9rem; }
+.tryb { display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; border:1px solid var(--linia); border-radius:10px; overflow:hidden; margin-top:6px; }
+.tryb button { border:0; border-left:1px solid var(--linia); border-radius:0; min-height:48px; background:var(--panel); padding:8px 4px; font-size:.95rem; }
+.tryb button:first-child { border-left:0; }
+.tryb button[aria-pressed="true"] { background:var(--akcent); color:#06121f; font-weight:700; }
+button.glowny { width:100%; margin-top:8px; background:var(--akcent); color:#06121f; border-color:var(--akcent); font-weight:700; min-height:48px; }
+button.plan { width:100%; margin-top:8px; border-color:#7a8ea3; }
+button.plan.wazny { background:#3a2a0a; border-color:var(--ostrz); color:#ffd9a8; font-weight:700; }
+button.przel[aria-pressed="true"] { background:var(--akcent); color:#06121f; border-color:var(--akcent); }
+.kafle { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.kafel { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:2px; min-height:56px; text-align:left; border:1px solid var(--linia); padding:8px 10px; min-width:0; }
+.kafel .n { font-weight:600; font-size:.95rem; line-height:1.2; }
+.kafel .p { font-size:.72rem; color:var(--przygaszony); line-height:1.2; }
+.kafel .z { font-size:.68rem; letter-spacing:.08em; font-weight:700; }
+.kafel.aktywny { background:var(--akcent); border-color:var(--akcent); color:#06121f; }
+.kafel.aktywny .p { color:#0b2a44; }
+#studio { margin-top:6px; }
+#fs-bar { display:none; align-items:center; gap:8px; padding:calc(6px + env(safe-area-inset-top)) 8px 6px; border-bottom:1px solid var(--linia); background:#0e141b; }
+#fs-bar .t { flex:1; min-width:0; font-size:.8rem; color:var(--przygaszony); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#fs-bar button { min-height:44px; padding:6px 10px; font-size:.9rem; }
+#fs-bar button[aria-pressed="true"] { background:#1d3a57; border-color:var(--akcent); }
+#stage-box { display:block; }
+.stage { position:relative; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; border:1px solid var(--linia); border-radius:6px; overflow:hidden; background:#000; cursor:crosshair; margin:0 auto; }
+.stage canvas { position:absolute; left:0; top:0; transform-origin:0 0; image-rendering:pixelated; display:block; pointer-events:none; }
+#siatka.wyl { display:none; }
+.odczyt { display:flex; justify-content:space-between; gap:8px; color:var(--przygaszony); font-size:.78rem; margin-top:6px; }
+.paczki { color:#7f93a8; font-size:.74rem; margin-top:2px; }
+#tools { margin-top:8px; }
+.pal { display:flex; flex-wrap:wrap; gap:6px; }
+.sw { width:44px; height:44px; min-height:44px; padding:0; border-radius:10px; border:2px solid #0b0f14; box-shadow:0 0 0 1px var(--linia); flex:0 0 auto; position:relative; }
+.sw[aria-pressed="true"] { box-shadow:0 0 0 3px #fff; }
+.sw.wlasny { overflow:hidden; display:block; margin:0; background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red); }
+.sw.wlasny input { position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; padding:0; border:0; min-height:0; }
+.narz { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px; }
+.narz button { padding:6px 4px; font-size:.9rem; line-height:1.15; }
+.narz button[aria-pressed="true"] { background:var(--akcent); color:#06121f; border-color:var(--akcent); font-weight:700; }
+.kropka { display:inline-block; background:currentColor; vertical-align:middle; margin-right:4px; }
+button.ostrozny { color:var(--zly); }
+button.ostrozny.potw { background:#3a1f1a; border-color:var(--zly); font-weight:700; }
+#studio.fs { position:fixed; left:0; right:0; top:0; bottom:0; width:100%; height:100vh; height:100dvh; z-index:100; background:var(--tlo); display:flex; flex-direction:column; margin:0; }
+#studio.fs #fs-bar { display:flex; }
+#studio.fs #stage-box { flex:1 1 auto; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+#studio.fs .stage { margin:0; }
+#studio.fs #tools { flex:0 0 auto; margin:0; padding:6px 8px calc(8px + env(safe-area-inset-bottom)); background:#0e141b; border-top:1px solid var(--linia); }
+#studio.fs .pal { flex-wrap:nowrap; overflow-x:auto; touch-action:pan-x; -webkit-overflow-scrolling:touch; padding:2px 2px 6px; }
+#studio.fs .odczyt, #studio.fs .paczki, #studio.fs .normalnie, #studio.fs .tylko-normalnie { display:none; }
+#studio.fs .narz { grid-template-columns:repeat(6,1fr); margin-top:2px; gap:6px; }
+.miernik { position:relative; height:14px; background:#10161d; border:1px solid var(--linia); border-radius:7px; overflow:hidden; margin:8px 0 4px; }
+.miernik i { position:absolute; left:0; top:0; bottom:0; background:#39b66a; }
+.miernik i.duzo { background:var(--ostrz); }
+.miernik s { position:absolute; top:-1px; bottom:-1px; width:2px; background:#fff; }
+.skala { display:flex; justify-content:space-between; color:var(--przygaszony); font-size:.7rem; }
+details.sekcja { border:1px solid var(--linia); border-radius:10px; margin-top:8px; background:#10161d; padding:0 12px; }
+summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; list-style:none; font-weight:600; color:var(--akcent); }
+summary::-webkit-details-marker { display:none; }
+summary::after { content:"+"; color:var(--akcent); font-size:1.3rem; }
+details[open] > summary::after { content:"\2212"; }
+details.sekcja > div { padding-bottom:12px; }
+.rys { display:grid; grid-template-columns:96px 1fr; gap:8px 10px; padding:10px 0; border-top:1px solid #1e2833; }
+.rys canvas { width:96px; height:48px; image-rendering:pixelated; background:#000; border:1px solid var(--linia); border-radius:4px; display:block; }
+.rys .nazwa { font-weight:600; overflow-wrap:anywhere; }
+.rys .meta { font-size:.74rem; color:var(--przygaszony); }
+.rys .akcje { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+.rys .akcje button { padding:6px 4px; font-size:.85rem; min-height:44px; }
+.makieta-st { margin-top:28px; border:1px dashed var(--ostrz); border-radius:10px; padding:10px; color:#ffcf9a; font-size:.85rem; }
+.makieta-st .wiersz { flex-wrap:wrap; }
+.makieta-st .wiersz button { font-size:.8rem; padding:6px 8px; flex:1 1 30%; }
+</style>
+</head>
+<body>
+<div class="makieta" id="uwaga-makieta">MAKIETA do akceptacji. Rysunki i liczby przykładowe, nic nie łączy się z tablicą i nic się nie zapisuje. Rysuj palcem (albo myszą) po płótnie.</div>
+<h1>Tablica LED <span>rysowanie</span></h1>
+
+<p class="opis">Wejście: kafel RYSOWANIE w grupie Inne (lista Ekrany). Dotknięcie kafla pokazuje na tablicy bieżący rysunek (Na stałe, 15 min, 1 h albo 3 h, jak przy innych kaflach) i otwiera tę sekcję.</p>
+<div class="kafle" style="margin-bottom:4px">
+  <button type="button" class="kafel aktywny" aria-pressed="true"><span class="n">RYSOWANIE</span><span class="p">z telefonu</span><span class="z">AKTYWNY</span></button>
+</div>
+
+<h2>Na tablicy</h2>
+<div id="baner" class="baner szary" role="status"></div>
+<div class="tryb" role="group" aria-label="Jak długo pokazywać rysunek">
+  <button type="button" data-t="0" aria-pressed="false">Na stałe</button>
+  <button type="button" data-t="15" aria-pressed="true">15 min</button>
+  <button type="button" data-t="60" aria-pressed="false">1 h</button>
+  <button type="button" data-t="180" aria-pressed="false">3 h</button>
+</div>
+<p id="tryb-opis" class="opis" role="status"></p>
+<button type="button" id="pokaz" class="glowny">Pokaż rysunek na tablicy</button>
+<button type="button" id="plan" class="plan" hidden>Wróć do planu doby</button>
+<div id="blad-pokaz" class="komunikat" role="status" hidden></div>
+
+<h2>Płótno 128 x 64</h2>
+<div id="studio">
+  <div id="fs-bar">
+    <span class="t" id="fs-t">Rysowanie</span>
+    <button type="button" id="fs-obroc" aria-pressed="true">Obróć</button>
+    <button type="button" id="fs-siatka" aria-pressed="true">Siatka</button>
+    <button type="button" id="fs-zamknij">Zamknij</button>
+  </div>
+  <div id="stage-box">
+    <div class="stage" id="stage" role="img" aria-label="Płótno do rysowania, 128 na 64 diody">
+      <canvas id="c" width="128" height="64"></canvas>
+      <canvas id="siatka" width="1024" height="512"></canvas>
+    </div>
+  </div>
+  <div class="odczyt"><span id="odczyt-poz">dioda x ?, y ?</span><span id="odczyt-zmiany">bez zmian</span></div>
+  <div class="paczki" id="paczki">Paczki do tablicy: 0 (symulacja, nic nie jest wysyłane)</div>
+  <div id="tools">
+    <div class="pal" id="pal" role="group" aria-label="Kolory"></div>
+    <div class="narz" id="narz">
+      <button type="button" data-g="1" aria-pressed="false" aria-label="Grubość 1 dioda"><span class="kropka" style="width:5px;height:5px"></span>1</button>
+      <button type="button" data-g="2" aria-pressed="false" aria-label="Grubość 2 diody"><span class="kropka" style="width:9px;height:9px"></span>2</button>
+      <button type="button" data-g="3" aria-pressed="true" aria-label="Grubość 3 diody"><span class="kropka" style="width:13px;height:13px"></span>3</button>
+      <button type="button" id="gumka" aria-pressed="false">Gumka</button>
+      <button type="button" id="cofnij">Cofnij</button>
+      <button type="button" id="ponow">Ponów</button>
+      <button type="button" id="wyczysc" class="ostrozny tylko-normalnie">Wyczyść</button>
+      <button type="button" id="fs-otworz" class="tylko-normalnie">Pełny ekran</button>
+    </div>
+    <div class="odczyt normalnie"><span id="kroki-opis">Do cofnięcia: 0</span><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="siatka-chk" checked style="min-height:0;width:18px;height:18px">siatka</label></div>
+  </div>
+</div>
+<p class="opis">Gumka przywraca czarne tło. Cofnij i Ponów działają na całe pociągnięcie (od dotknięcia do uniesienia palca). Biały zużywa najwięcej prądu (niżej).</p>
+
+<h2>Prąd i jasność</h2>
+<div class="miernik" aria-hidden="true"><i id="m-pasek"></i><s id="m-limit"></s></div>
+<div class="skala" aria-hidden="true"><span>0 A</span><span>kreska: limit prądu</span><span>4 A</span></div>
+<dl class="stan">
+  <div><dt>Szacunek prądu</dt><dd id="p-prad">0,8 A</dd></div>
+  <div><dt>Jasność na tablicy</dt><dd id="p-jasn">60%</dd></div>
+</dl>
+<div id="p-ostrz" class="ostrzezenie" role="status" hidden></div>
+<p class="opis" id="p-info"></p>
+<div class="wiersz"><button type="button" id="podglad-pan" aria-pressed="false" class="przel">Podgląd jak na tablicy (jasność, limit, kolory panelu)</button></div>
+
+<details class="sekcja" id="galeria">
+  <summary>Moje rysunki (zapis w pamięci tablicy)</summary>
+  <div>
+    <p class="opis">Zapis idzie do pamięci plików tablicy, tylko po dotknięciu "Zapisz". Do 16 rysunków, zostają po restarcie i po wyłączeniu zasilania. Pozycja "Szkic" zapisuje się sama, gdy przez 10 minut nikt nie rysuje (jedna kopia, nadpisywana).</p>
+    <div class="wiersz"><input type="text" id="nazwa" maxlength="16" placeholder="nazwa rysunku (do 16 znaków)" aria-label="Nazwa rysunku"></div>
+    <div class="wiersz"><select id="gdzie" aria-label="Gdzie zapisać"></select><button type="button" id="zapisz">Zapisz</button></div>
+    <div id="zapis-info" class="opis" role="status"></div>
+    <div id="lista"></div>
+    <p class="opis" id="lista-suma"></p>
+  </div>
+</details>
+
+<details class="sekcja">
+  <summary>Jak to działa (skrót)</summary>
+  <div class="opis">
+    <p><b>Na tablicy jest jedno płótno</b> (24 576 bajtów w pamięci PSRAM). Telefon wysyła tylko małe paczki z pociągnięciami co ok. 80 ms, nie obrazy.</p>
+    <p><b>Na czas:</b> rysunek jest na tablicy do końca czasu (nawet gdy zamkniesz stronę), potem tablica wraca do tego, co było. Płótno zostaje jeszcze 10 minut w pamięci, potem zapisuje się jako "Szkic".</p>
+    <p><b>Na stałe:</b> tablica pokazuje <b>zapisany</b> rysunek i po restarcie sama go wczytuje. Niezapisanego nie da się pokazać na stałe.</p>
+    <p><b>Jasność i prąd:</b> rysunek podlega jasności z planu, suwakowi i ogranicznikowi prądu jak każdy ekran. Zbyt jasny rysunek tablica przyciemnia w całości.</p>
+  </div>
+</details>
+
+<div class="makieta-st">
+  Tylko makieta (nie będzie tego na prawdziwej stronie): wczytaj przykład
+  <div class="wiersz" id="presety"></div>
+  <label>Jasność tablicy w tej chwili (z planu)
+    <select id="jasn-tablicy"><option value="25">25% (noc)</option><option value="60" selected>60% (dzień)</option><option value="100">100% (suwak)</option></select>
+  </label>
+  <div class="wiersz"><button type="button" id="pelna-gal">Pamięć rysunków: pełna (16 z 16)</button><button type="button" id="bity6" aria-pressed="false" class="przel">Panel: 6 bitów</button></div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const W = 128, H = 64;
+const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+const TERAZ = 14 * 60 + 20;
+const hm = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const przecinek = (x, d) => x.toFixed(d).replace('.', ',');
+
+/* ---------- płótno: dane, rysowanie, kroki cofania ---------- */
+const pix = new Uint8Array(W * H * 3);
+let T = pix;               // cel rysowania (płótno albo bufor do miniatur)
+let rec = null;            // nagrywanie kroku: Map pozycja -> stary kolor
+function put(x, y, c) {
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const i = (y * W + x) * 3;
+  if (rec && T === pix) { const p = y * W + x; if (!rec.has(p)) rec.set(p, [T[i], T[i + 1], T[i + 2]]); }
+  T[i] = c[0]; T[i + 1] = c[1]; T[i + 2] = c[2];
+}
+function stamp(x, y, sz, c) { const a = -((sz - 1) >> 1); for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) put(x + a + dx, y + a + dy, c); }
+function line(x0, y0, x1, y1, sz, c) {
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let e = dx + dy;
+  for (;;) { stamp(x0, y0, sz, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+const fillRect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(x, y, c); };
+const disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.5) put(cx + x, cy + y, c); };
+
+const undoSt = [], redoSt = [];
+const MAX_KROKI = 50, BUDZET = 256 * 1024;
+let zmiany = 0;
+let opisPlotna = '';
+const kosztKrokow = (l) => l.reduce((a, s) => a + s.pos.length * 5, 0);
+function krokBegin() { rec = new Map(); }
+function krokEnd() {
+  const m = rec; rec = null;
+  const pos = [], col = [];
+  for (const [p, old] of m) {
+    const i = p * 3;
+    if (old[0] !== pix[i] || old[1] !== pix[i + 1] || old[2] !== pix[i + 2]) { pos.push(p); col.push(...old); }
+  }
+  if (!pos.length) return false;
+  undoSt.push({ pos: Uint16Array.from(pos), col: Uint8Array.from(col) });
+  redoSt.length = 0;
+  while (undoSt.length > MAX_KROKI || kosztKrokow(undoSt) > BUDZET) undoSt.shift();
+  zmiany++;
+  return true;
+}
+function krok(fn) { krokBegin(); fn(); krokEnd(); }
+// Cofnięcie i ponowienie tą samą operacją: zamiana kolorów pikseli z kolorami zapisanymi w kroku (5 bajtów na piksel).
+function zamien(s) {
+  for (let k = 0; k < s.pos.length; k++) {
+    const i = s.pos[k] * 3;
+    for (let q = 0; q < 3; q++) { const t = pix[i + q]; pix[i + q] = s.col[k * 3 + q]; s.col[k * 3 + q] = t; }
+  }
+}
+function cofnij() { const s = undoSt.pop(); if (!s) return; zamien(s); redoSt.push(s); zmiany++; wyslij('cofnij'); odswiez(); }
+function ponow() { const s = redoSt.pop(); if (!s) return; zamien(s); undoSt.push(s); zmiany++; wyslij('ponów'); odswiez(); }
+
+/* ---------- panel: gamma CIE, bity, dithering 4x4 (jak core/panel_model) ---------- */
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const lin = (v) => { const L = v * 100 / 255; return L <= 8 ? L / 903.3 : Math.pow((L + 16) / 116, 3); };
+const dutyTab = {};
+function duty(v, bits) { const t = dutyTab[bits] || (dutyTab[bits] = Array.from({ length: 256 }, (_, i) => Math.floor(lin(i) * ((1 << bits) - 1) + 0.5) / ((1 << bits) - 1))); return t[v]; }
+const codeTab = {};
+function code(v, bits, x, y) {
+  const t = codeTab[bits] || (codeTab[bits] = Array.from({ length: 256 }, (_, i) => Math.floor(lin(i) * ((1 << bits) - 1) * 65536 + 0.5)));
+  const thr = v < 24 ? 0 : (BAYER[y & 3][x & 3] * 2 + 1) * 2048;
+  return Math.min(Math.floor((t[v] + thr) / 65536), (1 << bits) - 1);
+}
+function naPanelu(v, bits, share, x, y) {
+  const l = code(v, bits, x, y) / ((1 << bits) - 1) * share;
+  const e = l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055;
+  return Math.floor(e * 255 + 0.5);
+}
+
+/* ---------- model prądu (core/power_estimate) ---------- */
+const MODEL = { idle: 0.8, full: 16 }, LIMIT_USTAW = 3.5, LIMIT_TWARDY = 4.0;
+const limitEf = Math.min(LIMIT_USTAW, LIMIT_TWARDY);
+let bity = 8, jasnTablicy = 60;
+function sredniaMoc(buf, bits) { let s = 0; for (let i = 0; i < buf.length; i++) s += duty(buf[i], bits); return s / buf.length; }
+const prad = (srMoc, b) => MODEL.idle + srMoc * MODEL.full * b / 100;
+function jasnoscOgraniczona(srMoc, zadana) {
+  if (prad(srMoc, zadana) <= limitEf) return zadana;
+  return Math.floor((limitEf - MODEL.idle) / (srMoc * MODEL.full / 100) * 10) / 10;
+}
+
+/* ---------- wyświetlanie ---------- */
+let podgladPanelu = false, rafWisi = false;
+const cv = $('c'), cx = cv.getContext('2d');
+function rysujPlotno(bOgr) {
+  const img = cx.createImageData(W, H), d = img.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 3, o = (y * W + x) * 4;
+    if (podgladPanelu) { for (let q = 0; q < 3; q++) d[o + q] = naPanelu(pix[i + q], bity, bOgr / 100, x, y); }
+    else { d[o] = pix[i]; d[o + 1] = pix[i + 1]; d[o + 2] = pix[i + 2]; }
+    d[o + 3] = 255;
+  }
+  cx.putImageData(img, 0, 0);
+}
+function odswiez() { if (rafWisi) return; rafWisi = true; requestAnimationFrame(() => { rafWisi = false; pelnyOdswiez(); }); }
+function pelnyOdswiez() {
+  const sr = sredniaMoc(pix, bity);
+  const bOgr = jasnoscOgraniczona(sr, jasnTablicy);
+  rysujPlotno(bOgr);
+  const a = prad(sr, jasnTablicy), aOgr = prad(sr, bOgr);
+  $('p-prad').textContent = przecinek(a, 1) + ' A' + (bOgr < jasnTablicy ? ' (po limicie ' + przecinek(aOgr, 1) + ' A)' : '');
+  $('p-jasn').textContent = jasnTablicy + '%' + (bOgr < jasnTablicy ? ' (limit: ' + przecinek(bOgr, 1) + '%)' : '');
+  const pr = $('m-pasek'); pr.style.width = Math.min(100, a / 4 * 100) + '%'; pr.className = bOgr < jasnTablicy ? 'duzo' : '';
+  $('m-limit').style.left = (limitEf / 4 * 100) + '%';
+  const o = $('p-ostrz');
+  if (bOgr < jasnTablicy) {
+    o.hidden = false;
+    o.textContent = 'Za dużo jasnych diod: przy jasności ' + jasnTablicy + '% rysunek brałby ok. ' + przecinek(a, 1) + ' A. Limit prądu to ' + przecinek(limitEf, 1) + ' A, więc tablica przyciemni CAŁY rysunek do ' + przecinek(bOgr, 1) + '% (nie tylko białe miejsca). Ciemniejsze kolory albo mniej wypełnienia: obraz zostanie jaśniejszy.';
+  } else { o.hidden = true; }
+  const bialy = Math.floor((limitEf - MODEL.idle) / MODEL.full * 1000) / 10;
+  $('p-info').textContent = 'Cały ekran biały tablica pokaże zawsze najwyżej z jasnością ' + przecinek(bialy, 1) + '% (limit ' + przecinek(limitEf, 1) + ' A, twardy sufit 4,0 A). Szacunek z modelu, nie pomiar: ' + przecinek(MODEL.idle, 1) + ' A pusty, ' + MODEL.full + ' A pełna biel.';
+  $('fs-t').textContent = przecinek(a, 1) + ' A' + (bOgr < jasnTablicy ? ', przyciemni do ' + przecinek(bOgr, 0) + '%' : ', bez limitu') + ' | cofnij: ' + undoSt.length;
+  $('cofnij').disabled = !undoSt.length; $('ponow').disabled = !redoSt.length;
+  const kb = kosztKrokow(undoSt) + kosztKrokow(redoSt);
+  $('kroki-opis').textContent = 'Do cofnięcia: ' + undoSt.length + ' z ' + MAX_KROKI + ' (w pamięci tablicy ok. ' + przecinek(kb / 1024, 1) + ' KB z 256 KB)';
+  $('odczyt-zmiany').textContent = zmiany ? 'niezapisane zmiany' : 'bez zmian';
+  baner();
+}
+
+/* ---------- układ płótna: zwykły i pełny ekran z obrotem ---------- */
+let fs = false, obrot = true, siatka = true, skala = 3, rotAkt = false;
+const stage = $('stage'), box = $('stage-box'), sg = $('siatka');
+function rysujSiatke() {
+  const g = sg.getContext('2d'); g.clearRect(0, 0, 1024, 512); g.lineWidth = 2;
+  for (let x = 0; x <= W; x++) { g.strokeStyle = x % 8 === 0 ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.13)'; g.beginPath(); g.moveTo(x * 8, 0); g.lineTo(x * 8, 512); g.stroke(); }
+  for (let y = 0; y <= H; y++) { g.strokeStyle = y % 8 === 0 ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.13)'; g.beginPath(); g.moveTo(0, y * 8); g.lineTo(1024, y * 8); g.stroke(); }
+}
+function uklad() {
+  const wys = window.innerHeight > window.innerWidth;
+  rotAkt = fs && obrot && wys;
+  const bw = box.clientWidth, bh = fs ? box.clientHeight : 1e9;
+  const lw = rotAkt ? H : W, lh = rotAkt ? W : H;
+  skala = Math.max(1, Math.min((bw - 2) / lw, (bh - 2) / lh));
+  stage.style.width = (lw * skala + 2) + 'px'; stage.style.height = (lh * skala + 2) + 'px';
+  for (const el of [cv, sg]) {
+    el.style.width = (W * skala) + 'px'; el.style.height = (H * skala) + 'px';
+    el.style.transform = rotAkt ? 'translate(' + (H * skala) + 'px,0) rotate(90deg)' : 'none';
+    el.style.left = '1px'; el.style.top = '1px';
+  }
+  sg.classList.toggle('wyl', !siatka);
+  $('fs-siatka').setAttribute('aria-pressed', String(siatka));
+  $('fs-obroc').setAttribute('aria-pressed', String(obrot));
+  $('fs-obroc').hidden = !wys;
+}
+function punkt(ev) {
+  const r = stage.getBoundingClientRect();
+  const sx = ev.clientX - r.left - 1, sy = ev.clientY - r.top - 1;
+  const lx = rotAkt ? sy / skala : sx / skala, ly = rotAkt ? (H * skala - sx) / skala : sy / skala;
+  return [Math.max(0, Math.min(W - 1, Math.floor(lx))), Math.max(0, Math.min(H - 1, Math.floor(ly)))];
+}
+function pelnyEkran(on) {
+  fs = on;
+  $('studio').classList.toggle('fs', on);
+  document.body.classList.toggle('blok', on);
+  $('uwaga-makieta').hidden = on;
+  if (on) window.scrollTo(0, 0);
+  uklad(); odswiez();
+}
+$('fs-otworz').addEventListener('click', () => pelnyEkran(true));
+$('fs-zamknij').addEventListener('click', () => pelnyEkran(false));
+$('fs-obroc').addEventListener('click', () => { obrot = !obrot; uklad(); });
+$('fs-siatka').addEventListener('click', () => { siatka = !siatka; $('siatka-chk').checked = siatka; uklad(); });
+$('siatka-chk').addEventListener('change', (e) => { siatka = e.target.checked; uklad(); });
+window.addEventListener('resize', uklad);
+window.addEventListener('orientationchange', () => setTimeout(uklad, 150));
+
+/* ---------- narzędzia ---------- */
+const KOLORY = [['czerwony', '#ff2a2a'], ['pomarańczowy', '#ff8a1a'], ['żółty', '#ffd400'], ['limonkowy', '#a6ff2a'], ['zielony', '#39ff6a'], ['turkusowy', '#19e6c8'], ['błękitny', '#8ff0ff'], ['niebieski', '#3a6bff'], ['fioletowy', '#9a4bff'], ['magenta', '#ff3df0'], ['różowy', '#ff8fb8'], ['biały', '#ffffff'], ['szary', '#808080'], ['brązowy', '#8a4b1a']];
+let kolor = KOLORY[0][1], grub = 3, gumkaOn = false;
+const pal = $('pal');
+for (const [nazwa, h] of KOLORY) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'sw'; b.style.background = h; b.dataset.h = h; b.setAttribute('aria-label', nazwa); b.setAttribute('aria-pressed', String(h === kolor));
+  b.addEventListener('click', () => { kolor = h; gumkaOn = false; zaznacz(); });
+  pal.append(b);
+}
+const wl = document.createElement('label'); wl.className = 'sw wlasny'; wl.setAttribute('aria-label', 'własny kolor');
+const wi = document.createElement('input'); wi.type = 'color'; wi.value = '#ff7a00';
+wi.addEventListener('input', () => { kolor = wi.value; gumkaOn = false; zaznacz(); });
+wl.append(wi); pal.append(wl);
+function zaznacz() {
+  for (const b of pal.querySelectorAll('button.sw')) b.setAttribute('aria-pressed', String(!gumkaOn && b.dataset.h === kolor));
+  for (const b of $('narz').querySelectorAll('[data-g]')) b.setAttribute('aria-pressed', String(Number(b.dataset.g) === grub));
+  $('gumka').setAttribute('aria-pressed', String(gumkaOn));
+}
+for (const b of $('narz').querySelectorAll('[data-g]')) b.addEventListener('click', () => { grub = Number(b.dataset.g); zaznacz(); });
+$('gumka').addEventListener('click', () => { gumkaOn = !gumkaOn; zaznacz(); });
+$('cofnij').addEventListener('click', cofnij);
+$('ponow').addEventListener('click', ponow);
+let wyczyscTimer = 0;
+$('wyczysc').addEventListener('click', () => {
+  const b = $('wyczysc');
+  if (!b.classList.contains('potw')) {
+    b.classList.add('potw'); b.textContent = 'Na pewno?';
+    wyczyscTimer = setTimeout(() => { b.classList.remove('potw'); b.textContent = 'Wyczyść'; }, 3000);
+    return;
+  }
+  clearTimeout(wyczyscTimer); b.classList.remove('potw'); b.textContent = 'Wyczyść';
+  krok(() => fillRect(0, 0, W - 1, H - 1, [0, 0, 0]));
+  wyslij('wyczyść'); odswiez();
+});
+zaznacz();
+
+/* ---------- pociągnięcia: Pointer Events, paczki co 80 ms (tylko licznik, nic nie jest wysyłane) ---------- */
+let rysuje = false, ost = null, paczka = [], paczkiN = 0, ostBajty = 0, flushT = 0;
+function wypiszPaczki(op) { $('paczki').textContent = 'Paczki do tablicy: ' + paczkiN + ', ostatnia ' + ostBajty + ' B (' + op + '; limit 512 B), symulacja'; }
+function wyslij(op) { paczkiN++; ostBajty = 3; wypiszPaczki(op); }
+function flush(koniec) {
+  if (!paczka.length && !koniec) return;
+  paczkiN++; ostBajty = 8 + 2 * Math.min(120, Math.max(1, paczka.length));
+  paczka = ost ? [ost] : [];
+  wypiszPaczki(koniec ? 'koniec pociągnięcia' : 'linia łamana');
+}
+const kolorRys = () => (gumkaOn ? [0, 0, 0] : hex(kolor));
+function ruch(p) {
+  if (ost && ost[0] === p[0] && ost[1] === p[1]) return;
+  if (ost) line(ost[0], ost[1], p[0], p[1], grub, kolorRys()); else stamp(p[0], p[1], grub, kolorRys());
+  ost = p; paczka.push(p);
+  odswiez();
+}
+stage.addEventListener('pointerdown', (ev) => {
+  if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+  ev.preventDefault();
+  try { stage.setPointerCapture(ev.pointerId); } catch (e) { /* Safari bez przechwycenia też działa */ }
+  rysuje = true; ost = null; paczka = [];
+  krokBegin(); ruch(punkt(ev));
+  clearInterval(flushT); flushT = setInterval(() => flush(false), 80);
+});
+stage.addEventListener('pointermove', (ev) => {
+  const p = punkt(ev);
+  $('odczyt-poz').textContent = 'dioda x ' + p[0] + ', y ' + p[1];
+  if (!rysuje) return;
+  ev.preventDefault();
+  const lista = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+  for (const e of (lista.length ? lista : [ev])) ruch(punkt(e));
+});
+function koniecRysowania() {
+  if (!rysuje) return;
+  rysuje = false; clearInterval(flushT);
+  krokEnd(); flush(true); ost = null; odswiez();
+}
+stage.addEventListener('pointerup', koniecRysowania);
+stage.addEventListener('pointercancel', koniecRysowania);
+// Safari: bez tego strona potrafi się przewijać albo powiększać mimo touch-action.
+for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+for (const t of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) stage.addEventListener(t, (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => { if (fs && !e.target.closest('.pal')) e.preventDefault(); }, { passive: false });
+
+/* ---------- przykładowe rysunki (operacje = kroki cofania) ---------- */
+function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function hsv(h, s, v) { const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)]; }
+const C = (s) => hex(s);
+const serce = (x, y) => { const nx = (x - 64) / 21, ny = (30 - y) / 21; return Math.pow(nx * nx + ny * ny - 1, 3) - nx * nx * Math.pow(ny, 3) <= 0; };
+const PRZYKLADY = {
+  domek: { nazwa: 'Domek', ops: [
+    () => fillRect(0, 52, 127, 63, C('#1fbf4a')),
+    () => disc(104, 14, 8, C('#ffd400')),
+    () => fillRect(40, 30, 80, 52, C('#ff2a2a')),
+    () => { for (let r = 0; r <= 14; r++) { const h = Math.round(r * 1.9); fillRect(60 - h, 16 + r, 60 + h, 16 + r, C('#ff8a1a')); } },
+    () => fillRect(57, 40, 63, 52, C('#8a4b1a')),
+    () => fillRect(46, 35, 52, 41, C('#8ff0ff')),
+    () => fillRect(68, 35, 74, 41, C('#8ff0ff')),
+    () => { for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; line(Math.round(104 + 11 * Math.cos(t)), Math.round(14 + 11 * Math.sin(t)), Math.round(104 + 14 * Math.cos(t)), Math.round(14 + 14 * Math.sin(t)), 1, C('#ffd400')); } },
+  ] },
+  serce: { nazwa: 'Serce', ops: [
+    () => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (serce(x, y)) put(x, y, C('#ff3df0')); },
+    () => { for (let y = 10; y < 22; y++) for (let x = 40; x < 60; x++) if (serce(x, y) && ((x - 50) * (x - 50) + (y - 16) * (y - 16)) < 30) put(x, y, C('#ff8fb8')); },
+  ] },
+  tecza: { nazwa: 'Tęcza', ops: ['#ff2a2a', '#ff8a1a', '#ffd400', '#39ff6a', '#19e6c8', '#3a6bff', '#9a4bff'].map((h, i) => () => {
+    const r0 = 56 - i * 4;
+    for (let y = 0; y < 63; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x - 64, y - 62); if (d <= r0 + 0.3 && d > r0 - 4) put(x, y, C(h)); }
+  }) },
+  gwiazdy: { nazwa: 'Gwiazdy', ops: [0, 1, 2, 3, 4].map((k) => () => {
+    const rnd = mulberry(7 + k * 31);
+    for (let n = 0; n < 14; n++) { const c = C(KOLORY[Math.floor(rnd() * KOLORY.length)][1]); stamp(Math.floor(rnd() * W), Math.floor(rnd() * H), rnd() < 0.2 ? 2 : 1, c); }
+  }).concat([() => { const c = C('#ffd400'); line(64, 26, 64, 38, 1, c); line(58, 32, 70, 32, 1, c); put(64, 32, C('#ffffff')); }]) },
+  gradient: { nazwa: 'Gradient', ops: [0, 1, 2, 3].map((q) => () => {
+    for (let y = q * 16; y < q * 16 + 16; y++) for (let x = 0; x < W; x++) put(x, y, hsv(x / W * 360, 1 - q * 0.08, 1 - y / H * 0.85));
+  }) },
+  biel: { nazwa: 'Pełna biel (test limitu)', ops: [() => fillRect(0, 0, W - 1, H - 1, [255, 255, 255])] },
+};
+function zbuduj(klucz) {
+  const b = new Uint8Array(W * H * 3), stary = T, staryRec = rec; T = b; rec = null;
+  for (const op of PRZYKLADY[klucz].ops) op();
+  T = stary; rec = staryRec; return b;
+}
+function wczytajPrzyklad(klucz) {
+  pix.fill(0); undoSt.length = 0; redoSt.length = 0;
+  for (const op of PRZYKLADY[klucz].ops) krok(op);
+  opisPlotna = PRZYKLADY[klucz].nazwa; zmiany = 1; wyslij('wczytanie');
+  odswiez();
+}
+for (const [k, v] of Object.entries(PRZYKLADY)) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = v.nazwa.replace(' (test limitu)', '');
+  b.addEventListener('click', () => wczytajPrzyklad(k)); $('presety').append(b);
+}
+
+/* ---------- format pliku (docs/18_rysowanie.md): rozmiar z kodowania paleta + RLE albo surowy ---------- */
+const NAGL = 48;
+function rozmiarPliku(buf) {
+  const kol = new Set(); let biegi = 0, pop = -1, d = 0;
+  for (let i = 0; i < buf.length; i += 3) {
+    const k = buf[i] << 16 | buf[i + 1] << 8 | buf[i + 2]; kol.add(k);
+    if (k !== pop) { biegi++; d = 1; } else if (++d > 255) { biegi++; d = 1; }
+    pop = k;
+  }
+  const n = kol.size;
+  if (n <= 256) return { bajty: NAGL + 3 * n + 2 * biegi, tryb: 'paleta + RLE', kolorow: n };
+  return { bajty: NAGL + W * H * 3, tryb: 'surowy RGB', kolorow: n };
+}
+
+/* ---------- galeria ---------- */
+const MAX_RYS = 16;
+let rysunki = [];
+function dodajPrzykladowy(nr, klucz, nazwa) { const data = zbuduj(klucz); rysunki.push({ nr, nazwa, data, info: rozmiarPliku(data) }); }
+dodajPrzykladowy(1, 'domek', 'Domek'); dodajPrzykladowy(2, 'serce', 'Serce'); dodajPrzykladowy(3, 'tecza', 'Tęcza');
+dodajPrzykladowy(4, 'gwiazdy', 'Gwiazdy'); dodajPrzykladowy(5, 'gradient', 'Gradient');
+const szkic = { nr: 0, nazwa: 'Szkic (zapis automatyczny 13:58)', data: zbuduj('gwiazdy'), info: null }; szkic.info = rozmiarPliku(szkic.data);
+const blokKB = (b) => Math.ceil(b / 4096) * 4;
+function miniatura(data) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), img = g.createImageData(W, H);
+  for (let i = 0, o = 0; i < data.length; i += 3, o += 4) { img.data[o] = data[i]; img.data[o + 1] = data[i + 1]; img.data[o + 2] = data[i + 2]; img.data[o + 3] = 255; }
+  g.putImageData(img, 0, 0); return c;
+}
+let usunPotw = -1;
+function galeria() {
+  const L = $('lista'); L.replaceChildren();
+  const wszystkie = [szkic, ...rysunki];
+  for (const r of wszystkie) {
+    const d = document.createElement('div'); d.className = 'rys';
+    d.append(miniatura(r.data));
+    const t = document.createElement('div');
+    const n = document.createElement('div'); n.className = 'nazwa'; n.textContent = (r.nr ? '#' + r.nr + ' ' : '') + r.nazwa;
+    const m = document.createElement('div'); m.className = 'meta';
+    m.textContent = przecinek(r.info.bajty / 1024, 1) + ' KB (' + r.info.tryb + ', ' + r.info.kolorow + ' kol.), w pamięci plików ' + blokKB(r.info.bajty) + ' KB';
+    t.append(n, m); d.append(t);
+    const a = document.createElement('div'); a.className = 'akcje';
+    const o = document.createElement('button'); o.type = 'button'; o.textContent = 'Otwórz';
+    o.addEventListener('click', () => {
+      if (zmiany && !confirmOtw(r)) return;
+      $('zapis-info').dataset.otw = '';
+      pix.set(r.data); undoSt.length = 0; redoSt.length = 0; zmiany = 0; opisPlotna = r.nazwa;
+      $('zapis-info').textContent = 'Otwarto: ' + r.nazwa + ' (historia cofania wyczyszczona).'; wyslij('otwarcie'); odswiez();
+    });
+    const p = document.createElement('button'); p.type = 'button'; p.textContent = 'Na tablicę';
+    p.addEventListener('click', () => { pix.set(r.data); undoSt.length = 0; redoSt.length = 0; zmiany = 0; opisPlotna = r.nazwa; stanPokazu = { tryb, do: TERAZ + tryb, nazwa: r.nazwa }; odswiez(); });
+    const u = document.createElement('button'); u.type = 'button'; u.className = 'ostrozny'; u.textContent = usunPotw === r.nr ? 'Na pewno?' : 'Usuń';
+    u.addEventListener('click', () => {
+      if (usunPotw !== r.nr) { usunPotw = r.nr; galeria(); setTimeout(() => { if (usunPotw === r.nr) { usunPotw = -1; galeria(); } }, 3000); return; }
+      rysunki = rysunki.filter((x) => x !== r); usunPotw = -1; galeria();
+    });
+    if (r.nr === 0) u.disabled = true;
+    a.append(o, p, u); d.append(a); L.append(d);
+  }
+  const razem = wszystkie.reduce((s, r) => s + r.info.bajty, 0), blok = wszystkie.reduce((s, r) => s + blokKB(r.info.bajty), 0);
+  $('lista-suma').textContent = 'Zapisane: ' + rysunki.length + ' z ' + MAX_RYS + ' (plus Szkic). Razem ' + przecinek(razem / 1024, 1) + ' KB, w pamięci plików z zaokrągleniem do bloków 4 KB: ' + blok + ' KB. Największy możliwy jeden rysunek: ' + przecinek((NAGL + W * H * 3) / 1024, 1) + ' KB.';
+  const sel = $('gdzie'); sel.replaceChildren();
+  const nowy = document.createElement('option'); nowy.value = 'nowy';
+  nowy.textContent = rysunki.length >= MAX_RYS ? 'Pełno: nadpisz jeden' : 'Nowy (#' + (rysunki.length + 1) + ')';
+  sel.append(nowy);
+  for (const r of rysunki) { const op = document.createElement('option'); op.value = String(r.nr); op.textContent = 'Nadpisz #' + r.nr + ' ' + r.nazwa; sel.append(op); }
+  if (rysunki.length >= MAX_RYS) sel.value = String(rysunki[0].nr);
+}
+function confirmOtw(r) {
+  const k = $('zapis-info');
+  if (k.dataset.otw === r.nazwa) return true;
+  k.dataset.otw = r.nazwa; k.textContent = 'Masz niezapisane zmiany. Dotknij "Otwórz" jeszcze raz, żeby je porzucić i otworzyć: ' + r.nazwa + '.'; return false;
+}
+$('zapisz').addEventListener('click', () => {
+  const nazwa = ($('nazwa').value || opisPlotna || 'Bez nazwy').slice(0, 16);
+  const sel = $('gdzie').value, data = Uint8Array.from(pix), info = rozmiarPliku(data);
+  if (sel === 'nowy') {
+    if (rysunki.length >= MAX_RYS) { $('zapis-info').textContent = 'Pamięć rysunków pełna (16 z 16): nadpisz jeden albo usuń.'; return; }
+    rysunki.push({ nr: rysunki.length ? Math.max(...rysunki.map((x) => x.nr)) + 1 : 1, nazwa, data, info });
+  } else {
+    const r = rysunki.find((x) => String(x.nr) === sel); r.nazwa = nazwa; r.data = data; r.info = info;
+  }
+  zmiany = 0; opisPlotna = nazwa;
+  $('zapis-info').textContent = 'Zapisano "' + nazwa + '": ' + przecinek(info.bajty / 1024, 1) + ' KB (' + info.tryb + '). Zapis trwa chwilę, tablica rysuje dalej.';
+  galeria(); odswiez();
+});
+$('pelna-gal').addEventListener('click', () => {
+  if (rysunki.length < MAX_RYS) { let n = Math.max(...rysunki.map((x) => x.nr)); while (rysunki.length < MAX_RYS) { n++; const data = zbuduj('serce'); rysunki.push({ nr: n, nazwa: 'Rysunek ' + n, data, info: rozmiarPliku(data) }); } }
+  else rysunki = rysunki.slice(0, 5);
+  galeria();
+});
+$('bity6').addEventListener('click', () => { bity = bity === 8 ? 6 : 8; $('bity6').setAttribute('aria-pressed', String(bity === 6)); odswiez(); });
+$('jasn-tablicy').addEventListener('change', (e) => { jasnTablicy = Number(e.target.value); odswiez(); });
+$('podglad-pan').addEventListener('click', () => { podgladPanelu = !podgladPanelu; $('podglad-pan').setAttribute('aria-pressed', String(podgladPanelu)); odswiez(); });
+
+/* ---------- co pokazuje tablica ---------- */
+let tryb = 15, stanPokazu = null;
+function opisTrybu() {
+  $('tryb-opis').textContent = tryb === 0
+    ? 'Na stałe: tablica pokazuje ZAPISANY rysunek i po restarcie sama go wczytuje. Najpierw zapisz rysunek (sekcja "Moje rysunki").'
+    : 'Rysunek pokaże się na ' + (tryb === 15 ? '15 minut' : tryb === 60 ? '1 godzinę' : '3 godziny') + ' (także niezapisany), potem tablica wróci do poprzedniego ekranu. Płótno zostaje w tablicy jeszcze 10 minut.';
+}
+function baner() {
+  const b = $('baner'), btn = $('pokaz'), plan = $('plan');
+  if (stanPokazu) {
+    b.className = 'baner';
+    b.textContent = stanPokazu.tryb === 0
+      ? 'Na tablicy: RYSOWANIE "' + stanPokazu.nazwa + '" na stałe (po restarcie wraca).'
+      : 'Na tablicy: RYSOWANIE do ' + hm(stanPokazu.do) + ', potem wraca: NOTOWANIA (plan doby). Każde pociągnięcie widać od razu.';
+    btn.hidden = true; plan.hidden = false; plan.className = 'plan wazny';
+  } else {
+    b.className = 'baner szary';
+    b.textContent = 'Rysunek jest na płótnie tablicy, ale tablica go jeszcze nie pokazuje: pokazuje NOTOWANIA (plan doby).';
+    btn.hidden = false; plan.hidden = true;
+  }
+}
+for (const b of document.querySelectorAll('.tryb button')) b.addEventListener('click', () => {
+  tryb = Number(b.dataset.t);
+  for (const x of document.querySelectorAll('.tryb button')) x.setAttribute('aria-pressed', String(x === b));
+  opisTrybu(); $('blad-pokaz').hidden = true;
+});
+$('pokaz').addEventListener('click', () => {
+  if (tryb === 0 && (zmiany || !opisPlotna)) {
+    $('blad-pokaz').hidden = false;
+    $('blad-pokaz').textContent = 'Na stałe da się pokazać tylko zapisany rysunek (po restarcie tablica wczytuje go z pamięci plików). Zapisz rysunek albo wybierz 15 min, 1 h lub 3 h.';
+    return;
+  }
+  $('blad-pokaz').hidden = true;
+  stanPokazu = { tryb, do: TERAZ + tryb, nazwa: opisPlotna || 'Szkic' };
+  baner();
+});
+$('plan').addEventListener('click', () => { stanPokazu = null; baner(); });
+
+/* ---------- start ---------- */
+rysujSiatke(); galeria(); opisTrybu(); uklad();
+const par = new URLSearchParams(location.hash.slice(1));
+if (par.get('p') && PRZYKLADY[par.get('p')]) wczytajPrzyklad(par.get('p'));
+if (par.get('t')) { tryb = Number(par.get('t')); for (const x of document.querySelectorAll('.tryb button')) x.setAttribute('aria-pressed', String(Number(x.dataset.t) === tryb)); opisTrybu(); }
+if (par.get('j')) { jasnTablicy = Number(par.get('j')); $('jasn-tablicy').value = String(jasnTablicy); }
+if (par.get('pp')) { podgladPanelu = true; $('podglad-pan').setAttribute('aria-pressed', 'true'); }
+if (par.get('show')) stanPokazu = { tryb, do: TERAZ + tryb, nazwa: opisPlotna || 'Szkic' };
+if (par.get('g')) $('galeria').open = true;
+if (par.get('fs')) pelnyEkran(true);
+odswiez(); baner();
+</script>
+</body>
+</html>

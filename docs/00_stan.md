@@ -29,7 +29,7 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Otwarte sprawy i decyzje
 - Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.
 - Heat mapy: akceptacja makiety `docs/img/heat_makieta.png`. Do rozstrzygnięcia: kryptowaluty ze stablecoinami, legalne źródło kapitalizacji, pokrycie etykiet STOXX.
-- Pilot 2.0 dalej: C5 i C6 (potrzebny wygląd), C10 (harmonogram), C11 Rysowanie (makieta do akceptacji), na końcu C2 (OTA z pilota).
+- Pilot 2.0 dalej: C5 i C6 (potrzebny wygląd), C10 (harmonogram), C11 Rysowanie (makieta `docs/makiety/pilot_rysowanie.html` i decyzje `docs/18_rysowanie.md` do akceptacji, bez kodu), na końcu C2 (OTA z pilota).
 - Zasilanie płytki: zmierzone jałowe 5,33 V, wg oceny w porządku (INSTRUKCJA, rozdz. 12); wariant stałego zasilania z Wago dalej niesprawdzony.
 - Poniedziałek 7.12 ok. 9:30: sprawdzić "Pierwsza cena dnia" (WIG).
 - Twardy limit 4,0 A jest modelowy: wymaga kalibracji watomierzem.
