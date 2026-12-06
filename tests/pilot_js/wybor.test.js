@@ -106,6 +106,26 @@ const JAK_DZIS = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 14: 2, 
   assert.strictEqual(q.elements.plan.className, 'plan wazny');
   assert.strictEqual(q.elements['wybor-baner'].hidden, true);
 
+
+  // 2a. Jedno źródło: kafel "Ekran", aktywny kafel, baner i napis pod "Wróć do planu doby" zawsze mówią to samo.
+  const zgodne = (pp, oczekiwany) => {
+    assert.strictEqual(pp.elements['s-ekran'].textContent, oczekiwany, 'kafel Ekran');
+    const akt = wszystkieKafle(pp).filter((k) => znacznik(k) === 'AKTYWNY').map(nazwa);
+    assert.deepStrictEqual(akt, [oczekiwany], 'aktywny kafel');
+    assert.ok(pp.elements['reczny-stan'].textContent.includes(oczekiwany), 'napis pod przyciskiem: ' + pp.elements['reczny-stan'].textContent);
+    if (!pp.elements['wybor-baner'].hidden) assert.ok(pp.elements['wybor-baner'].textContent.startsWith('Na tablicy: ' + oczekiwany), 'baner');
+  };
+  const z = page();
+  ustaw(z, stanZ({}, { ekran: 0 })); zgodne(z, 'NOTOWANIA');
+  ustaw(z, stanZ({}, { ekran: 2 })); zgodne(z, 'KSIĘŻYC I NIEBO');                       // plan doby pokazuje Księżyc
+  ustaw(z, stanZ({}, { wybor: 11, ekran: 0 })); zgodne(z, 'KSIĘŻYC I NIEBO');            // na stałe, nawet gdy ekran jeszcze stary
+  ustaw(z, stanZ({}, { wybor: 11, ekran: 2 })); zgodne(z, 'KSIĘŻYC I NIEBO');
+  ustaw(z, stanZ({}, { wyborCzas: 15, wyborCzasDo: 1000000 + 3600000, ekran: 0 })); zgodne(z, 'MANDELBROT');  // 1 h
+  assert.ok(z.elements['wybor-baner'].textContent.includes('MANDELBROT do '));
+  ustaw(z, stanZ({}, { wybor: 10, wyborCzas: 15, wyborCzasDo: 1000000 + 3600000, ekran: 6 })); zgodne(z, 'MANDELBROT');
+  assert.ok(z.elements['wybor-baner'].textContent.includes('potem wraca: MAPA ŚWIATA'));
+  assert.ok(!z.elements['reczny-stan'].textContent.includes('plan doby'), 'przy wyborze nie ma napisu o planie doby');
+
   // 3. Niedostępne zwinięte, z powodem w wierszu (F8 ma własny powód), nie są przyciskami.
   assert.strictEqual(q.elements.nied.hidden, false);
   assert.strictEqual(q.elements['nied-sum'].textContent, 'Niedostępne (11)');

@@ -52,6 +52,7 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
     <p id="wybor-podpowiedz" class="opis" role="status" hidden></p>
     <div id="wybor-sekcje"></div>
     <button type="button" id="plan" class="plan" data-pilot="plan">Wróć do planu doby</button>
+    <p id="reczny-stan" class="opis"></p>
     <p id="reczny" class="opis"></p>
     <p id="wybor-utrata" class="komunikat" role="status" hidden></p>
     <details id="nied" class="nied" hidden>
@@ -399,6 +400,19 @@ function wyborCzasowy(s) {
   return s && s.wyborCzas >= 0 && WYBOR[s.wyborCzas] && s.wyborCzasDo > s.teraz ? s.wyborCzas : -1;
 }
 
+// Jedno źródło prawdy o tym, co jest na tablicy: kafel "Ekran", aktywny kafel, baner i napis pod "Wróć do planu doby"
+// biorą wszystko stąd (wyborCzas, wybor, ekran ze stanu tablicy). Numer wiersza kafla dla ekranu pokazywanego z planu doby.
+const WIERSZ_EKRANU = { 0: 0, 1: 10, 2: 11, 3: 12, 5: 13, 6: 15, 7: 14 };  // EKRANY -> wiersz WYBOR (wzornik i heat bez kafla)
+function naTablicy(s) {
+  const czasowy = wyborCzasowy(s);
+  const staly = wyborStaly(s);
+  if (czasowy >= 0) return { wiersz: czasowy, nazwa: WYBOR[czasowy][2], rodzaj: 'czas', opis: `${WYBOR[czasowy][2]} do ${godzina.format(s.wyborCzasDo)}` };
+  if (staly > 0) return { wiersz: staly, nazwa: WYBOR[staly][2], rodzaj: 'stale', opis: `${WYBOR[staly][2]} na stałe` };
+  const wiersz = s && s.ekran !== undefined ? (WIERSZ_EKRANU[s.ekran] ?? -1) : 0;
+  const nazwa = wiersz >= 0 ? WYBOR[wiersz][2] : String(EKRANY[s && s.ekran] ?? '?').toLocaleUpperCase('pl');
+  return { wiersz, nazwa, rodzaj: s && s.reczny ? 'reczny' : 'plan', opis: s && s.reczny ? `${nazwa} ręcznie${s.recznyDo > 0 ? ' do ' + godzina.format(s.recznyDo) : ''}` : `plan doby (${nazwa})` };
+}
+
 function opisUtratyWyboru(s) {
   if (!s || !(s.wyborBrak > 0) || !WYBOR[s.wyborBrakWiersz]) return '';
   return `Ekran ${WYBOR[s.wyborBrakWiersz][2]} przestał być dostępny (${POWODY_WYBORU[s.wyborBrak] ?? 'niedostępny'}). Tablica wróciła do NOTOWAŃ.`;
@@ -407,7 +421,7 @@ function opisUtratyWyboru(s) {
 function opisWyboru(s, minuty) {
   const staly = wyborStaly(s);
   const czasowy = wyborCzasowy(s);
-  const aktywny = czasowy >= 0 ? czasowy : staly;
+  const aktywny = naTablicy(s).wiersz;
   const dostepny = (i) => kodWyboru(s, i) === 0;
   return {
     sekcje: KOLEJNOSC.map((lista, nr) => ({
@@ -421,7 +435,7 @@ function opisWyboru(s, minuty) {
     })),
     niedostepne: WYBOR.map((w, i) => ({ indeks: i, napis: w[2], powod: powodWyboru(s, i) })).filter((w) => !dostepny(w.indeks)),
     baner: czasowy >= 0
-      ? `Na tablicy: ${WYBOR[czasowy][2]} do ${godzina.format(s.wyborCzasDo)}, potem wraca: ${staly > 0 ? WYBOR[staly][2] : 'plan doby (NOTOWANIA)'}.`
+      ? `Na tablicy: ${naTablicy(s).opis}, potem wraca: ${staly > 0 ? WYBOR[staly][2] : 'plan doby (NOTOWANIA)'}.`
       : '',
     planWazny: czasowy >= 0 || staly > 0,
     utrata: opisUtratyWyboru(s),
@@ -494,6 +508,8 @@ function pokazWybor() {
   $('wybor-baner').textContent = o.baner;
   $('wybor-baner').hidden = !o.baner;
   $('plan').className = 'plan' + (o.planWazny ? ' wazny' : '');
+  $('s-ekran').textContent = naTablicy(stan).nazwa;
+  $('reczny-stan').textContent = 'Na tablicy: ' + naTablicy(stan).opis + '.';
   $('wybor-utrata').textContent = o.utrata;
   $('wybor-utrata').hidden = !o.utrata;
 }
@@ -551,7 +567,6 @@ async function odswiezStan() {
   }
   if (bledyZRzedu === 0 && $('alarm').textContent.startsWith('Brak połączenia')) komunikat('');
   komunikat(stan.brakDostepu ? 'Tablica nie ma dostępu do danych (token). Pokazuje ostatnie dane.' : '');
-  $('s-ekran').textContent = EKRANY[stan.ekran] ?? '?';
   $('s-jasnosc').textContent = stan.wygaszona ? 'wygaszona' : `${Math.round(stan.jasnosc)}%`;
   $('s-prad').textContent = `${stan.prad.toLocaleString('pl-PL')} A`;
   $('s-dane').textContent = opisGodziny(stan.daneZ);
@@ -570,8 +585,6 @@ async function odswiezStan() {
   pokazCzas();
   pokazBaner();
   const czesci = [];
-  if (stan.reczny) czesci.push(`Ręcznie: ${EKRANY[stan.ekran]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + godzina.format(stan.recznyDo)}.`);
-  else czesci.push('Tablica pokazuje plan doby.');
   if (stan.jasnoscReczna) czesci.push(`Jasność ręcznie ${stan.jasnoscReczna > 0 ? '+' : ''}${stan.jasnoscReczna} punktów.`);
   $('reczny').textContent = czesci.join(' ');
   // Listy pokazują faktyczny stan tablicy po każdej zmianie, także gdy zostały zaznaczone w telefonie.
