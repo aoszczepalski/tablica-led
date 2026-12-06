@@ -1,6 +1,6 @@
 # 19. Pilot: edytor planu doby (makieta do akceptacji)
 
-Stan 6.12.2026: **tylko makieta i opis, bez zmian w rdzeniu, firmware i pilocie.** Kod dopiero po akceptacji właściciela.
+Stan 6.12.2026: **tylko makieta i opis, bez zmian w rdzeniu, firmware i pilocie.** Kod dopiero po akceptacji właściciela. Dokument i makieta uzgodnione z kodem gałęzi `pilot2` (po scaleniu: 17 wierszy tabeli wyboru, wybór z czasem, bufor stanu 20 KB, F8 tylko na czas).
 
 - Makieta: `docs/makiety/pilot_plan_doby.html` (jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą, szerokość 390 px). Dane i godziny są zmyślone. Na dole ramka "Tylko makieta": dzień (środa, piątek, sobota, lato), godzina, co robi pilot, stan tablicy, plan startowy. Układ początkowy z adresu, np. `#p=przyklad&dz=pt&h=23:30&o=stale` (parametry: `p` plan, `dz` dzień, `h` godzina, `o` pilot, `tab`, `s`, `f=add|edit`, `od`, `do`, `fs`).
 - Zrzuty 390 px (skala 2) w `docs/img/`: `pilot_plan_domyslny.png` (plan domyślny, jak dziś), `pilot_plan_przyklad.png` (przykład właściciela: 7-17 Notowania, 17-22 mapa, 22-7 niebo; oś doby, lista, "Teraz" i "Za godzinę"), `pilot_plan_weekend.png` (zakładka Weekend, inny plan), `pilot_plan_dodaj.png` (formularz, przedział przez północ 22-7), `pilot_plan_blad.png` (walidacja: początek równy końcowi), `pilot_plan_limit.png` (12 przedziałów, limit), `pilot_plan_pilot.png` (wybór na stałe z pilota ma pierwszeństwo, niezapisane zmiany, piątek 23:30 i plan weekendu o północy).
@@ -11,7 +11,7 @@ Stan 6.12.2026: **tylko makieta i opis, bez zmian w rdzeniu, firmware i pilocie.
 - Rdzeń (`core/scheduler.cpp`, `core/settings.h`: `Schedule`) ma pełny plan: 7-22 Notowania, o :00 i :30 mapa na 2 min (od 1.12 do 6.01 F5 zamiast mapy, tylko w dzień), 22:00-22:30 niebo, potem cykl 40 min (Układ 5, mapa 15, niebo 5, mapa 15). Plan nie rozróżnia dni roboczych i weekendu: `LocalTime::weekday` istnieje, ale scheduler go nie czyta.
 - **Na tablicy domyślnie działa co innego:** `Schedule::onlyQuotes` jest w rdzeniu `false`, ale firmware ustawia `true` (`firmware/src/wspolne/pamiec.cpp`, klucz `tylkonot`, domyślnie 1). Czyli dziś plan to **same Notowania całą dobę**, w nocy przyciemnione. Pełny plan wraca po odznaczeniu "Pokazuj tylko Notowania" w portalu.
 - `onlyMandelbrot` (hobby) ma pierwszeństwo nad `onlyQuotes` i nad pełnym planem.
-- Nad planem stoi `resolve` w `core/remote.cpp`: ekran na czas (`screenSet`), pokaz, wybór na stałe (`choice`), dopiero plan. Plan jest więc zawsze "pod spodem" i czeka.
+- Nad planem stoi `resolve` w `core/remote.cpp` (kolejność z kodu `pilot2`): nadpisanie ekranu (`screenSet`, `shown.manual`), pokaz, **wybór z czasem** (`timedChoice`, kafel 15 min, 1 h, 3 h, tylko w pamięci, po czasie znika), **wybór na stałe** (`choice`, zapis w NVS), dopiero plan. Czas wyboru z czasem upływa także wtedy, gdy ekran stał się niedostępny; wtedy wraca wybór na stałe albo plan. Plan jest więc zawsze "pod spodem" i czeka.
 - Jasność: `Segment::night` wybiera jasność dzienną albo nocną (domyślnie jasność według Słońca, `sunBrightness`). Edytor nie zmienia jasności.
 
 Domyślny plan edytora = to, co jest dziś: brak własnego planu, tablica działa jak teraz (`onlyQuotes`). W edytorze wygląda to jak jeden przedział Notowania 00:00-24:00 w obu zakładkach.
@@ -26,10 +26,10 @@ Sekcja zwijana "Plan doby" w pilocie (po sekcji Ekrany). Od góry:
 4. **Oś doby** 0-24 z kolorowymi przedziałami (nazwa skrócona w środku), znacznikiem "teraz" i kreskami okienek mapy pod osią.
 5. **Lista przedziałów** (godziny od-do, czas trwania, "przez północ", ekran, uwagi, Zmień, Usuń).
 6. **Dodaj przedział** i **Skopiuj do weekendu / z dni roboczych**.
-7. **Formularz przedziału**: "Cała doba", Od i Do (godzina i minuta co 15 min), kafle ekranów **z tej samej tabeli co wybór ekranów** (grupy Rynki, Świat i niebo, Inne; niedostępne w zwiniętym "Niedostępne (N)" z powodem jak w `docs/17_pilot_uklad.md`), pole "Mapa w okienkach" (tylko przy Notowaniach), podgląd skutku ("Po wstawieniu: ...", "Zmieni się: ..."), błąd na czerwono.
+7. **Formularz przedziału**: "Cała doba", Od i Do (godzina i minuta co 15 min), kafle ekranów **z tej samej tabeli co wybór ekranów** (17 wierszy `core/screen_choice`, grupy Rynki, Świat i niebo, Inne; wzornika diod w tabeli nie ma, F8 jest tylko na czas, więc w planie zawsze w "Niedostępne" z powodem "tylko na czas z pilota"; niedostępne w zwiniętym "Niedostępne (N)" z powodem jak w `docs/17_pilot_uklad.md`), pole "Mapa w okienkach" (tylko przy Notowaniach), podgląd skutku ("Po wstawieniu: ...", "Zmieni się: ..."), błąd na czerwono.
 8. **Święta**: przełącznik "F5 zamiast mapy w okienkach 1.12-6.01" (dziś zachowanie wbudowane w rdzeń).
 9. **Zapisz na tablicy**, Cofnij zmiany, **Przywróć domyślny** (dwa dotknięcia, żeby nie skasować przypadkiem), rozmiar zapisu w bajtach.
-10. Zwinięte: **Gotowe wzory** (jak dziś; przykład właściciela; pełny plan z dokumentacji) i **Co ma pierwszeństwo na tablicy** (lista pięciu poziomów z podświetleniem aktualnego).
+10. Zwinięte: **Gotowe wzory** (jak dziś; przykład właściciela; pełny plan z dokumentacji) i **Co ma pierwszeństwo na tablicy** (pięć poziomów: ekran z czasem, pokaz, wybór na stałe, plan własny, "tylko Notowania"; podświetla aktualny).
 
 ### Jak edycja gwarantuje brak luk i nakładek
 
@@ -39,7 +39,7 @@ Plan to **jedna zamknięta doba** (od 00:00 do 24:00), każdy kwadrans ma dokła
 - więcej niż 12 przedziałów w jednym rodzaju dnia ("Wyszłoby 13, a najwyżej 12. Usuń któryś albo połącz sąsiednie"),
 - usunięcie jedynego przedziału (przycisk wyszarzony, wyjaśnienie pod listą).
 
-Ekranu niedostępnego (np. HEAT przy wyłączonych heat mapach) nie da się wybrać. Gdy ekran zapisany w planie straci dostępność później (brak pliku z danymi), tablica pokazuje NOTOWANIA, jak `validateChoice` przy wyborze na stałe, a wiersz listy ma ostrzeżenie.
+Ekranu niedostępnego (np. HEAT przy wyłączonych heat mapach; F8 jako `timedOnly`) nie da się wybrać. Gdy ekran zapisany w planie straci dostępność później (brak pliku z danymi), tablica pokazuje NOTOWANIA, jak `validateChoice` przy wyborze na stałe, a wiersz listy ma ostrzeżenie.
 
 ### Przedział przez północ
 
@@ -61,7 +61,7 @@ Ekranu niedostępnego (np. HEAT przy wyłączonych heat mapach) nie da się wybr
 | 2 | CRC16 całości |
 
 Rozmiar: 6 B + 3 B na przedział, od 12 B (po jednym przedziale) do **78 B** (24 przedziały). Przykład właściciela (3 + 2 przedziały) to 21 B. Brak klucza = plan domyślny (0 B), więc "Przywróć domyślny" to skasowanie klucza. Blob w NVS zajmuje (długość / 32 zaokrąglone w górę) + 1 wpis po 32 B: 78 B to 4 wpisy (128 B) z partycji NVS 64 KB (`firmware/partycje.csv`). Zapis nie przesuwa istniejących kluczy (`wybor`, `tylkonot`, ...).
-- **Kod ekranu:** numer wiersza tabeli `screen_choice` (reguła z `docs/17_pilot_uklad.md`: nowe wiersze tylko na końcu, numery stałe). Notowania w planie to `Screen::kDay`, nie "brak wyboru". Kody specjalne: CYKL NOCNY (wzór planu, nie ekran). Alternatywą jest zapis identyfikatora tekstowego jak `pinnedChoiceText`, ale przy 24 przedziałach to ok. 400 B zamiast 78 B; rekomendacja: numer z tabelą testującą stałość.
+- **Kod ekranu:** numer wiersza tabeli `screen_choice` (dziś 17 wierszy, `kChoiceEntries`; reguła z `docs/17_pilot_uklad.md`: nowe wiersze tylko na końcu, numery stałe). Zapis bloba pilnuje, że wiersz `timedOnly` (F8) i niezaprogramowany (RYSOWANIE) nie trafia do planu; `sanitized` odrzuca taki plan. Notowania w planie to `Screen::kDay`, nie "brak wyboru". Kody specjalne: CYKL NOCNY (wzór planu, nie ekran). Alternatywą jest zapis identyfikatora tekstowego jak `pinnedChoiceText`, ale przy 24 przedziałach to ok. 400 B zamiast 78 B; rekomendacja: numer z tabelą testującą stałość.
 - Zapis po CRC i walidacji: uszkodzony albo nieznany blob daje plan domyślny (jak dziś uszkodzony `wybor` daje brak wyboru), nigdy zawieszenie ani pusty ekran.
 
 ## Jak rdzeń czyta plan użytkownika
@@ -95,12 +95,12 @@ Zmieniają się (po akceptacji):
 
 ## Polecenia pilota i rozmiar stanu
 
-- **Nie dokładam planu do `/api/stan`.** Bufor odpowiedzi stanu to stałe 16 KB (`kStatusJsonCapacity`), największa odpowiedź to dziś 12 798 B (zapas ok. 3,5 KB, `docs/11_odpornosc.md`). Wskazany w zadaniu limit 20 KB nie odpowiada kodowi: dziś jest 16 KB i zapas nie pozwoli na wiele. Plan jako osobna, mała odpowiedź:
+- **Plan w `/api/stan` czy osobno.** Bufor stanu to na gałęzi `pilot2` stałe 20 KB (`kStatusJsonCapacity` = 20480; `docs/11_odpornosc.md` opisuje jeszcze 16 KB i największą odpowiedź 12 798 B z 5.12, bez nowych pól). Plan (do ok. 1,2 KB) technicznie by się zmieścił, ale rekomenduję **osobny endpoint**: stan strona pobiera co chwilę i do każdego zapytania budowałby oba plany, a plan zmienia się raz na tygodnie; tylko plan potrzebuje podglądu szkicu (POST), więc i tak ma własne polecenie; i nie zabiera zapasu bufora, który Diagnostyka zjada wierszami. Zmienia się to bez kosztu, jeśli właściciel woli jedno miejsce. Plan jako osobna, mała odpowiedź:
   - `GET /api/plan`: oba plany (do ok. 1 KB: 24 przedziały po ok. 25 B tekstu), znacznik własny/domyślny, **wynik obliczony przez rdzeń**: ekran teraz i za godzinę, początek i koniec odcinka, następna zmiana. ~1,2 KB, wysyłka kawałkami jak inne odpowiedzi.
   - `POST` polecenia `plan` z ciałem JSON (do ok. 1 KB, limit sprawdzany po stronie tablicy): tablica waliduje `sanitized`, zapisuje do NVS tylko po przejściu walidacji i odpowiada tym samym kształtem co `GET`. Błąd walidacji: kod i tekst po polsku (te trzy komunikaty z makiety).
   - Polecenie `plan-podglad`: to samo bez zapisu (wynik "Po zapisie" w makiecie liczy rdzeń, nie JS). Rzadko wołane (po dotknięciu Wstaw przedział, najwyżej raz na sekundę).
   - Polecenie `plan-domyslny`: kasuje klucz `planu`.
-- W `/api/stan` dochodzą tylko dwa pola: `planWlasny` (0/1) i `planZmiana` (numer wersji zapisu, żeby strona wiedziała, że ma pobrać `/api/plan` ponownie): kilkanaście bajtów, bez ryzyka dla limitu 16 KB.
+- W `/api/stan` dochodzą tylko dwa pola: `planWlasny` (0/1) i `planZmiana` (numer wersji zapisu, żeby strona wiedziała, że ma pobrać `/api/plan` ponownie): kilkanaście bajtów, bez ryzyka dla limitu 20 KB.
 - Pilot (strona) trzyma szkic planu i rysuje oś i listę z tego, co użytkownik wpisał; "Teraz" i "Za godzinę" zawsze z odpowiedzi rdzenia.
 - Zapis do flash tylko po "Zapisz na tablicy" (jeden zapis bloba), nigdy w trakcie edycji. NVS zużywa się od zapisów: właściciel nie zapisuje planu setki razy dziennie, a jeden blob ma ok. 4 wpisy.
 - Parowanie PIN-em, limity zapytań i kolejka poleceń bez zmian.
@@ -130,19 +130,19 @@ Ryzyko C10 zostaje: zmiana `core/scheduler` i testów 14-dobowych (opisane wyże
 3. Czy **noc należy do dnia, w którym się zaczęła** (piątek 22:00 do soboty 7:00 według planu pn-pt), czy każda doba kalendarzowa ma swój plan (rekomendacja: kalendarzowa, prostsza i zgodna ze zmianą czasu)? Makieta pokazuje wersję kalendarzową.
 4. Czy **polskie święta w środku tygodnia** (np. Boże Ciało) mają być weekendem? Dziś rdzeń nie ma kalendarza świąt. (rekomendacja: nie, bez kalendarza)
 5. Czy **F5 jako przedział planu** ma poza sezonem pokazywać Notowania (rekomendacja), czy F5 mimo to (`docs/17_pilot_uklad.md`, pytanie 3)?
-6. Czy dopuszczamy w planie **F8 (samoloty)** i **WIG20, MAG 7, kalendarz, heat**? F8 w planie oznacza stałe odpytywanie adsb.fi (dane do użytku osobistego, `docs/17_pilot_uklad.md`, pytanie 6). Makieta dopuszcza ekrany z tej samej tabeli kafli co wybór; F8 jest tam niedostępne, dopóki wyłączone w portalu. Wzornika diod w planie nie ma (ekran serwisowy).
+6. Czy dopuszczamy w planie **WIG20, MAG 7, kalendarz, heat** (rekomendacja: tak, z powrotem do Notowań, gdy brak danych)? **F8 (samoloty) w planie odpada**: w kodzie ma `timedOnly` (stałe odpytywanie adsb.fi), więc plan go nie dostaje, tak jak wybór na stałe. Wzornika diod nie ma w tabeli wyboru, więc w planie też nie.
 7. Czy siatka co **15 minut** wystarczy (rekomendacja), czy co 5?
 8. Czy **12 przedziałów** na rodzaj dnia wystarczy?
 9. Czy okienka mapy mają być opcją tylko przy Notowaniach (jak w makiecie, 2 min co 30), czy z możliwością zmiany długości i częstotliwości (nowe ustawienia, więcej bajtów)?
 10. Czy "Cykl nocny" jako gotowy wzór (niebo 30 min, potem Układ, mapa, niebo, mapa) wystarcza, czy chcesz układać kroki cyklu sam?
 11. Czy jasność też ma mieć osobne ustawienia w planie? Dziś plan tylko wybiera ekrany, a jasność idzie za Słońcem lub godzinami 7 i 22 (edytor jej nie rusza).
-12. Czy po zapisie planu "Wróć do planu doby" ma też czyścić wybór na stałe (dziś tak)? Makieta: tak, bez zmian.
+12. "Wróć do planu doby" kasuje dziś nadpisanie, pokaz, wybór z czasem i wybór na stałe; makieta bez zmian. Czy tak zostaje?
 
 ## Niesprawdzone
 
 - Wszystko po stronie kodu: nic nie zostało zaprogramowane. Format, rozmiary (12-78 B, 4 wpisy NVS) i testy to projekt, nie pomiar.
 - Partycja NVS ma 64 KB (`firmware/partycje.csv`); nie sprawdzałem, ile z niej jest zajęte dziś ani ile wpisów zużywają istniejące klucze.
-- Zapas w buforze stanu (16 KB, największa odpowiedź 12 798 B) pochodzi z dokumentacji z 5.12.2026, nie z nowego odczytu. Limit 20 KB z zadania nie zgadza się z kodem (16 KB).
+- Bufor stanu 20 KB odczytany z kodu `pilot2` (`firmware/logika/pilot.h`); nie sprawdzałem, ile z niego zajmuje największa odpowiedź po ostatnich zmianach (`docs/11_odpornosc.md` ma liczby sprzed zmian).
 - Zachowanie granic przedziałów przy zmianie czasu opisałem z reguł `fromWarsaw` i istniejących testów dób 23 h i 25 h; test z planem użytkownika dopiero do napisania.
 - Ciecie odcinków na 7:00 i 22:00 dla `Segment::night` ma skutki uboczne (reset animacji ekranu, `fadeMs` na granicy). Do sprawdzenia w symulatorze przy kodzie; alternatywą jest osobna flaga jasności w przedziale.
 - Faza cyklu nocnego w przedziale przez północ, gdy sąsiednie doby mają różne plany: faza zaczyna się od początku przedziału w tym planie, może więc nie być ciągła o północy z piątku na sobotę.

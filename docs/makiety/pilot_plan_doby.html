@@ -207,7 +207,7 @@ ul.przedzialy { list-style:none; margin:8px 0 0; padding:0; }
     <details class="nied">
       <summary>Co ma pierwszeństwo na tablicy</summary>
       <ol class="zasady" id="zasady">
-        <li>Ekran na czas z pilota (15 min, 1 h, 3 h): po czasie wraca do pozycji niżej.</li>
+        <li>Ekran z listy "na czas" (kafel z czasem 15 min, 1 h, 3 h): po czasie wraca do pozycji niżej.</li>
         <li>Pokaz wszystkich ekranów (po 20 s).</li>
         <li>Ekran wybrany na stałe.</li>
         <li>Plan własny z tej sekcji (jeśli zapisany).</li>
@@ -282,16 +282,16 @@ const E = [
   { id:'swiat.niebo', n:'KSIĘŻYC I NIEBO', p:'faza, planety', g:'swiat', k:'NIEBO', c:'#9b7bff' },
   { id:'swiat.uklad', n:'UKŁAD SŁONECZNY', p:'z Voyagerem 1', g:'swiat', k:'UKŁAD', c:'#ffb000' },
   { id:'swiat.swieta', n:'ŚWIĄTECZNY F5', p:'1.12-6.01, poza sezonem NOTOWANIA', g:'swiat', k:'F5', c:'#ff6b6b' },
-  { id:'inne.f8', n:'WARSZAWA, SAMOLOTY', p:'F8, na żywo', g:'inne', brak:'f8', k:'F8', c:'#c7d46a' },
+  { id:'inne.f8', n:'WARSZAWA, SAMOLOTY', p:'F8, na żywo', g:'inne', brak:'f8', tylkoCzas:true, k:'F8', c:'#c7d46a' },
   { id:'inne.mandelbrot', n:'MANDELBROT', p:'F7, wzory', g:'inne', k:'MAND', c:'#e05cc0' },
   { id:'inne.rysowanie', n:'RYSOWANIE', p:'z telefonu', g:'inne', brak:'budowa', k:'RYS', c:'#aaaaaa' },
   { id:'wzor.noc', n:'CYKL NOCNY', p:'niebo 30 min, potem Układ 5, mapa 15, niebo 5, mapa 15', g:'wzor', k:'CYKL NOCNY', c:'#5563d6' },
 ];
-const POWODY = { heat:'wyłączone w ustawieniach', dane:'brak danych', czekam:'czekam na dane z sieci', f8:'próby F8 wyłączone w ustawieniach', budowa:'w budowie' };
+const POWODY = { heat:'wyłączone w ustawieniach', dane:'brak danych', czekam:'czekam na dane z sieci', f8:'próby F8 wyłączone w ustawieniach', budowa:'w budowie', czas:'tylko na czas z pilota (stałe odpytywanie adsb.fi)' };
 const GRUPY = [['rynki', 'Rynki'], ['swiat', 'Świat i niebo'], ['inne', 'Inne'], ['wzor', 'Wzory planu']];
 const byId = (id) => E.find((e) => e.id === id) || E[0];
 let stanTablicy = 'A';
-const powod = (e) => (stanTablicy === 'C' ? '' : (e.brak ? POWODY[e.brak] : ''));
+const powod = (e) => (e.tylkoCzas ? POWODY.czas : (stanTablicy === 'C' ? '' : (e.brak ? POWODY[e.brak] : '')));
 
 // ---- model planu: 96 komórek (kwadrans doby), każda ma ekran i flagę okienek mapy ----
 const komorka = (s, m) => ({ s, m: m ? 1 : 0 });
