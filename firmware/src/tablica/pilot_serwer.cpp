@@ -504,7 +504,7 @@ void handlePlanDefault() {
   sendPlan(settingsWithLivePlan(), false);
 }
 
-// ---- Rysowanie z telefonu (C11, docs/18_rysowanie.md) ----
+// Rysowanie z telefonu (C11, docs/18_rysowanie.md)
 // Wszystkie zapytania niosą numer strony (?o=, losowy, z localStorage). Usługa (logika/rysunki.h) stoi pod mutexem
 // DrawingLock; odpowiedzi to krótkie JSON-y z polem "kod" (strona tłumaczy je na polski), a numer ostatniej paczki
 // ("seq") pozwala stronie zsynchronizować licznik po błędzie.

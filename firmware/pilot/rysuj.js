@@ -6,7 +6,7 @@
 // ostrzeżenie z miernikiem (bez blokowania kolorów), liczone tym samym modelem co core/power_estimate (przybliżenie).
 // Format paczki: core/drawing.h. Wymaga pilot.js (globalne: $, stan, polecenie, tryb, godzina, dzien, WYBOR).
 
-// ---- model (czyste funkcje i kolejka paczek, testowane w tests/pilot_js/rysuj.test.js) ----
+// model (czyste funkcje i kolejka paczek, testowane w tests/pilot_js/rysuj.test.js)
 const RYS_MODEL = (() => {
   const W = 128, H = 64;
   const MAX_PUNKTOW = 120;      // kDrawMaxPoints
@@ -148,7 +148,7 @@ const RYS_MODEL = (() => {
     sredniaMoc, prad, jasnoscPoLimicie, punktNaPlotnie, kreska, tekstBledu };
 })();
 
-// ---- strona ----
+// strona
 (() => {
   if (typeof document === 'undefined' || !document.getElementById('rys-sek')) return;
   const M = RYS_MODEL;
@@ -177,7 +177,7 @@ const RYS_MODEL = (() => {
   let lista = [];             // rysunki z tablicy [{n, nazwa, b, k, m, t}]
   let limitInfo = null;
 
-  // ---- sieć ----
+  // sieć
   async function zapytanie(adres, metoda, tresc) {
     const opcje = { method: metoda, credentials: 'same-origin', cache: 'no-store', headers: metoda === 'POST' ? { 'X-Pilot': '1' } : {} };
     if (tresc !== undefined) { opcje.body = tresc; opcje.headers['Content-Type'] = typeof tresc === 'string' ? 'text/plain; charset=utf-8' : 'application/octet-stream'; }
@@ -275,7 +275,7 @@ const RYS_MODEL = (() => {
     }
   }
 
-  // ---- płótno ----
+  // płótno
   const cv = $('rys-c'), cx = cv.getContext('2d');
   let rafWisi = false;
   function narysuj() {
@@ -289,7 +289,7 @@ const RYS_MODEL = (() => {
     requestAnimationFrame(() => { rafWisi = false; narysuj(); pokazPrad(); pokazStan(); });
   }
 
-  // ---- prąd: tylko ostrzeżenie i miernik ----
+  // prąd: tylko ostrzeżenie i miernik
   function pokazPrad() {
     const s = stan || {};
     const limit = s.limitPradu > 0 ? s.limitPradu : 3.5;
@@ -316,7 +316,7 @@ const RYS_MODEL = (() => {
     $('rys-fs-t').textContent = przecinek(a, 1) + ' A' + (ogr ? ', przyciemni do ' + Math.round(jOgr) + '%' : ', bez limitu');
   }
 
-  // ---- stan sesji i tablicy ----
+  // stan sesji i tablicy
   function pokazStan() {
     const s = stan || {};
     const inny = zajete || (s.rysS === 1 && !sesja);
@@ -340,7 +340,7 @@ const RYS_MODEL = (() => {
       : 'Rysunek pokaże się na ' + (tryb === 15 ? '15 minut' : tryb === 60 ? '1 godzinę' : '3 godziny') + ' (także niezapisany), potem tablica wróci do poprzedniego ekranu.';
   }
 
-  // ---- układ: zwykły i pełny ekran z obrotem ----
+  // układ: zwykły i pełny ekran z obrotem
   let pelny = false, obrot = true, siatka = true, skala = 3, rotAkt = false;
   const stage = $('rys-stage'), box = $('rys-box'), sg = $('rys-siatka');
   function rysujSiatke() {
@@ -390,7 +390,7 @@ const RYS_MODEL = (() => {
   window.addEventListener('resize', uklad);
   window.addEventListener('orientationchange', () => setTimeout(uklad, 150));
 
-  // ---- narzędzia ----
+  // narzędzia
   const KOLORY = [['czerwony', '#ff2a2a'], ['pomarańczowy', '#ff8a1a'], ['żółty', '#ffd400'], ['limonkowy', '#a6ff2a'], ['zielony', '#39ff6a'], ['turkusowy', '#19e6c8'],
     ['błękitny', '#8ff0ff'], ['niebieski', '#3a6bff'], ['fioletowy', '#9a4bff'], ['magenta', '#ff3df0'], ['różowy', '#ff8fb8'], ['biały', '#ffffff'], ['szary', '#808080'], ['brązowy', '#8a4b1a']];
   let kolor = KOLORY[0][1], grub = 3, gumka = false;
@@ -444,7 +444,7 @@ const RYS_MODEL = (() => {
     operacja(M.OP_WYCZYSC);
   });
 
-  // ---- pociągnięcia: Pointer Events, paczki co 80 ms ----
+  // pociągnięcia: Pointer Events, paczki co 80 ms
   let rysuje = false, ost = null, flushT = 0;
   const rgbKreski = () => (gumka ? [0, 0, 0] : M.hex(kolor));
   function ruch(p) {
@@ -490,7 +490,7 @@ const RYS_MODEL = (() => {
   for (const t of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) stage.addEventListener(t, (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => { if (pelny && !e.target.closest('.pal')) e.preventDefault(); }, { passive: false });
 
-  // ---- galeria: lista z tablicy, zapis, otwarcie, usunięcie ----
+  // galeria: lista z tablicy, zapis, otwarcie, usunięcie
   async function odswiezListe() {
     try {
       const odp = await zapytanie('/api/rysunki', 'GET');
@@ -603,7 +603,7 @@ const RYS_MODEL = (() => {
   });
   $('rys-zakoncz').addEventListener('click', zakonczSesje);
 
-  // ---- co pokazuje tablica ----
+  // co pokazuje tablica
   // Na stałe: zapisany rysunek (n) wczytuje się do osobnego bufora w tablicy i dopiero wtedy kafel jest dostępny.
   async function pokazNaTablicy(slot) {
     if (tryb === 0) {
