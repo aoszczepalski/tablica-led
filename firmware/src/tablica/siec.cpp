@@ -153,12 +153,10 @@ bool connectWifi(const fw::DeviceConfig& config, bool keepAccessPoint) {
   if (networks.takePersist(preferred)) saveLastNetwork(preferred);  // tylko numer sieci, nigdy hasło
   if (ok) {
     // Tylko nazwa sieci (nie hasło).
-    Serial.printf("WiFi: siec %d z %d (%s)
-", state.active + 1, config.wifiCount(),
+    Serial.printf("WiFi: siec %d z %d (%s)\n", state.active + 1, config.wifiCount(),
                   fw::wifiNetworkName(config, state.active).c_str());
   } else if (config.wifiCount() > 0) {
-    Serial.printf("WiFi: brak polaczenia (%d sieci sprobowano, rundy nieudane: %u)
-", config.wifiCount(),
+    Serial.printf("WiFi: brak polaczenia (%d sieci sprobowano, rundy nieudane: %u)\n", config.wifiCount(),
                   static_cast<unsigned>(state.failedRounds));
   }
   return ok;
