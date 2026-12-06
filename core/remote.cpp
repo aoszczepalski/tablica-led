@@ -8,7 +8,7 @@ namespace {
 
 int clampInt(int v, int low, int high) { return v < low ? low : (v > high ? high : v); }
 
-bool selectable(int screen) { return screen >= 0 && screen < kScreenCount; }
+bool selectable(int screen) { return screen >= 0 && screen < kScreenCount && screen != static_cast<int>(Screen::kDrawing); }
 
 // Lista dla "następny" i "poprzedni", w kolejności numerów ekranów.
 int indexIn(const Screen* list, int count, Screen screen) {
@@ -51,6 +51,7 @@ int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
     if (screen == Screen::kWarsaw && !settings.f8Enabled) continue;
     if (screen == Screen::kHeat && !settings.heatEnabled) continue;
     if (screen == Screen::kWig20 || screen == Screen::kMag7) continue;  // tylko z wyboru w pilocie (wymagają spolki.json)
+    if (screen == Screen::kDrawing) continue;  // rysunek: poza pokazem i poza "następny" (tylko wybór ekranu w pilocie)
     if (screen == Screen::kCalendar) continue;  // kalendarz tylko z wyboru ekranu w pilocie (widok dnia, tygodnia albo miesiąca)
     out[count++] = screen;
   }
@@ -163,6 +164,8 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       if (entry.group != ChoiceGroup::kQuotes && choiceStatus(command.value, settings, avail) != ChoiceStatus::kAvailable) {
         return false;
       }
+      // Rysowanie na stałe: tylko zapisany rysunek (po restarcie tablica musi mieć co pokazać).
+      if (entry.need == ChoiceNeed::kDrawing && !timed && avail.drawingPinned <= 0) return false;
       // Wybór zastępuje czasowe nadpisanie i pokaz (właściciel wybrał to właśnie teraz). NOTOWANIA czyści wybór.
       remote.screenSet = false;
       remote.showStartMs = 0;
@@ -304,7 +307,11 @@ bool validateChoice(Remote& remote, const Settings& settings, const ChoiceAvaila
     }
   }
   if (remote.choice < 0) return false;
-  const ChoiceStatus status = choiceStatus(remote.choice, settings, avail);
+  ChoiceStatus status = choiceStatus(remote.choice, settings, avail);
+  // Rysowanie na stałe straciło zapisany rysunek (usunięty, plik uszkodzony): wraca NOTOWANIA.
+  if (status == ChoiceStatus::kAvailable && choiceEntry(remote.choice).need == ChoiceNeed::kDrawing && avail.drawingPinned <= 0) {
+    status = ChoiceStatus::kNoData;
+  }
   if (status == ChoiceStatus::kAvailable || status == ChoiceStatus::kWaiting) return false;
   remote.choiceLostEntry = remote.choice;
   remote.choiceLost = static_cast<int>(status);

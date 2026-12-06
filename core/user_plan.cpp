@@ -8,7 +8,7 @@ bool planCodeAllowed(int code) {
   if (code == kPlanCodeNight) return true;
   if (code < 0 || code >= kChoiceEntries) return false;
   const ChoiceEntry& row = choiceEntry(code);
-  return row.programmed && !row.timedOnly;
+  return row.programmed && !row.timedOnly && row.screen != Screen::kDrawing;  // rysunek poza planem doby
 }
 
 bool planValid(const UserPlan& plan) {

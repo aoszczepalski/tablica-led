@@ -133,6 +133,9 @@ struct BoardData {
   const struct SpolkiData* spolki = nullptr;
   // Kalendarz (osobny plik kalendarz.json, core/calendar_data.h): jak heat, ustawia go tablica albo symulator.
   const struct CalendarData* calendar = nullptr;
+  // Rysunek z telefonu (ekran kDrawing, core/drawing.h): 8192 diody RGB w cudzej pamięci (PSRAM), ustawia tablica albo symulator;
+  // nullptr: nie ma płótna (ekran czarny).
+  const struct Rgb* drawingPixels = nullptr;
   VoyagerFix voyager;
   std::vector<Warning> warnings;
   std::vector<QuarantineItem> quarantine;  // pole "kwarantanna" (do 8 pozycji)

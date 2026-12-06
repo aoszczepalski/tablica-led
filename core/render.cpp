@@ -60,6 +60,12 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
     case Screen::kWig20: drawWig20Screen(frame, nowMs, screenMs, data); break;
     case Screen::kMag7: drawMag7Screen(frame, nowMs, screenMs, data); break;
     case Screen::kCalendar: drawCalendarScreen(frame, nowMs, screenMs, data, settings); break;
+    case Screen::kDrawing:
+      if (data.drawingPixels != nullptr) {
+        Canvas view(const_cast<Rgb*>(data.drawingPixels), kWidth, kHeight);
+        frame.copy(view);
+      }
+      break;
     case Screen::kMandelbrot: {
       MandelbrotLayers* layers = cache != nullptr ? cache->mandelbrot : nullptr;
       if (layers == nullptr) {
