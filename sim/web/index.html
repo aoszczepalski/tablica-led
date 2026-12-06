@@ -63,27 +63,15 @@
     <fieldset>
       <legend>Ekran i plan doby</legend>
       <label class="szeroka">Pokazywany ekran
-        <select id="ekran">
-          <option value="-1">Według planu</option>
-          <option value="0">Notowania</option>
-          <option value="1">Mapa świata</option>
-          <option value="2">Księżyc i niebo</option>
-          <option value="3">Układ Słoneczny</option>
-          <option value="5">Świąteczny (F5)</option>
-          <option value="6">Mandelbrot (F7)</option>
-          <option value="7">Warszawa z samolotami (F8)</option>
-          <option value="8">Heat mapy</option>
-          <option value="9">WIG20 (mock)</option>
-          <option value="10">MAG 7 (mock)</option>
-          <option value="11">Kalendarz</option>
-          <option value="4">Wzornik diod</option>
-        </select>
+        <select id="ekran"><option value="-1">Według planu</option></select>
       </label>
+      <p class="opis" id="wybor-info" role="status"></p>
       <label class="szeroka">Jak długo
         <select id="czas-reczny">
           <option value="15">15 minut</option>
           <option value="60">1 godzinę</option>
-          <option value="0">do odwołania</option>
+          <option value="180">3 godziny</option>
+          <option value="0">na stałe (do odwołania)</option>
         </select>
       </label>
       <div class="przyciski" role="group" aria-label="Pilot">
@@ -96,6 +84,9 @@
         <button type="button" data-pilot="plan">Wróć do planu</button>
       </div>
       <p class="opis" id="pilot-stan"></p>
+      <p class="opis"><a class="przycisk" href="pilot/">Pilot w symulatorze</a>
+        Ta sama strona pilota, którą tablica serwuje telefonowi (lista kafli, tryb Na stałe, 15 min, 1 h, 3 h), tylko zamiast
+        tablicy odpowiada rdzeń w przeglądarce. Do oglądania z telefonu poza domem.</p>
       <p class="opis"><a class="przycisk" href="http://tablica.local" target="_blank" rel="noopener">Steruj tablicą</a>
         Otwiera pilota prawdziwej tablicy (<code>http://tablica.local</code>) w nowej karcie. Działa tylko w sieci domowej
         i gdy w ustawieniach tablicy włączony jest "Pilot z telefonu". To zwykłe przejście na inną stronę: ta strona nie łączy się z tablicą.</p>
@@ -227,6 +218,7 @@
           cudzym komputerze.</p>
       </div>
       <p id="opis-danych" class="opis"></p>
+      <p id="opis-plikow" class="opis"></p>
       <p class="opis">Prawdziwe dane obejmują sesje giełd na ok. 48 godzin i prognozę na jedną noc. Po przestawieniu
         zegara daleko w przód tablica pokaże, że dane są stare, tak jak na ścianie bez internetu.</p>
       <p class="opis">Przykładowe liczby pochodzą z makiet. Godziny giełd (bez świąt) i jedna powtarzana prognoza nieba

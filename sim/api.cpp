@@ -1,6 +1,7 @@
 // Mostek między rdzeniem a stroną. Sam niczego nie rysuje i nie decyduje: przekazuje wywołania.
 // Układ tablicy wyników musi zgadzać się z sim/web/rdzen.js.
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "calendar_data.h"
@@ -12,6 +13,7 @@
 #include "framebuffer.h"
 #include "light.h"
 #include "panel_model.h"
+#include "pilot.h"
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
@@ -41,6 +43,9 @@ bool sunOn = true;  // jasność według Słońca
 double sunDayAlt = 6, sunNightAlt = -6;
 double lightLux = 100;
 double lastShownBrightness = 0;
+double lastRequestedBrightness = 0;  // jasność przed ogranicznikiem prądu (do stanu pilota)
+int changePaletteSel = 0;  // kolory zmian z pilota (przeżywają tl_settings)
+std::string pilotJson;  // ostatni stan pilota (JSON jak /api/stan tablicy)
 bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
 constexpr int kDataCapacity = 1000000;
 char dataText[kDataCapacity];  // tu strona wpisuje treść pliku
@@ -78,6 +83,7 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.colorBits = colorBits;
   s.fadeMs = fadeMs;
   s.mandelbrotPalette = mandelbrotPalette;
+  s.changePalette = changePaletteSel;
   s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
   s.heatEnabled = true;
   s.heatBoard = heatBoardSelected;
@@ -245,6 +251,100 @@ int tl_choice_status(int entry) {
   return static_cast<int>(choiceStatus(entry, settings, choiceAvailability(board, true)));
 }
 
+// Wybór ekranu z pilota z czasem (kPinScreen): minutes 0 na stałe, więcej: na tyle minut. 1 = przyjęty.
+TL_EXPORT(tl_choice_timed)
+int tl_choice_timed(int entry, int minutes, double nowMs) {
+  const Command command{CommandKind::kPinScreen, entry, minutes};
+  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, choiceAvailability(board, true)) ? 1 : 0;
+}
+
+// Identyfikator wiersza tabeli wyboru (np. "kalendarz.tydzien") i liczba wierszy: strona nie ma własnej listy ekranów.
+TL_EXPORT(tl_choice_count) int tl_choice_count() { return kChoiceEntries; }
+TL_EXPORT(tl_choice_id) const char* tl_choice_id(int entry) { return choiceEntry(entry).id; }
+// 1: wiersz tylko na czas (F8).
+TL_EXPORT(tl_choice_timed_only) int tl_choice_timed_only(int entry) { return choiceEntry(entry).timedOnly ? 1 : 0; }
+
+// Polecenie pilota tak, jak przychodzi z telefonu: nazwa, v i min jako teksty (tl_data_ptr: "nazwa\0v\0min\0", długości
+// w argumentach), rozbiór ten sam co w firmware (fw::commandFromArgs). 1 = przyjęte, 0 = błędne.
+TL_EXPORT(tl_pilot_command)
+int tl_pilot_command(int nameLen, int valueLen, int minLen, double nowMs) {
+  if (nameLen < 0 || valueLen < 0 || minLen < 0 || nameLen + valueLen + minLen + 3 > kDataCapacity) return 0;
+  const char* name = dataText;
+  const char* value = name + nameLen + 1;
+  const char* minutes = value + valueLen + 1;
+  Command command;
+  if (!fw::commandFromArgs(std::string_view(name, static_cast<std::size_t>(nameLen)),
+                           std::string_view(value, static_cast<std::size_t>(valueLen)),
+                           std::string_view(minutes, static_cast<std::size_t>(minLen)), command)) {
+    return 0;
+  }
+  const int64_t now = static_cast<int64_t>(nowMs);
+  if (command.kind == CommandKind::kChangeColors) { changePaletteSel = command.value; settings.changePalette = command.value; }
+  return applyCommand(remote, command, now, settings, choiceAvailability(board, true)) ? 1 : 0;
+}
+
+// Stan jako /api/stan tablicy: ten sam kod (fw::statusJsonInto), pola z rdzenia. Diagnostyka sprzętu zostaje pusta.
+// Wołać po tl_render z tym samym czasem. Zwraca długość tekstu; wskaźnik: tl_pilot_json_ptr.
+TL_EXPORT(tl_pilot_status)
+int tl_pilot_status(double nowMs) {
+  const int64_t now = static_cast<int64_t>(nowMs);
+  const AutoLight autoLight = lightController.state(now, settings);
+  const ChoiceAvailability avail = choiceAvailability(board, true);
+  const Shown shown = resolve(remote, now, settings, autoLight, avail);
+  fw::PilotStatus st;
+  st.version = "symulator";
+  st.screen = static_cast<int>(shown.screen);
+  st.manual = shown.manual;
+  st.manualUntilMs = shown.manual && shown.endMs != kUntilCancelled ? shown.endMs : -1;
+  st.brightness = lastShownBrightness;
+  st.requestedBrightness = lastRequestedBrightness;
+  st.brightnessDelta = remote.brightnessDelta;
+  st.sunBrightness = sunBrightnessOn(remote, settings);
+  st.sunMode = remote.sunMode;
+  st.changeColors = settings.changePalette;
+  st.blankUntilMs = remote.blank && remote.blankUntilMs != kUntilCancelled ? remote.blankUntilMs : 0;
+  st.cinemaUntilMs = remote.cinemaUntilMs;
+  st.showUntilMs = shown.show ? remote.showUntilMs : 0;
+  st.pinnedCountry = remote.pinCountry;
+  st.pinUntilMs = remote.pinCountry >= 0 ? remote.pinUntilMs : 0;
+  st.tickerPaused = remote.tickerPaused;
+  st.tickerSpeed = remote.tickerSpeed;
+  st.tickerUntilMs = remote.tickerUntilMs;
+  st.sliderPercent = remote.brightnessSet;
+  st.sliderUntilMs = remote.brightnessSet >= 0 ? remote.brightnessUntilMs : 0;
+  st.unlockUntilMs = remote.unlockUntilMs;
+  st.currentLimitAmps = effectiveLimitAmps(settings.powerLimitAmps);
+  st.timeShifted = remote.timeShifted;
+  st.viewTimeMs = viewTimeMs(remote, now);
+  st.timeDirection = remote.timeDirection;
+  st.timeRate = remote.timeRate;
+  st.timeUntilMs = remote.timeShifted ? remote.timeUntilMs : 0;
+  st.ampsAt100 = estimateAmps(frame, settings.colorBits, 100, settings.power);
+  st.idleAmps = settings.power.idleAmps;
+  st.nowAmps = estimateAmps(frame, settings.colorBits, lastShownBrightness, settings.power);
+  st.avgAmps = st.nowAmps;
+  st.avgSeconds = 1;
+  st.amps = st.nowAmps;
+  st.blank = shown.blank;
+  st.palette = shown.palette;
+  st.heatBoard = shown.heatBoard;
+  st.choice = remote.choice;
+  st.choiceLost = remote.choiceLost;
+  st.choiceLostEntry = remote.choiceLostEntry;
+  st.timedChoice = remote.timedChoice;
+  st.timedChoiceUntilMs = remote.timedChoice >= 0 ? remote.timedUntilMs : 0;
+  for (int i = 0; i < kChoiceEntries; ++i) st.choiceState[i] = static_cast<int>(choiceStatus(i, settings, avail));
+  st.nowMs = now;
+  st.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
+  st.accessDenied = board.accessDenied;
+  st.f8Enabled = settings.f8Enabled;
+  st.lux = -1;
+  st.autoPercent = autoLight.valid ? autoLight.percent : -1;
+  fw::statusJsonInto(st, pilotJson);
+  return static_cast<int>(pilotJson.size());
+}
+TL_EXPORT(tl_pilot_json_ptr) const char* tl_pilot_json_ptr() { return pilotJson.data(); }
+
 // screen: -1 ekran z planu albo z pilota (tl_remote), inaczej wymuszony numer ekranu (testy).
 // brightnessMode: 0 jasność z planu i pilota, 1 dzień, 2 noc.
 // panelLook: 1 = podgląd z gammą i jasnością, 0 = surowe kolory z makiet.
@@ -281,6 +381,7 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   if (brightnessMode == 1) brightness = settings.brightnessDay;
   else if (brightnessMode == 2) brightness = settings.brightnessNight;
   const double requested = brightness;
+  lastRequestedBrightness = requested;
   lastShownBrightness = brightness;
   if (limitPower) {
     brightness = limitedBrightness(frame, settings.colorBits, requested, settings.powerLimitAmps, settings.power);
@@ -332,7 +433,10 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
                          static_cast<double>(remote.brightnessDelta),
                          autoLight.valid ? 1.0 : 0.0,
                          autoLight.percent,
-                         lightController.ambientLux()};
+                         lightController.ambientLux(),
+                         static_cast<double>(remote.choice),
+                         static_cast<double>(remote.timedChoice),
+                         remote.timedChoice >= 0 ? static_cast<double>(remote.timedUntilMs) : 0.0};
   for (unsigned i = 0; i < sizeof(info) / sizeof(info[0]); ++i) result[i] = info[i];
 }
 

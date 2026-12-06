@@ -166,7 +166,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/pages
-          key: symulator-${{ hashFiles('core/**', 'sim/**', 'tools/buduj_symulator.py', '.github/workflows/strona.yml', 'mock/dane.json', 'tests/sim/**') }}
+          key: symulator-${{ hashFiles('core/**', 'sim/**', 'tools/buduj_symulator.py', '.github/workflows/strona.yml', 'mock/*.json', 'firmware/pilot/**', 'firmware/logika/**', 'tests/sim/**') }}
       - name: Kompilacja Emscriptenem
         if: steps.symulator.outputs.cache-hit != 'true'
         run: >

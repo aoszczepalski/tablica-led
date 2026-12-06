@@ -1,14 +1,15 @@
 // Strona symulatora. Cały obraz, plan doby i pobór prądu liczy rdzeń C++ (rdzen.js),
 // tutaj są tylko kontrolki, zegar symulacji i rysowanie diod na canvasie.
 import { pamiec, pobierzPrywatne } from './prywatne.js';
-import { EKRANY, wczytajRdzen } from './rdzen.js';
+import { ETYKIETY_WYBORU, EKRANY, wczytajRdzen } from './rdzen.js';
+import { opisDodatkowych, wczytajDodatkowe } from './zrodla.js';
 
 const $ = (id) => document.getElementById(id);
 const KLUCZ = 'tablica-led-symulator';
 
 const DOMYSLNE = {
   poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0,
-  ekran: -1, trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
+  wybor: '-1', trybJasnosci: 0, ogranicznik: true, wygladPanelu: true, kropki: true, poswiata: true, panele: false,
   watyCzarny: 0, watySzary: 0, paleta: 0, heatPlansza: -1, kalendarzWidok: 0, czasReczny: 0, autoJasnosc: false, jasnoscSlonce: true, slonceDzien: 6, slonceNoc: -6, swiatloPokoju: 20,
 };
 
@@ -27,9 +28,7 @@ const u = wczytajUstawienia();
 // Strona prób (/proby/) leży pod stroną główną i bierze dane stamtąd.
 const PROBY = location.pathname.includes('/proby/');
 const DANE_JSON = PROBY ? '../dane.json' : 'dane.json';
-const HEAT_JSON = PROBY ? '../heatmapy.json' : 'heatmapy.json';
-const SPOLKI_JSON = PROBY ? '../spolki.json' : 'spolki.json';
-const KALENDARZ_JSON = PROBY ? '../kalendarz.json' : 'kalendarz.json';
+const PODSTAWA = PROBY ? '../' : '';  // gdzie leży publikowany dane.json i pliki dodatkowe
 function zapiszUstawienia() {
   try { localStorage.setItem(KLUCZ, JSON.stringify(u)); } catch { /* tryb prywatny */ }
 }
@@ -135,7 +134,7 @@ function namaluj(piksele) {
 }
 
 // ---------- pętla ----------
-let rdzen = null, stan = null, ostatniPokazany = -1, ostatniWybrany = null, kluczEkranu = '', startEkranu = 0, ostatniOpis = 0, dzienOsi = '';
+let rdzen = null, stan = null, ostatniPokazany = -1, ostatniWybrany = '', ostatniaDostepnosc = '', kluczEkranu = '', startEkranu = 0, ostatniOpis = 0, dzienOsi = '';
 
 // Rysuje od razu po zmianie ustawień, bez czekania na następną klatkę animacji
 // (w tle przeglądarka daje ich tylko kilka na sekundę).
@@ -197,6 +196,33 @@ function luksyZSuwaka() {
   return Math.round(10 ** (u.swiatloPokoju / 10));
 }
 
+// ---------- lista ekranów z tabeli wyboru rdzenia (core/screen_choice) ----------
+// Które ekrany są na liście i czy są dostępne, mówi rdzeń. Tu są tylko napisy do identyfikatorów z tabeli.
+const POWODY = ['', 'w budowie', 'wyłączone w ustawieniach', 'brak danych', 'czekam na dane'];
+let tabelaWyboru = [];
+const nazwaWyboru = (wiersz) => ETYKIETY_WYBORU[tabelaWyboru[wiersz]?.id] ?? tabelaWyboru[wiersz]?.id ?? '?';
+
+function zbudujListeEkranow() {
+  tabelaWyboru = rdzen.tabelaWyboru();
+  const lista = $('ekran');
+  lista.replaceChildren(new Option('Według planu', '-1'),
+    ...tabelaWyboru.map((w, i) => new Option(nazwaWyboru(i), 't:' + i)),
+    new Option('Wzornik diod (serwisowy)', 'e:4'));
+}
+
+// Wiersz bez ekranu, danych albo ustawienia jest wyszarzony z powodem (kod ChoiceStatus z rdzenia).
+function odswiezDostepnosc() {
+  const kody = tabelaWyboru.map((_, i) => rdzen.dostepnoscWyboru(i)).join();
+  if (kody === ostatniaDostepnosc) return;
+  ostatniaDostepnosc = kody;
+  tabelaWyboru.forEach((_, i) => {
+    const o = [...$('ekran').options].find((x) => x.value === 't:' + i);
+    const kod = rdzen.dostepnoscWyboru(i);
+    o.disabled = kod !== 0;
+    o.textContent = nazwaWyboru(i) + (kod === 0 ? '' : ` (${POWODY[kod] ?? 'niedostępny'})`);
+  });
+}
+
 function klatka() {
   if (!rdzen || !skala) return;
   const teraz = czasSymulacji();
@@ -240,18 +266,21 @@ function opisz(teraz) {
     pokazF8();
   }
   $('s-ekran').textContent = EKRANY[stan.pokazany] + (stan.reczny ? ' (ręcznie)' : '');
-  // Lista ekranów pokazuje to, co jest na tablicy: ręczny ekran albo "według planu".
+  // Lista ekranów pokazuje to, co jest na tablicy: wybór na czas, wybór na stałe, ręczny ekran albo "według planu".
   // Bez sprawdzania fokusu: lista zostaje zaznaczona po wyborze, a ma zawsze pokazywać faktyczny stan rdzenia.
-  const wybrany = stan.reczny ? stan.pokazany : -1;
+  const wiersz = stan.wyborCzas >= 0 && stan.wyborCzasDo > teraz ? stan.wyborCzas : stan.wybor > 0 ? stan.wybor : -1;
+  let wybrany = wiersz >= 0 ? 't:' + wiersz : stan.reczny ? 'e:' + stan.pokazany : '-1';
+  if (![...$('ekran').options].some((o) => o.value === wybrany)) wybrany = '-1';
   if (wybrany !== ostatniWybrany) {
     ostatniWybrany = wybrany;
-    u.ekran = wybrany;
-    $('ekran').value = String(wybrany);
-    zapiszUstawienia();
+    $('ekran').value = wybrany;
   }
+  odswiezDostepnosc();
   $('pilot-wygas').textContent = stan.wygaszona ? 'Włącz' : 'Wygaś';
   $('pilot-wygas').setAttribute('aria-pressed', String(stan.wygaszona));
   const pilot = [];
+  if (stan.wyborCzas >= 0 && stan.wyborCzasDo > teraz) pilot.push(`Wybór na czas: ${nazwaWyboru(stan.wyborCzas)} do ${warszawa.format(stan.wyborCzasDo)}`);
+  if (stan.wybor > 0) pilot.push(`Na stałe: ${nazwaWyboru(stan.wybor)}`);
   if (stan.reczny) pilot.push(`Ręcznie: ${EKRANY[stan.pokazany]}, ${stan.recznyDo < 0 ? 'do odwołania' : 'do ' + warszawa.format(stan.recznyDo)}`);
   if (stan.jasnoscReczna) pilot.push(`jasność ${stan.jasnoscReczna > 0 ? '+' : ''}${stan.jasnoscReczna} punktów`);
   if (stan.wygaszona) pilot.push('wygaszona');
@@ -373,7 +402,7 @@ function podlaczKontrolki() {
 
   // [identyfikator, klucz ustawienia, jak czytać, jak wpisać]
   const pola = [
-    ['ekran', 'ekran', (e) => Number(e.value)],
+    ['ekran', 'wybor', (e) => e.value],
     ['czas-reczny', 'czasReczny', (e) => Number(e.value)],
     ['tryb-jasnosci', 'trybJasnosci', (e) => Number(e.value)],
     ['jasnosc-dzien', 'jasnoscDzien', (e) => Number(e.value)],
@@ -416,9 +445,18 @@ function podlaczKontrolki() {
     kluczEkranu = '';
     odswiez();
   };
-  const ekranZListy = () => (u.ekran < 0 ? wyslij('plan') : wyslij('ekran', u.ekran, u.czasReczny));
+  const ekranZListy = () => {
+    const wartosc = u.wybor;
+    kluczEkranu = '';
+    if (wartosc === '-1') return wyslij('plan');
+    if (wartosc.startsWith('e:')) return wyslij('ekran', Number(wartosc.slice(2)), u.czasReczny);
+    // Wiersz tabeli wyboru: rdzeń sam odmawia ekranu bez danych albo (F8) wyboru na stałe.
+    const przyjety = rdzen.wybierzEkranNaCzas(Number(wartosc.slice(2)), u.czasReczny, Math.floor(czasSymulacji()));
+    $('wybor-info').textContent = przyjety ? '' : 'Rdzeń odmówił: ten ekran jest teraz niedostępny albo działa tylko na czas.';
+    odswiez();
+  };
   $('ekran').addEventListener('change', ekranZListy);
-  $('czas-reczny').addEventListener('change', () => { if (u.ekran >= 0) ekranZListy(); });
+  $('czas-reczny').addEventListener('change', () => { if (u.wybor !== '-1') ekranZListy(); });
   for (const b of document.querySelectorAll('[data-pilot]')) {
     b.addEventListener('click', () => {
       let nazwa = b.dataset.pilot;
@@ -545,6 +583,7 @@ async function pobierzZRepo(nr) {
 
 function wybierzDane(rodzaj) {
   const nr = ++wyborDanych;
+  if (rdzen) wczytajPlikiDodatkowe(rodzaj === 'mock').catch(() => {});
   $('plik').hidden = rodzaj !== 'plik';
   $('pole-tokenu').hidden = rodzaj !== 'prywatne';
   if (rodzaj === 'prywatne') {
@@ -590,6 +629,13 @@ async function wczytajPlik(plik) {
   } catch (e) {
     if (nr === wyborDanych) brakDanych('z pliku', 'Nie wczytano: ' + e.message);
   }
+}
+
+// WIG20 i MAG 7, kalendarz i heat mapy: tokenem z prywatnego repo, inaczej publikowane albo przykładowe z paczki.
+async function wczytajPlikiDodatkowe(tylkoPaczka = false) {
+  const lista = await wczytajDodatkowe(rdzen, { podstawa: PODSTAWA, paczka: 'dane/', tylkoPaczka });
+  $('opis-plikow').textContent = opisDodatkowych(lista);
+  odswiez();
 }
 
 // ---------- tryb "tylko tablica" ----------
@@ -658,28 +704,11 @@ async function start() {
     $('blad').textContent = 'Nie udało się uruchomić symulatora: ' + e.message;
     return;
   }
-  // Heat mapy: plik z paczki (prawdziwe kursy zebrane jednorazowo, patrz docs/13_heat_mapy.md) albo publikowany obok dane.json.
-  try {
-    rdzen.wczytajHeat(await pobierzTekst(HEAT_JSON).catch(() => pobierzTekst('dane/heatmapy.json')));
-  } catch (e) {
-    console.warn('heat mapy: ' + e.message);
-  }
-  // WIG20 i MAG 7: plik z paczki (mock, liczby zmyślone) albo publikowany obok dane.json.
-  try {
-    rdzen.wczytajSpolki(await pobierzTekst(SPOLKI_JSON).catch(() => pobierzTekst('dane/spolki.json')));
-  } catch (e) {
-    console.warn('spolki: ' + e.message);
-  }
-  // Kalendarz: mock/kalendarz.json z paczki (wartości przykładowe, docs/15_kalendarz_makiety.md) albo publikowany obok dane.json.
-  try {
-    rdzen.wczytajKalendarz(await pobierzTekst(KALENDARZ_JSON).catch(() => pobierzTekst('dane/kalendarz.json')));
-  } catch (e) {
-    console.warn('kalendarz: ' + e.message);
-  }
+  zbudujListeEkranow();
+  await wczytajPlikiDodatkowe();
   dopasujSkale();
   podlaczKontrolki();
   zastosujUstawienia();
-  if (u.ekran >= 0) rdzen.polecenie('ekran', u.ekran, u.czasReczny, Math.floor(czasSymulacji()));
   pokazPrzyciskiCzasu();
   new ResizeObserver(() => { dopasujSkale(); odswiez(); }).observe(plotno);
   wybierzDomyslne();

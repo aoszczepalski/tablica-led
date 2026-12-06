@@ -1,15 +1,22 @@
 // Odczyt dane.json z prywatnego repo przez API GitHuba (docs/10_prywatne_repo.md). Firmware tablicy
 // robi to samo. Token idzie wyłącznie w nagłówku Authorization: nigdy w adresie, komunikacie ani dzienniku.
 
-export const ADRES = 'https://api.github.com/repos/aoszczepalski/tablica-led-dane/contents/dane.json';
+const REPO = 'https://api.github.com/repos/aoszczepalski/tablica-led-dane/contents/';
+export const ADRES = REPO + 'dane.json';
+// Pliki dodatkowe ekranów WIG20, MAG 7 i Kalendarz: te same adresy i ten sam token co w firmware
+// (firmware/logika/pliki_dodatkowe.h, kSpolkiUrl i kCalendarUrl).
+export const ADRES_SPOLKI = REPO + 'spolki.json?ref=spolki';
+export const ADRES_KALENDARZ = REPO + 'kalendarz.json';
 
 // Wynik: { stan: 'ok', tekst }, { stan: 'brak-dostepu', opis } (trzeba zająć się tokenem)
 // albo { stan: 'blad', opis } (chwilowy kłopot: sieć, limit zapytań, awaria GitHuba).
-export async function pobierzPrywatne(token, pobierz = fetch) {
+export const pobierzPrywatne = (token, pobierz = fetch) => pobierzPlikPrywatny(token, ADRES, pobierz);
+
+export async function pobierzPlikPrywatny(token, adres, pobierz = fetch) {
   if (!token) return { stan: 'brak-dostepu', opis: 'brak tokenu' };
   let odpowiedz;
   try {
-    odpowiedz = await pobierz(ADRES, {
+    odpowiedz = await pobierz(adres, {
       cache: 'no-cache',  // przeglądarka pyta z ETag; niezmieniony plik nie liczy się do limitu zapytań
       headers: {
         Authorization: `Bearer ${token}`,
