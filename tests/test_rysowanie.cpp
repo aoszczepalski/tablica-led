@@ -90,7 +90,7 @@ TEST(rysowanie_pedzel_grubosc_i_gumka) {
 
 TEST(rysowanie_paczki_bledne_i_numery) {
   Drawing d;
-  uint8_t pkt[256];
+  uint8_t pkt[256] = {};
   CHECK(d.apply(pkt, 3) == DrawResult::kNoSession);
   CHECK(d.begin());
   const uint8_t pt[2] = {5, 5};

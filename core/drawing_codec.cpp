@@ -92,7 +92,7 @@ class CrcCounter : public ByteSink {
  public:
   bool put(const uint8_t* data, size_t size) override {
     crc = crc32Update(crc, data, size);
-    bytes += size;
+    bytes += static_cast<uint32_t>(size);
     return true;
   }
   uint32_t crc = 0;
