@@ -7,12 +7,14 @@
 #include <WiFi.h>
 #include <esp_crt_bundle.h>
 #include <esp_https_ota.h>
+#include <esp_ota_ops.h>
 #include <esp_random.h>
 
 #include <string>
 
 #include "ekrany_pomocnicze.h"
 #include "json_reader.h"
+#include "ota_zasady.h"
 #include "power_estimate.h"
 #include "siec.h"
 #include "siec_probna.h"
@@ -51,8 +53,24 @@ void sendMessage(WebServer& server, const char* text) {
   server.send(200, "text/html; charset=utf-8", page);
 }
 
-// Sprawdza stronę instalatora i instaluje nowszy program. Zwraca opis wyniku; true = trzeba restartu.
-bool updateFromInternet(const fw::DeviceConfig& config, std::string& message) {
+// Czy działająca wersja czeka na potwierdzenie (po aktualizacji). Wtedy drugi slot to jedyna znana dobra kopia.
+bool runningPendingVerify() {
+  esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+  return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+         state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+#ifndef NUMER_WERSJI
+#define NUMER_WERSJI 0
+#endif
+
+// Sprawdza stronę instalatora i instaluje nowszy program (starszy tylko z potwierdzeniem powrotu).
+// Zwraca opis wyniku; true = trzeba restartu.
+bool updateFromInternet(const fw::DeviceConfig& config, bool downgradeConfirmed, std::string& message) {
+  if (fw::decideWrite(runningPendingVerify()) != fw::WriteVerdict::kAllowed) {
+    message = fw::writeRefusalText(fw::WriteVerdict::kRefusedPendingVerify);  // przed jakimkolwiek połączeniem i zapisem
+    return false;
+  }
   if (!config.hasWifi()) {
     message = "Najpierw zapisz nazwę i hasło sieci WiFi.";
     return false;
@@ -65,16 +83,26 @@ bool updateFromInternet(const fw::DeviceConfig& config, std::string& message) {
   }
   const std::string info = downloadPublic(INSTALLER "wersja.json");
   std::string newest;
+  int64_t offeredBuild = 0;
   tablica::JsonReader reader(info);
   reader.object([&](std::string_view key) {
-    if (key == "wersja") reader.string(newest);
+    if (key == "wersja") {
+      reader.string(newest);
+    } else if (key == "numer") {
+      double value = 0;
+      if (reader.number(value)) fw::buildNumberFromJson(value, offeredBuild);
+    }
   });
   if (newest.empty()) {
     message = "Nie udało się sprawdzić najnowszej wersji.";
     return false;
   }
-  if (newest == WERSJA) {
-    message = "Masz najnowszą wersję.";
+  // Skrót commitu nie ma kolejności: decyduje numer wydania. Ten sam skrót to zawsze "bez zmian".
+  const fw::VersionOrder order =
+      newest == WERSJA ? fw::VersionOrder::kSame : fw::compareBuilds(NUMER_WERSJI, offeredBuild);
+  const fw::InstallVerdict verdict = fw::decideInstall(order, downgradeConfirmed);
+  if (verdict != fw::InstallVerdict::kInstall) {
+    message = fw::installText(verdict);
     return false;
   }
   esp_http_client_config_t http = {};
@@ -171,26 +199,41 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
   });
   server.on("/aktualizuj", HTTP_POST, [&]() {
     std::string message;
-    restart = updateFromInternet(config, message);
+    restart = updateFromInternet(config, server.arg("starsza") == "tak", message);
     sendMessage(server, message.c_str());
     lastRequest = millis();
   });
+  // Decyzja o zapisie zapada na początku przesyłania (pole potwierdzenia jest w formularzu przed plikiem);
+  // przy odmowie do pamięci programu nie trafia ani bajt.
+  fw::WriteVerdict uploadVerdict = fw::WriteVerdict::kAllowed;
   server.on(
       "/wgraj", HTTP_POST,
       [&]() {
+        lastRequest = millis();
+        if (uploadVerdict != fw::WriteVerdict::kAllowed) {
+          sendMessage(server, fw::writeRefusalText(uploadVerdict));
+          return;
+        }
         const bool ok = !Update.hasError() && Update.isFinished();
         sendMessage(server, ok ? "Wgrano. Tablica uruchamia się ponownie."
                                : "Wgrywanie nieudane. Użyj pliku z końcówką .ota.bin.");
         restart = ok;
-        lastRequest = millis();
       },
       [&]() {
         HTTPUpload& upload = server.upload();
         lastRequest = millis();
-        if (upload.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
-        else if (upload.status == UPLOAD_FILE_WRITE) Update.write(upload.buf, upload.currentSize);
-        else if (upload.status == UPLOAD_FILE_END) Update.end(true);
-        else if (upload.status == UPLOAD_FILE_ABORTED) Update.abort();
+        if (upload.status == UPLOAD_FILE_START) {
+          uploadVerdict = fw::decideManualUpload(runningPendingVerify(), server.arg("potwierdzam") == "tak");
+          if (uploadVerdict == fw::WriteVerdict::kAllowed) Update.begin(UPDATE_SIZE_UNKNOWN);
+        } else if (uploadVerdict != fw::WriteVerdict::kAllowed) {
+          return;
+        } else if (upload.status == UPLOAD_FILE_WRITE) {
+          Update.write(upload.buf, upload.currentSize);
+        } else if (upload.status == UPLOAD_FILE_END) {
+          Update.end(true);
+        } else if (upload.status == UPLOAD_FILE_ABORTED) {
+          Update.abort();
+        }
       });
   server.onNotFound([&]() {
     server.sendHeader("Location", String("http://") + address.toString() + "/");

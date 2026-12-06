@@ -54,7 +54,11 @@ def main():
             "new_install_prompt_erase": True,
             "builds": [{"chipFamily": "ESP32-S3", "parts": [{"path": plik, "offset": 0}]}],
         }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    (WYNIK / "wersja.json").write_text(json.dumps({"wersja": wersja}) + "\n", encoding="utf-8")
+    numer = os.environ.get("GITHUB_RUN_NUMBER", "")  # ten sam numer co w programie (wersja.py)
+    opis = {"wersja": wersja}
+    if numer.isdigit() and 1 <= int(numer) <= 999999999:
+        opis["numer"] = int(numer)
+    (WYNIK / "wersja.json").write_text(json.dumps(opis) + "\n", encoding="utf-8")
     biblioteka(WYNIK / "esp-web-tools")
     print("instalator gotowy:", wersja)
 
