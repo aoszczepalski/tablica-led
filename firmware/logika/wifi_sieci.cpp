@@ -50,8 +50,10 @@ bool WifiNetworks::connect(const DeviceConfig& config, WifiRadio& radio, uint32_
   for (int i = 0; i < count; ++i) {
     const int net = sequence[i];
     ++state_.attempts;
-    const bool ok = net == 0 ? radio.tryConnect(config.wifiName, config.wifiPassword, timeout)
-                             : radio.tryConnect(config.wifi2Name, config.wifi2Password, timeout);
+    int reason = 0;
+    const bool ok = net == 0 ? radio.tryConnect(config.wifiName, config.wifiPassword, timeout, reason)
+                             : radio.tryConnect(config.wifi2Name, config.wifi2Password, timeout, reason);
+    state_.last.net[net] = wifiAttemptFromReason(ok, reason);
     if (ok) {
       if (net != lastUsed_) {
         ++state_.switches;

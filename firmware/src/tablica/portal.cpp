@@ -16,7 +16,7 @@
 #include "power_estimate.h"
 #include "siec.h"
 #include "siec_probna.h"
-#include "wifi_sieci.h"
+#include "wifi_wynik.h"
 #include "wspolne/pamiec.h"
 
 namespace fw = tablica::fw;
@@ -51,29 +51,15 @@ void sendMessage(WebServer& server, const char* text) {
   server.send(200, "text/html; charset=utf-8", page);
 }
 
-// Jedna próba połączenia w trybie ustawień (telefon zostaje połączony z punktem dostępu tablicy).
-class PortalRadio : public fw::WifiRadio {
- public:
-  bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs) override {
-    WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str());
-    const uint32_t start = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - start < timeoutMs) delay(200);
-    return WiFi.status() == WL_CONNECTED;
-  }
-};
-
 // Sprawdza stronę instalatora i instaluje nowszy program. Zwraca opis wyniku; true = trzeba restartu.
 bool updateFromInternet(const fw::DeviceConfig& config, std::string& message) {
   if (!config.hasWifi()) {
     message = "Najpierw zapisz nazwę i hasło sieci WiFi.";
     return false;
   }
-  WiFi.mode(WIFI_AP_STA);
-  // Obie znane sieci (ostatnia działająca pierwsza), tak samo jak w pracy tablicy.
-  fw::WifiNetworks networks;
-  networks.begin(config, 0);
-  PortalRadio radio;
-  if (!networks.connect(config, radio, 0) || !syncClock()) {
+  // Obie znane sieci (ostatnia działająca pierwsza), tak samo jak w pracy tablicy; punkt dostępu zostaje włączony.
+  // Wynik prób zostaje w pamięci (siec.cpp) i widać go na stronie ustawień do restartu.
+  if (!connectWifi(config, true) || !syncClock()) {
     message = "Nie udało się połączyć z WiFi albo ustawić czasu.";
     return false;
   }
@@ -133,10 +119,16 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
   WebServer server(80);
   uint32_t lastRequest = millis();
   bool restart = false;
+  // Wynik ostatnich prób połączenia z obiema sieciami (RAM, od uruchomienia); w portalu zwykle "jeszcze nie próbowano".
+  fw::WifiAttempts attemptsCopy;
+  const auto attempts = [&attemptsCopy]() -> const fw::WifiAttempts& {
+    attemptsCopy = wifiNetInfo().attempts;
+    return attemptsCopy;
+  };
 
   server.on("/", HTTP_GET, [&]() {
     lastRequest = millis();
-    server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, "").c_str());
+    server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, "", &attempts()).c_str());
   });
   server.on("/zapisz", HTTP_POST, [&]() {
     lastRequest = millis();
@@ -149,7 +141,7 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
     std::string notes;
     const std::string problem = fw::applyForm(config, body, &notes);
     if (!problem.empty()) {
-      server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, problem).c_str());
+      server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, problem, &attempts()).c_str());
       return;
     }
     saveConfig(config);
@@ -158,16 +150,7 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
         before.wifi2Password != config.wifi2Password) {
       saveLastNetwork(config.wifiPreferred);
     }
-    // Zmiana sieci jest próbna: po 2 minutach bez połączenia tablica wraca do poprzedniej (main.cpp).
-    if (fw::networkChanged(before, config)) {
-      std::string oldName, oldPassword;
-      const bool trialRunning = networkTrialPending() && loadPreviousNetwork(oldName, oldPassword);
-      if (trialRunning && oldName == config.wifiName && oldPassword == config.wifiPassword) {
-        endNetworkTrial();  // użytkownik sam wrócił do sprawdzonej sieci
-      } else if (before.hasWifi() || trialRunning) {
-        startNetworkTrial(before.wifiName, before.wifiPassword, trialRunning);
-      }
-    }
+    // Zmiana sieci nie jest cofana samoczynnie (6.12.2026): druga sieć bywa wpisana z wyprzedzeniem, poza zasięgiem.
     // Co się zmieniło, bez haseł i tokenów (tylko "zmienione" albo "bez zmian").
     std::string html = "Zapisano.<br><br>";
     const std::string summary = fw::changesSummary(before, config, notes);

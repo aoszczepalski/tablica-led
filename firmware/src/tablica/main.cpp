@@ -37,7 +37,6 @@
 #include "screens/mandelbrot_screen.h"
 #include "screens/xmas_screen.h"
 #include "siec.h"
-#include "siec_probna.h"
 #include "stosy.h"
 #include "swiatlo.h"
 #include "wifi_icon.h"
@@ -96,14 +95,11 @@ fw::FetchQueue fetchQueue;
 volatile bool heatEnabledNow = false;  // Settings::heatEnabled (domyślnie wyłączone): bez tego heat mapy się nie pobierają
 std::string extraEtag[fw::kExtraFiles];  // tylko zadanie pobierania
 fw::FetchCounter fetchCounter;  // pobrania na dobę (chroniony przez boardLock), tylko w RAM
-// Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
 bool tlsExternal = false;      // bufory mbedTLS w PSRAM (tls_pamiec.cpp)
 std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock)
 std::vector<std::string> fetchHistory;  // 5 ostatnich pobrań: czasy etapów i pamięć (chroniona przez boardLock)
 std::string fetchFailureText;  // przyczyna ostatniego nieudanego pobrania (chroniona przez boardLock)
-bool networkTrial = false;
-bool networkHasOld = false;
-bool networkReverted = false;          // w tym uruchomieniu wrócono do poprzedniej sieci
+bool networkReverted = false;          // zawsze false: powrót do poprzedniej sieci usunięty 6.12.2026 (pole stanu zostaje)
 volatile bool wifiOnlineOnce = false;  // od startu połączono z siecią WiFi
 volatile uint32_t fetchStackFree = 0;  // najmniejszy wolny stos zadania pobierania (bajty)
 volatile bool fetchAnswered = false;  // od startu serwer danych odpowiedzial (WiFi dziala)
@@ -548,19 +544,9 @@ void setup() {
   loadConfig(config);
   const bool wantsSettings = takeBootNote("portal") != 0;
   panelsStarted = panels.begin(config.driver, config.panelMemory);
-  networkReverted = takeBootNote("wifiwrot") != 0;
-  if (networkReverted && panelsStarted) {
-    // Poprzednie uruchomienie nie połączyło się z nową siecią i przywróciło starą.
-    fw::drawMessage(frame, "WIFI", "NOWA SIEC NIE DZIALALA", "WROCILEM DO POPRZEDNIEJ", "SPRAWDZ DANE W USTAWIENIACH");
-    panels.show(frame, config.layout, config.colorOrder, config.settings.brightnessDay > 20 ? 20 : config.settings.brightnessDay);
-    delay(8000);
-  }
-  {
-    std::string oldName, oldPassword;
-    networkTrial = networkTrialPending();
-    networkHasOld = networkTrial && loadPreviousNetwork(oldName, oldPassword);
-    if (networkTrial) Serial.println("WiFi: nowa siec jest probna (2 minuty na polaczenie)");
-  }
+  // Zmiana sieci nie jest już cofana samoczynnie (6.12.2026): zostaje po starszej wersji tylko znacznik do skasowania.
+  takeBootNote("wifiwrot");
+  if (networkTrialPending()) endNetworkTrial();
   memMark("po panelach");
   if (!panelsStarted) Serial.println("BLAD: brak pamieci na bufory paneli");
   {
@@ -770,29 +756,6 @@ void loop() {
     if (fw::readyToConfirm(inputs) && esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
       updatePending = false;
       Serial.println("OTA: nowa wersja potwierdzona jako dobra");
-    }
-  }
-
-  if (networkTrial) {
-    const fw::NetworkTrial step = fw::networkTrialStep(true, networkHasOld, millis(), wifiOnlineOnce);
-    if (step == fw::NetworkTrial::kConfirmed) {
-      endNetworkTrial();
-      networkTrial = false;
-      Serial.println("WiFi: nowa siec potwierdzona");
-    } else if (step == fw::NetworkTrial::kRevert) {
-      std::string oldName, oldPassword;
-      if (loadPreviousNetwork(oldName, oldPassword)) {
-        config.wifiName = oldName;
-        config.wifiPassword = oldPassword;
-        saveConfig(config);
-        endNetworkTrial();
-        setBootNote("wifiwrot", 1);
-        showMessage("WRACAM DO STAREJ SIECI");
-        Serial.println("WiFi: nowa siec nie polaczyla sie, wracam do poprzedniej");
-        delay(3000);
-        ESP.restart();
-      }
-      networkTrial = false;  // brak zapisu poprzedniej sieci: zostajemy przy obecnej
     }
   }
 

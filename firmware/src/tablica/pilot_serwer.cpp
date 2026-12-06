@@ -302,6 +302,10 @@ void handleStatus() {
       live.wifiNet1 = config->wifiName;
       live.wifiNet2 = config->wifi2Name;
       live.wifiSwitches = net.switches;
+      for (int i = 0; i < 2; ++i) {
+        live.wifiNetResult[i] = static_cast<int>(net.attempts.net[i].result);
+        live.wifiNetCode[i] = net.attempts.net[i].reasonCode;
+      }
       const int64_t upS = esp_timer_get_time() / 1000000;
       live.wifiSwitchMs = net.hasSwitch && live.nowMs > 0 ? live.nowMs - (upS - static_cast<int64_t>(net.lastSwitchUptimeS)) * 1000 : 0;
     }

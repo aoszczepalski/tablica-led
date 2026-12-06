@@ -358,7 +358,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body, std::string* 
   return {};
 }
 
-std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice) {
+std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice,
+                         const WifiAttempts* attempts) {
   const Settings& s = config.settings;
   std::string h =
       "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\">"
@@ -385,6 +386,11 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
     h += "<option value=\"" + std::to_string(value) + "\"" + (selected ? " selected" : "") + ">" + label + "</option>";
   };
 
+  const auto attemptLine = [](const WifiAttempt& a) {
+    char text[80];
+    wifiAttemptText(a, text, sizeof text);
+    return std::string("<p class=\"opis\">Ostatnia próba połączenia (od uruchomienia tablicy): ") + text + "</p>";
+  };
   // Pola WiFi i tokenu: nazwy bez "haslo" i "wifi", autocomplete wyłączone, token nie jest polem hasła, żeby
   // przeglądarka ani menedżer haseł ich nie wypełniały (zdarzyło się 3.12.2026). Zapis i tak ignoruje pola
   // bez zaznaczonego "Zmień ...".
@@ -395,6 +401,7 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   h += config.hasWifi() ? "<p>Obecna sieć: <b>" + htmlEscape(config.wifiName) + "</b> (hasło " +
                               (config.wifiPassword.empty() ? "brak" : "zapisane") + ")</p>"
                         : std::string("<p class=\"uwaga\">Brak zapisanej sieci WiFi.</p>");
+  if (attempts != nullptr && config.hasWifi()) h += attemptLine(attempts->net[0]);
   if (!config.lastIp.empty()) {
     h += "<p class=\"opis\">Adres tablicy w sieci domowej (pilot z telefonu, gdy tablica.local nie działa): <b>http://" +
          htmlEscape(config.lastIp) + "</b></p>";
@@ -417,6 +424,7 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   h += config.hasWifi2() ? "<p>Druga sieć: <b>" + htmlEscape(config.wifi2Name) + "</b> (hasło " +
                                (config.wifi2Password.empty() ? "brak" : "zapisane") + ")</p>"
                          : std::string("<p>Druga sieć: nie zapisana.</p>");
+  if (attempts != nullptr && config.hasWifi2()) h += attemptLine(attempts->net[1]);
   check("Zmień drugą sieć", "zmien_siec2", false);
   input("Nazwa drugiej sieci", "nowa_siec2", "", "text", (std::string("maxlength=\"32\" ") + noFill).c_str());
   input("Hasło drugiej sieci", "nowe_haslo2", "", "text",

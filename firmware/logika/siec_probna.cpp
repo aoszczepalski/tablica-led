@@ -3,13 +3,6 @@
 namespace tablica {
 namespace fw {
 
-NetworkTrial networkTrialStep(bool pending, bool haveOld, uint32_t uptimeMs, bool online) {
-  if (!pending) return NetworkTrial::kNone;
-  if (online) return NetworkTrial::kConfirmed;
-  if (haveOld && uptimeMs >= kNetworkTrialMs) return NetworkTrial::kRevert;
-  return NetworkTrial::kWaiting;
-}
-
 bool networkChanged(const DeviceConfig& before, const DeviceConfig& after) {
   return before.wifiName != after.wifiName || before.wifiPassword != after.wifiPassword;
 }
@@ -34,7 +27,7 @@ std::string changesSummary(const DeviceConfig& before, const DeviceConfig& after
   else if (after.token.empty()) out += "Token: usunięty\n";
   else out += "Token: zmieniony\n";
   if (networkChanged(before, after) && before.hasWifi()) {
-    out += "Nowa sieć jest próbna: jeśli tablica nie połączy się z nią w ciągu 2 minut, wróci do poprzedniej.\n";
+    out += "Sieć zapisana. Tablica nie cofa jej sama: gdy nie połączy się, wejdź w ustawienia (BOOT 3 s) i popraw dane.\n";
   }
   if (!notes.empty()) out += notes;
   return out;

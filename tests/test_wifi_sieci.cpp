@@ -10,6 +10,7 @@
 #include "pilot_odpowiedz.h"
 #include "pobieranie.h"
 #include "siec_probna.h"
+#include "wifi_wynik.h"
 #include "testing.h"
 #include "wifi_sieci.h"
 
@@ -35,13 +36,16 @@ class FakeRadio : public WifiRadio {
   bool inRange1 = true;
   bool inRange2 = true;
   uint32_t tries1 = 0, tries2 = 0, spentMs = 0;
+  int failReason1 = kReasonNoApFound;  // kod, który zgłosi nieudana próba sieci 1 (gdy poza zasięgiem albo zły kod hasła)
+  int failReason2 = kReasonNoApFound;
   std::string lastName;
-  bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs) override {
+  bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs, int& reasonCode) override {
     lastName = name;
     const bool first = name == "Dom-stary";
     (first ? tries1 : tries2)++;
     const bool ok = first ? inRange1 && password == "test-haslo-1" : inRange2 && password == "test-haslo-2";
     spentMs += ok ? 3000 : timeoutMs;
+    reasonCode = ok ? 0 : (first ? failReason1 : failReason2);
     return ok;
   }
 };
@@ -398,6 +402,10 @@ TEST(wifi_odpowiedz_stanu_zapas_do_limitu_przy_najwiekszym_stanie) {
   status.wifiNet2 = longName;
   status.wifiSwitchMs = 1767225600000;
   status.wifiSwitches = 4000000000u;
+  for (int i = 0; i < 2; ++i) {  // najdłuższe liczby: wynik i kod ESP-IDF
+    status.wifiNetResult[i] = 5;
+    status.wifiNetCode[i] = 2000000000;
+  }
   const std::string json = statusJson(status);
   const std::size_t added = json.size() - withoutNames.size();
   std::printf("  odpowiedz stanu, najwiekszy stan: %zu B (limit bufora %zu B, limit 20 KB = 20480 B); nowe pola sieci: +%zu B; "
@@ -406,8 +414,130 @@ TEST(wifi_odpowiedz_stanu_zapas_do_limitu_przy_najwiekszym_stanie) {
               20480LL - static_cast<long long>(json.size()));
   CHECK(json.size() < 20480);
   CHECK(json.size() < kStatusJsonCapacity);
-  CHECK(added < 400);
+  CHECK(added < 500);
   CHECK(contains(json, longName));
   // Normalny przypadek (pusty stan i nazwy) mieści się w ułamku bufora.
   CHECK(statusJson(PilotStatus()).size() < kStatusJsonCapacity / 2);
+}
+
+// ---------- wynik ostatniej próby każdej sieci (powód wg ESP-IDF) ----------
+
+TEST(wifi_wynik_mapowanie_kodow_esp_idf_na_wyniki) {
+  // Zła hasło.
+  CHECK(wifiResultFromReason(202) == WifiResult::kWrongPassword);   // AUTH_FAIL
+  CHECK(wifiResultFromReason(23) == WifiResult::kWrongPassword);    // 802_1X_AUTH_FAILED
+  // Uwierzytelnienie wygasło albo uścisk dłoni: zwykle hasło, bywa sygnał.
+  CHECK(wifiResultFromReason(2) == WifiResult::kPasswordOrSignal);    // AUTH_EXPIRE
+  CHECK(wifiResultFromReason(15) == WifiResult::kPasswordOrSignal);   // 4WAY_HANDSHAKE_TIMEOUT
+  CHECK(wifiResultFromReason(204) == WifiResult::kPasswordOrSignal);  // HANDSHAKE_TIMEOUT
+  // Sieci nie widać.
+  CHECK(wifiResultFromReason(201) == WifiResult::kNotFound);  // NO_AP_FOUND
+  CHECK(wifiResultFromReason(210) == WifiResult::kNotFound);
+  CHECK(wifiResultFromReason(211) == WifiResult::kNotFound);
+  CHECK(wifiResultFromReason(212) == WifiResult::kNotFound);
+  // Reszta to "inny błąd", także własne rozłączenie, utrata sygnału, kod 0 i śmieci.
+  for (const int reason : {0, 1, 3, 4, 8, 200, 203, 205, 206, 255, 999, -5}) CHECK(wifiResultFromReason(reason) == WifiResult::kOther);
+
+  // Wynik próby: sukces zawsze "połączono" i bez kodu, porażka z kodem; kod ujemny nie wchodzi do stanu.
+  CHECK(wifiAttemptFromReason(true, 202).result == WifiResult::kConnected && wifiAttemptFromReason(true, 202).reasonCode == 0);
+  CHECK(wifiAttemptFromReason(false, 202).result == WifiResult::kWrongPassword && wifiAttemptFromReason(false, 202).reasonCode == 202);
+  CHECK(wifiAttemptFromReason(false, -5).reasonCode == 0);
+
+  // Teksty po polsku, stały bufor, bez alokacji.
+  char text[80];
+  WifiAttempt a;
+  CHECK(wifiAttemptText(a, text, sizeof text) > 0 && std::string(text) == "jeszcze nie próbowano");
+  a = wifiAttemptFromReason(true, 0);
+  wifiAttemptText(a, text, sizeof text);
+  CHECK(std::string(text) == "połączono");
+  wifiAttemptText(wifiAttemptFromReason(false, 202), text, sizeof text);
+  CHECK(std::string(text) == "złe hasło");
+  wifiAttemptText(wifiAttemptFromReason(false, 15), text, sizeof text);
+  CHECK(std::string(text) == "złe hasło albo słaby sygnał");
+  wifiAttemptText(wifiAttemptFromReason(false, 201), text, sizeof text);
+  CHECK(std::string(text) == "sieci nie widać");
+  wifiAttemptText(wifiAttemptFromReason(false, 200), text, sizeof text);
+  CHECK(std::string(text) == "inny błąd (kod 200)");
+  wifiAttemptText(wifiAttemptFromReason(false, 0), text, sizeof text);
+  CHECK(has(text, "inny błąd") && has(text, "brak kodu"));
+  // Za mały bufor: przycięcie i zero na końcu, bez zapisu poza buforem.
+  char tiny[6];
+  CHECK(wifiAttemptText(wifiAttemptFromReason(true, 0), tiny, sizeof tiny) == sizeof tiny - 1 && tiny[sizeof tiny - 1] == 0);
+  CHECK(wifiAttemptText(a, nullptr, 10) == 0 && wifiAttemptText(a, text, 0) == 0);
+}
+
+TEST(wifi_wynik_ostatnia_proba_kazdej_sieci_w_ram_bez_hasel) {
+  const DeviceConfig config = twoNetworks();
+  WifiNetworks nets;
+  nets.begin(config, 0);
+  CHECK(nets.state().last.net[0].result == WifiResult::kNotTried && nets.state().last.net[1].result == WifiResult::kNotTried);
+  FakeRadio radio;
+  CHECK(nets.connect(config, radio, 10));
+  CHECK(nets.state().last.net[0].result == WifiResult::kConnected);
+  CHECK(nets.state().last.net[1].result == WifiResult::kNotTried);  // druga nie była próbowana
+
+  // Sieć 1 poza zasięgiem: "sieci nie widać", sieć 2 połączona.
+  radio.inRange1 = false;
+  CHECK(nets.connect(config, radio, 100));
+  CHECK(nets.state().last.net[0].result == WifiResult::kNotFound && nets.state().last.net[0].reasonCode == 201);
+  CHECK(nets.state().last.net[1].result == WifiResult::kConnected);
+
+  // Sieć 1 widoczna, ale zły kod uwierzytelnienia (AUTH_FAIL) przy sieci 1, potem uścisk dłoni przy sieci 2.
+  radio.failReason1 = 202;
+  radio.failReason2 = 15;
+  radio.inRange2 = false;
+  CHECK(!nets.connect(config, radio, 200 + kWifiReturnAfterS));
+  CHECK(nets.state().last.net[0].result == WifiResult::kWrongPassword);
+  CHECK(nets.state().last.net[1].result == WifiResult::kPasswordOrSignal && nets.state().last.net[1].reasonCode == 15);
+  // Inny błąd z kodem i bez kodu.
+  radio.failReason1 = 200;
+  radio.failReason2 = 0;
+  CHECK(!nets.connect(config, radio, 300 + kWifiReturnAfterS));
+  CHECK(nets.state().last.net[0].result == WifiResult::kOther && nets.state().last.net[0].reasonCode == 200);
+  CHECK(nets.state().last.net[1].result == WifiResult::kOther && nets.state().last.net[1].reasonCode == 0);
+  // Wynik porażki nie zdejmuje "ostatnia z siecią" i nie ma w nim hasła: struktura ma tylko enum i liczbę.
+  CHECK(sizeof(WifiAttempts) <= 4 * sizeof(int));
+  // Po restarcie (nowy obiekt) wszystko znów "jeszcze nie próbowano".
+  WifiNetworks restarted;
+  restarted.begin(config, 0);
+  CHECK(restarted.state().last.net[0].result == WifiResult::kNotTried && restarted.state().last.net[1].result == WifiResult::kNotTried);
+}
+
+TEST(wifi_wynik_portal_i_stan_pilota_pokazuja_wynik_bez_hasel) {
+  DeviceConfig c = twoNetworks();
+  WifiAttempts attempts;
+  attempts.net[0] = wifiAttemptFromReason(false, 201);
+  attempts.net[1] = wifiAttemptFromReason(false, 202);
+  const std::string page = settingsPage(c, "x", "", &attempts);
+  CHECK(has(page, "Ostatnia próba połączenia (od uruchomienia tablicy): sieci nie widać"));
+  CHECK(has(page, "Ostatnia próba połączenia (od uruchomienia tablicy): złe hasło"));
+  CHECK(!has(page, "test-haslo") && !has(page, "test-token"));
+  // Bez wyników (null) i bez drugiej sieci nie ma wiersza o drugiej sieci.
+  CHECK(!has(settingsPage(c, "x", ""), "Ostatnia próba połączenia"));
+  DeviceConfig one;
+  one.wifiName = "Dom-stary";
+  one.wifiPassword = "test-haslo-1";
+  WifiAttempts fresh;
+  const std::string page1 = settingsPage(one, "x", "", &fresh);
+  CHECK(has(page1, "jeszcze nie próbowano"));
+  std::size_t count = 0;
+  for (std::size_t p = page1.find("Ostatnia próba połączenia"); p != std::string::npos; p = page1.find("Ostatnia próba połączenia", p + 1)) ++count;
+  CHECK(count == 1);
+
+  // Stan pilota: liczby, żadnych haseł.
+  PilotStatus status;
+  status.wifiNetResult[0] = static_cast<int>(WifiResult::kNotFound);
+  status.wifiNetCode[0] = 201;
+  status.wifiNetResult[1] = static_cast<int>(WifiResult::kOther);
+  status.wifiNetCode[1] = 7;
+  const std::string json = statusJson(status);
+  CHECK(has(json, "\"wifiSiec1Wynik\":4") && has(json, "\"wifiSiec1Kod\":201"));
+  CHECK(has(json, "\"wifiSiec2Wynik\":5") && has(json, "\"wifiSiec2Kod\":7"));
+  CHECK(!has(json, "haslo"));
+  StatusBuffer buffer;
+  LiveFields live;
+  live.wifiNetResult[0] = 1;
+  live.wifiNetResult[1] = 2;
+  live.wifiNetCode[1] = 0;
+  CHECK(has(buffer.build(live), "\"wifiSiec1Wynik\":1") && has(buffer.build(live), "\"wifiSiec2Wynik\":2"));
 }

@@ -37,6 +37,10 @@ const std::string& StatusBuffer::build(const LiveFields& live) {
   status_.wifiNet2.assign(live.wifiNet2.data(), live.wifiNet2.size());
   status_.wifiSwitchMs = live.wifiSwitchMs;
   status_.wifiSwitches = live.wifiSwitches;
+  for (int i = 0; i < 2; ++i) {
+    status_.wifiNetResult[i] = live.wifiNetResult[i];
+    status_.wifiNetCode[i] = live.wifiNetCode[i];
+  }
   status_.serverRestarts = live.serverRestarts;
   status_.serverProbeFails = live.serverProbeFails;
   status_.serverRequests = live.serverRequests;

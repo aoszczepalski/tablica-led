@@ -22,24 +22,44 @@ namespace fw = tablica::fw;
 namespace {
 
 // Dwie znane sieci: decyzje w firmware/logika/wifi_sieci, tutaj tylko jedna próba połączenia przez Arduino WiFi.
+// Kod powodu ostatniego rozłączenia STA w bieżącej próbie (ESP-IDF wifi_err_reason_t). Zdarzenie przychodzi z zadania
+// systemowego WiFi; zapisujemy tylko liczbę. Własnego rozłączenia (ASSOC_LEAVE, wołamy WiFi.disconnect między próbami)
+// nie liczymy: to nie jest przyczyna porażki.
+std::atomic<int> attemptReason{0};
+bool reasonCallbackRegistered = false;
+
+void onAttemptEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
+  if (event != ARDUINO_EVENT_WIFI_STA_DISCONNECTED) return;
+  const int reason = static_cast<int>(info.wifi_sta_disconnected.reason);
+  if (reason != fw::kReasonAssocLeave) attemptReason = reason;
+}
+
 class ArduinoRadio : public fw::WifiRadio {
  public:
-  bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs) override {
-    WiFi.mode(WIFI_STA);
+  // keepAccessPoint: tryb ustawień (portal) zostawia punkt dostępu tablicy włączony.
+  explicit ArduinoRadio(bool keepAccessPoint) : keepAp_(keepAccessPoint) {}
+  bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs, int& reasonCode) override {
+    WiFi.mode(keepAp_ ? WIFI_AP_STA : WIFI_STA);
     WiFi.setHostname("tablica");
     WiFi.setAutoReconnect(true);
     if (!first_) WiFi.disconnect(false, false);  // zostawia radio włączone, kończy poprzednią (nieudaną) próbę
     first_ = false;
+    attemptReason = 0;
     WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str());
     const uint32_t start = millis();
     while (WiFi.status() != WL_CONNECTED) {
-      if (millis() - start > timeoutMs) return false;
+      if (millis() - start > timeoutMs) {
+        reasonCode = attemptReason.load();
+        return false;
+      }
       delay(200);
     }
+    reasonCode = 0;
     return true;
   }
 
  private:
+  bool keepAp_;
   bool first_ = true;
 };
 
@@ -50,6 +70,7 @@ std::atomic<int> netActive{-1};
 std::atomic<uint32_t> netSwitches{0};
 std::atomic<bool> netHasSwitch{false};
 std::atomic<uint32_t> netSwitchUptimeS{0};
+std::atomic<uint32_t> netAttempt[fw::kWifiAttemptSlots] = {};  // wynik | kod << 8 (tylko RAM)
 
 uint32_t uptimeSeconds() { return static_cast<uint32_t>(esp_timer_get_time() / 1000000); }
 
@@ -108,12 +129,16 @@ int64_t utcNowMs() {
   return static_cast<int64_t>(now.tv_sec) * 1000 + now.tv_usec / 1000;
 }
 
-bool connectWifi(const fw::DeviceConfig& config) {
+bool connectWifi(const fw::DeviceConfig& config, bool keepAccessPoint) {
+  if (!reasonCallbackRegistered) {
+    reasonCallbackRegistered = true;
+    WiFi.onEvent(onAttemptEvent);
+  }
   if (!networksStarted) {
     networks.begin(config, uptimeSeconds());
     networksStarted = true;
   }
-  ArduinoRadio radio;
+  ArduinoRadio radio(keepAccessPoint);
   const bool ok = networks.connect(config, radio, uptimeSeconds());
   const fw::WifiNetState& state = networks.state();
   netCount = config.wifiCount();
@@ -121,6 +146,9 @@ bool connectWifi(const fw::DeviceConfig& config) {
   netSwitches = state.switches;
   netHasSwitch = state.hasSwitch;
   netSwitchUptimeS = state.lastSwitchUptimeS;
+  for (int i = 0; i < fw::kWifiAttemptSlots; ++i) {
+    netAttempt[i] = static_cast<uint32_t>(state.last.net[i].result) | static_cast<uint32_t>(state.last.net[i].reasonCode) << 8;
+  }
   int preferred = 0;
   if (networks.takePersist(preferred)) saveLastNetwork(preferred);  // tylko numer sieci, nigdy hasło
   if (ok) {
@@ -143,6 +171,11 @@ WifiNetInfo wifiNetInfo() {
   info.switches = netSwitches;
   info.hasSwitch = netHasSwitch;
   info.lastSwitchUptimeS = netSwitchUptimeS;
+  for (int i = 0; i < fw::kWifiAttemptSlots; ++i) {
+    const uint32_t packed = netAttempt[i];
+    info.attempts.net[i].result = static_cast<fw::WifiResult>(packed & 0xff);
+    info.attempts.net[i].reasonCode = static_cast<int>(packed >> 8);
+  }
   return info;
 }
 

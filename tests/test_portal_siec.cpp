@@ -1,5 +1,5 @@
 // Portal ustawień: zmiana sieci i tokenu tylko po zaznaczeniu "Zmień ...", odporność na autouzupełnianie,
-// strona potwierdzenia i próbna zmiana sieci z powrotem do poprzedniej po 2 minutach
+// strona potwierdzenia; zmiana sieci nie jest cofana samoczynnie (od 6.12.2026)
 // (firmware/logika/konfiguracja, firmware/logika/siec_probna).
 #include <string>
 
@@ -85,12 +85,12 @@ TEST(portal_potwierdzenie_wypisuje_co_sie_zmienilo) {
   CHECK(applyForm(c, "limit=3", &notes).empty());
   const std::string same = changesSummary(before, c, notes);
   CHECK(has(same, "Sieć: bez zmian (DomowaSiec)") && has(same, "Hasło WiFi: bez zmian") && has(same, "Token: bez zmian"));
-  CHECK(!has(same, "próbna"));
+  CHECK(!has(same, "nie cofa"));
 
   CHECK(applyForm(c, "zmien_siec=1&nowa_siec=Nowa&nowe_haslo=nowe-haslo-12&zmien_token=1&nowy_token=abc", &notes).empty());
   const std::string changed = changesSummary(before, c, notes);
   CHECK(has(changed, "Sieć: zmieniona na Nowa") && has(changed, "Hasło WiFi: zmienione") && has(changed, "Token: zmieniony"));
-  CHECK(has(changed, "próbna") && has(changed, "2 minut"));
+  CHECK(has(changed, "nie cofa jej sama") && !has(changed, "2 minut"));  // zmiana sieci nie jest cofana (6.12.2026)
   CHECK(!has(changed, "nowe-haslo-12") && !has(changed, "abc"));  // nigdy sekretów
 
   DeviceConfig removed = c;
@@ -101,20 +101,7 @@ TEST(portal_potwierdzenie_wypisuje_co_sie_zmienilo) {
   CHECK(has(changesSummary(before, ignored, notes), "pominięte"));
 }
 
-TEST(portal_proba_sieci_wraca_po_dwoch_minutach_bez_polaczenia) {
-  const uint32_t limit = kNetworkTrialMs;
-  CHECK(limit == 120000);
-  CHECK(networkTrialStep(false, true, limit * 5, false) == NetworkTrial::kNone);
-  CHECK(networkTrialStep(true, true, 0, false) == NetworkTrial::kWaiting);
-  CHECK(networkTrialStep(true, true, limit - 1, false) == NetworkTrial::kWaiting);
-  CHECK(networkTrialStep(true, true, limit, false) == NetworkTrial::kRevert);
-  CHECK(networkTrialStep(true, true, limit * 3, false) == NetworkTrial::kRevert);
-  // Połączenie w terminie potwierdza nową sieć, także po 119 sekundach.
-  CHECK(networkTrialStep(true, true, 5000, true) == NetworkTrial::kConfirmed);
-  CHECK(networkTrialStep(true, true, limit - 1, true) == NetworkTrial::kConfirmed);
-  // Bez poprzedniej sieci nie ma dokąd wracać.
-  CHECK(networkTrialStep(true, false, limit * 3, false) == NetworkTrial::kWaiting);
-
+TEST(portal_zmiana_sieci_nie_jest_cofana_i_nie_uruchamia_proby) {
   DeviceConfig a = configured();
   DeviceConfig b = a;
   CHECK(!networkChanged(a, b));
@@ -125,7 +112,7 @@ TEST(portal_proba_sieci_wraca_po_dwoch_minutach_bez_polaczenia) {
   CHECK(networkChanged(a, b));
   b = a;
   b.token = "inny";
-  CHECK(!networkChanged(a, b));  // sam token nie uruchamia próby sieci
+  CHECK(!networkChanged(a, b));  // sam token nie jest zmianą sieci
 }
 
 TEST(pobieranie_przyczyna_bledu_w_jednym_zdaniu) {

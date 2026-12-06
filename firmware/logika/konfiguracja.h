@@ -6,6 +6,7 @@
 
 #include "settings.h"
 #include "uklad_paneli.h"
+#include "wifi_wynik.h"
 
 namespace tablica {
 namespace fw {
@@ -71,8 +72,10 @@ std::string formField(std::string_view body, std::string_view name, bool& found)
 // dostaje o tym uwagę dla strony potwierdzenia.
 std::string applyForm(DeviceConfig& config, std::string_view body, std::string* notes = nullptr);
 
-// Cała strona ustawień (HTML). `notice` pokazywany u góry.
-std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice);
+// Cała strona ustawień (HTML). `notice` pokazywany u góry. `attempts` (opcjonalnie): wynik ostatniej próby połączenia
+// z każdą siecią w tym uruchomieniu (tylko RAM); pokazywany pod nazwami sieci, bez haseł.
+std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice,
+                         const WifiAttempts* attempts = nullptr);
 
 }  // namespace fw
 }  // namespace tablica

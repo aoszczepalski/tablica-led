@@ -18,6 +18,7 @@
 #include <string>
 
 #include "konfiguracja.h"
+#include "wifi_wynik.h"
 
 namespace tablica {
 namespace fw {
@@ -27,11 +28,12 @@ constexpr uint32_t kWifiSingleTimeoutMs = 25000;  // jedna sieć: jak dawniej
 constexpr uint32_t kWifiMultiTimeoutMs = 15000;   // przy dwóch sieciach: tyle na każdą, runda do 30 s
 constexpr uint32_t kWifiReturnAfterS = 6 * 3600;  // tyle sekund od porażki sieci 1, zanim znów próbujemy jej pierwszej
 
-// Jedna próba połączenia z podaną siecią; true, gdy się połączono w podanym czasie.
+// Jedna próba połączenia z podaną siecią; true, gdy się połączono w podanym czasie. reasonCode: kod ESP-IDF ostatniego
+// rozłączenia w tej próbie (wifi_err_reason_t), 0, gdy nie było żadnego; przy sukcesie ignorowany.
 class WifiRadio {
  public:
   virtual ~WifiRadio() = default;
-  virtual bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs) = 0;
+  virtual bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs, int& reasonCode) = 0;
 };
 
 uint32_t wifiAttemptTimeoutMs(int networkCount);
@@ -45,6 +47,7 @@ struct WifiNetState {
   uint32_t rounds = 0;        // rundy łączenia
   uint32_t failedRounds = 0;  // rundy bez połączenia
   uint32_t attempts = 0;      // próby (jedna runda to 1 albo 2 próby)
+  WifiAttempts last;          // wynik ostatniej próby każdej sieci od startu (tylko RAM)
 };
 
 class WifiNetworks {

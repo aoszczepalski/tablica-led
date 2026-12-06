@@ -437,6 +437,14 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.wifiSwitchMs);
   putKey(out, "wifiPrzelaczenia");
   put(out, s.wifiSwitches);
+  putKey(out, "wifiSiec1Wynik");
+  put(out, s.wifiNetResult[0]);
+  putKey(out, "wifiSiec1Kod");
+  put(out, s.wifiNetCode[0]);
+  putKey(out, "wifiSiec2Wynik");
+  put(out, s.wifiNetResult[1]);
+  putKey(out, "wifiSiec2Kod");
+  put(out, s.wifiNetCode[1]);
   putKey(out, "serwerRestarty");
   put(out, s.serverRestarts);
   putKey(out, "serwerBledySprawdzenia");

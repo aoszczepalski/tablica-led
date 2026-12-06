@@ -552,11 +552,25 @@ function opisSpolek() {
   return lista.length === 0 ? 'wszystkie pozycje mają dane.' : `${lista.length} pozycji z kłopotem: ${lista.join('; ')}.`;
 }
 
+// Wynik ostatniej próby połączenia z siecią (od startu tablicy, bez haseł); numery jak WifiResult w firmware/logika/wifi_wynik.h.
+function opisWynikuWifi(wynik, kod) {
+  switch (wynik) {
+    case 0: return 'jeszcze nie próbowano';
+    case 1: return 'połączono';
+    case 2: return 'złe hasło';
+    case 3: return 'złe hasło albo słaby sygnał';
+    case 4: return 'sieci nie widać';
+    default: return kod > 0 ? `inny błąd (kod ${kod})` : 'inny błąd (brak kodu, upłynął czas)';
+  }
+}
+
 // Dwie znane sieci WiFi: która działa teraz i kiedy ostatnio tablica przełączyła się na inną. Tylko nazwy sieci, bez haseł.
 function opisSieciWifi() {
   const ile = stan.wifiSieci || 0;
   if (ile === 0) return 'WiFi: brak zapisanej sieci.';
-  const zapisane = ile > 1 ? ` Zapisane sieci: 1 (${stan.wifiSiec1}), 2 (${stan.wifiSiec2}).` : ` Zapisana sieć: ${stan.wifiSiec1}.`;
+  const wyniki = ` Ostatnia próba od startu: sieć 1: ${opisWynikuWifi(stan.wifiSiec1Wynik, stan.wifiSiec1Kod)}` +
+    (ile > 1 ? `, sieć 2: ${opisWynikuWifi(stan.wifiSiec2Wynik, stan.wifiSiec2Kod)}` : '') + '.';
+  const zapisane = (ile > 1 ? ` Zapisane sieci: 1 (${stan.wifiSiec1}), 2 (${stan.wifiSiec2}).` : ` Zapisana sieć: ${stan.wifiSiec1}.`) + wyniki;
   if (!stan.wifiSiecNr) return `WiFi: brak połączenia.${zapisane}`;
   const przelaczenie = stan.wifiPrzelaczenieMs > 0 ? `ostatnie przełączenie ${godzina.format(stan.wifiPrzelaczenieMs)}` :
     'bez przełączeń od startu';
@@ -589,7 +603,6 @@ function pokazDiagnostyke() {
     `Wersja ${stan.wersja}, partycja ${stan.slot}: ${stan.aktualizacjaCzeka ?
       `nowa po aktualizacji, czeka na potwierdzenie (najwcześniej za ${Math.ceil(stan.doPotwierdzeniaS / 60)} min stabilnej pracy z WiFi; restart przed tym przywróci poprzednią wersję)` :
       'potwierdzona'}.`,
-    `Zmiana sieci WiFi: ${stan.siecPowrot ? 'ostatnia zmiana sieci nie połączyła się w ciągu 2 minut, tablica wróciła do poprzedniej sieci' : 'bez cofania'}.`,
     `Powrót do poprzedniej wersji po nieudanej aktualizacji: ${stan.powrot ? 'był (ostatnia aktualizacja została odrzucona)' : 'nie było'}.`,
     `Światło w pokoju: ${stan.lux >= 0 ? `${Math.round(stan.lux)} lx` : 'brak odczytu (czujnik wyłączony albo niepodłączony)'}; jasność automatyczna: ${stan.autoProcent >= 0 ? `${Math.round(stan.autoProcent)}%` : 'nieaktywna (plan doby)'}.`,
     `Od uruchomienia: ${czasTrwania(stan.odStartuS)}.`,

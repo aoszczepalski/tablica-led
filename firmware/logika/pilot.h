@@ -207,6 +207,9 @@ struct PilotStatus {
   std::string wifiNet1, wifiNet2;    // nazwy zapisanych sieci (pusta druga: nie zapisana)
   int64_t wifiSwitchMs = 0;          // kiedy ostatnio przełączono się na inną sieć (UTC, ms), 0: nie było od startu
   uint32_t wifiSwitches = 0;         // ile razy od startu
+  // Wynik ostatniej próby połączenia z każdą siecią (od startu, tylko RAM): WifiResult jako liczba (wifi_wynik.h) i kod ESP-IDF.
+  int wifiNetResult[2] = {0, 0};
+  int wifiNetCode[2] = {0, 0};
   uint32_t serverRestarts = 0;       // ile razy nadzór uruchomił serwer pilota od nowa
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu

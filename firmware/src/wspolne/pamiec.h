@@ -21,11 +21,9 @@ void savePinnedChoice(const std::string& text);
 std::string loadPilotTokens();
 void savePilotTokens(const std::string& tokens);
 
-// Próbna zmiana sieci WiFi (firmware/logika/siec_probna): poprzednie dane sieci i znacznik próby.
-// Poprzednia sieć to nazwa i hasło (bez tokenu), zapis jednym kluczem z sumą kontrolną.
+// Dawna próbna zmiana sieci (do 6.12.2026 tablica wracała do poprzedniej sieci po 2 minutach): zostały tylko
+// funkcje kasujące znacznik zapisany przez starszy program, żeby nie leżał w pamięci bez końca.
 bool networkTrialPending();
-bool loadPreviousNetwork(std::string& name, std::string& password);
-void startNetworkTrial(const std::string& previousName, const std::string& previousPassword, bool keepOlder);
 void endNetworkTrial();
 
 // Mała liczba pamiętana między restartami (np. "wejdź w ustawienia"). Odczyt ją kasuje.
