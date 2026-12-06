@@ -23,6 +23,11 @@ void savePinnedChoice(const std::string& text);
 bool saveUserPlan(const tablica::UserPlan& plan);
 void clearUserPlan();
 
+// Numer rysunku pokazywanego na stałe (C11 Rysowanie): 0 Szkic, 1-16 rysunki, -1 brak. Osobny klucz "rysnr", którego saveConfig
+// nie rusza. Sam wybór ekranu RYSOWANIE na stałe zapisuje savePinnedChoice.
+int loadDrawingPin();
+void saveDrawingPin(int slot);
+
 // Sparowane telefony pilota (ciasteczka, tekst z logika/pilot): przeżywają restart.
 std::string loadPilotTokens();
 void savePilotTokens(const std::string& tokens);
