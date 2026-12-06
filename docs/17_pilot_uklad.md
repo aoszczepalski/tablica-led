@@ -1,6 +1,26 @@
-# 17. Pilot: nowy układ strony (makieta do akceptacji)
+# 17. Pilot: nowy układ strony (zaakceptowany, wdrożony 5.12.2026)
 
-Stan 5.12.2026: **tylko makieta i opis decyzji, bez zmian w kodzie pilota, rdzenia i firmware.** Kod dopiero po akceptacji właściciela.
+Stan 5.12.2026: właściciel zaakceptował makietę i odpowiedział na osiem pytań (poniżej, "Decyzje właściciela"). Układ jest wdrożony w kodzie (strona, rdzeń, firmware, testy). Reszta dokumentu to opis z etapu makiety; tam, gdzie mówi inaczej niż "Stan wdrożenia", aktualny jest "Stan wdrożenia".
+
+## Decyzje właściciela (5.12.2026)
+
+1. Zegary, Voyager i ISS: tylko podpisy na kaflach (mapa, niebo, układ słoneczny), bez osobnych ekranów.
+2. Trzy grupy (Rynki; Świat i niebo; Inne) i przypisanie kafli jak w makiecie.
+3. Świąteczny F5: do wyboru cały rok; w planie doby samoczynnie tylko od 1.12 do 6.01 (sprawdzone testem, logiki planu nie zmieniałem).
+4. Wzornik diod nie jest na liście ekranów: przycisk "Test paneli 1 min" w Diagnostyce.
+5. Usunięte przyciski Poprzedni, Następny i "Próba F8 (5 minut)" ze strony (polecenia zostały w rdzeniu).
+6. F8 tylko w trybach na czas (15 min, 1 h, 3 h); w trybie Na stałe kafel jest nieaktywny z dopiskiem "tylko na czas".
+7. Po upływie czasu powrót do wyboru na stałe, a bez niego do planu doby; po restarcie wybór na czas znika (do NVS trafia tylko wybór na stałe).
+8. Zwijane sekcje (Maszyna czasu, Notowania, Pobór prądu, Ustawienia ekranów, Dane, Diagnostyka) domyślnie zwinięte.
+
+## Stan wdrożenia
+
+- **Rdzeń:** `core/screen_choice.{h,cpp}`: 17 wierszy (siedem nowych na końcu: `swiat.mapa`, `swiat.niebo`, `swiat.uklad`, `swiat.swieta`, `inne.f8`, `inne.mandelbrot`, `inne.rysowanie`), grupy `kWorld` i `kOther`, warunek `kF8Enabled`, znacznik `timedOnly` (F8), `choicePersistable`. Wzornika diod w tabeli nie ma (uzupełnia go przycisk Diagnostyki: istniejące polecenie `ekran` z `kTest` na 1 minutę). `core/remote.{h,cpp}`: jedno polecenie `wybor` z czasem (`v` wiersz, `min` czas, 0 na stałe), pola `timedChoice`, `timedSinceMs`, `timedUntilMs`, `Shown::timed`; wygasanie w `expireRemote`, kasowanie w `kResume` i przy wyborze na stałe, `validateChoice` kończy wybór na czas, który stracił ekran. `heat` z ujemnym czasem tylko ustawia planszę.
+- **Firmware:** `/api/stan` ma `wyborCzas` i `wyborCzasDo` (`firmware/logika/pilot.cpp`, `main.cpp`), zapis w NVS tylko przy wyborze na stałe (`pilot_serwer.cpp`). Wygenerowana strona `firmware/src/tablica/pilot_strona_gen.cpp` (`python tools/zasoby/pilot.py`).
+- **Strona:** `firmware/pilot/{index.html,pilot.js,pilot.css}` wg makiety (zrzuty z wdrożonej strony: `docs/img/pilot_wdrozony_*.png`). Nie ma już sekcji "Ekran na czas", starych grup/widoków, ramki `.otwarta`, przycisków Poprzedni, Następny i Próba F8 ani trzech przycisków powrotu (jest jeden "Wróć do planu doby"). Wzorzec wyglądu i zachowania: makieta.
+- **Testy:** `tests/test_wybor.cpp` (tabela, stare identyfikatory bez zmian, zapis i odczyt, wybór na czas, F8, rozmiar stanu, zgodność strony z tabelą), `tests/pilot_js/wybor.test.js`.
+- **Rozmiar `/api/stan`:** test buduje najgorszy możliwy stan i pilnuje zapasu co najmniej 1 KB w buforze 16 KB.
+- **Niesprawdzone:** iPhone z Safari (dotyk, `:focus-visible`, pasek adresu, brak przewijania w bok; strona oglądana tylko w Chrome na 390 px), prawdziwa tablica (F8 z pilota, zapis NVS, powrót po czasie), kompilacja g++ zmian w firmware (tylko CI), wysokość strony po rozwinięciu wszystkich sekcji.
 
 - Makieta: `docs/makiety/pilot_uklad.html` (jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą). Otwórz na telefonie (szerokość 390 px) albo w przeglądarce zwężonej do 390 px. Dane i godziny w niej są zmyślone. Na dole jest ramka "Tylko makieta" z przełącznikiem stanu tablicy (A jak dziś, B: dane jeszcze nie przyszły, C: wszystko działa), tylko do oglądania.
 - Zrzuty (390 px, skala 2): `docs/img/pilot_uklad_start.png` (tryb "Na stałe", wybrany Księżyc i niebo), `docs/img/pilot_uklad_na_czas.png` (tryb "1 h": Mandelbrot na godzinę, potem wraca Układ Słoneczny), `docs/img/pilot_uklad_niedostepne.png` (stan B z rozwiniętym "Niedostępne").

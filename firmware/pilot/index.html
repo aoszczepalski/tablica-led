@@ -29,56 +29,33 @@
     <canvas id="podglad" width="128" height="64" role="img" aria-label="Podgląd tablicy"></canvas>
     <p id="laczenie" class="opis" role="status" hidden>Łączenie z tablicą...</p>
     <p id="alarm" class="komunikat" role="alert" hidden></p>
-    <div id="baner" class="komunikat" role="status" hidden>
-      <span id="baner-tekst"></span>
-      <button type="button" data-pilot="plan">Wróć do teraz i planu</button>
-    </div>
     <dl class="stan">
       <div><dt>Ekran</dt><dd id="s-ekran">-</dd></div>
       <div><dt>Jasność</dt><dd id="s-jasnosc">-</dd></div>
       <div><dt>Prąd (szacunek)</dt><dd id="s-prad">-</dd></div>
       <div><dt>Dane z godziny</dt><dd id="s-dane">-</dd></div>
     </dl>
+    <div id="baner" class="baner" role="status" hidden></div>
+    <div id="wybor-baner" class="baner" role="status" hidden></div>
 
     <h2>Ekrany</h2>
-    <p class="opis">Wybrany ekran zostaje na tablicy, aż go zmienisz (także po restarcie). Nic się nie przełącza samo.</p>
-    <div id="wybor-grupy" class="siatka" role="group" aria-label="Grupy ekranów"></div>
-    <div id="wybor-widoki" class="siatka" role="group" aria-label="Widoki w wybranej grupie"></div>
-    <p id="wybor-opis" class="opis" role="status"></p>
-    <p id="wybor-utrata" class="komunikat" role="status" hidden></p>
-    <button type="button" id="wybor-notowania">Wróć do NOTOWAŃ</button>
-
-    <h2>Ekran na czas</h2>
-    <div class="wiersz">
-      <button type="button" data-pilot="poprzedni">&laquo; Poprzedni</button>
-      <button type="button" data-pilot="nastepny">Następny &raquo;</button>
+    <div class="tryb" role="group" aria-label="Jak długo pokazywać">
+      <button type="button" data-t="0" aria-pressed="true">Na stałe</button>
+      <button type="button" data-t="15" aria-pressed="false">15 min</button>
+      <button type="button" data-t="60" aria-pressed="false">1 h</button>
+      <button type="button" data-t="180" aria-pressed="false">3 h</button>
     </div>
-    <label>Pokaż ekran
-      <select id="ekran">
-        <option value="0">Notowania</option>
-        <option value="1">Mapa świata</option>
-        <option value="2">Księżyc i niebo</option>
-        <option value="3">Układ Słoneczny</option>
-        <option value="5">Świąteczny</option>
-        <option value="6">Mandelbrot</option>
-        <option value="7">Warszawa z samolotami</option>
-        <option value="8">Heat mapy</option>
-      </select>
-    </label>
-    <label>Jak długo
-      <select id="czas">
-        <option value="15">15 minut</option>
-        <option value="60">1 godzinę</option>
-        <option value="0">do odwołania</option>
-      </select>
-    </label>
-    <div class="wiersz">
-      <button type="button" id="pokaz">Pokaż</button>
-      <button type="button" data-pilot="plan">Wróć do planu</button>
-    </div>
-    <button type="button" id="pokaz-wszystkie" aria-pressed="false">Pokaz wszystkich ekranów (po 20 s)</button>
-    <button type="button" data-pilot="f8">Próba F8 (5 minut)</button>
+    <p id="tryb-opis" class="opis" role="status"></p>
+    <p id="wybor-podpowiedz" class="opis" role="status" hidden></p>
+    <div id="wybor-sekcje"></div>
+    <button type="button" id="plan" class="plan" data-pilot="plan">Wróć do planu doby</button>
     <p id="reczny" class="opis"></p>
+    <p id="wybor-utrata" class="komunikat" role="status" hidden></p>
+    <details id="nied" class="nied" hidden>
+      <summary id="nied-sum">Niedostępne (0)</summary>
+      <ul id="nied-lista" class="nied"></ul>
+    </details>
+    <button type="button" id="pokaz-wszystkie" aria-pressed="false">Pokaz wszystkich ekranów (po 20 s)</button>
 
     <h2>Jasność</h2>
     <div class="wiersz">
@@ -86,120 +63,136 @@
       <button type="button" data-pilot="jasniej">Jaśniej</button>
       <button type="button" id="wygas" data-pilot="wygas" aria-pressed="false">Wygaś</button>
     </div>
-    <div class="wiersz">
-      <button type="button" id="slonce" aria-pressed="false">Jasność według Słońca</button>
-    </div>
-    <p id="slonce-opis" class="opis"></p>
     <label>Jasność z suwaka: <output id="suwak-wartosc">-</output>
       <input type="range" id="suwak" min="0" max="70" step="1" value="50" aria-describedby="suwak-opis">
     </label>
     <p id="suwak-opis" class="opis" role="status"></p>
-    <div class="wiersz">
-      <button type="button" id="odblokuj" aria-pressed="false">Odblokuj wyższą jasność</button>
-    </div>
-    <h2>Notowania: kraj i pasek</h2>
-    <label>Kraj w pierwszym wierszu rotacji
-      <select id="kraj"></select>
-    </label>
-    <div class="wiersz">
-      <button type="button" id="tasma-pauza" aria-pressed="false">Zatrzymaj pasek</button>
-    </div>
-    <div class="wiersz">
-      <button type="button" data-tasma="0">Pasek 0,5x</button>
-      <button type="button" data-tasma="1">1x</button>
-      <button type="button" data-tasma="2">2x</button>
-    </div>
-    <p id="tasma-opis" class="opis"></p>
-    <h2>Pobór prądu i koszt</h2>
-    <label>Cena prądu (zł za kWh):
-      <input type="text" inputmode="decimal" id="cena-kwh" placeholder="np. 1,10" aria-describedby="prad-opis" style="letter-spacing:0;font-size:1rem">
-    </label>
-    <p id="prad-opis" class="opis" role="status"></p>
-    <h2>Wygaszanie i kino</h2>
+    <button type="button" id="odblokuj" aria-pressed="false">Odblokuj wyższą jasność</button>
+    <button type="button" id="slonce" aria-pressed="false">Jasność według Słońca</button>
+    <p id="slonce-opis" class="opis"></p>
     <div class="wiersz">
       <button type="button" data-wygas="15">Wyłącz na 15 min</button>
       <button type="button" data-wygas="30">30 min</button>
       <button type="button" data-wygas="60">60 min</button>
     </div>
-    <div class="wiersz">
-      <button type="button" id="kino" aria-pressed="false">Tryb kino</button>
-    </div>
+    <button type="button" id="kino" aria-pressed="false">Tryb kino</button>
     <p id="kino-opis" class="opis"></p>
-    <h2>Kolory zmian (ekran Notowania)</h2>
-    <div class="wiersz">
-      <button type="button" id="kolory0" data-kolory="0" aria-pressed="false">zielony i czerwony</button>
-      <button type="button" id="kolory1" data-kolory="1" aria-pressed="false">cyjan i pomarańcz</button>
-    </div>
 
-    <h2>Maszyna czasu</h2>
-    <p class="opis">Działa na ekranach: Mapa, Księżyc i niebo, Układ Słoneczny i świąteczny. Ekran Notowania pokazuje zawsze to, co jest teraz.</p>
-    <div class="wiersz">
-      <label>Data <input type="date" id="czas-data" min="2000-01-01" max="2101-12-31"></label>
-      <label>Godzina <input type="time" id="czas-godz" value="12:00"></label>
-    </div>
-    <div class="wiersz">
-      <button type="button" id="czas-ustaw">Ustaw</button>
-      <button type="button" id="czas-teraz">Teraz</button>
-    </div>
-    <div class="wiersz">
-      <button type="button" data-skok="-12">-1 rok</button>
-      <button type="button" data-skok="-1">-1 mies.</button>
-      <button type="button" data-skok="1">+1 mies.</button>
-      <button type="button" data-skok="12">+1 rok</button>
-      <button type="button" data-skok="60">+5 lat</button>
-    </div>
-    <div class="wiersz">
-      <button type="button" data-bieg="-1">&laquo; wstecz</button>
-      <button type="button" data-bieg="0">pauza</button>
-      <button type="button" data-bieg="1">naprzód &raquo;</button>
-    </div>
-    <label>Tempo
-      <select id="czas-tempo">
-        <option value="0">minuta na sekundę</option>
-        <option value="1">godzina na sekundę</option>
-        <option value="2" selected>dzień na sekundę</option>
-        <option value="3">tydzień na sekundę</option>
-        <option value="4">miesiąc na sekundę</option>
-        <option value="5">rok na sekundę</option>
-      </select>
-    </label>
-    <p id="czas-opis" class="opis" role="status"></p>
-    <h3>Widoki zapisane (do 10, w tym telefonie)</h3>
-    <div class="wiersz">
-      <input id="widok-nazwa" maxlength="24" placeholder="nazwa widoku">
-      <button type="button" id="widok-zapisz">Zapisz bieżący widok</button>
-    </div>
-    <ul id="widoki" class="opis"></ul>
+    <details class="sekcja">
+      <summary>Maszyna czasu</summary>
+      <div>
+        <p class="opis">Działa na ekranach: Mapa, Księżyc i niebo, Układ Słoneczny i świąteczny. Ekran Notowania pokazuje zawsze to, co jest teraz.</p>
+        <div class="wiersz">
+          <label>Data <input type="date" id="czas-data" min="2000-01-01" max="2101-12-31"></label>
+          <label>Godzina <input type="time" id="czas-godz" value="12:00"></label>
+        </div>
+        <div class="wiersz">
+          <button type="button" id="czas-ustaw">Ustaw</button>
+          <button type="button" id="czas-teraz">Teraz</button>
+        </div>
+        <div class="wiersz">
+          <button type="button" data-skok="-12">-1 rok</button>
+          <button type="button" data-skok="-1">-1 mies.</button>
+          <button type="button" data-skok="1">+1 mies.</button>
+          <button type="button" data-skok="12">+1 rok</button>
+          <button type="button" data-skok="60">+5 lat</button>
+        </div>
+        <div class="wiersz">
+          <button type="button" data-bieg="-1">&laquo; wstecz</button>
+          <button type="button" data-bieg="0">pauza</button>
+          <button type="button" data-bieg="1">naprzód &raquo;</button>
+        </div>
+        <label>Tempo
+          <select id="czas-tempo">
+            <option value="0">minuta na sekundę</option>
+            <option value="1">godzina na sekundę</option>
+            <option value="2" selected>dzień na sekundę</option>
+            <option value="3">tydzień na sekundę</option>
+            <option value="4">miesiąc na sekundę</option>
+            <option value="5">rok na sekundę</option>
+          </select>
+        </label>
+        <p id="czas-opis" class="opis" role="status"></p>
+        <h3>Widoki zapisane (do 10, w tym telefonie)</h3>
+        <div class="wiersz">
+          <input id="widok-nazwa" maxlength="24" placeholder="nazwa widoku">
+          <button type="button" id="widok-zapisz">Zapisz bieżący widok</button>
+        </div>
+        <ul id="widoki" class="opis"></ul>
+      </div>
+    </details>
 
-    <h2>Heat mapy</h2>
-    <label>Plansza (pokazuje ekran na czas z "Jak długo")
-      <select id="heat">
-        <option value="-1">rotacja co 15 s</option>
-        <option value="0">S&amp;P500</option>
-        <option value="1">WIG</option>
-        <option value="2">STOXX600</option>
-        <option value="3">KRYPTO</option>
-      </select>
-    </label>
+    <details class="sekcja">
+      <summary>Notowania: kraj i pasek</summary>
+      <div>
+        <label>Kraj w pierwszym wierszu rotacji
+          <select id="kraj"></select>
+        </label>
+        <button type="button" id="tasma-pauza" aria-pressed="false">Zatrzymaj pasek</button>
+        <div class="wiersz">
+          <button type="button" data-tasma="0">Pasek 0,5x</button>
+          <button type="button" data-tasma="1">1x</button>
+          <button type="button" data-tasma="2">2x</button>
+        </div>
+        <p id="tasma-opis" class="opis"></p>
+        <h3>Kolory zmian</h3>
+        <div class="wiersz">
+          <button type="button" id="kolory0" data-kolory="0" aria-pressed="false">zielony i czerwony</button>
+          <button type="button" id="kolory1" data-kolory="1" aria-pressed="false">cyjan i pomarańcz</button>
+        </div>
+      </div>
+    </details>
 
-    <h2>Mandelbrot</h2>
-    <label>Paleta
-      <select id="paleta">
-        <option value="0">złoto i błękit</option>
-        <option value="1">lód</option>
-        <option value="2">szarości</option>
-      </select>
-    </label>
+    <details class="sekcja">
+      <summary>Pobór prądu i koszt</summary>
+      <div>
+        <label>Cena prądu (zł za kWh)
+          <input type="text" inputmode="decimal" id="cena-kwh" placeholder="np. 1,10" aria-describedby="prad-opis">
+        </label>
+        <p id="prad-opis" class="opis" role="status"></p>
+      </div>
+    </details>
 
-    <h2>Dane</h2>
-    <button type="button" id="odswiez">Odśwież dane teraz</button>
-    <p id="dane-opis" class="opis" role="status"></p>
+    <details class="sekcja">
+      <summary>Ustawienia ekranów</summary>
+      <div>
+        <label>Heat mapy: plansza w pokazie ekranów
+          <select id="heat">
+            <option value="-1">rotacja co 15 s</option>
+            <option value="0">S&amp;P500</option>
+            <option value="1">WIG</option>
+            <option value="2">STOXX600</option>
+            <option value="3">KRYPTO</option>
+          </select>
+        </label>
+        <label>Mandelbrot: paleta
+          <select id="paleta">
+            <option value="0">złoto i błękit</option>
+            <option value="1">lód</option>
+            <option value="2">szarości</option>
+          </select>
+        </label>
+      </div>
+    </details>
 
-    <h2>Tablica</h2>
-    <p id="s-tablica" class="opis"></p>
-    <h2>Diagnostyka</h2>
-    <ul id="diagnostyka" class="opis" role="status"></ul>
-    <button type="button" id="wyloguj" class="ostrozny">Wyloguj wszystkie telefony</button>
+    <details class="sekcja">
+      <summary>Dane</summary>
+      <div>
+        <button type="button" id="odswiez">Odśwież dane teraz</button>
+        <p id="dane-opis" class="opis" role="status"></p>
+      </div>
+    </details>
+
+    <details class="sekcja">
+      <summary>Diagnostyka</summary>
+      <div>
+        <p id="s-tablica" class="opis"></p>
+        <button type="button" id="test-paneli">Test paneli 1 min</button>
+        <p class="opis">Wzornik diod na minutę, potem tablica wraca do poprzedniego ekranu.</p>
+        <ul id="diagnostyka" class="opis" role="status"></ul>
+        <button type="button" id="wyloguj" class="ostrozny">Wyloguj wszystkie telefony</button>
+      </div>
+    </details>
   </section>
 
   <script src="/pilot.js"></script>

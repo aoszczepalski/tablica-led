@@ -828,6 +828,8 @@ void loop() {
     status.choice = remote.choice;
     status.choiceLost = remote.choiceLost;
     status.choiceLostEntry = remote.choiceLostEntry;
+    status.timedChoice = remote.timedChoice;
+    status.timedChoiceUntilMs = remote.timedChoice >= 0 ? remote.timedUntilMs : 0;
     for (int i = 0; i < kChoiceEntries; ++i) status.choiceState[i] = static_cast<int>(choiceStatus(i, settings, choiceAvail));
     status.lastFetchMs = lastFetchMs;
     status.lastFetchState = lastFetchState;

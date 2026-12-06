@@ -139,7 +139,7 @@ Po wydaniu d02acd5 sprawdzanie serwera zapytaniem do samego siebie samo zawodzi�
 
 ## Wybór ekranu w pilocie: zapis i cofanie (5.12.2026)
 
-Wybrany w pilocie ekran jest zapisany w pamięci nieulotnej pod jednym kluczem `wybor` (tekst `1:identyfikator`). Jeden klucz to jeden zapis, więc przerwany zapis daje starą albo nową wartość, nigdy pół wyboru. Zapis ustawień z portalu go nie rusza. Uszkodzony, pusty albo nieznany tekst daje NOTOWANIA. Wybór nie wygasa po czasie, ale gdy ekran traci dane albo zostaje wyłączony w ustawieniach, tablica wraca do NOTOWAŃ i kasuje zapis; przed pierwszym udanym odczytem danych po starcie nic nie kasuje. Szczegóły: `docs/01_ekrany.md`, sekcja "Wybór ekranów w pilocie". Na sprzęcie nieuruchomione: test w Etapie 6 to wybór widoku, wyłączenie i włączenie tablicy oraz sprawdzenie, czy ten sam widok wrócił.
+Wybrany w pilocie ekran jest zapisany w pamięci nieulotnej pod jednym kluczem `wybor` (tekst `1:identyfikator`). Jeden klucz to jeden zapis, więc przerwany zapis daje starą albo nową wartość, nigdy pół wyboru. Zapis ustawień z portalu go nie rusza. Uszkodzony, pusty albo nieznany tekst daje NOTOWANIA. Wybór na stałe nie wygasa po czasie (wybór na czas z przełącznika 15 min, 1 h, 3 h jest tylko w pamięci i po restarcie znika; F8 jest tylko na czas, więc nigdy nie trafia do zapisu), ale gdy ekran traci dane albo zostaje wyłączony w ustawieniach, tablica wraca do NOTOWAŃ i kasuje zapis; przed pierwszym udanym odczytem danych po starcie nic nie kasuje. Szczegóły: `docs/01_ekrany.md`, sekcja "Wybór ekranów w pilocie". Na sprzęcie nieuruchomione: test w Etapie 6 to wybór widoku, wyłączenie i włączenie tablicy oraz sprawdzenie, czy ten sam widok wrócił.
 
 ## Co wymaga sprzętu
 

@@ -1,8 +1,10 @@
 #pragma once
-// Wybór ekranów w pilocie: grupa (NOTOWANIA, HEAT MAPY, OMOWIENIA, KALENDARZ) i widok w grupie. Jedna tabela
-// opisuje wszystkie przyciski: dodanie ekranu to zmiana wpisu (programmed, screen, board), bez zmian w pilocie
-// i w poleceniach. Wybrany ekran zostaje na tablicy do zmiany przez właściciela i przeżywa restart
-// (Settings::pinnedGroup i pinnedView, zapis w pamięci nieulotnej). Opis wyboru: docs/01_ekrany.md.
+// Wybór ekranów w pilocie: grupa (NOTOWANIA, HEAT MAPY, OMOWIENIA, KALENDARZ, ŚWIAT, INNE) i widok w grupie. Jedna tabela
+// opisuje wszystkie kafle: dodanie ekranu to zmiana wpisu (programmed, screen, board), bez zmian w pilocie
+// i w poleceniach. Nowe wiersze tylko na końcu tabeli, identyfikatory starych bez zmian (zapis w pamięci nieulotnej to
+// "1:identyfikator", numery wierszy idą w Remote::choice i w wyborDost). Wybrany na stałe ekran zostaje na tablicy do
+// zmiany przez właściciela i przeżywa restart (Settings::pinnedGroup i pinnedView). Wybór na czas (kPinScreen z minutami)
+// wygasa i nie jest zapisywany. Opis wyboru: docs/01_ekrany.md, układ strony: docs/17_pilot_uklad.md.
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -14,9 +16,10 @@ namespace tablica {
 
 struct BoardData;
 
-enum class ChoiceGroup : uint8_t { kQuotes = 0, kHeat = 1, kDiscussions = 2, kCalendar = 3 };
-constexpr int kChoiceGroups = 4;
-constexpr int kChoiceEntries = 10;  // liczba wierszy tabeli (strona pilota ma tę samą listę, pilnuje tego test)
+// Strona pilota pokazuje trzy sekcje: Rynki (grupy 0 do 3), Świat i niebo (kWorld), Inne (kOther).
+enum class ChoiceGroup : uint8_t { kQuotes = 0, kHeat = 1, kDiscussions = 2, kCalendar = 3, kWorld = 4, kOther = 5 };
+constexpr int kChoiceGroups = 6;
+constexpr int kChoiceEntries = 17;  // liczba wierszy tabeli (strona pilota ma tę samą listę, pilnuje tego test)
 
 // Czego wpis potrzebuje, żeby jego przycisk działał (poza tym, że ekran jest zaprogramowany).
 enum class ChoiceNeed : uint8_t {
@@ -25,6 +28,7 @@ enum class ChoiceNeed : uint8_t {
   kSpolkiWig20,  // wczytany spolki.json z pozycjami WIG20
   kSpolkiMag7,   // wczytany spolki.json z pozycjami MAG 7
   kCalendarData,  // wczytany kalendarz.json z co najmniej jednym wpisem
+  kF8Enabled,     // próby F8 włączone w ustawieniach (Settings::f8Enabled)
 };
 
 // Kody są częścią odpowiedzi /api/stan (wyborDost), strona pilota ma do nich teksty.
@@ -44,6 +48,7 @@ struct ChoiceEntry {
   Screen screen;    // ekran do pokazania (ważne, gdy programmed)
   int board;        // plansza heat map albo -1
   ChoiceNeed need;
+  bool timedOnly;  // tylko wybór na czas: "na stałe" odrzucone i nigdy niezapisywane (F8: stałe odpytywanie adsb.fi)
 };
 
 // Co tablica ma teraz do pokazania. Domyślnie nic (przycisk zależny od danych jest wtedy nieaktywny).
@@ -58,6 +63,8 @@ struct ChoiceAvailability {
 const ChoiceEntry& choiceEntry(int index);   // index 0..kChoiceEntries-1
 int choiceIndex(int group, int view);        // -1, gdy w tabeli nie ma takiej pary
 int choiceIndexFromId(std::string_view id);  // -1, gdy nieznany
+// Czy wybór wiersza wolno zapisać w pamięci nieulotnej (nie NOTOWANIA, nie wiersz tylko na czas).
+bool choicePersistable(int index);
 ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvailability& avail);
 // dataSettled: był już udany odczyt danych od startu (bez tego brak pliku heat map to jeszcze "nie wiadomo").
 ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled);

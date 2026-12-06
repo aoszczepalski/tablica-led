@@ -18,6 +18,9 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 
 - `firmware` (5.12.2026): pobieranie `spolki.json` (2 razy na dobę po GPW i USA) i `kalendarz.json` (co 45 min i okna publikacji) w firmware, osobnymi połączeniami po `dane.json`, zgoda wg pamięci jak dla F8, przyciski WIG20, MAG 7 i KALENDARZ aktywne po wczytaniu pliku, wiersze w Diagnostyce. Testy komputerowe zielone, kompilacja i sprzęt niesprawdzone, brak automatu publikującego pliki i prywatnego repo z nimi (opis: `docs/09_odswiezanie.md`, sekcja "Pliki dodatkowe").
 
+## Pilot: nowy układ strony (gałąź `firmware`, 5.12.2026)
+- Wdrożony zaakceptowany układ (`docs/17_pilot_uklad.md`): jedna lista kafli w trzech grupach, tryb Na stałe/15 min/1 h/3 h, F8 tylko na czas, wzornik jako "Test paneli 1 min" w Diagnostyce, zwijane sekcje; w rdzeniu 17 wierszy wyboru i polecenie `wybor` z czasem. Strona oglądana tylko w Chrome na 390 px, kompilacja g++ i iPhone Safari niesprawdzone.
+
 ## Otwarte sprawy i decyzje
 - Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.
 - Heat mapy: akceptacja makiety `docs/img/heat_makieta.png`. Do rozstrzygnięcia: kryptowaluty ze stablecoinami, legalne źródło kapitalizacji, pokrycie etykiet STOXX.

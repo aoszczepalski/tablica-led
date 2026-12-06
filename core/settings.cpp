@@ -37,7 +37,7 @@ Settings sanitized(const Settings& in) {
   // Wybór ekranu: tylko para z tabeli i nie grupa NOTOWANIA (to brak wyboru), inaczej brak wyboru.
   {
     const int choice = choiceIndex(s.pinnedGroup, s.pinnedView);
-    if (choice < 0 || choiceEntry(choice).group == ChoiceGroup::kQuotes) s.pinnedGroup = s.pinnedView = -1;
+    if (!choicePersistable(choice)) s.pinnedGroup = s.pinnedView = -1;
   }
   if (!(s.homeLatitude >= -89 && s.homeLatitude <= 89 && s.homeLongitude >= -180 && s.homeLongitude <= 180)) {
     s.homeShown = false;

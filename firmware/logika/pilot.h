@@ -157,6 +157,8 @@ struct PilotStatus {
   int choice = -1;
   int choiceLost = 0;
   int choiceLostEntry = -1;
+  int timedChoice = -1;          // wybór na czas: wiersz tabeli, -1 brak
+  int64_t timedChoiceUntilMs = 0;  // do kiedy (UTC), 0: brak
   int choiceState[kChoiceEntries] = {};
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)

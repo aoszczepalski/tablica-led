@@ -353,8 +353,9 @@ void handleCommand() {
     return;
   }
   if (command.kind == CommandKind::kChangeColors) saveChangePalette(command.value);  // wybór kolorów jest trwały
-  // Wybór ekranu jest trwały (zostaje po restarcie); "wróć do planu" też go kończy.
-  if (command.kind == CommandKind::kPinScreen || command.kind == CommandKind::kResume) remoteSaveChoice();
+  // Wybór ekranu na stałe jest trwały (zostaje po restarcie); "wróć do planu" też go kończy. Wybór na czas (minuty > 0)
+  // nie jest zapisywany: po restarcie znika.
+  if ((command.kind == CommandKind::kPinScreen && command.minutes <= 0) || command.kind == CommandKind::kResume) remoteSaveChoice();
   sendJson(200, "{\"ok\":true}");
 }
 

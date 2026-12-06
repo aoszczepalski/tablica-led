@@ -310,6 +310,10 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.choiceLost);
   putKey(out, "wyborBrakWiersz");
   put(out, s.choiceLostEntry);
+  putKey(out, "wyborCzas");
+  put(out, s.timedChoice);
+  putKey(out, "wyborCzasDo");
+  put(out, s.timedChoiceUntilMs);
   putKey(out, "wyborDost");
   out += "[";
   for (int i = 0; i < kChoiceEntries; ++i) {
