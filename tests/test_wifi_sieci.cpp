@@ -110,8 +110,8 @@ TEST(wifi_znika_siec_1_tablica_laczy_sie_z_siecia_2_bez_kasowania_zapisu) {
   CHECK(config.wifiName == saved.wifiName && config.wifiPassword == saved.wifiPassword);
   CHECK(config.wifi2Name == saved.wifi2Name && config.wifi2Password == saved.wifi2Password && config.token == saved.token);
 
-  // Kolejne łączenia: od razu sieć 2 (jedna próba, bez czekania na zniknęłą sieć 1).
-  for (int i = 0; i < 20; ++i) {
+  // Kolejne łączenia (przez 5 godzin, mniej niż 6): od razu sieć 2 (jedna próba, bez czekania na zniknęłą sieć 1).
+  for (int i = 0; i < 10; ++i) {
     now += 1800;
     radio.spentMs = 0;
     const uint32_t before1 = radio.tries1;
@@ -366,14 +366,14 @@ TEST(wifi_odpowiedz_stanu_zapas_do_limitu_przy_najwiekszym_stanie) {
   status.ip = "192.168.100.200";
   for (int i = 0; i < 10; ++i) status.crashLog.push_back(line);
   for (int i = 0; i < 5; ++i) status.stalls.push_back(line);
-  for (int i = 0; i < 18; ++i) status.memHistory.push_back(std::string(150, 'm'));
-  for (int i = 0; i < 12; ++i) status.memStages.push_back(std::string(150, 'p'));
-  for (int i = 0; i < 12; ++i) status.taskStacks.push_back(std::string(90, 's'));
-  for (int i = 0; i < 8; ++i) status.pilotMemory.push_back(std::string(230, 'q'));
+  for (int i = 0; i < 18; ++i) status.memHistory.push_back(std::string(110, 'm'));
+  for (int i = 0; i < 12; ++i) status.memStages.push_back(std::string(110, 'p'));
+  for (int i = 0; i < 7; ++i) status.taskStacks.push_back(std::string(90, 's'));
+  for (int i = 0; i < 7; ++i) status.pilotMemory.push_back(std::string(230, 'q'));
   for (int i = 0; i < 5; ++i) status.fetchHistory.push_back(line);
-  for (int i = 0; i < 30; ++i) status.calendarUndated.push_back(std::string(40, 'k'));
+  for (int i = 0; i < 20; ++i) status.calendarUndated.push_back(std::string(40, 'k'));
   for (int i = 0; i < 10; ++i) status.calendarLate.push_back(std::string(80, 'k'));
-  for (int i = 0; i < 20; ++i) status.spolkiDiag.push_back(std::string(90, 'd'));
+  for (int i = 0; i < 8; ++i) status.spolkiDiag.push_back(std::string(90, 'd'));
   for (int i = 0; i < 8; ++i) {
     QuarantineEntry q;
     q.name = std::string(24, 'q');

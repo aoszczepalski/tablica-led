@@ -21,6 +21,15 @@ std::string changesSummary(const DeviceConfig& before, const DeviceConfig& after
   if (before.wifiPassword == after.wifiPassword) out += "Hasło WiFi: bez zmian\n";
   else if (after.wifiPassword.empty()) out += "Hasło WiFi: usunięte (sieć bez hasła)\n";
   else out += "Hasło WiFi: zmienione\n";
+  // Druga sieć: nazwa tak, hasło nigdy.
+  if (before.wifi2Name == after.wifi2Name && before.wifi2Password == after.wifi2Password) {
+    out += after.hasWifi2() ? "Druga sieć: bez zmian (" + after.wifi2Name + ")\n" : std::string("Druga sieć: nie zapisana\n");
+  } else if (!after.hasWifi2()) {
+    out += "Druga sieć: usunięta\n";
+  } else {
+    out += "Druga sieć: zapisana jako " + after.wifi2Name + " (hasło " +
+           (after.wifi2Password.empty() ? "brak" : "zapisane") + ")\n";
+  }
   if (before.token == after.token) out += "Token: bez zmian\n";
   else if (after.token.empty()) out += "Token: usunięty\n";
   else out += "Token: zmieniony\n";

@@ -5,6 +5,7 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Tablica
 - Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgra nową wersję po powrocie i odeśle odczyty z `docs/wydanie_lista_zmian_2026-12-05.md`.
 - Ostatnie wydanie na main: PR #1 firmware -> main (5.12.2026, cdb59ff): nadzór pętli, F8 wg pamięci, stosy, licznik pobrań, pilot z sekcją Ekrany, heat mapy (domyślnie wyłączone), astronomia, kolory, N2-N11 automatu. Lista: `docs/wydanie_lista_zmian_2026-12-05.md`. Niewgrane na tablicę, niesprawdzone na sprzęcie.
+- Druga sieć WiFi z wyprzedzeniem (6.12.2026, na gałęzi, na sprzęcie nieuruchomiona): portal ma sekcję "Druga sieć (z wyprzedzeniem)", tablica próbuje ostatniej działającej sieci, potem drugiej, bez restartu i bez kasowania zapisu; stary zapis jednej sieci działa bez zmian. Opis: `docs/INSTRUKCJA.md` (przeprowadzka 1.01.2027), `docs/11_odpornosc.md` punkt 7. Do sprawdzenia na sprzęcie: prawdziwa zmiana sieci.
 
 ## Symulator
 - Strona główna: https://aoszczepalski.github.io/tablica-led/ (z main). Podgląd prób z gałęzi firmware: https://aoszczepalski.github.io/tablica-led/proby/ (baner z gałęzią, commitem i datą budowy; powstaje workflow `proby`, który wywołuje `strona`).
