@@ -120,6 +120,10 @@ struct BoardData {
   // Heat mapy (osobny plik heatmapy.json, core/heat_data.h): nie należy do BoardData, ustawia go tablica albo symulator
   // i nie znika przy wczytaniu nowego dane.json.
   const struct HeatBoards* heat = nullptr;
+  // WIG20 i MAG 7 (osobny plik spolki.json, core/spolki_data.h): tak samo jak heat, ustawia go tablica albo symulator.
+  const struct SpolkiData* spolki = nullptr;
+  // Kalendarz (osobny plik kalendarz.json, core/calendar_data.h): jak heat, ustawia go tablica albo symulator.
+  const struct CalendarData* calendar = nullptr;
   VoyagerFix voyager;
   std::vector<Warning> warnings;
   std::vector<QuarantineItem> quarantine;  // pole "kwarantanna" (do 8 pozycji)

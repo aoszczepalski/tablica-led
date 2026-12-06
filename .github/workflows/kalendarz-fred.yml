@@ -1,0 +1,54 @@
+name: kalendarz-fred
+
+# Reczna kontrola kalendarza (workflow_dispatch, dziala dopiero po wejsciu tego pliku na domyslna galaz main):
+# 1) dla kazdej serii FRED z pipeline/kalendarz_terminy.yaml jedna linia "SERIA: id, ostatnia data, OK" albo "BLAD: powod",
+# 2) jeden przebieg budowy kalendarza do katalogu tymczasowego runnera. Bez publikacji, bez commitow, bez zapisu pamieci
+#    automatu (galaz dane), bez kopii w prywatnym repo. W logu nie ma wartosci liczbowych ani klucza.
+# Klucz: sekret FRED_API_KEY, ten sam co w strona.yml.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kalendarz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+
+      - name: Serie FRED (ostatnia data, OK albo blad)
+        run: python -m pipeline --sprawdz-fred
+
+      - name: Jeden przebieg budowy kalendarza (katalog tymczasowy, bez publikacji)
+        if: always()
+        run: |
+          set -uo pipefail
+          WYJ="$RUNNER_TEMP/kalendarz-proba"
+          mkdir -p "$WYJ/stan"
+          # Caly dziennik przebiegu idzie do pliku, nie do logu: raport zawiera ostrzezenia i opisy zrodel.
+          if python -m pipeline --stan "$WYJ/stan" --wyjscie "$WYJ/dane.json" --wymus-kalendarz > "$WYJ/przebieg.log" 2>&1; then
+            KOD=0
+          else
+            KOD=$?
+          fi
+          python - "$WYJ" "$KOD" <<'PY'
+          import json, sys
+          from pathlib import Path
+          wyj, kod = Path(sys.argv[1]), sys.argv[2]
+          plik = wyj / "kalendarz.json"
+          if kod != "0" or not plik.exists():
+              print("KALENDARZ: BLAD, kod przebiegu " + kod + ", plik " + ("jest" if plik.exists() else "nie powstal"))
+              sys.exit(1)
+          d = json.loads(plik.read_text(encoding="utf-8"))
+          print("KALENDARZ: OK, zdarzen " + str(len(d["zdarzenia"])) + ", sesji " + str(len(d["sesje"])) + ", rozmiar " + str(plik.stat().st_size) + " B")
+          PY

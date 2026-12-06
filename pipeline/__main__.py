@@ -3,6 +3,7 @@
     python -m pipeline --stan build/stan --wyjscie build/dane.json
     python -m pipeline --nagraj KATALOG ...      zapisuje odpowiedzi źródeł (do testów)
     python -m pipeline --odtworz KATALOG --teraz 2026-11-29T19:00:00Z ...   bez sieci, z nagrań
+    python -m pipeline --sprawdz-fred      diagnostyka: dla serii FRED z kalendarza linia "SERIA: id, ostatnia data, OK" albo "BLAD" (bez wartosci i bez klucza)
     python -m pipeline --reset-szczytu SPX --stan build/stan   przelicza ATH jednej pozycji od nowa (pipeline/reset_szczytu.py)
 
 Błąd pojedynczego źródła nie przerywa pracy: trafia do ostrzeżeń i raportu. Kod wyjścia różny od zera
@@ -48,23 +49,37 @@ def raport(dane, wynik, pob, rozmiar):
     if pierwsze:
         linie += ["", "### Pierwsza cena dnia (czas warszawski, pierwszy przebieg z dzisiejszą ceną)", ""]
         linie += [f"- {n}: {p['godzina']} ({p['dzien']})" for n, p in sorted(pierwsze.items(), key=lambda x: x[1]["godzina"])]
+    from .kalendarz_auto import linie_decyzji
+    decyzje = linie_decyzji(pob.stan.dane, pob.teraz)
+    if decyzje:
+        linie += ["", "### Decyzje banków (dziennik, docs/16_zywe_sprawdziany_decyzji.md)", ""] + [f"- {d}" for d in decyzje]
     if wynik.uwagi:
         linie += ["", "### Uwagi", ""] + [f"- {u}" for u in wynik.uwagi]
     return "\n".join(linie) + "\n"
 
 
-def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymus_pasek=False, wymus_10y=False):
+def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymus_pasek=False, wymus_10y=False,
+            kalendarz=False, wymus_kalendarz=False):
     stan = Stan(stan_katalog)
     # Okno po otwarciu rynku: bieżące kursy paska bierzemy od nowa, nie z pamięci sprzed kilkunastu minut.
     swieze = [z.nazwa for i in PASEK for z in i.biezace] if wymus_pasek else []
     if wymus_10y:  # okno po terminie publikacji rentowności: dzienne źródła od nowa
         swieze += [z.nazwa for ogniwa in DZIENNE.values() for z in ogniwa]
+    if kalendarz:  # decyzje bankow w 12 h po terminie: zrodla stop od nowa, zanim zlozymy `stopy` (pipeline/kalendarz_auto.py)
+        from . import kalendarz_auto
+        swieze += kalendarz_auto.zrodla_stop_w_oknie(teraz)
     pob = Pobieracz(siec, stan, teraz, swieze)
     dane, wynik = zloz(pob)
     bledy = sprawdz_schemat(dane)
     if bledy:
         print("dane.json nie przeszedł schematu:\n  " + "\n  ".join(bledy[:20]), file=sys.stderr)
         return 2, dane, wynik, pob
+    if kalendarz:  # osobny plik kalendarz.json obok dane.json; jego błąd nie psuje dane.json (pipeline/kalendarz_auto.py)
+        from . import kalendarz_auto
+        try:
+            kalendarz_auto.uruchom(pob, wynik, Path(wyjscie).parent if wyjscie else None, wymus_kalendarz)
+        except Exception as e:
+            wynik.uwagi.append(f"kalendarz: nieoczekiwany blad {type(e).__name__}: {e}"[:300])
     tekst = na_tekst(dane)
     if wyjscie:
         Path(wyjscie).parent.mkdir(parents=True, exist_ok=True)
@@ -78,12 +93,17 @@ def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymu
 
 
 def main():
+    if "--spolki" in sys.argv[1:]:  # ekrany SPOLKI: osobny plik i osobna pamiec (pipeline/spolki.py)
+        from .spolki import main as spolki
+        sys.exit(spolki([a for a in sys.argv[1:] if a != "--spolki"]))
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--wyjscie", default="build/dane.json")
     p.add_argument("--stan", help="katalog z pamięcią między uruchomieniami")
     p.add_argument("--raport", help="plik Markdown, do którego dopisać raport")
     p.add_argument("--wymus-pasek", action="store_true", help="kursy paska zawsze od nowa (okno po otwarciu rynku albo fixingu)")
     p.add_argument("--wymus-10y", action="store_true", help="dzienne rentowności zawsze od nowa (okno po terminie publikacji)")
+    p.add_argument("--wymus-kalendarz", action="store_true", help="wartości kalendarza zawsze od nowa (okno po terminie publikacji)")
+    p.add_argument("--sprawdz-fred", action="store_true", help="sprawdź serie FRED z kalendarza (klucz z FRED_API_KEY) i nic więcej nie rób")
     p.add_argument("--teraz", help="udawana chwila UTC, np. 2026-11-29T19:00:00Z")
     p.add_argument("--reset-szczytu", metavar="POZYCJA",
                    help="przelicz szczyt (ATH) pozycji paska od nowa z historii źródła (bez świec odstających) i nic więcej nie rób")
@@ -100,12 +120,19 @@ def main():
                            if a.teraz else przytnij)
     else:
         siec = Siec()
+    if a.sprawdz_fred:
+        from . import kalendarz_auto
+        linie, bledy = kalendarz_auto.sprawdz_fred(Siec())
+        for linia in linie:
+            print(linia)
+        sys.exit(1 if bledy else 0)
     if a.reset_szczytu:
         from .reset_szczytu import uruchom as reset
         kod, opis = reset(siec, teraz, a.stan, a.reset_szczytu)
         print(opis, file=sys.stderr if kod else sys.stdout)
         sys.exit(kod)
-    kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport, a.wymus_pasek, a.wymus_10y)
+    kod, dane, wynik, pob = uruchom(siec, teraz, a.stan, a.wyjscie, a.raport, a.wymus_pasek, a.wymus_10y,
+                                    not a.nagraj, a.wymus_kalendarz)
     if a.nagraj:
         # Także źródła zapasowe, żeby testy mogły udawać awarie głównych.
         for z in wszystkie_zrodla() + zrodla_orbity():
@@ -116,6 +143,9 @@ def main():
     if kod == 0:
         sys.stdout.reconfigure(encoding="utf-8")
         print(raport(dane, wynik, pob, Path(a.wyjscie).stat().st_size))
+        for u in wynik.uwagi:  # ostrzeżenia kalendarza widać na stronie przebiegu (bez liczb z danych)
+            if u.startswith("kalendarz:"):
+                print("::warning title=Kalendarz::" + u.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
     sys.exit(kod)
 
 

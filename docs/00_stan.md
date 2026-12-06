@@ -3,8 +3,8 @@
 Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
 
 ## Tablica
-- Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgrywa dbb889e i odeśle odczyt.
-- Ostatnie wydanie na main: dbb889e (nowy serwer pilota, C7, C9, pomiary pierwszego pobrania i pamięci netto, mapa: morze i noc, beż, A, C8, C4, C12, B, C1). Instalator pokazuje dbb889e.
+- Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgra nową wersję po powrocie i odeśle odczyty z `docs/wydanie_lista_zmian_2026-12-05.md`.
+- Ostatnie wydanie na main: PR #1 firmware -> main (5.12.2026, cdb59ff): nadzór pętli, F8 wg pamięci, stosy, licznik pobrań, pilot z sekcją Ekrany, heat mapy (domyślnie wyłączone), astronomia, kolory, N2-N11 automatu. Lista: `docs/wydanie_lista_zmian_2026-12-05.md`. Niewgrane na tablicę, niesprawdzone na sprzęcie.
 
 ## Symulator
 - Strona główna: https://aoszczepalski.github.io/tablica-led/ (z main). Podgląd prób z gałęzi firmware: https://aoszczepalski.github.io/tablica-led/proby/ (baner z gałęzią, commitem i datą budowy; powstaje workflow `proby`, który wywołuje `strona`).
@@ -14,9 +14,9 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - Jedna reguła wg kalendarza rynku: biała, ciepła szara `#b0a690` (o sesję w tyle), żółta z datą (10Y, dwie sesje w tyle). Opóźnienia publikacji rentowności w `pipeline/opoznienia_publikacji.json` (mediana z kilku dni, próbki krótkie; bondspot +1,0 h pod drugi fixing). Tolerancja po otwarciu: opóźnienie źródła plus 5 minut, tablica budzi się wokół terminów szarzenia i żółknięcia (firmware: pola `szara_od_utc`, `zolta_od_utc`, do wgrania z kolejnym wydaniem).
 
 ## Czeka na gałęziach
-- `pilot2` / `firmware`: C3 (pokaz, przypięty kraj, pasek), makieta heat map, poprawka stanu paska w golden `dzien_*` (testy lokalnie OK, do wypchnięcia i sprawdzenia w CI).
+- `firmware`: rdzenie ekranów SPÓŁKI (WIG20, MAG 7) i KALENDARZ (dzień, tydzień, miesiąc) w budowie; bez pipeline'u i pobierania pliku w firmware przyciski pokażą "brak danych".
 
-- `pilot2`: wybór ekranów w pilocie (sekcja Ekrany: NOTOWANIA, HEAT MAPY, OMOWIENIA, KALENDARZ; wybór zostaje do zmiany i po restarcie; OMOWIENIA i KALENDARZ nieaktywne do czasu ekranów). Testy komputerowe zielone, firmware i strona na telefonie niesprawdzone (opis: `docs/01_ekrany.md`, sekcja "Wybór ekranów w pilocie").
+- `firmware` (5.12.2026): pobieranie `spolki.json` (2 razy na dobę po GPW i USA) i `kalendarz.json` (co 45 min i okna publikacji) w firmware, osobnymi połączeniami po `dane.json`, zgoda wg pamięci jak dla F8, przyciski WIG20, MAG 7 i KALENDARZ aktywne po wczytaniu pliku, wiersze w Diagnostyce. Testy komputerowe zielone, kompilacja i sprzęt niesprawdzone, brak automatu publikującego pliki i prywatnego repo z nimi (opis: `docs/09_odswiezanie.md`, sekcja "Pliki dodatkowe").
 
 ## Otwarte sprawy i decyzje
 - Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.
@@ -26,6 +26,7 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - Poniedziałek 7.12 ok. 9:30: sprawdzić "Pierwsza cena dnia" (WIG).
 - Twardy limit 4,0 A jest modelowy: wymaga kalibracji watomierzem.
 - Prywatne repo z danymi: etap 3 dopiero po osobnym słowie właściciela.
+- Żywe sprawdziany decyzji banków (FOMC 9.12, EBC i BoE 17.12): tabela do wypełnienia po zdarzeniu, NIESPRAWDZONE: `docs/16_zywe_sprawdziany_decyzji.md`.
 
 ## Ostatnie liczby z Diagnostyki (9ed7016, 18 min, ok. 280 zapytań pilota)
 - Pamięć przed pobraniem 49-50 KB, największy blok 30 KB, minimum 27-28 KB.

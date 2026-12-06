@@ -12,6 +12,7 @@
 #include "civil_time.h"
 #include "data_model.h"
 #include "framebuffer.h"
+#include "pilot_odpowiedz.h"
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
@@ -22,6 +23,8 @@
 // Licznik żywej pamięci (tylko dla tego programu testowego): każdy blok ma 16 bajtów nagłówka z rozmiarem.
 namespace {
 std::size_t liveBytes = 0;
+std::size_t liveBlocks = 0;   // zywe alokacje
+std::size_t totalAllocs = 0;  // wszystkie alokacje od startu programu
 constexpr std::size_t kHeader = 16;
 
 void* allocate(std::size_t size) {
@@ -29,6 +32,8 @@ void* allocate(std::size_t size) {
   if (raw == nullptr) std::abort();
   *static_cast<std::size_t*>(raw) = size;
   liveBytes += size;
+  ++liveBlocks;
+  ++totalAllocs;
   return static_cast<char*>(raw) + kHeader;
 }
 
@@ -36,6 +41,7 @@ void release(void* p) {
   if (p == nullptr) return;
   void* raw = static_cast<char*>(p) - kHeader;
   liveBytes -= *static_cast<std::size_t*>(raw);
+  --liveBlocks;
   std::free(raw);
 }
 }  // namespace
@@ -311,4 +317,160 @@ TEST(pobieranie_50_razy_bez_wzrostu_pamieci) {
     CHECK(liveBytes == base);
   }
   std::printf("  pamiec zywa po pobraniu: %zu B, najwiecej %zu B\n", base, worst);
+}
+
+// ---------- pilot: 500 zapytan o stan bez wzrostu pamieci ----------
+// Ta sama sciezka, ktora dziala na tablicy (firmware/logika/pilot_odpowiedz): sprawdzenie zapytania, wartosci
+// chwilowe, stan do pokazania (wypelniany co "sekunde" przez petle rysowania) i budowa JSON w stalym buforze.
+// Nie da sie tu sprawdzic: sterty wewnetrznej ESP-IDF (fragmentacji), esp_http_server, lwIP i TLS.
+namespace {
+
+// Wypelnia stan tak, jak petla rysowania w main.cpp; dlugosci wierszy zmieniaja sie z numerem obiegu (jak na tablicy),
+// a co 7. obieg jest najdluzszy, wiec po rozgrzewce kazdy napis ma juz pojemnosc na najdluzszy tekst.
+std::string_view filler(char c, size_t length) {  // gotowe teksty: test sam nie alokuje przy wypelnianiu
+  static const std::string text[4] = {std::string(400, 's'), std::string(400, 'm'), std::string(400, 'p'), std::string(400, 'h')};
+  const size_t index = c == 's' ? 0 : c == 'm' ? 1 : c == 'p' ? 2 : 3;
+  return std::string_view(text[index]).substr(0, length);
+}
+
+void fillLoopStatus(fw::PilotStatus& status, int tick) {
+  status.recycle();
+  status.version = "abc1234";
+  status.slot = "app0";
+  status.panelMode = "tryb 2, 6 bitow na kolor, 2 bufory";
+  status.fetchTrace.assign(filler('h', static_cast<size_t>(60 + (tick % 7 == 0 ? 200 : tick % 5 * 20))));
+  status.fetchFailure = tick % 3 == 0 ? "" : "blad polaczenia";
+  status.tlsAllocStats = "wywolan 100, do PSRAM 90";
+  status.screen = tick % 9;
+  status.brightness = 40.5 + tick % 10;
+  for (int i = 0; i < kChoiceEntries; ++i) status.choiceState[i] = (tick + i) % 3;
+  const size_t longLine = tick % 7 == 0 ? 220 : static_cast<size_t>(80 + tick % 5 * 25);
+  for (int i = 0; i < 5; ++i) status.stalls.push_back(filler('s', longLine));
+  for (int i = 0; i < 18; ++i) status.memHistory.push_back(filler('m', longLine / 2));
+  for (int i = 0; i < 12; ++i) status.memStages.push_back(filler('p', longLine / 2));
+  for (int i = 0; i < 7; ++i) {
+    char line[96];
+    fw::taskStackLineInto(line, sizeof line, "zadanie", 4096 * (i + 1), static_cast<uint32_t>(2000 + tick * 3 + i));
+    status.taskStacks.push_back(line);
+  }
+  for (int i = 0; i < 5; ++i) status.fetchHistory.push_back(filler('h', longLine));
+  for (int i = 0; i < 6; ++i) {
+    fw::ScreenTiming t;
+    t.screen = i;
+    t.frames = static_cast<uint32_t>(tick + 1);
+    status.screenTimings.push_back(t);
+  }
+  if (tick % 10 == 0) {  // listy "wolne": odswiezane rzadziej, jak w main.cpp
+    fw::QuarantineEntry q;
+    q.name = "STOPA TR";
+    q.hasValue = true;
+    status.quarantine.clear();
+    status.quarantine.push_back(q);
+    status.spolkiDiag.clear();
+    for (int i = 0; i < 6; ++i) status.spolkiDiag.push_back(filler('s', 90));
+  }
+}
+
+fw::RequestVerdict oneRequest(fw::StatusBuffer& buffer, const fw::PilotAuth& auth, const char* cookie, const fw::LineList& crash,
+                              const fw::LineList& memory, int i, const std::string** jsonOut) {
+  fw::RequestVerdict verdict = fw::judgeRequest(auth, "192.168.1.50", "", false, cookie, false, true);
+  if (verdict != fw::RequestVerdict::kOk) return verdict;
+  fw::LiveFields live;
+  live.nowMs = 1764670000000 + i * 1000;
+  live.freeHeap = 200000 + static_cast<uint32_t>(i);
+  live.minFreeInternal = 24000;
+  live.wifiRssi = -60;
+  live.ip = "192.168.1.50";
+  live.serverRequests = static_cast<uint32_t>(i);
+  live.uptimeS = 4000 + i;
+  live.resetReason = "wlaczenie zasilania";
+  live.crashLog = &crash;
+  live.pilotMemory = &memory;
+  *jsonOut = &buffer.build(live);
+  return verdict;
+}
+
+}  // namespace
+
+TEST(pilot_500_zapytan_o_stan_netto_zero_i_stale_bufory) {
+  fw::StatusBuffer buffer;
+  fw::PilotAuth auth;
+  uint32_t random[4] = {1, 2, 3, 4};
+  std::string token;
+  const std::string pin = auth.beginPairing(1000, 123456);
+  CHECK(auth.tryPin(pin, 2000, random, token) == fw::PairResult::kOk);
+  const std::string cookie = "x=1; pilot=" + token;
+  // Zle zapytania nie przechodza (ta sama funkcja, co na tablicy).
+  CHECK(fw::judgeRequest(auth, "evil.example", "", false, cookie, false, true) == fw::RequestVerdict::kWrongHost);
+  CHECK(fw::judgeRequest(auth, "192.168.1.50", "http://evil.example", true, cookie, true, true) == fw::RequestVerdict::kRejected);
+  CHECK(fw::judgeRequest(auth, "192.168.1.50", "", false, "pilot=00", false, true) == fw::RequestVerdict::kNotPaired);
+
+  fw::LineList crash;
+  for (int i = 0; i < 10; ++i) crash.push_back(filler('s', 230));
+  fw::LineList memory;
+  for (int i = 0; i < 6; ++i) memory.push_back(filler('m', 100 + static_cast<size_t>(i) * 40));
+  fw::PilotStatus loop;
+
+  // Rozgrzewka: kazda lista i napis dostaje pojemnosc na najdluzszy tekst (obiegi z tick % 7 == 0).
+  const std::string* json = nullptr;
+  for (int i = 0; i < 70; ++i) {
+    fillLoopStatus(loop, i);
+    buffer.publish(loop);
+    CHECK(oneRequest(buffer, auth, cookie.c_str(), crash, memory, i, &json) == fw::RequestVerdict::kOk);
+  }
+  const char* firstData = json->data();
+  const std::size_t baseBytes = liveBytes, baseBlocks = liveBlocks;
+  const std::size_t allocsBefore = totalAllocs;
+  const uint32_t capacityBefore = buffer.stats().capacity;
+  std::size_t worstBytes = baseBytes, worstBlocks = baseBlocks, requestAllocs = 0, loopAllocs = 0;
+  for (int i = 70; i < 570; ++i) {
+    if (i % 10 == 0) {  // petla rysowania co sekunde, zapytania co ok. 100 ms: 1 obieg na 10 zapytan
+      const std::size_t a = totalAllocs;
+      fillLoopStatus(loop, i);
+      buffer.publish(loop);
+      loopAllocs += totalAllocs - a;
+    }
+    const std::size_t a = totalAllocs;
+    CHECK(oneRequest(buffer, auth, cookie.c_str(), crash, memory, i, &json) == fw::RequestVerdict::kOk);
+    requestAllocs += totalAllocs - a;
+    CHECK(json->data() == firstData);  // ten sam bufor, nie nowy napis
+    if (liveBytes > worstBytes) worstBytes = liveBytes;
+    if (liveBlocks > worstBlocks) worstBlocks = liveBlocks;
+  }
+  const fw::ResponseBufferStats stats = buffer.stats();
+  std::printf("  500 zapytan: netto %lld B, zywych alokacji %lld, najwiecej w trakcie +%zu B i +%zu alokacji; "
+              "alokacji w zapytaniach %zu, w obiegach petli %zu (razem %zu)\n",
+              static_cast<long long>(liveBytes) - static_cast<long long>(baseBytes),
+              static_cast<long long>(liveBlocks) - static_cast<long long>(baseBlocks), worstBytes - baseBytes, worstBlocks - baseBlocks,
+              requestAllocs, loopAllocs, totalAllocs - allocsBefore);
+  std::printf("  bufor odpowiedzi: pojemnosc %u B, szczyt odpowiedzi %u B, zmian pojemnosci %u, wiersze w rezerwie %u B\n",
+              static_cast<unsigned>(stats.capacity), static_cast<unsigned>(stats.peakBytes),
+              static_cast<unsigned>(stats.capacityChanges), static_cast<unsigned>(stats.linesReserved));
+  CHECK(liveBytes == baseBytes);
+  CHECK(liveBlocks == baseBlocks);
+  CHECK(worstBlocks == baseBlocks);  // ani w trakcie nie rosnie liczba zywych alokacji
+  CHECK(requestAllocs == 0);
+  CHECK(loopAllocs == 0);
+  CHECK(stats.capacity == capacityBefore && stats.capacity >= fw::kStatusJsonCapacity);
+  CHECK(stats.capacityChanges == 0);
+  CHECK(stats.peakBytes < fw::kStatusJsonCapacity);
+  CHECK(json->find("\"pilotPamiec\":[") != std::string::npos && json->find("bufor odpowiedzi stanu") != std::string::npos);
+}
+
+// Dla porownania: dawny sposob (nowy obiekt stanu co obieg, kopia do wspolnego stanu) alokuje na kazdy obieg dziesiatki
+// blokow. Test pilnuje, ze licznik w ogole to widzi (inaczej wynik zerowy wyzej nic by nie dowodzil).
+TEST(pilot_licznik_alokacji_widzi_dawny_sposob_budowania_stanu) {
+  fw::PilotStatus shared;
+  fw::PilotStatus loop;
+  fillLoopStatus(loop, 0);
+  shared = loop;
+  const std::size_t before = totalAllocs;
+  for (int i = 1; i <= 10; ++i) {
+    fw::PilotStatus fresh;  // dawniej: lokalny obiekt w kazdym obiegu
+    fillLoopStatus(fresh, i);
+    shared = fresh;
+  }
+  const std::size_t perCycle = (totalAllocs - before) / 10;
+  std::printf("  dawny sposob (nowy obiekt co obieg): %zu alokacji na obieg, nowy: 0\n", perCycle);
+  CHECK(perCycle >= 20);
 }

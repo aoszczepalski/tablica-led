@@ -52,3 +52,11 @@ Do przepisania razem: czas klatki, wersja i partycja (czy "potwierdzona"), powó
 1. Wydanie: w GitHubie otwórz PR `firmware` do `main` i scal (na telefonie: strona repozytorium, Pull requests, New pull request, base `main`, compare `firmware`, Create, Merge). Powstaną przebiegi `testy`, `firmware`, `strona`; instalator pojawi się pod `/instalator/` po przebiegu `strona`.
 2. Sprawdzenie: wszystkie przebiegi zielone, `https://aoszczepalski.github.io/tablica-led/dane.json` odświeża się, strona symulatora się otwiera.
 3. Cofnięcie automatu: w PR scalającym użyj przycisku Revert (tworzy PR cofający). Firmware na tablicy cofa się wgraniem poprzedniej wersji z instalatora.
+
+## Kroki po następnym wydaniu (SPÓŁKI i KALENDARZ na main, po Twojej zgodzie)
+
+1. Workflow `spolki` ręcznie z zaznaczonym "seed" (jednorazowo, ATH i historia). Sekretów nowych nie trzeba (`DANE_DEPLOY_KEY`).
+2. Workflow `kalendarz-fred` ręcznie (sprawdza serie FRED i robi jeden przebieg kalendarza do katalogu tymczasowego; w logu tylko "seria, ostatnia data, OK lub błąd"). Uruchamiany razem z seedem spółek.
+3. Poniedziałek 7.12, 17:05-18:30: automatyczny pomiar godziny archiwum GPW (próbki co 5 min); wynik wpisać ręcznie do `pipeline/opoznienia_publikacji.json` (`spolki.gpw_publikacja_po_zamknieciu_min`) i usunąć słowo TODO w `_spolki`.
+4. NVDA: po złożeniu 10-Q (spodziewane do 9.12) wpisać okładkę i `stan_na` w `pipeline/dane_ref/m7_akcje.yaml`, pozycję `nvda_10q` w kalendarzu oznaczyć jako opublikowaną.
+5. RPP 2027: terminy wpisać ręcznie, gdy NBP je opublikuje (strona NBP blokuje automaty).

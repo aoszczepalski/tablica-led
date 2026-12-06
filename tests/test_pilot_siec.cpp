@@ -1,8 +1,12 @@
 // Pilot z telefonu: parowanie PIN-em, ciasteczka, adresy, ograniczenie odświeżania, opis stanu.
 #include <string>
 
+#include "calendar_data.h"
+#include "civil_time.h"
 #include "konfiguracja.h"
 #include "pilot.h"
+#include "pliki_dodatkowe.h"
+#include "spolki_data.h"
 #include "testing.h"
 
 using namespace tablica;
@@ -122,6 +126,36 @@ TEST(pilot_kwarantanna_w_diagnostyce) {
   // Obcy znak w nazwie nie psuje JSON-a.
   status.quarantine[0].name = "A\"B";
   CHECK(contains(statusJson(status), "\"poz\":\"AB\""));
+}
+
+TEST(pilot_kalendarz_przypomina_o_pozycjach_bez_daty) {
+  BoardData data;
+  PilotStatus status;
+  fillCalendarStatus(data, status, -1);  // bez pliku kalendarz.json
+  CHECK(!status.calendarLoaded);
+  CHECK(contains(statusJson(status), "\"kalendarzWczytany\":false,\"kalendarzBezDaty\":[]"));
+  CalendarData cal;
+  CHECK(parseCalendar("{\"wersja\":1,\"zdarzenia\":[],\"bez_daty\":[[\"PL\",\"PKB\"],[\"EZ\",\"BEZROBOCIE\"]]}", cal) == ParseStatus::kOk);
+  data.calendar = &cal;
+  fillCalendarStatus(data, status, -1);
+  CHECK(status.calendarLoaded && status.calendarUndated.size() == 2);
+  CHECK(contains(statusJson(status), "\"kalendarzWczytany\":true,\"kalendarzBezDaty\":[\"PL PKB\",\"EZ BEZROBOCIE\"],\"kalendarzBezWyn\":[]"));
+}
+
+TEST(pilot_kalendarz_ostrzega_o_decyzji_banku_bez_wyn) {
+  CalendarData cal;
+  CHECK(parseCalendar("{\"wersja\":1,\"zdarzenia\":[{\"id\":\"f\",\"kraj\":\"US\",\"etykieta\":\"FOMC\",\"waznosc\":3,\"rodzaj\":\"bank\","
+                      "\"dzien\":\"2026-12-09\",\"utc\":\"2026-12-09T19:00:00Z\",\"godzina_status\":\"zwyczajowa\"}]}", cal) == ParseStatus::kOk);
+  BoardData data;
+  data.calendar = &cal;
+  PilotStatus status;
+  fillCalendarStatus(data, status, tablica::utcMsFromCivil(2026, 12, 9, 19, 29));
+  CHECK(status.calendarLate.empty());
+  fillCalendarStatus(data, status, tablica::utcMsFromCivil(2026, 12, 9, 19, 47));
+  CHECK(status.calendarLate.size() == 1);
+  CHECK(contains(statusJson(status), "\"kalendarzBezWyn\":[\"US FOMC: decyzja 20:00 (09.12), brak WYN 47 min po terminie\"]"));
+  fillCalendarStatus(data, status, tablica::utcMsFromCivil(2026, 12, 24, 19, 0));  // po 14 dniach
+  CHECK(status.calendarLate.empty());
 }
 
 TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
@@ -259,4 +293,31 @@ TEST(diagnostyka_etykiety_stosow_zgodne_z_prawdziwymi_rozmiarami) {
   CHECK(taskStackLine("loopTask", kStackLoop, 5000) == "loopTask: stos 16384 B, wolne co najmniej 5000 B");
   CHECK(taskStackLine("pilot", kStackPilot, 900) == "pilot: stos 5120 B, wolne co najmniej 900 B");
   CHECK(taskStackLine("httpd", kStackHttpd, 2048) == "httpd: stos 7168 B, wolne co najmniej 2048 B");
+}
+
+TEST(pilot_diagnostyka_pobran_spolek_i_kalendarza) {
+  PilotStatus status;
+  ExtraFilePlanner planner;
+  const int64_t now = 1796466600000;
+  planner.deferred(ExtraFile::kSpolki, now, 30 * 1024, 14 * 1024);
+  planner.answered(ExtraFile::kCalendar, FileResult::kNew, 200, 5918, now, now - 60000, nullptr);
+  status.spolkiFetch = fileFetchStatus(planner.info(ExtraFile::kSpolki));
+  status.calendarFetch = fileFetchStatus(planner.info(ExtraFile::kCalendar));
+  const std::string json = statusJson(status);
+  CHECK(contains(json, "\"spolkiPobranie\":{\"wynik\":4,\"kod\":0,\"czas\":1796466600000,"));
+  CHECK(contains(json, "\"odlozenia\":1,\"odlozWolne\":30720,\"odlozBlok\":14336,\"licz\":[0,0,0],\"wczytany\":false}"));
+  CHECK(contains(json, "\"kalendarzPobranie\":{\"wynik\":1,\"kod\":200,\"czas\":1796466600000,\"nowyCzas\":1796466600000,"
+                       "\"wygenerowano\":1796466540000,"));
+  CHECK(contains(json, "\"rozmiar\":5918,"));
+  CHECK(contains(json, "\"spolkiWczytane\":false,\"spolkiDiag\":[]"));
+  // Wpisy spolkiDiagnostics idą do stanu.
+  BoardData data;
+  SpolkiData spolki;
+  CHECK(parseSpolki("{\"wersja\":1,\"wig20\":{\"spolki\":[{\"t\":\"PKN\",\"waga\":9,\"zam\":true,\"kurs\":10,\"zm\":{\"D\":1}},"
+                    "{\"t\":\"ALE\",\"waga\":8}]}}", spolki) == ParseStatus::kOk);
+  data.spolki = &spolki;
+  fillSpolkiStatus(data, status);
+  CHECK(status.spolkiLoaded && status.spolkiDiag.size() == 2);
+  CHECK(contains(statusJson(status), "\"spolkiWczytane\":true,\"spolkiDiag\":[\"WIG20 PKN: seria zamrozona (wolumen 0), B/D\","
+                                      "\"WIG20 ALE: brak danych, B/D\"]"));
 }

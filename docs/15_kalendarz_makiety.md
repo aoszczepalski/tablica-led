@@ -1,6 +1,6 @@
 # Ekran KALENDARZ: makiety do akceptacji (grudzien 2026)
 
-**Stan 5.12.2026: tylko makiety PNG i lista zdarzen do akceptacji. Rdzenia C++, golden i symulatora nie ruszano.** Skrypt: `python tools/podglad/kalendarz_makieta.py` (rysuje `tools/podglad/makieta_kalendarz.js` czcionkami z `core.js`, obraz z diodami jak heat, skala 6). Lista zdarzen ze zrodlami i statusem: `mock/kalendarz_2026-12.yaml` (strefy zoneinfo, czas polski liczy kod).
+**Stan 5.12.2026: makiety zaakceptowane (runda 4), rdzen C++ ekranu, golden, symulator i wiersze pilota zaprogramowane (opis: sekcja "Ekran KALENDARZ" w `docs/01_ekrany.md`, format pliku: `docs/03_dane.md`). Na sprzecie nieuruchomione, tablica jeszcze nie pobiera `kalendarz.json`.** Skrypt: `python tools/podglad/kalendarz_makieta.py` (rysuje `tools/podglad/makieta_kalendarz.js` czcionkami z `core.js`, obraz z diodami jak heat, skala 6). Lista zdarzen ze zrodlami i statusem: `mock/kalendarz_2026-12.yaml` (strefy zoneinfo, czas polski liczy kod).
 
 ## Pliki (`docs/img/`)
 
@@ -33,7 +33,7 @@
 
 ## POP i przypis do CPI r/r
 
-**Wartosci w obrazach w repo sa PRZYKLADOWE (wymyslone).** Plik `tools/podglad/kalendarz_przyklad_wartosci.json` (jedyny dozwolony w repo); skrypt domyslnie (`--przyklad`) bierze z niego POP i WYN, a flaga `--wartosci plik.json` pozwala wyrenderowac prawdziwe wartosci poza repo. Docelowo POP to ostatnia opublikowana wartosc przed zdarzeniem, z FRED (Fed: gorna granica celu, EBC: stopa depozytowa, PPI, sprzedaz detaliczna, PCE r/r, PKB US i NFP: serie FRED; BoE: podsumowanie BoE z listopada). PKB US 23.12 to trzeci szacunek, wiec POP to ostatni odczyt tego samego kwartalu. Zadnych konkretnych liczb nie trzymamy w repo (publiczne).
+**Wartosci w obrazach w repo sa PRZYKLADOWE (wymyslone).** Plik `tools/podglad/kalendarz_przyklad_wartosci.json` (jedyny dozwolony w repo); skrypt domyslnie (`--przyklad`) bierze z niego POP i WYN, a flaga `--wartosci plik.json` pozwala wyrenderowac prawdziwe wartosci poza repo. Docelowo POP to ostatnia opublikowana wartosc przed zdarzeniem, z FRED (PPI, sprzedaz detaliczna, PCE r/r, PKB US i NFP: serie FRED; decyzje banków centralnych (Fed, EBC, BoE, BoJ, RPP): POP to stopa sprzed decyzji z mechanizmu stop tablicy, a WYN z komunikatu banku albo z tego mechanizmu, FRED tylko jako kontrola wsteczna, patrz docs/03_dane.md, sekcja "Decyzje banków w kalendarzu"). PKB US 23.12 to trzeci szacunek, wiec POP to ostatni odczyt tego samego kwartalu. Zadnych konkretnych liczb nie trzymamy w repo (publiczne).
 
 **Przypis do "B/D*" przy CPI US r/r (tylko wydanie z 10.12.2026).** r/r za listopad da sie policzyc, bo baza (listopad 2025) istnieje. Nie ma natomiast POP, czyli r/r za pazdziernik: BLS nie zebral danych za pazdziernik 2025 (przerwa w finansowaniu rzadu), wiec nie ma bazy rocznej i nie publikuje 12-miesiecznych zmian za pazdziernik 2026. Dlatego POP = B/D, bez strzalki po publikacji, a ostatniego dostepnego r/r (wrzesien) nie podstawiamy. Dodatkowy wiersz CPI M/M ma pelny POP (pazdziernik m/m) i strzalke.
 
@@ -56,7 +56,7 @@ Uzupelnienia z 5.12.2026 (zgoda wlasciciela na pobranie publicznych kalendarzy d
 - Eurostat ICS: strona pokazuje tylko generator linku (kalendarz ladowany skryptem), pliku ICS nie dalo sie pobrac. PKB i zatrudnienie EZ Q3: 7.12.2026 wg komunikatu Eurostatu z 30.10 (z wyszukiwarki; godzina nieznana). Bezrobocie EZ: data nieznana.
 - Kalendarz ECB (oficjalny): HICP flash za listopad 1.12 (minal), ostateczny odczyt za listopad 17.12 (dodany do yaml, waznosc 1, w makiecie go nie ma), flash za grudzien 6.01.2027 (godziny w kalendarzu ECB 15:00 i 12:00 sa bledne, patrz nizej: 11:00 CET). W grudniu 2026 flasha HICP wiec nie ma.
 
-W yaml wciaz `data: null` (8 pozycji, uzupelniamy po publikacji terminow, wyniki spolek w styczniu): bezrobocie EZ, PKB PL, place PL, protokol FOMC, BoK, wyniki M7 i BRK, wyniki PKO, PKN, ALE, odciecia dywidend WIG20. **Przypomnienie w Diagnostyce pilota (do zrobienia przy rdzeniu):** sekcja Diagnostyka ma pokazywac liste pozycji YAML bez daty, na najblizsze 30 dni (z etykieta i krajem), zeby bylo widac, co trzeba uzupelnic.
+W yaml wciaz `data: null` (8 pozycji, uzupelniamy po publikacji terminow, wyniki spolek w styczniu): bezrobocie EZ, PKB PL, place PL, protokol FOMC, BoK, wyniki M7 i BRK, wyniki PKO, PKN, ALE, odciecia dywidend WIG20. **Przypomnienie w Diagnostyce pilota (zrobione: pole `bez_daty` w `kalendarz.json`, wiersz "Kalendarz" w sekcji Diagnostyka):** sekcja Diagnostyka ma pokazywac liste pozycji YAML bez daty, na najblizsze 30 dni (z etykieta i krajem), zeby bylo widac, co trzeba uzupelnic.
 
 Wygasanie kontraktow: status `regula` (data z reguly specyfikacji kontraktow GPW: trzeci piatek miesiaca wygasniecia). Piatki grudnia 2026 to 4, 11, 18, 25, wiec trzeci to 18.12 (sprawdzone). Pokazane w makietach (dzien, tydzien, miesiac). Zrodla specyfikacji w tej sesji nie czytalem, regule podal wlasciciel.
 
@@ -88,3 +88,11 @@ Przejrzane i bez zmian: US (BLS, Census 8:30 ET potwierdzone; BEA 8:30 ET zwycza
 - Eurostat (HICP flash i ostateczny): godzina 11:00 CET, `godzina_status: potwierdzona` na podstawie badania wlasciciela (znacznik publikacji 09:00Z). Uwaga: w pobranym tekscie stron produktow Eurostatu (np. `2-01092026-ap`, `2-01122026-ap`) godziny nie ma, tylko data; zrodlo godziny to badanie wlasciciela, nie ta strona.
 - PKB strefy euro 7.12.2026 to trzeci odczyt Q3 z zatrudnieniem (pierwszy szybki szacunek byl 13.11.2026); godzina 11:00 CET zwyczajowa. Bezrobocie EZ: ostatnia publikacja 2.12.2026, nastepnej daty nie ma w dostepnych zrodlach.
 - Wolumen w XLS GPW: test na wierszu PZU przy wdrozeniu. Pomiar godziny publikacji archiwum GPW: poniedzialek 7.12.2026 od 17:05.
+
+## Rdzen: co zrobiono i co zostaje (5.12.2026)
+
+- Zrobione: `core/calendar_data` (czytanie `kalendarz.json`), `core/screens/calendar_screen` (trzy widoki), znaki F3 `>` `?` `*` w czcionkach rdzenia, konwerter YAML na JSON (`pipeline/kalendarz.py`), `mock/kalendarz.json`, symulator (ekran "Kalendarz" i wybor widoku), wiersze KALENDARZ w pilocie (dostepne po wczytaniu pliku), wiersz "Kalendarz" w Diagnostyce, 14 wzorcow golden zgodnych z makietami co do diody. Pole `godzina_status` jest w pliku, ale ekran go nie uzywa (godziny zwyczajowe bez gwiazdki, decyzja 5.12).
+- Rozszerzenia YAML (tylko to, co makiety wymagaly): `pop`, `opis`, `godzina_tekst`, `gwiazdka`, `etykieta_tydzien`, `etykieta_miesiac`.
+- Etykieta miesiaca konferencji NBP (3.12) nie istnieje na liscie, wiec jest pusta: wpis jest w widoku dnia i tygodnia, w siatce miesiaca go nie ma. Do decyzji, czy dopisac etykiete.
+- Zostaje (osobne zadania): pipeline pobierajacy (BLS iCal, BEA, Eurostat, FRED), publikacja pliku, pobieranie w firmware, odswiezanie WYN po publikacji.
+

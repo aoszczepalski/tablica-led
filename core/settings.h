@@ -56,6 +56,8 @@ struct Settings {
   int heatBoard = -1;
   // Heat mapy w liście pilota: domyślnie wyłączone (tablica pobiera heatmapy.json tylko, gdy ekran jest w planie albo włączony).
   bool heatEnabled = false;
+  // Ekran KALENDARZ: widok 0 dzień, 1 tydzień, 2 miesiąc (ustawia go wybór ekranu w pilocie, core/screen_choice).
+  int calendarView = 0;
   // Ekran F8: próby z samolotami na żywo i znacznik domu na mapie (tylko w ustawieniach tablicy).
   bool f8Enabled = false;
   bool homeShown = false;

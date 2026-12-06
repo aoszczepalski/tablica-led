@@ -354,6 +354,8 @@ ParseStatus parseBoardData(std::string_view json, BoardData& out) {
                    [](const NightPoint& a, const NightPoint& b) { return a.timeMs < b.timeMs; });
   data.loaded = true;
   data.heat = out.heat;
+  data.spolki = out.spolki;
+  data.calendar = out.calendar;
   out = std::move(data);
   return ParseStatus::kOk;
 }

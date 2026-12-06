@@ -9,6 +9,7 @@
 #include "data_model.h"
 #include "remote.h"
 #include "licznik_pobran.h"
+#include "linie.h"
 #include "stosy.h"
 
 namespace tablica {
@@ -20,6 +21,7 @@ constexpr int kMaxPinTries = 5;                  // błędnych prób, po któryc
 constexpr int64_t kPinCooldownMs = 60 * 1000;    // przerwa przed następnym PIN-em po zbyt wielu próbach
 constexpr int kMaxPaired = 4;                    // sparowanych telefonów naraz (najstarszy wypada)
 constexpr int kTokenHexChars = 32;               // 128 bitów
+constexpr size_t kStatusJsonCapacity = 16384;      // stały bufor odpowiedzi /api/stan (jeden blok, ponad progiem PSRAM)
 constexpr int64_t kRefreshCooldownMs = 30 * 1000;  // "odśwież dane teraz" najczęściej co 30 s
 
 enum class PairResult : uint8_t { kOk, kWrongPin, kNoPin, kLocked };
@@ -79,6 +81,27 @@ struct QuarantineEntry {
   bool hasValue = false;
   int64_t sinceMs = 0;        // od kiedy (UTC), 0: nieznane
 };
+
+// Pobieranie pliku dodatkowego (spolki.json albo kalendarz.json) do sekcji Diagnostyka: ostatnia próba, wynik, rozmiar.
+// result: FileResult z pliki_dodatkowe.h (0 jeszcze nie było, 1 nowy 200, 2 bez zmian 304, 3 błąd, 4 odłożone z powodu
+// pamięci, 5 pliku nie ma (404), 6 odmowa dostępu, 7 plik uszkodzony, 8 plik starszy od posiadanego).
+struct FileFetchStatus {
+  int result = 0;
+  int httpStatus = 0;           // kod HTTP ostatniej odpowiedzi, <= 0: brak odpowiedzi
+  int64_t lastMs = 0;           // ostatnia próba (UTC), 0: nie było
+  int64_t lastNewMs = 0;        // ostatni przyjęty nowy plik (UTC), 0: nie było
+  int64_t generatedMs = 0;      // wygenerowano_utc pliku, który tablica ma, 0: brak pliku
+  int64_t nextMs = 0;           // następny termin (UTC), 0: nieznany
+  uint32_t bytes = 0;           // rozmiar ostatnio pobranej treści
+  uint32_t deferrals = 0;       // odłożenia z powodu pamięci od startu
+  uint32_t deferFreeBytes = 0;  // pamięć wewnętrzna wolna w chwili ostatniego odłożenia
+  uint32_t deferBlockBytes = 0; // największy wolny blok wtedy
+  uint32_t ok = 0, notModified = 0, errors = 0;  // od startu: 200, 304, reszta
+  bool loaded = false;
+};
+struct FileFetchInfo;
+// Przepisuje stan planisty (pliki_dodatkowe.h) do pól stanu pilota.
+FileFetchStatus fileFetchStatus(const FileFetchInfo& info);
 
 // Czas klatek jednego ekranu od startu (mikrosekundy): średnia i najdłuższa cała klatka oraz średnia część
 // "wyślij na panele" (przeliczenie koloru i zapis do bufora).
@@ -179,23 +202,43 @@ struct PilotStatus {
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
   std::vector<QuarantineEntry> quarantine;  // kwarantanna automatu z ostatniego dane.json (do 8 pozycji)
-  std::vector<std::string> crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
+  // Kalendarz (kalendarz.json): czy plik jest wczytany i pozycje YAML bez daty ("KRAJ ETYKIETA"), do uzupełnienia na najbliższe 30 dni.
+  bool calendarLoaded = false;
+  LineList calendarUndated;
+  LineList calendarLate;  // decyzje banków bez WYN dłużej niż 30 min po terminie (calendarDiagnostics)
+  // Pobieranie dodatkowych plików (pliki_dodatkowe.h) i wpisy spolkiDiagnostics (zamrożone serie, B/D).
+  FileFetchStatus spolkiFetch, calendarFetch;
+  bool spolkiLoaded = false;
+  LineList spolkiDiag;
+  LineList crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
   bool mdnsRunning = false;          // tablica.local ogłaszane
   uint32_t mdnsRestarts = 0;         // ponowne uruchomienia mDNS (po powrocie sieci, zmianie adresu, nieudanym starcie)
   std::string panelMode;                  // tryb pamięci paneli: bity, bufory, zajęta pamięć DMA
-  std::vector<std::string> memStages;     // pamięć wewnętrzna w kolejnych punktach startu (rozkład: co zjadło ile)
-  std::vector<std::string> memHistory;    // pamięć wewnętrzna co 10 minut (do 18 ostatnich): wolne, blok, liczby bloków
-  std::vector<std::string> taskStacks;    // zadania: rozmiar stosu i najmniejszy wolny zapas
-  std::vector<std::string> pilotMemory;  // pamięć wewnętrzna przy starcie pilota i przy obsłudze zapytań
-  std::vector<std::string> stalls;        // do 5 ostatnich klatek dłuższych niż 1 s, z podziałem na etapy
+  LineList memStages;     // pamięć wewnętrzna w kolejnych punktach startu (rozkład: co zjadło ile)
+  LineList memHistory;    // pamięć wewnętrzna co 10 minut (do 18 ostatnich): wolne, blok, liczby bloków
+  LineList taskStacks;    // zadania: rozmiar stosu i najmniejszy wolny zapas
+  LineList pilotMemory;  // pamięć wewnętrzna przy starcie pilota i przy obsłudze zapytań
+  LineList stalls;        // do 5 ostatnich klatek dłuższych niż 1 s, z podziałem na etapy
   uint32_t stallCount = 0;                // ile takich klatek od startu
-  std::vector<std::string> fetchHistory;  // do 5 ostatnich pobrań: czasy etapów i pamięć po każdym
+  LineList fetchHistory;  // do 5 ostatnich pobrań: czasy etapów i pamięć po każdym
   uint32_t panelDrawUs = 0;               // ostatnie rysowanie na panele (tylko zmienione diody)
   uint32_t panelFlipUs = 0;               // ostatnia zamiana buforów
   uint32_t panelChanged = 0;              // ile diod zmieniło się w ostatniej klatce
   bool networkReverted = false;  // po nieudanej zmianie sieci tablica wrocila do poprzedniej sieci WiFi
   bool rolledBack = false;       // poprzednia aktualizacja zostala odrzucona (byl powrot do starszej wersji)
+
+  // Przygotowuje obiekt do ponownego wypelnienia w nastepnym obiegu: liczby wracaja do domyslnych, napisy i listy
+  // sa puste, ale zachowuja pojemnosc (nic nie jest zwalniane ani alokowane). Kwarantanna, spolkiDiag i
+  // calendarUndated zostaja bez zmian: odswieza je wolajacy rzadziej.
+  void recycle();
 };
+
+// Wpisuje do stanu wpisy Diagnostyki spółek (zamrożone serie i pozycje bez danych); brak pliku: spolkiLoaded false.
+void fillSpolkiStatus(const BoardData& data, PilotStatus& status);
+
+// Wpisuje do stanu przypomnienie o pozycjach kalendarza bez daty i ostrzeżenia o decyzjach banków bez WYN (brak pliku:
+// calendarLoaded false). nowMs: czas UTC w ms, ujemny gdy nieznany.
+void fillCalendarStatus(const BoardData& data, PilotStatus& status, int64_t nowMs);
 
 // Stan jako JSON (adres /api/stan).
 std::string statusJson(const PilotStatus& status);

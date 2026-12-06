@@ -83,5 +83,28 @@
   "nbp": 10,
   "ebc": 5
  },
- "margines_min": 5
+ "margines_min": 5,
+ "kalendarz_min": {
+  "_opis": "Szacunek (bez pomiaru, probki 0) opoznienia zrodel wartosci kalendarza wzgledem terminu publikacji, w minutach: okno odswiezania zaczyna sie w terminie plus ta liczba, potem punkty +2, +7, +15, +30 min (pipeline/okna_otwarcia.py). Do zmierzenia po pierwszych publikacjach. stopy: decyzje banków centralnych (WYN ze stop tablicy), bez opóźnienia: źródła stop są brane od nowa już w punkcie +2 min po terminie.",
+  "fred": 10,
+  "eurostat": 0,
+  "ons": 0,
+  "gus": 5,
+  "stopy": 0
+ },
+ "_spolki": "Ekrany SPOLKI (pipeline/spolki.py). gpw_publikacja_po_zamknieciu_min: ZALOZENIE 5 min (zamkniecie GPW 17:00 plus 5, czyli 17:05 jak w makietach), NIE POMIERZONE. TODO poniedzialek 7.12.2026: zmierzyc od 17:05 godzine pierwszej odpowiedzi archiwum notowan GPW z niezerowym obrotem (docs/14_spolki_makiety.md, sekcja Zrodlo EOD GPW) i wpisac tutaj wynik w minutach po zamknieciu sesji; od tej liczby zalezy tez moment szarzenia i zolknienia pozycji (szara_od_utc, zolta_od_utc). us_publikacja_po_zamknieciu_min: 15 (22:15 w Warszawie przy zamknieciu NYSE 22:00). ponowienie_min: odstep prob, gdy dane nie przyszly. max_prob_na_sesje: po tylu probach czekamy na nastepna sesje (zalegla sesja jest dociagana z archiwum). gpw_zapas_po_min: po tylu minutach od oczekiwanej publikacji, gdy archiwum milczy, bierzemy Yahoo .WA (zapas), wczesniej tylko archiwum.",
+ "spolki": {
+  "gpw_publikacja_po_zamknieciu_min": 5,
+  "us_publikacja_po_zamknieciu_min": 15,
+  "ponowienie_min": 15,
+  "max_prob_na_sesje": 16,
+  "gpw_zapas_po_min": 90,
+  "pomiar_okno": {
+   "_opis": "Jednorazowy automatyczny pomiar godziny publikacji archiwum GPW (pipeline/pomiar_gpw.py): TYLKO w dniu `dzien`, od od_min do do_min minut po zamknieciu GPW (17:00 czasu warszawskiego, czyli 17:05-18:30), probka co probe_min minut. Wynik laduje w prywatnej pamieci (pole pomiar_gpw) i jest uzywany zamiast gpw_publikacja_po_zamknieciu_min; tego pliku automat nie edytuje.",
+   "dzien": "2026-12-07",
+   "od_min": 5,
+   "do_min": 90,
+   "probe_min": 5
+  }
+ }
 }

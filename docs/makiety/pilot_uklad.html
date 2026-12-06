@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f14">
+<title>MAKIETA: pilot, nowy układ strony</title>
+<!-- MAKIETA do akceptacji (5.12.2026). Jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą.
+     Wszystkie liczby, godziny i stany poniżej są PRZYKŁADOWE (zmyślone). Kolory i czcionki jak w firmware/pilot/pilot.css.
+     JS tylko pokazuje stany: tryb, wybór kafla, rozwinięcie "Niedostępne". Opis decyzji: docs/17_pilot_uklad.md. -->
+<style>
+:root { color-scheme: dark; --tlo:#0b0f14; --panel:#151b23; --tekst:#e8edf2; --przygaszony:#93a1b1; --akcent:#5ab4ff; --zly:#ff8a7a; --linia:#2b3744; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0 auto; max-width:30rem; padding:16px; background:var(--tlo); color:var(--tekst); font:16px/1.4 system-ui,sans-serif; overflow-x:hidden; }
+h1 { font-size:1.3rem; margin:0 0 8px; } h1 span { color:var(--akcent); font-weight:400; }
+h2 { font-size:1rem; margin:24px 0 8px; color:var(--akcent); }
+h3 { font-size:.8rem; margin:16px 0 6px; color:#9fb3c8; letter-spacing:.06em; text-transform:uppercase; }
+.makieta { background:#3a2a0a; border:1px solid #ff8a1a; color:#ffcf9a; border-radius:8px; padding:8px 10px; font-size:.8rem; margin:0 0 12px; }
+canvas { width:100%; image-rendering:pixelated; background:#000; border:1px solid var(--linia); border-radius:6px; display:block; aspect-ratio:2/1; }
+button, select, input { font:inherit; color:var(--tekst); background:var(--panel); border:1px solid var(--linia); border-radius:8px; padding:10px 12px; min-height:44px; max-width:100%; }
+button { cursor:pointer; touch-action:manipulation; }
+button:active { background:#223041; }
+button:focus { outline:none; }
+:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.wiersz { display:flex; gap:8px; margin-top:8px; }
+.wiersz > * { flex:1; min-width:0; }
+label { display:block; margin:10px 0; color:var(--przygaszony); font-size:.9rem; }
+label > * { width:100%; margin-top:4px; }
+.opis { color:var(--przygaszony); font-size:.85rem; margin:6px 0; }
+.stan { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; padding:0; }
+.stan div { background:var(--panel); border-radius:8px; padding:8px 10px; min-width:0; }
+.stan dt { font-size:.75rem; color:var(--przygaszony); }
+.stan dd { margin:2px 0 0; font-weight:600; }
+/* przełącznik trybu */
+.tryb { display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; border:1px solid var(--linia); border-radius:10px; overflow:hidden; margin-top:6px; }
+.tryb button { border:0; border-left:1px solid var(--linia); border-radius:0; min-height:48px; background:var(--panel); padding:8px 4px; font-size:.95rem; }
+.tryb button:first-child { border-left:0; }
+.tryb button[aria-pressed="true"] { background:var(--akcent); color:#06121f; font-weight:700; }
+/* kafle */
+.kafle { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.kafel { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:2px; min-height:56px; text-align:left; border:1px solid var(--linia); padding:8px 10px; min-width:0; }
+.kafel .n { font-weight:600; font-size:.95rem; line-height:1.2; overflow-wrap:anywhere; }
+.kafel .p { font-size:.72rem; color:var(--przygaszony); line-height:1.2; }
+.kafel .z { font-size:.68rem; letter-spacing:.08em; font-weight:700; }
+.kafel.aktywny { background:var(--akcent); border-color:var(--akcent); color:#06121f; }
+.kafel.aktywny .p { color:#0b2a44; }
+.kafel.wroci { border-color:#7a8ea3; }
+.kafel.wroci .z { color:#b9c7d6; }
+.plan { width:100%; margin-top:12px; border-color:#7a8ea3; }
+.plan.wazny { background:#3a2a0a; border-color:#ff8a1a; color:#ffd9a8; font-weight:700; }
+.baner { background:#10243a; border:1px solid var(--akcent); border-radius:8px; padding:8px 10px; margin:10px 0; font-size:.9rem; }
+.baner[hidden], .komunikat[hidden] { display:none; }
+.komunikat { background:#3a1f1a; color:var(--zly); padding:10px; border-radius:8px; margin-top:8px; }
+/* zwijane */
+details { margin-top:12px; }
+details.sekcja { border:1px solid var(--linia); border-radius:10px; margin-top:8px; background:#10161d; padding:0 12px; }
+summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; list-style:none; font-weight:600; }
+summary::-webkit-details-marker { display:none; }
+summary::after { content:"+"; color:var(--akcent); font-size:1.3rem; }
+details[open] > summary::after { content:"\2212"; }
+details.sekcja > summary { color:var(--akcent); }
+details.sekcja > div { padding-bottom:12px; }
+details.nied { border:1px dashed #3a4654; border-radius:10px; padding:0 12px; }
+details.nied > summary { color:var(--przygaszony); }
+ul.nied { list-style:none; margin:0; padding:0 0 4px; }
+ul.nied li { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-top:1px solid #1e2833; font-size:.9rem; }
+ul.nied .pow { color:var(--przygaszony); text-align:right; font-size:.8rem; }
+button[aria-pressed="true"].przel { background:var(--akcent); color:#06121f; border-color:var(--akcent); }
+button.ostrozny { color:var(--zly); width:100%; margin-top:12px; }
+input[type=range] { padding:0; }
+.makieta-st { margin-top:28px; border:1px dashed #ff8a1a; border-radius:10px; padding:10px; color:#ffcf9a; font-size:.85rem; }
+.makieta-st select { width:100%; margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="makieta">MAKIETA do akceptacji. Dane przykładowe (zmyślone), nic nie łączy się z tablicą. Dotknij kafli, przełącznika trybu i "Niedostępne".</div>
+<h1>Tablica LED <span>pilot</span></h1>
+
+<!-- 1. Podgląd na żywo -->
+<canvas id="podglad" width="128" height="64" role="img" aria-label="Podgląd tablicy (przykład)"></canvas>
+<dl class="stan">
+  <div><dt>Ekran</dt><dd id="s-ekran">NOTOWANIA</dd></div>
+  <div><dt>Jasność</dt><dd id="s-jasnosc">60%</dd></div>
+  <div><dt>Prąd (szacunek)</dt><dd>1,9 A</dd></div>
+  <div><dt>Dane z godziny</dt><dd>14:05</dd></div>
+</dl>
+<div id="baner" class="baner" role="status" hidden></div>
+
+<!-- 2. Ekrany -->
+<h2>Ekrany</h2>
+<div class="tryb" role="group" aria-label="Jak długo pokazywać">
+  <button type="button" data-t="0" aria-pressed="true">Na stałe</button>
+  <button type="button" data-t="15" aria-pressed="false">15 min</button>
+  <button type="button" data-t="60" aria-pressed="false">1 h</button>
+  <button type="button" data-t="180" aria-pressed="false">3 h</button>
+</div>
+<p id="tryb-opis" class="opis" role="status"></p>
+
+<h3>Rynki</h3>
+<div id="g-rynki" class="kafle"></div>
+<h3>Świat i niebo</h3>
+<div id="g-swiat" class="kafle"></div>
+<h3>Inne</h3>
+<div id="g-inne" class="kafle"></div>
+
+<button type="button" id="plan" class="plan">Wróć do planu doby</button>
+<div id="utrata" class="komunikat" role="status" hidden></div>
+
+<details id="nied" class="nied">
+  <summary id="nied-sum">Niedostępne (0)</summary>
+  <ul id="nied-lista" class="nied"></ul>
+</details>
+<div class="wiersz">
+  <button type="button" id="pokaz" aria-pressed="false" class="przel">Pokaz wszystkich ekranów (po 20 s)</button>
+</div>
+
+<!-- 3. Jasność -->
+<h2>Jasność</h2>
+<div class="wiersz">
+  <button type="button">Ciemniej</button>
+  <button type="button">Jaśniej</button>
+  <button type="button" id="wygas" aria-pressed="false" class="przel">Wygaś</button>
+</div>
+<label>Jasność z suwaka: <output id="suwak-w">60%</output>
+  <input type="range" id="suwak" min="0" max="70" value="60" aria-label="Jasność">
+</label>
+<div class="wiersz">
+  <button type="button" id="slonce" aria-pressed="true" class="przel">Jasność według Słońca</button>
+</div>
+<div class="wiersz">
+  <button type="button">Wyłącz na 15 min</button>
+  <button type="button">30 min</button>
+  <button type="button">60 min</button>
+</div>
+<div class="wiersz">
+  <button type="button" id="kino" aria-pressed="false" class="przel">Tryb kino</button>
+</div>
+
+<!-- 4. Reszta funkcji Pilota 2.0 -->
+<details class="sekcja">
+  <summary>Maszyna czasu</summary>
+  <div>
+    <p class="opis">Działa na ekranach: Mapa, Księżyc i niebo, Układ Słoneczny i świąteczny. Notowania pokazują zawsze to, co jest teraz.</p>
+    <div class="wiersz"><label>Data <input type="date" value="2027-06-21"></label><label>Godzina <input type="time" value="12:00"></label></div>
+    <div class="wiersz"><button type="button">Ustaw</button><button type="button">Teraz</button></div>
+    <div class="wiersz"><button type="button">-1 rok</button><button type="button">-1 mies.</button><button type="button">+1 mies.</button><button type="button">+1 rok</button></div>
+    <div class="wiersz"><button type="button">&laquo; wstecz</button><button type="button">pauza</button><button type="button">naprzód &raquo;</button></div>
+    <label>Tempo <select><option>minuta na sekundę</option><option>godzina na sekundę</option><option selected>dzień na sekundę</option><option>tydzień na sekundę</option><option>miesiąc na sekundę</option><option>rok na sekundę</option></select></label>
+    <h3>Widoki zapisane (w tym telefonie)</h3>
+    <p class="opis">Przykład: "Przesilenie, mapa" (21.06.2027 12:00). Do 10 widoków.</p>
+    <div class="wiersz"><input placeholder="nazwa widoku" maxlength="24"><button type="button">Zapisz bieżący</button></div>
+  </div>
+</details>
+<details class="sekcja">
+  <summary>Notowania: kraj i pasek</summary>
+  <div>
+    <label>Kraj w pierwszym wierszu rotacji <select><option>automatycznie</option><option>DE</option><option>GB</option><option>JP</option></select></label>
+    <div class="wiersz"><button type="button" class="przel" aria-pressed="false">Zatrzymaj pasek</button></div>
+    <div class="wiersz"><button type="button">Pasek 0,5x</button><button type="button">1x</button><button type="button">2x</button></div>
+    <h3>Kolory zmian</h3>
+    <div class="wiersz"><button type="button" class="przel" aria-pressed="true">zielony i czerwony</button><button type="button" class="przel" aria-pressed="false">cyjan i pomarańcz</button></div>
+  </div>
+</details>
+<details class="sekcja">
+  <summary>Pobór prądu i koszt</summary>
+  <div>
+    <label>Cena prądu (zł za kWh) <input type="text" inputmode="decimal" placeholder="np. 1,10"></label>
+    <p class="opis">Przykład (model, nie pomiar): ok. 1,9 A, ok. 9,5 W.</p>
+  </div>
+</details>
+
+<!-- 5. Ustawienia -->
+<details class="sekcja">
+  <summary>Ustawienia ekranów</summary>
+  <div>
+    <label>Heat mapy: plansza przy trybie "na czas" <select><option>rotacja co 15 s</option><option>S&amp;P500</option><option>WIG</option><option>STOXX600</option><option>KRYPTO</option></select></label>
+    <label>Mandelbrot: paleta <select><option>złoto i błękit</option><option>lód</option><option>szarości</option></select></label>
+  </div>
+</details>
+<details class="sekcja">
+  <summary>Dane</summary>
+  <div>
+    <button type="button" style="width:100%">Odśwież dane teraz</button>
+    <p class="opis">Dane z godziny 14:05 (przykład). Ostatnie sprawdzenie 14:20: bez zmian.</p>
+  </div>
+</details>
+
+<!-- 6. Diagnostyka na końcu -->
+<details class="sekcja">
+  <summary>Diagnostyka</summary>
+  <div>
+    <ul class="opis">
+      <li>Wersja: abc1234 (przykład)</li>
+      <li>Czas klatki: 41 ms (przykład)</li>
+      <li>Wolna pamięć: 49 KB (przykład)</li>
+      <li>Ostatni błąd pobierania: brak (przykład)</li>
+    </ul>
+    <button type="button" class="ostrozny">Wyloguj wszystkie telefony</button>
+  </div>
+</details>
+
+<div class="makieta-st">
+  Tylko makieta (nie będzie tego na prawdziwej stronie): stan tablicy
+  <select id="scenariusz" aria-label="Stan przykładowy">
+    <option value="A">A: jak dziś (heat i F8 wyłączone, Rysowanie w budowie)</option>
+    <option value="B">B: A, a WIG20, MAG 7 i Kalendarz czekają na dane</option>
+    <option value="C">C: wszystko działa</option>
+  </select>
+  <div class="wiersz"><button type="button" id="utrata-test">Pokaż komunikat utraty ekranu</button></div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+// Lista ekranów jak w docs/17_pilot_uklad.md. brak: powód, dla którego w danym scenariuszu ekran jest niedostępny.
+const E = [
+  { id:'notowania', n:'NOTOWANIA', p:'plan doby', g:'rynki' },
+  { id:'omowienia.wig20', n:'WIG20', p:'20 spółek', g:'rynki', brak:'dane' },
+  { id:'omowienia.mag7', n:'MAG 7', p:'7 spółek USA', g:'rynki', brak:'dane' },
+  { id:'heat.sp500', n:'HEAT S&P 500', p:'mapa cieplna', g:'rynki', brak:'heat' },
+  { id:'heat.wig', n:'HEAT WIG', p:'mapa cieplna', g:'rynki', brak:'heat' },
+  { id:'heat.stoxx600', n:'HEAT STOXX 600', p:'mapa cieplna', g:'rynki', brak:'heat' },
+  { id:'heat.krypto', n:'HEAT KRYPTO', p:'mapa cieplna', g:'rynki', brak:'heat' },
+  { id:'kalendarz.dzien', n:'KALENDARZ DZIEŃ', p:'dziś', g:'rynki', brak:'dane' },
+  { id:'kalendarz.tydzien', n:'KALENDARZ TYDZIEŃ', p:'7 dni', g:'rynki', brak:'dane' },
+  { id:'kalendarz.miesiac', n:'KALENDARZ MIESIĄC', p:'miesiąc', g:'rynki', brak:'dane' },
+  { id:'swiat.mapa', n:'MAPA ŚWIATA', p:'dzień i noc, zegary, ISS', g:'swiat' },
+  { id:'swiat.niebo', n:'KSIĘŻYC I NIEBO', p:'faza, planety', g:'swiat' },
+  { id:'swiat.uklad', n:'UKŁAD SŁONECZNY', p:'z Voyagerem 1', g:'swiat' },
+  { id:'swiat.swieta', n:'ŚWIĄTECZNY F5', p:'Mikołaj, 1.12-6.01', g:'swiat' },
+  { id:'inne.f8', n:'WARSZAWA, SAMOLOTY', p:'F8, na żywo', g:'inne', brak:'f8' },
+  { id:'inne.mandelbrot', n:'MANDELBROT', p:'F7, wzory', g:'inne' },
+  { id:'inne.wzornik', n:'WZORNIK DIOD', p:'test paneli', g:'inne' },
+  { id:'inne.rysowanie', n:'RYSOWANIE', p:'z telefonu', g:'inne', brak:'budowa' },
+];
+const POWODY = { heat:'wyłączone w ustawieniach', dane:'brak danych', czekam:'czekam na dane z sieci', f8:'próby F8 wyłączone w ustawieniach', budowa:'w budowie' };
+let scen = 'A';
+let tryb = 0;            // 0: na stałe, inaczej minuty
+let stale = 'notowania'; // wybór na stałe (notowania: brak wyboru, plan doby)
+let czasowy = null;      // {id, do}
+const TERAZ = 14 * 60 + 20;  // przykładowa godzina 14:20
+const hm = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
+function powod(e) {
+  if (scen === 'C') return '';
+  if (e.brak === 'heat' || e.brak === 'f8' || e.brak === 'budowa') return POWODY[e.brak];
+  if (e.brak === 'dane') return scen === 'B' ? POWODY.czekam : '';
+  return '';
+}
+const nazwa = (id) => (E.find((e) => e.id === id) || E[0]).n;
+const aktywnyId = () => (czasowy ? czasowy.id : stale);
+
+function span(klasa, tekst) { return Object.assign(document.createElement('span'), { className: klasa, textContent: tekst }); }
+
+function kafel(e) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'kafel';
+  const akt = e.id === aktywnyId();
+  const wroci = !akt && czasowy && e.id === stale;
+  if (akt) b.className += ' aktywny';
+  else if (wroci) b.className += ' wroci';
+  b.setAttribute('aria-pressed', String(akt));
+  b.append(span('n', e.n), span('p', e.p));
+  if (akt) b.append(span('z', 'AKTYWNY'));
+  else if (wroci) b.append(span('z', 'WRÓCI TU'));
+  b.addEventListener('click', () => wybierz(e.id));
+  return b;
+}
+
+function wybierz(id) {
+  if (tryb === 0) { stale = id; czasowy = null; } else { czasowy = { id, do: TERAZ + tryb }; }
+  $('utrata').hidden = true;
+  rysuj();
+}
+
+function rysuj() {
+  for (const [g, el] of [['rynki', 'g-rynki'], ['swiat', 'g-swiat'], ['inne', 'g-inne']]) {
+    $(el).replaceChildren(...E.filter((e) => e.g === g && !powod(e)).map(kafel));
+  }
+  const nied = E.filter((e) => powod(e));
+  $('nied-sum').textContent = `Niedostępne (${nied.length})`;
+  $('nied').hidden = nied.length === 0;
+  $('nied-lista').replaceChildren(...nied.map((e) => {
+    const li = document.createElement('li');
+    li.append(span('', e.n), span('pow', powod(e)));
+    return li;
+  }));
+  $('s-ekran').textContent = nazwa(aktywnyId());
+  const b = $('baner');
+  if (czasowy) {
+    b.hidden = false;
+    b.textContent = `Na tablicy: ${nazwa(czasowy.id)} do ${hm(czasowy.do)}, potem wraca: ${stale === 'notowania' ? 'plan doby (NOTOWANIA)' : nazwa(stale)}.`;
+    $('plan').className = 'plan wazny';
+  } else {
+    b.hidden = true;
+    $('plan').className = 'plan' + (stale !== 'notowania' ? ' wazny' : '');
+  }
+  $('tryb-opis').textContent = tryb === 0
+    ? 'Dotknięty ekran zostaje na tablicy do zmiany, także po restarcie.'
+    : `Dotknięty ekran pokaże się na ${tryb === 15 ? '15 minut' : tryb === 60 ? '1 godzinę' : '3 godziny'}, potem tablica wróci do poprzedniego.`;
+  rysujPodglad();
+}
+
+// Podgląd: rysunek przykładowy, nie klatka z tablicy.
+function rysujPodglad() {
+  const c = $('podglad').getContext('2d');
+  c.fillStyle = '#000'; c.fillRect(0, 0, 128, 64);
+  const t = [...aktywnyId()].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  const kol = ['#5ab4ff', '#39ff6a', '#ffb000', '#ff9f43', '#e6e6e6'];
+  for (let y = 4; y < 60; y += 7) {
+    c.fillStyle = kol[(y + t) % 5];
+    c.fillRect(4, y, 10 + ((y * 7 + t) % 18), 4);
+    c.fillStyle = '#7a7a7a'; c.fillRect(60, y, 24 + ((y * 5 + t) % 40), 4);
+  }
+  c.fillStyle = '#ffc400'; c.fillRect(0, 62, 128, 2);
+}
+
+for (const b of document.querySelectorAll('.tryb button')) {
+  b.addEventListener('click', () => {
+    tryb = Number(b.dataset.t);
+    for (const x of document.querySelectorAll('.tryb button')) x.setAttribute('aria-pressed', String(x === b));
+    rysuj();
+  });
+}
+$('plan').addEventListener('click', () => { stale = 'notowania'; czasowy = null; $('utrata').hidden = true; rysuj(); });
+$('scenariusz').addEventListener('change', (ev) => {
+  scen = ev.target.value;
+  const e = E.find((x) => x.id === stale);
+  if (e && powod(e)) {  // jak validateChoice w rdzeniu: wybrany ekran, który stał się niedostępny, wraca do NOTOWAŃ z komunikatem
+    $('utrata').textContent = `Ekran ${e.n} przestał być dostępny (${powod(e)}). Tablica wróciła do NOTOWAŃ.`;
+    $('utrata').hidden = false; stale = 'notowania'; czasowy = null;
+  } else { $('utrata').hidden = true; }
+  rysuj();
+});
+$('utrata-test').addEventListener('click', () => {
+  $('utrata').textContent = 'Ekran HEAT WIG przestał być dostępny (brak danych). Tablica wróciła do NOTOWAŃ.';
+  $('utrata').hidden = false;
+});
+for (const id of ['pokaz', 'wygas', 'slonce', 'kino']) {
+  $(id).addEventListener('click', () => $(id).setAttribute('aria-pressed', String($(id).getAttribute('aria-pressed') !== 'true')));
+}
+$('suwak').addEventListener('input', () => { $('suwak-w').textContent = $('suwak').value + '%'; $('s-jasnosc').textContent = $('suwak').value + '%'; });
+// Stan początkowy z adresu (do zrzutów ekranu), np. #t=15&k=swiat.mapa&s=B&n=1 (tryb, kafel, scenariusz, rozwinięcie Niedostępne).
+const par = new URLSearchParams(location.hash.slice(1));
+if (par.get('s')) { scen = par.get('s'); $('scenariusz').value = scen; }
+if (par.get('t')) {
+  tryb = Number(par.get('t'));
+  for (const x of document.querySelectorAll('.tryb button')) x.setAttribute('aria-pressed', String(Number(x.dataset.t) === tryb));
+}
+if (par.get('b')) stale = par.get('b');
+if (par.get('k')) wybierz(par.get('k'));
+if (par.get('n')) $('nied').open = true;
+rysuj();
+</script>
+</body>
+</html>

@@ -22,6 +22,9 @@ constexpr int kChoiceEntries = 10;  // liczba wierszy tabeli (strona pilota ma t
 enum class ChoiceNeed : uint8_t {
   kNothing,
   kHeatBoard,  // heatEnabled w ustawieniach i wczytana plansza o numerze `board`
+  kSpolkiWig20,  // wczytany spolki.json z pozycjami WIG20
+  kSpolkiMag7,   // wczytany spolki.json z pozycjami MAG 7
+  kCalendarData,  // wczytany kalendarz.json z co najmniej jednym wpisem
 };
 
 // Kody są częścią odpowiedzi /api/stan (wyborDost), strona pilota ma do nich teksty.
@@ -47,6 +50,9 @@ struct ChoiceEntry {
 constexpr int kBoardsUnknown = -1;
 struct ChoiceAvailability {
   int heatBoards = 0;  // liczba plansz w wczytanym heatmapy.json, kBoardsUnknown: jeszcze nie wiadomo
+  int spolkiWig20 = 0;  // liczba pozycji WIG20 w wczytanym spolki.json, kBoardsUnknown: jeszcze nie wiadomo
+  int spolkiMag7 = 0;   // liczba pozycji MAG 7 jak wyżej
+  int calendarEvents = 0;  // liczba wpisów w wczytanym kalendarz.json, kBoardsUnknown: jeszcze nie wiadomo
 };
 
 const ChoiceEntry& choiceEntry(int index);   // index 0..kChoiceEntries-1
@@ -55,6 +61,9 @@ int choiceIndexFromId(std::string_view id);  // -1, gdy nieznany
 ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvailability& avail);
 // dataSettled: był już udany odczyt danych od startu (bez tego brak pliku heat map to jeszcze "nie wiadomo").
 ChoiceAvailability choiceAvailability(const BoardData& data, bool dataSettled);
+// To samo z osobnym "rozstrzygnięciem" dla każdego pliku: spolki.json i kalendarz.json pobiera tablica osobno od dane.json
+// (firmware/logika/pliki_dodatkowe.h), więc "nie wiadomo" trwa do pierwszej odpowiedzi o tym właśnie pliku.
+ChoiceAvailability choiceAvailability(const BoardData& data, bool heatSettled, bool spolkiSettled, bool calendarSettled);
 
 // Zapis wyboru w pamięci nieulotnej: pusty napis (brak wyboru) albo "1:identyfikator". Wersja w napisie pozwala
 // zmienić format później; napis nieznany, uszkodzony albo z nieznanym identyfikatorem daje brak wyboru (-1).

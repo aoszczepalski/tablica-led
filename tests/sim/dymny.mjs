@@ -70,12 +70,36 @@ for (const [g, m, ekran] of plan) {
   assert.notEqual(r.rysuj({ teraz: t0 }).pokazany, 8);
   assert.equal(r.wczytajHeat(fs.readFileSync('mock/heatmapy.json', 'utf8')), 4);
   assert.equal(r.dostepnoscWyboru(2), 0);
-  assert.equal(r.dostepnoscWyboru(5), 1, 'OMOWIENIA: w budowie');
+  assert.equal(r.dostepnoscWyboru(5), 3, 'WIG20 bez wczytanego spolki.json: brak danych');
   assert.equal(r.wybierzEkran(5, t0), false);
+  assert.deepEqual(Array.from(r.wczytajSpolki(fs.readFileSync('mock/spolki.json', 'utf8'))), [20, 7]);
+  assert.equal(r.dostepnoscWyboru(5), 0);
+  assert.equal(r.dostepnoscWyboru(6), 0);
+  assert.equal(r.wybierzEkran(6, t0), true);
+  assert.equal(r.rysuj({ teraz: t0 }).pokazany, 10, 'MAG 7 zostaje bez wygasania');
+  assert.equal(r.wybierzEkran(5, t0), true);
+  assert.equal(r.rysuj({ teraz: t0 + 86400000 }).pokazany, 9, 'WIG20 zostaje bez wygasania');
+  assert.equal(r.wybierzEkran(0, t0), true);
   assert.equal(r.wybierzEkran(2, t0), true);
   for (const dni of [0, 1, 9]) assert.equal(r.rysuj({ teraz: t0 + dni * 86400000 }).pokazany, 8, 'heat zostaje bez wygasania');
   assert.equal(r.wybierzEkran(0, t0), true, 'NOTOWANIA czyści wybór');
   assert.notEqual(r.rysuj({ teraz: t0 }).pokazany, 8);
+  r.polecenie('plan', 0, 0, t0);
+}
+
+// Kalendarz: bez pliku przyciski nieaktywne, z plikiem wybór widoku zostaje bez końca (ekran 11).
+{
+  const t0 = czas(12, 10);
+  assert.equal(r.dostepnoscWyboru(7), 3, 'kalendarz bez wczytanego pliku: brak danych');
+  assert.equal(r.wybierzEkran(7, t0), false);
+  assert.equal(r.wczytajKalendarz(fs.readFileSync('mock/kalendarz.json', 'utf8')), 32);
+  assert.equal(r.dostepnoscWyboru(9), 0);
+  for (const wiersz of [7, 8, 9]) {
+    assert.equal(r.wybierzEkran(wiersz, t0), true);
+    assert.equal(r.rysuj({ teraz: t0 }).pokazany, 11);
+    assert.ok(r.klatka().some((v) => v > 0));
+  }
+  assert.equal(r.wybierzEkran(0, t0), true);
   r.polecenie('plan', 0, 0, t0);
 }
 

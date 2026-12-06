@@ -88,6 +88,11 @@ def wzorce_ekranow(katalog):
     for plik in sorted((KORZEN / "tests" / "golden" / "ekrany").glob("*.png")):
         with Image.open(plik) as obraz:
             (katalog / (plik.stem + ".rgb")).write_bytes(obraz.convert("RGB").tobytes())
+    # Wzorce ekranu KALENDARZ (tools/golden/kalendarz.py): osobny katalog wektorów.
+    (katalog.parent / "kalendarz").mkdir(parents=True, exist_ok=True)
+    for plik in sorted((KORZEN / "tests" / "golden" / "kalendarz").glob("*.png")):
+        with Image.open(plik) as obraz:
+            (katalog.parent / "kalendarz" / (plik.stem + ".rgb")).write_bytes(obraz.convert("RGB").tobytes())
 
 
 def arkusz_ekranow(katalog):
@@ -141,9 +146,12 @@ def main():
     krok("transport strony pilota (kolejka, ponowienia)", ["node", "tests/pilot_js/transport.test.js"])
     krok("strona pilota: sekcja Ekrany (wybór grup i widoków)", ["node", "tests/pilot_js/wybor.test.js"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
+    krok("mock/spolki.json zgodny z danymi przykładowymi makiet", ["node", "tools/mock/spolki.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne",
-          "pipeline.testy.test_okna_otwarcia"])
+          "pipeline.testy.test_okna_otwarcia", "pipeline.testy.test_kalendarz", "pipeline.testy.test_kalendarz_auto", "pipeline.testy.test_komunikaty"])
+    krok("automat danych: ekrany SPOLKI (fixtury, bez sieci)",
+         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_spolki"])
     krok("nagrywarka F8: przerabianie odpowiedzi", [sys.executable, "-m", "unittest", "-q", "tools.f8.test_nagraj"])
     krok("automat danych: plik z nagrań dla testu rdzenia",
          [sys.executable, "-m", "pipeline", "--odtworz", "pipeline/testy/nagrania", "--teraz", "2026-11-29T18:40:00Z",
@@ -152,6 +160,7 @@ def main():
     krok("dane do testów ekranu świątecznego", ["node", "tests/gen/swieta.js", wektory / "ekrany"])
     krok("dane do testów Mandelbrota", ["node", "tests/gen/mandelbrot.js", wektory / "ekrany"])
     krok("dane do testów F8", ["node", "tests/gen/f8.js", wektory / "ekrany"])
+    krok("dane do testów ekranów WIG20 i MAG 7 (wzorce z makiety)", ["node", "tests/gen/spolki.js", wektory / "ekrany"])
     wzorce_ekranow(wektory / "ekrany")
 
     zrodla = (sorted((KORZEN / "core").rglob("*.cpp")) + sorted((KORZEN / "firmware" / "logika").glob("*.cpp"))
@@ -179,6 +188,7 @@ def main():
 
     if not args.bez_golden:
         krok("wzorce golden zgodne z makietami", [sys.executable, "tools/golden/generuj.py", "--sprawdz"])
+        krok("wzorce golden kalendarza zgodne z makietą", [sys.executable, "tools/golden/kalendarz.py", "--sprawdz"])
     print("\nWSZYSTKO OK")
 
 

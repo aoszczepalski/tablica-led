@@ -49,6 +49,8 @@ int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
     if (screen == Screen::kXmas && !isHolidaySeason(t.month, t.day)) continue;
     if (screen == Screen::kWarsaw && !settings.f8Enabled) continue;
     if (screen == Screen::kHeat && !settings.heatEnabled) continue;
+    if (screen == Screen::kWig20 || screen == Screen::kMag7) continue;  // tylko z wyboru w pilocie (wymagają spolki.json)
+    if (screen == Screen::kCalendar) continue;  // kalendarz tylko z wyboru ekranu w pilocie (widok dnia, tygodnia albo miesiąca)
     out[count++] = screen;
   }
   return count;
@@ -76,6 +78,8 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       if (!selectable(command.value) || command.minutes > kMaxManualMin) return false;
       // Heat bez wlaczonych heat map pokazalby BRAK DANYCH (audyt R4).
       if (command.value == static_cast<int>(Screen::kHeat) && !settings.heatEnabled) return false;
+      // WIG20 i MAG 7 tylko przez wybór ekranu (sprawdza dane), inaczej pokazałyby BRAK DANYCH.
+      if (command.value == static_cast<int>(Screen::kWig20) || command.value == static_cast<int>(Screen::kMag7)) return false;
       startOverride(static_cast<Screen>(command.value), command.minutes);
       return true;
     case CommandKind::kResume:
@@ -400,6 +404,10 @@ Settings withRemote(const Settings& settings, const Remote& remote) {
   Settings s = settings;
   if (remote.palette >= 0) s.mandelbrotPalette = clampInt(remote.palette, 0, 2);
   if (remote.heatBoard >= -1) s.heatBoard = clampInt(remote.heatBoard, -1, 3);
+  // Widok kalendarza z wyboru ekranu: numer widoku w grupie KALENDARZ (0 dzień, 1 tydzień, 2 miesiąc).
+  if (remote.choice >= 0 && !remote.screenSet && choiceEntry(remote.choice).screen == Screen::kCalendar) {
+    s.calendarView = choiceEntry(remote.choice).view;
+  }
   // Wybrana plansza heat map wygrywa z planszą z dawnego nadpisania, o ile nic czasowego nie jest teraz ustawione.
   if (remote.choice >= 0 && !remote.screenSet && choiceEntry(remote.choice).board >= 0) {
     s.heatBoard = clampInt(choiceEntry(remote.choice).board, -1, 3);

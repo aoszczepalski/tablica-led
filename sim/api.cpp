@@ -3,10 +3,12 @@
 #include <cstdint>
 #include <string_view>
 
+#include "calendar_data.h"
 #include "civil_time.h"
 #include "data_model.h"
 #include "f8_data.h"
 #include "heat_data.h"
+#include "spolki_data.h"
 #include "framebuffer.h"
 #include "light.h"
 #include "panel_model.h"
@@ -49,7 +51,12 @@ F8Playback playback;
 bool recordingLoaded = false;
 // Heat mapy: plik heatmapy.json wpisany pod tl_data_ptr i wybrana plansza (-1 rotacja).
 HeatBoards heatBoards;
+// WIG20 i MAG 7: plik spolki.json wpisany pod tl_data_ptr.
+SpolkiData spolkiData;
 int heatBoardSelected = -1;
+// Kalendarz: plik kalendarz.json wpisany pod tl_data_ptr i wybrany widok (0 dzień, 1 tydzień, 2 miesiąc).
+CalendarData calendarData;
+int calendarViewSelected = 0;
 
 }  // namespace
 
@@ -74,6 +81,7 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
   s.heatEnabled = true;
   s.heatBoard = heatBoardSelected;
+  s.calendarView = calendarViewSelected;
   // Kalibracja watomierzem (0 = model domyślny).
   s.power = calibratedPower(wattsBlack, wattsGray, s.colorBits);
   s.autoBrightness = lightAuto;
@@ -119,6 +127,39 @@ int tl_heat_data(int length) {
   return 1;
 }
 
+// WIG20 i MAG 7: treść spolki.json wpisana pod tl_data_ptr. 1 = wczytane (wynik[0] = pozycje WIG20, wynik[1] = MAG 7), 0 = plik zły.
+TL_EXPORT(tl_spolki_data)
+int tl_spolki_data(int length) {
+  if (length < 0 || length > kDataCapacity ||
+      parseSpolki(std::string_view(dataText, static_cast<std::size_t>(length)), spolkiData) != ParseStatus::kOk) {
+    return 0;
+  }
+  board.spolki = &spolkiData;
+  result[0] = static_cast<double>(spolkiData.wig20.items.size());
+  result[1] = static_cast<double>(spolkiData.mag7.items.size());
+  return 1;
+}
+
+// Kalendarz: treść kalendarz.json wpisana pod tl_data_ptr. 1 = wczytane (wynik[0] = liczba wpisów), 0 = plik zły.
+TL_EXPORT(tl_calendar_data)
+int tl_calendar_data(int length) {
+  if (length < 0 || length > kDataCapacity ||
+      parseCalendar(std::string_view(dataText, static_cast<std::size_t>(length)), calendarData) != ParseStatus::kOk) {
+    return 0;
+  }
+  board.calendar = &calendarData;
+  result[0] = static_cast<double>(calendarData.events.size());
+  return 1;
+}
+
+// Widok kalendarza: 0 dzień, 1 tydzień, 2 miesiąc. Działa od następnego tl_settings.
+TL_EXPORT(tl_calendar_view)
+void tl_calendar_view(int view) {
+  calendarViewSelected = view;
+  settings.calendarView = view;
+  settings = sanitized(settings);
+}
+
 // Wybór planszy heat map: 0-3 albo -1 (rotacja). Działa od następnego tl_settings.
 TL_EXPORT(tl_heat_board)
 void tl_heat_board(int index) {
@@ -153,6 +194,8 @@ TL_EXPORT(tl_data_clear)
 void tl_data_clear() {
   board = BoardData{};
   board.heat = heatBoards.boards.empty() ? nullptr : &heatBoards;
+  board.spolki = spolkiData.wig20.items.empty() && spolkiData.mag7.items.empty() ? nullptr : &spolkiData;
+  board.calendar = calendarData.events.empty() ? nullptr : &calendarData;
 }
 
 // Ostatnie pobranie odrzucone (token): dane zostają, tablica pokazuje je jako stare.

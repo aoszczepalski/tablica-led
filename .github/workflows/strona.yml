@@ -34,6 +34,7 @@ jobs:
       okno: ${{ steps.wiek.outputs.okno }}
       okno_pasek: ${{ steps.wiek.outputs.okno_pasek }}
       okno_10y: ${{ steps.wiek.outputs.okno_10y }}
+      okno_kalendarz: ${{ steps.wiek.outputs.okno_kalendarz }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -73,6 +74,7 @@ jobs:
           print("okno=" + ("true" if okno else "false"))
           print("okno_pasek=" + ("true" if "pasek" in rodzaje else "false"))
           print("okno_10y=" + ("true" if "10y" in rodzaje else "false"))
+          print("okno_kalendarz=" + ("true" if "kalendarz" in rodzaje else "false"))
           PY
 
   budowa:
@@ -117,6 +119,7 @@ jobs:
           python -m pipeline --stan build/stan --wyjscie build/stan/dane.json --raport "$GITHUB_STEP_SUMMARY"
           ${{ needs.sprawdz.outputs.okno_pasek == 'true' && '--wymus-pasek' || '' }}
           ${{ needs.sprawdz.outputs.okno_10y == 'true' && '--wymus-10y' || '' }}
+          ${{ needs.sprawdz.outputs.okno_kalendarz == 'true' && '--wymus-kalendarz' || '' }}
 
       - name: Zapis pamięci automatu
         if: github.ref == 'refs/heads/main'
@@ -178,6 +181,8 @@ jobs:
           set -euo pipefail
           cp -r build/pages build/strona
           cp build/stan/dane.json build/strona/dane.json
+          # Kalendarz (osobny plik, dane publiczne; docs/03_dane.md). Brak pliku nie wstrzymuje strony.
+          if [ -f build/stan/kalendarz.json ]; then cp build/stan/kalendarz.json build/strona/kalendarz.json; fi
           cp pipeline/schemat.json build/strona/schemat.json
       # Pliki programu tablicy i instalator w przeglądarce (workflow "firmware" kładzie je na gałęzi "wydanie").
       - name: Instalator firmware
@@ -224,3 +229,34 @@ jobs:
       - run: |
           echo "::error title=Prywatne repo::Kopia danych w prywatnym repo nie powiodla sie: tablica dostaje stary plik. Sprawdz sekret klucza zapisu (docs/10_prywatne_repo.md)."
           exit 1
+
+  # Ekrany SPOLKI (workflow spolki.yml, docs/03_dane.md): budzik z cron-job.org wywoluje i to zadanie. Co 15 minut w
+  # godzinach po sesjach GPW i USA (15:00-01:00 UTC, dni robocze) uruchamia osobny workflow, ktory sam sprawdza w prywatnej
+  # pamieci, czy cos czeka, i konczy sie od razu, gdy nie. Nie dotyka danych strony.
+  spolki_wyzwalacz:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # Tylko pipeline/ (modul pomiaru okna, sama biblioteka standardowa).
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: pipeline
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Jednorazowe okno pomiaru godziny publikacji archiwum GPW (pipeline/pomiar_gpw.py, 7.12.2026 17:05-18:30):
+          # w nim budzimy spolki.yml przy kazdym budziku (co 5 minut), poza nim zwykle co 15 minut.
+          okno=$(python3 -m pipeline.pomiar_gpw --czy-okno 2>/dev/null || echo false)
+          if [ "$okno" = "true" ]; then
+            gh workflow run spolki.yml --repo "$GITHUB_REPOSITORY" --ref main
+            exit 0
+          fi
+          godzina=$(date -u +%-H); minuta=$(date -u +%-M); dzien=$(date -u +%u)
+          if { { [ "$godzina" -ge 15 ] && [ "$dzien" -le 5 ]; } || { [ "$godzina" -le 1 ] && [ "$dzien" -ge 2 ] && [ "$dzien" -le 6 ]; }; } && [ $((minuta % 15)) -lt 5 ]; then
+            gh workflow run spolki.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
