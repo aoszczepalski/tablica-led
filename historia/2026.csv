@@ -407,3 +407,6 @@ data,klucz,wartosc,zrodlo
 2026-12-06,stopa_LT,2.5,ebc_stopa
 2026-12-06,stopa_LU,2.5,ebc_stopa
 2026-12-04,stopa_AU,4.85,rba
+2026-12-06,pasek_ZLOTO,3783.3,yahoo_GC=F
+2026-12-06,pasek_SREBRO,46.123,yahoo_SI=F
+2026-12-06,pasek_ROPA,91.63,yahoo_BZ=F
