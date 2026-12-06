@@ -203,7 +203,8 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
         if rodzaj == "10y" and not z.miesieczne:
             # Zamrożona seria 10Y (stopy z tego sprawdzenia wyłączone). PL: kolejne fixingi BondSpot z historii.
             od = zamrozenie.zamrozona_wg_sesji(zamrozenie.polacz(pob.stan.dane["historia"].get(klucz), szereg),
-                                               GIELDY.get(kod), pob.teraz, fixingi=kod == "PL")
+                                               GIELDY.get(kod), pob.teraz, fixingi=kod == "PL",
+                                               prog=zamrozenie.ZAMROZENIE_SESJI_10Y)
             if od:
                 wynik.zamrozone[klucz] = od
                 wynik.notuj(f"{kategoria} {kod}", "ZAMROZONA", od)

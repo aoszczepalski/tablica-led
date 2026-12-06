@@ -17,7 +17,8 @@ from datetime import datetime, timezone
 
 from . import swiezosc
 
-ZAMROZENIE_SESJI = 3  # decyzja właściciela 6.12.2026
+ZAMROZENIE_SESJI = 3  # indeksy i kontrakty (decyzja właściciela 6.12.2026)
+ZAMROZENIE_SESJI_10Y = 4  # rentowności 10Y: 4 sesje, mniej fałszywych alarmów przy prawdziwym bezruchu (decyzja 6.12.2026)
 # Propozycja do potwierdzenia (brak danych, które pozwoliłyby wyliczyć próg, więc konserwatywnie):
 #  - waluta: najdłuższa zwykła przerwa między fixingami to czwartek przed Wielkanocą do wtorku po niej w kalendarzu
 #    TARGET (EBC), 5 dni (120 h); 144 h (6 dni) daje zapas, więc żaden zwykły weekend ani święto nie wywoła ostrzeżenia;
@@ -46,7 +47,7 @@ def bieg_koncowy(punkty):
     return punkty[i][0], len(punkty) - i
 
 
-def zamrozona_wg_sesji(punkty, gielda, teraz, fixingi=False):
+def zamrozona_wg_sesji(punkty, gielda, teraz, fixingi=False, prog=None):
     """Data początku zamrożenia (ostatniej prawdziwej zmiany) albo None. `fixingi`: liczymy punkty (kolejne fixingi),
     inaczej sesje giełdy `gielda` od początku odcinka do ostatniej daty (bez giełdy: dni robocze)."""
     od, ile = bieg_koncowy(punkty)
@@ -59,7 +60,7 @@ def zamrozona_wg_sesji(punkty, gielda, teraz, fixingi=False):
         sesji = sum(1 for d, _, _ in swiezosc.dni_sesji(gielda, teraz.date()) if od <= d <= do)
     else:
         sesji = sum(1 for k in range((do - od).days + 1) if (od.toordinal() + k) % 7 not in (6, 0))
-    return od if sesji >= ZAMROZENIE_SESJI else None
+    return od if sesji >= (prog or ZAMROZENIE_SESJI) else None
 
 
 def bez_zmiany_od(stan, klucz, wartosc, teraz):
