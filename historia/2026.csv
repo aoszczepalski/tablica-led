@@ -384,3 +384,5 @@ data,klucz,wartosc,zrodlo
 2026-12-04,10y_SE,2.999,riksbank
 2026-12-04,10y_DK,3.005,riksbank_DK
 2026-12-04,10y_FI,3.616,riksbank_FI
+2026-12-06,pasek_BTC,43185.0,coingecko
+2026-12-06,pasek_ETH,1334.22,coingecko_eth
