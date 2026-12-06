@@ -23,6 +23,8 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | C2 | Pamiec i panele | panele wygaszone na czas zapisu, bufor 4 KB wewnetrzny, operacja w istniejacym zadaniu pobierania, odmowa przy najwiekszym bloku ponizej 21 KB (do zmierzenia) | nie dokladamy stosu zadania; prog z liczb Diagnostyki |
 | C2 | Kolejnosc wdrozenia | proby na galezi firmware, na main po czterech udanych probach na sprzecie, opis wydania reczny w firmware/opis_wydania.txt | najbardziej ryzykowna pozycja Pilota 2.0 |
 | 1. Plan doby | Mandelbrot w planie wlasnym | dozwolony | jest w zaakceptowanej makiecie (docs/makiety/pilot_plan_doby.html); lista decyzji wlasciciela go nie wymieniala, ale nie wykluczala |
+| Poprawka OTA | /wgraj bez znanej wersji pliku | wymaga zaznaczonego pola potwierdzenia (dodatek poza zadaniem) | tablica nie zna wersji wgrywanego pliku, wiec nie moze sama ocenic downgrade; zmiana jest jedna w konfiguracja.cpp i portal.cpp |
+| Poprawka OTA | porownanie wersji | numer wydania = GITHUB_RUN_NUMBER workflow firmware (NUMER_WERSJI, wersja.json pole numer); brak numeru = odmowa; build lokalny numer 0 | skrot commitu nie ma kolejnosci; pierwsze wydanie z poprawka trzeba wgrac kablem lub starym mechanizmem (stary program nie zna numeru) |
 
 ## Blokady
 
