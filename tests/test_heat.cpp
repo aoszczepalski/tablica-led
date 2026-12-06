@@ -119,3 +119,26 @@ TEST(heat_zapisuje_klatki_z_pliku_podgladu) {
     }
   }
 }
+
+// Plik z automatu (pipeline/heatmapy.py) na zmyslonych danych: format zgodny z czytnikiem rdzenia, wszystkie kafelki zachowane
+// (parseHeatBoards pomija zle), puste skroty na kafelkach bez napisu nie psuja rysunku.
+TEST(heat_czyta_przyklad_z_automatu_i_rysuje_kazda_plansze) {
+  std::ifstream in("pipeline/testy/heatmapy/przyklad_zmyslony.json", std::ios::binary);
+  CHECK(in.good());
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  HeatBoards boards;
+  CHECK(parseHeatBoards(text, boards) == ParseStatus::kOk);
+  CHECK(boards.boards.size() == 4);
+  CHECK(boards.boards[0].name == "S&P500" && boards.boards[3].name == "KRYPTO");
+  CHECK(boards.boards[0].tiles.size() == 60 && boards.boards[1].tiles.size() == 30);
+  CHECK(boards.boards[0].quotesMs != kNoTime && boards.boards[0].greyFromMs > boards.boards[0].quotesMs);
+  BoardData data;
+  data.heat = &boards;
+  Settings settings;
+  FrameBuffer frame;
+  for (int i = 0; i < 4; ++i) {
+    settings.heatBoard = i;
+    renderScreen(frame, Screen::kHeat, fromWarsaw(2026, 12, 4, 23, 41), 0, data, settings);
+    CHECK(!(frame.get(1, 15) == color::kBlack));  // pierwszy kafelek pokrywa lewy gorny rog mapy
+  }
+}
