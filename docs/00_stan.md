@@ -46,3 +46,5 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Ostatnie liczby z Diagnostyki (9ed7016, 18 min, ok. 280 zapytań pilota)
 - Pamięć przed pobraniem 49-50 KB, największy blok 30 KB, minimum 27-28 KB.
 - Zawieszenia 0, restarty nadzorcy 0, wolny stos pobierania 6,2 KB, nadzorcy 2,9 KB, zamiana bufora 9 ms.
+
+- Rysowanie C11 (f46cc78): kompilacja firmware w CI zielona, RAM 87 580 B (26,7%), flash 1 952 653 B (58,4%); job rdzen jeszcze trwal przy sprawdzaniu (lokalnie 341 testow OK). Na sprzecie nieuruchomione.
