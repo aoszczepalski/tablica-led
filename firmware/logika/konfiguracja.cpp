@@ -516,8 +516,16 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   }
 
   h += "<h2>Aktualizacja programu</h2><p class=\"opis\">Obecna wersja: " + htmlEscape(version) + "</p>"
-       "<form method=\"post\" action=\"/aktualizuj\"><button type=\"submit\">Pobierz i zainstaluj najnowszą</button></form>"
-       "<form method=\"post\" action=\"/wgraj\" enctype=\"multipart/form-data\"><label>Albo plik .ota.bin z komputera</label>"
+       "<form method=\"post\" action=\"/aktualizuj\"><button type=\"submit\">Pobierz i zainstaluj nowszą</button></form>"
+       "<p class=\"opis\">Instaluje tylko wersję nowszą od obecnej. Zapis jest odrzucany, dopóki obecna wersja nie została "
+       "potwierdzona (kilka minut po starcie).</p>"
+       "<form method=\"post\" action=\"/aktualizuj\"><p class=\"opis\"><b>Uwaga, powrót do starszej wersji.</b> "
+       "Starsza wersja może nie mieć poprawek i nowych ustawień. Użyj tylko, gdy nowa wersja źle działa.</p>"
+       "<label><input type=\"checkbox\" name=\"starsza\" value=\"tak\" required> Rozumiem, że wracam do starszej wersji</label>"
+       "<button type=\"submit\">Zainstaluj starszą wersję</button></form>"
+       "<form method=\"post\" action=\"/wgraj\" enctype=\"multipart/form-data\"><label>Albo plik .ota.bin z komputera "
+       "(wersji pliku tablica nie zna)</label>"
+       "<label><input type=\"checkbox\" name=\"potwierdzam\" value=\"tak\" required> Potwierdzam wgranie tego pliku</label>"
        "<input type=\"file\" name=\"plik\" accept=\".bin\" required><button type=\"submit\">Wgraj plik</button></form>"
        "</body></html>";
   return h;

@@ -35,6 +35,7 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - Poniedziałek 7.12 ok. 9:30: sprawdzić "Pierwsza cena dnia" (WIG).
 - Twardy limit 4,0 A jest modelowy: wymaga kalibracji watomierzem.
 - Prywatne repo z danymi: etap 3 dopiero po osobnym słowie właściciela.
+- Poprawka OTA w portalu (6.12.2026, niesprawdzona na sprzęcie): odmowa zapisu przy niepotwierdzonej wersji, instalacja tylko nowszego numeru wydania, powrót do starszej z potwierdzeniem; `firmware/logika/ota_zasady`, `docs/wydanie_lista_zmian_2026-12-06.md`.
 - Żywe sprawdziany decyzji banków (FOMC 9.12, EBC i BoE 17.12): tabela do wypełnienia po zdarzeniu, NIESPRAWDZONE: `docs/16_zywe_sprawdziany_decyzji.md`.
 
 ## Ostatnie liczby z Diagnostyki (9ed7016, 18 min, ok. 280 zapytań pilota)
