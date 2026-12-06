@@ -160,6 +160,8 @@ struct PilotStatus {
   int timedChoice = -1;          // wybór na czas: wiersz tabeli, -1 brak
   int64_t timedChoiceUntilMs = 0;  // do kiedy (UTC), 0: brak
   int choiceState[kChoiceEntries] = {};
+  bool planOwn = false;          // plan własny doby zapisany i włączony (edytor planu, GET /api/plan)
+  uint32_t planVersion = 0;      // numer zapisu planu: zmiana mówi stronie, że ma pobrać /api/plan jeszcze raz
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)
   int64_t lastFetchMs = 0;      // 0: jeszcze nie było próby

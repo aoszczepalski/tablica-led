@@ -393,6 +393,8 @@ TEST(wifi_odpowiedz_stanu_zapas_do_limitu_przy_najwiekszym_stanie) {
     t.avgUs = t.maxUs = t.showAvgUs = 4000000000u;
     status.screenTimings.push_back(t);
   }
+  status.planOwn = true;
+  status.planVersion = 4000000000u;
   status.wifiNetNumber = 0;
   const std::string withoutNames = statusJson(status);
   status.wifiNetNumber = 2;

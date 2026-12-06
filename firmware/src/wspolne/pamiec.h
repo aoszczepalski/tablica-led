@@ -17,6 +17,12 @@ void saveChangePalette(int palette);
 // ustawieniach to brak wyboru.
 void savePinnedChoice(const std::string& text);
 
+// Plan własny doby (edytor w pilocie): blob "planu" (logika/plan_zapis: 6 B + 3 B na przedział, CRC16). Osobny klucz,
+// którego saveConfig nie rusza. loadConfig wczytuje go do config.settings.schedule.plan. saveUserPlan: false, gdy plan
+// niepoprawny albo zapis się nie udał. clearUserPlan: plan domyślny (brak klucza).
+bool saveUserPlan(const tablica::UserPlan& plan);
+void clearUserPlan();
+
 // Sparowane telefony pilota (ciasteczka, tekst z logika/pilot): przeżywają restart.
 std::string loadPilotTokens();
 void savePilotTokens(const std::string& tokens);

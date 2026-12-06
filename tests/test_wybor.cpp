@@ -552,6 +552,8 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
   st.wifiDownS = st.wifiLongestDownS = st.wifiLastDisconnectAgoS = 99999999999LL;
   st.frameMs = 99999;
   st.stallCount = 4000000000u;
+  st.planOwn = true;  // plan doby: dwa małe pola w stanie (reszta w osobnym GET /api/plan)
+  st.planVersion = 4000000000u;
   for (int i = 0; i < 12; ++i) {
     fw::ScreenTiming t;
     t.screen = i;
