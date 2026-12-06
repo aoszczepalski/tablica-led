@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f14">
+<title>MAKIETA: pilot, alarmy cen (C6)</title>
+<!-- MAKIETA do akceptacji (6.12.2026). Jeden plik, bez zewnetrznych zasobow, nic nie laczy sie z tablica. Wartosci, progi
+     i godziny sa przykladowe (zmyslone). Wyglad strony jak firmware/pilot/pilot.css i docs/makiety/pilot_uklad.html.
+     Podglad baneru rysuje tu JS tymi samymi czcionkami i ukladem co rdzen (tools/podglad/c5_c6_render.cpp), tlo to ekran
+     Notowania z rdzenia (mock/dane.json). Na prawdziwej stronie obraz idzie z tablicy. Opis: docs/21_c6_alarmy_cen.md.
+     Stan poczatkowy z adresu, np. #s=wywolany -->
+<style>
+:root { color-scheme: dark; --tlo:#0b0f14; --panel:#151b23; --tekst:#e8edf2; --przygaszony:#93a1b1; --akcent:#5ab4ff; --zly:#ff8a7a; --linia:#2b3744; --zolty:#ffc400; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0 auto; max-width:30rem; padding:16px; background:var(--tlo); color:var(--tekst); font:16px/1.4 system-ui,sans-serif; overflow-x:hidden; }
+h1 { font-size:1.3rem; margin:0 0 8px; } h1 span { color:var(--akcent); font-weight:400; }
+h2 { font-size:1rem; margin:24px 0 8px; color:var(--akcent); }
+h3 { font-size:.8rem; margin:16px 0 6px; color:#9fb3c8; letter-spacing:.06em; text-transform:uppercase; }
+.makieta { background:#3a2a0a; border:1px solid #ff8a1a; color:#ffcf9a; border-radius:8px; padding:8px 10px; font-size:.8rem; margin:0 0 12px; }
+canvas { width:100%; image-rendering:pixelated; background:#000; border:1px solid var(--linia); border-radius:6px; display:block; aspect-ratio:2/1; }
+button, select, input { font:inherit; color:var(--tekst); background:var(--panel); border:1px solid var(--linia); border-radius:8px; padding:10px 12px; min-height:44px; max-width:100%; }
+button { cursor:pointer; touch-action:manipulation; }
+button:active { background:#223041; }
+button:focus { outline:none; }
+:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+button:disabled { opacity:.5; cursor:default; }
+.wiersz { display:flex; gap:8px; margin-top:8px; }
+.wiersz > * { flex:1; min-width:0; }
+label { display:block; margin:8px 0; color:var(--przygaszony); font-size:.85rem; }
+label > input, label > select { width:100%; margin-top:4px; }
+.opis { color:var(--przygaszony); font-size:.85rem; margin:6px 0; }
+.wynik { background:#10243a; border:1px solid var(--akcent); border-radius:8px; padding:8px 10px; margin:8px 0; font-size:.9rem; overflow-wrap:anywhere; }
+.uwaga { background:#3a2a0a; border:1px solid #ff8a1a; color:#ffcf9a; border-radius:8px; padding:8px 10px; margin:8px 0; font-size:.85rem; }
+.blad { background:#3a1f1a; color:var(--zly); padding:10px; border-radius:8px; margin-top:8px; font-size:.9rem; }
+[hidden] { display:none !important; }
+.glowny { background:var(--akcent); color:#06121f; border-color:var(--akcent); font-weight:700; width:100%; margin-top:10px; }
+.glowny:active { background:#8fcbff; }
+.ostrozny { color:var(--zly); }
+.karta { border:1px solid var(--linia); border-radius:10px; background:#10161d; padding:8px 12px 12px; margin-top:10px; }
+.karta .glowa { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.karta .nazwa { font-weight:700; font-size:1.05rem; }
+.karta .teraz { font-size:.9rem; }
+.karta .teraz.stare { color:var(--zolty); }
+.pola { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.znak { display:inline-block; font-weight:700; margin-right:4px; }
+.chip { display:inline-block; font-size:.75rem; font-weight:700; letter-spacing:.04em; border:1px solid var(--linia); border-radius:4px; padding:1px 6px; margin-top:6px; }
+.chip.ak { border-color:var(--zolty); color:var(--zolty); }
+.chip.nb { border-color:var(--akcent); color:var(--akcent); }
+.chip.sz { border-color:#9fb3c8; color:#9fb3c8; }
+.wywolany { border:1px solid var(--zolty); border-radius:10px; background:#241800; padding:8px 12px; margin-top:8px; }
+.wywolany .wiersz { margin-top:6px; }
+.makieta-st { margin-top:28px; border:1px dashed #ff8a1a; border-radius:10px; padding:10px; color:#ffcf9a; font-size:.85rem; }
+.makieta-st select { width:100%; margin-top:6px; }
+ul.opis { padding-left:1.2rem; }
+</style>
+</head>
+<body>
+<div class="makieta">MAKIETA do akceptacji. Wartości i progi przykładowe (zmyślone), nic nie łączy się z tablicą. Podgląd panelu rysuje tu skrypt tymi samymi czcionkami co rdzeń; na prawdziwej stronie obraz idzie z tablicy.</div>
+<h1>Tablica LED <span>pilot</span></h1>
+
+<h2>Alarmy cen</h2>
+<canvas id="podglad" width="128" height="64" role="img" aria-label="Podgląd ekranu Notowania z banerem alarmu (przykład)"></canvas>
+<div id="stan" class="wynik" role="status"></div>
+
+<div id="wywolane"></div>
+
+<h2>Progi</h2>
+<p class="opis">Dla pozycji paska notowań: próg górny (alarm, gdy cena dojdzie do niego od dołu) i dolny (gdy spadnie do niego od góry). Można ustawić jeden albo oba. Alarmy sprawdza tablica przy każdym nowym pliku z danymi.</p>
+<div id="progi"></div>
+<h3>Dodaj pozycję</h3>
+<div class="wiersz"><select id="nowa" aria-label="Pozycja paska"></select><button type="button" id="dodaj">Dodaj</button></div>
+<div id="blad" class="blad" role="alert" hidden></div>
+<button type="button" class="glowny" id="zapisz">Zapisz progi na tablicy</button>
+<p class="opis" id="miejsce"></p>
+
+<h2>Jak to działa</h2>
+<ul class="opis">
+  <li>Alarm zapala się raz, gdy cena przekroczy próg. Zapala się znowu dopiero, gdy cena cofnie się o 0,5% progu i znów go przekroczy (bez migotania przy cenie krążącej wokół progu).</li>
+  <li>Baner jest na ekranie Notowania zamiast paska notowań. Gdy cena wróci za próg o 0,5% albo po 6 godzinach, znika sam. Możesz go skasować tutaj.</li>
+  <li>Gdy dane są stare albo zamrożone (cena szara lub żółta z datą), alarm nie zapala się i nie wraca do gotowości; baner już pokazany zostaje z żółtą ceną i datą.</li>
+</ul>
+
+<div class="makieta-st">
+  Tylko makieta (nie będzie tego na prawdziwej stronie): stan przykładowy
+  <select id="scenariusz" aria-label="Stan przykładowy">
+    <option value="gotowe">Progi ustawione, nic nie wywołane</option>
+    <option value="wywolany">Jeden alarm wywołany (BTC powyżej)</option>
+    <option value="dwa">Dwa alarmy wywołane</option>
+    <option value="stare">Alarm wywołany, dane ZLOTO stare</option>
+    <option value="pusto">Brak progów</option>
+  </select>
+</div>
+
+<script>
+'use strict';
+/*PODGLAD-START*/
+// Rysowanie podgladu panelu 128x64 w MAKIECIE. Zgodne z tools/podglad/c5_c6_render.cpp (rdzen: te same czcionki F3 i F5,
+// ten sam uklad). Zgodnosc sprawdza tools/podglad/c5_parytet.mjs (maski diod 6 przykladow). Na prawdziwej stronie pilota
+// tego kodu NIE bedzie: obraz pochodzi z tablicy (podglad na zywo, /api/klatka), a wyglad liczy rdzen C++.
+const FONTY = {
+"F5":{"h":7,"g":{" ":[2,0,0,0,0,0,0,0],"!":[1,1,1,1,1,1,0,1],"$":[5,4,15,20,14,5,30,4],"%":[5,25,26,2,4,8,11,19],"&":[5,12,18,18,12,21,18,13],"'":[1,1,1,0,0,0,0,0],"(":[3,1,2,4,4,4,2,1],")":[3,4,2,1,1,1,2,4],"+":[3,0,0,2,7,2,0,0],",":[2,0,0,0,0,0,1,2],"-":[3,0,0,0,7,0,0,0],".":[1,0,0,0,0,0,0,1],"/":[5,1,2,2,4,8,8,16],"0":[5,14,17,19,21,25,17,14],"1":[5,4,12,4,4,4,4,14],"2":[5,14,17,1,2,4,8,31],"3":[5,31,2,4,2,1,17,14],"4":[5,2,6,10,18,31,2,2],"5":[5,31,16,30,1,1,17,14],"6":[5,6,8,16,30,17,17,14],"7":[5,31,1,2,4,8,8,8],"8":[5,14,17,17,14,17,17,14],"9":[5,14,17,17,15,1,2,12],":":[1,0,0,1,0,1,0,0],"A":[5,14,17,17,31,17,17,17],"B":[5,30,17,17,30,17,17,30],"C":[5,14,17,16,16,16,17,14],"D":[5,28,18,17,17,17,18,28],"E":[5,31,16,16,30,16,16,31],"F":[5,31,16,16,30,16,16,16],"G":[5,14,17,16,23,17,17,15],"H":[5,17,17,17,31,17,17,17],"I":[3,7,2,2,2,2,2,7],"J":[5,7,2,2,2,2,18,12],"K":[5,17,18,20,24,20,18,17],"L":[5,16,16,16,16,16,16,31],"M":[5,17,27,21,21,17,17,17],"N":[5,17,17,25,21,19,17,17],"O":[5,14,17,17,17,17,17,14],"P":[5,30,17,17,30,16,16,16],"Q":[5,14,17,17,17,21,18,13],"R":[5,30,17,17,30,20,18,17],"S":[5,15,16,16,14,1,1,30],"T":[5,31,4,4,4,4,4,4],"U":[5,17,17,17,17,17,17,14],"V":[5,17,17,17,17,17,10,4],"W":[5,17,17,17,21,21,21,10],"X":[5,17,17,10,4,10,17,17],"Y":[5,17,17,10,4,4,4,4],"Z":[5,31,1,2,4,8,16,31]}},
+"F3":{"h":5,"g":{" ":[1,0,0,0,0,0],"!":[1,1,1,1,0,1],"$":[3,3,6,2,3,6],"%":[3,5,1,2,4,5],"&":[3,2,5,2,5,3],"'":[1,1,1,0,0,0],"(":[2,1,2,2,2,1],")":[2,2,1,1,1,2],"*":[3,0,5,2,5,0],"+":[3,0,2,7,2,0],",":[1,0,0,0,1,1],"-":[3,0,0,7,0,0],".":[1,0,0,0,0,1],"/":[3,1,1,2,4,4],"0":[3,7,5,5,5,7],"1":[3,2,6,2,2,7],"2":[3,7,1,7,4,7],"3":[3,7,1,7,1,7],"4":[3,5,5,7,1,1],"5":[3,7,4,7,1,7],"6":[3,7,4,7,5,7],"7":[3,7,1,1,2,2],"8":[3,7,5,7,5,7],"9":[3,7,5,7,1,7],":":[1,0,1,0,1,0],">":[3,4,2,1,2,4],"?":[3,6,1,2,0,2],"A":[3,2,5,7,5,5],"B":[3,6,5,6,5,6],"C":[3,3,4,4,4,3],"D":[3,6,5,5,5,6],"E":[3,7,4,7,4,7],"F":[3,7,4,7,4,4],"G":[3,3,4,5,5,3],"H":[3,5,5,7,5,5],"I":[3,7,2,2,2,7],"J":[3,1,1,1,5,2],"K":[3,5,5,6,5,5],"L":[3,4,4,4,4,7],"M":[5,17,27,21,17,17],"N":[4,9,13,11,9,9],"O":[3,2,5,5,5,2],"P":[3,6,5,6,4,4],"Q":[3,2,5,5,7,3],"R":[3,6,5,6,5,5],"S":[3,3,4,2,1,6],"T":[3,7,2,2,2,2],"U":[3,5,5,5,5,7],"V":[3,5,5,5,5,2],"W":[5,17,17,21,27,17],"X":[3,5,5,2,5,5],"Y":[3,5,5,2,2,2],"Z":[3,7,1,2,4,7]}}
+};
+const KOL = { bursztyn: '#ffb000', bialy: '#e6e6e6', blekit: '#5ab4ff', zolty: '#ffc400', bez: '#b09a7a', pomaranczowy: '#ff9f43', czern: '#000000', pasmo: '#241800' };
+const MAX_NAPIS = 40, MAX_ETYKIETA = 16;
+const F3 = FONTY.F3, F5 = FONTY.F5;
+const glif = (f, ch) => f.g[ch] || f.g[' '];
+function szer(f, t, sc) { let w = 0; for (const ch of t) w += (glif(f, ch)[0] + 1) * sc; return w > sc ? w - sc : 0; }
+function tekst(c, x, y, t, f, kol, sc) {
+  sc = sc || 1; let cx = x;
+  for (const ch of t) {
+    const g = glif(f, ch), w = g[0];
+    for (let r = 0; r < f.h; r++) for (let k = 0; k < w; k++) if ((g[1 + r] >> (w - 1 - k)) & 1) c.rect(cx + k * sc, y + r * sc, sc, sc, kol);
+    cx += (w + 1) * sc;
+  }
+  return cx - x - sc;
+}
+const tekstPrawy = (c, xr, y, t, f, kol, sc) => tekst(c, xr - szer(f, t, sc || 1) + 1, y, t, f, kol, sc);
+const tekstSrodek = (c, xs, y, t, f, kol, sc) => tekst(c, Math.floor(xs - szer(f, t, sc || 1) / 2 + 0.5), y, t, f, kol, sc);
+const hm = (g, m) => String(g).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+
+// Normalizacja wejscia: ogonki na litery bez ogonkow, male na duze, znaki spoza czcionki F5 pomijane.
+const GRUPY = { A: 'ĄąÀÁÂÃÄÅàáâãäå', C: 'ĆćÇçČč', E: 'ĘęÈÉÊËèéêëĚě', L: 'Łł', N: 'ŃńÑñ', O: 'ÓóÒÔòôÖöØø', S: 'ŚśŠš', Z: 'ŹźŻżŽž', I: 'ÍÎÏíîï', U: 'ÙÚÛÜùúûüů', SS: 'ß', AE: 'Ææ', "'": '‘’“”„', '-': '\u2013\u2014\u2212', '...': '…', ' ': ' \t\n\r' };
+const MAPA = {}; for (const [do_, z] of Object.entries(GRUPY)) for (const ch of z) MAPA[ch] = do_;
+const DOZW = /^[A-Z0-9 !$%&'()+,\-./:]$/;
+function normalizuj(wej, limit) {
+  let s = ''; const pominiete = [];
+  for (const ch of wej) {
+    let o = MAPA[ch];
+    if (o === undefined) { const u = ch.toUpperCase(); o = DOZW.test(u) ? u : ''; if (!o && !pominiete.includes(ch)) pominiete.push(ch); }
+    s += o;
+  }
+  let out = ''; for (const ch of s) { if (ch === ' ' && (out === '' || out.endsWith(' '))) continue; out += ch; }
+  out = out.replace(/ +$/, '');
+  const uciety = out.length > limit;
+  if (uciety) out = out.slice(0, limit).replace(/ +$/, '');
+  return { tekst: out, pominiete, uciety };
+}
+
+// Zawijanie po slowach (jak wrap() w c5_c6_render.cpp).
+function zawin(t, sc, maxSzer, maxWierszy, lam) {
+  const wiersze = []; let linia = '';
+  const slowa = t.split(' ').filter((x) => x);
+  for (let w of slowa) {
+    while (szer(F5, w, sc) > maxSzer) {
+      if (!lam) return null;
+      let n = w.length; while (n > 1 && szer(F5, w.slice(0, n), sc) > maxSzer) n--;
+      if (linia) { wiersze.push(linia); linia = ''; }
+      wiersze.push(w.slice(0, n)); w = w.slice(n);
+    }
+    const proba = linia ? linia + ' ' + w : w;
+    if (szer(F5, proba, sc) <= maxSzer) linia = proba; else { wiersze.push(linia); linia = w; }
+  }
+  if (linia) wiersze.push(linia);
+  return wiersze.length <= maxWierszy ? wiersze : null;
+}
+function uklad(t) {
+  let w = zawin(t, 2, 126, 3, false);
+  if (w) return { skala: 2, wiersze: w };
+  w = zawin(t, 1, 126, 5, true);
+  return { skala: 1, wiersze: w || [] };
+}
+function czysc(c) { c.rect(0, 0, 128, 64, KOL.czern); }
+function pelnyEkran(c, t, kol, g, m, zostalo) {
+  czysc(c);
+  tekst(c, 0, 0, hm(g, m), F5, KOL.blekit, 1);
+  if (zostalo > 0) tekstPrawy(c, 127, 2, 'WRACA ZA ' + zostalo + ' MIN', F3, KOL.bez, 1);
+  const u = uklad(t), wl = 7 * u.skala, n = u.wiersze.length;
+  let y = 12 + Math.floor((52 - (n * wl + (n - 1) * 3)) / 2);
+  for (const l of u.wiersze) { tekstSrodek(c, 64, y, l, F5, kol, u.skala); y += wl + 3; }
+}
+function odliczanie(c, etykieta, dni, dd, mm, rrrr, kol, g, mi) {
+  czysc(c);
+  tekst(c, 0, 0, hm(g, mi), F5, KOL.blekit, 1);
+  tekstSrodek(c, 64, 13, normalizuj(etykieta, MAX_ETYKIETA).tekst, F5, kol, 1);
+  if (dni === 0) tekstSrodek(c, 64, 27, 'DZIS', F5, KOL.bialy, 4);
+  else {
+    const num = String(dni), jedn = dni === 1 ? 'DZIEN' : 'DNI', ns = dni < 1000 ? 3 : 2;
+    const wn = szer(F5, num, ns), wu = szer(F5, jedn, 2), x0 = Math.floor((128 - (wn + 6 + wu)) / 2);
+    tekst(c, x0, 26, num, F5, KOL.bialy, ns);
+    tekst(c, x0 + wn + 6, 26 + 7 * ns - 14, jedn, F5, kol, 2);
+  }
+  tekstSrodek(c, 64, 54, 'DO ' + String(dd).padStart(2, '0') + '.' + String(mm).padStart(2, '0') + '.' + String(rrrr).padStart(4, '0'), F3, KOL.bez, 1);
+}
+// Pasek: wiersze 53-63 pod separatorem; krotki napis stoi, dlugi przewija sie od prawej krawedzi.
+function napisNaPasku(c, t, kol, przesuniecie) {
+  c.rect(0, 53, 128, 11, KOL.czern);
+  if (szer(F5, t, 1) <= 126) tekstSrodek(c, 64, 55, t, F5, kol, 1); else tekst(c, 128 - przesuniecie, 55, t, F5, kol, 1);
+}
+function trojkat(c, x, y, gora, kol) { for (let r = 0; r < 4; r++) { const w = gora ? 1 + 2 * r : 7 - 2 * r; c.rect(x + Math.floor((7 - w) / 2), y + r, w, 1, kol); } }
+// Baner alarmu: pasmo w wierszach 53-63 zamiast paska notowan. a: {nazwa, wartosc, prog, gorny, miejsca, stare}
+function baner(c, a, idx, ile) {
+  c.rect(0, 53, 128, 11, KOL.pasmo);
+  const znak = a.gorny ? KOL.zolty : KOL.pomaranczowy;
+  trojkat(c, 2, 56, a.gorny, znak);
+  let x = 12;
+  x += tekst(c, x, 55, a.nazwa, F5, KOL.blekit, 1) + 4;
+  x += tekst(c, x, 55, a.wartosc.toFixed(a.miejsca), F5, a.stare ? KOL.zolty : KOL.bialy, 1) + 3;
+  if (a.stare) tekst(c, x, 57, 'Z ' + a.stare, F3, KOL.zolty, 1);
+  else tekst(c, x, 57, (ile > 1 ? '' : 'PROG ') + a.prog.toFixed(a.miejsca), F3, znak, 1);
+  if (ile > 1) tekstPrawy(c, 126, 57, idx + '/' + ile, F3, KOL.bez, 1);
+}
+// Powierzchnia: ctx canvasu 2D albo rejestrator (test zgodnosci).
+const powierzchnia = (ctx) => ({ rect: (x, y, w, h, kol) => { ctx.fillStyle = kol; ctx.fillRect(x, y, w, h); } });
+/*PODGLAD-END*/
+
+const TLO = new Image(); TLO.src = 'data:image/png;base64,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';
+const $ = (id) => document.getElementById(id);
+// Pozycje paska jak w mock/dane.json (20), wartosc przykladowa, miejsca po przecinku jak na pasku.
+const POZ = [
+  ['SPX', 6812, 0], ['NASDAQ', 23950, 0], ['STOXX600', 571.2, 1], ['NIKKEI', 49800, 0], ['KOSPI', 4150, 0], ['WIG', 112450, 0], ['WIG20', 4202, 0],
+  ['MWIG40', 10878, 0], ['SWIG80', 28923, 0], ['DAX', 24100, 0], ['MDAX', 31200, 0], ['BTC', 98200, 0], ['ETH', 3920, 0], ['EURUSD', 1.162, 3],
+  ['EURPLN', 4.31, 2], ['USDPLN', 3.6, 2], ['GBPPLN', 4.75, 2], ['ZLOTO', 4210, 0], ['SREBRO', 58.4, 2], ['ROPA', 61.4, 2],
+];
+const MAX = 20;
+const HIST = 0.005;
+let progi = [];  // {n, gora:'' , dol:'', stan:'uzbrojony'|'wywolany'|'wyciszony', od:'14:05', stare:null|'05.12'}
+const wartosc = (n) => POZ.find((p) => p[0] === n)[1];
+const miejsca = (n) => POZ.find((p) => p[0] === n)[2];
+const fmt = (n, v) => String(v).replace('.', ',');
+const liczba = (t) => { const x = parseFloat(String(t).replace(',', '.')); return Number.isFinite(x) ? x : null; };
+
+function status(p) {
+  const v = wartosc(p.n), g = liczba(p.gora), d = liczba(p.dol);
+  if (p.stare) return ['sz', 'DANE STARE: wstrzymany'];
+  if (p.stan === 'wywolany') return ['ak', 'WYWOŁANY od ' + p.od];
+  if (g !== null && v >= g || d !== null && v <= d) return ['nb', 'PO PRZEKROCZENIU: czeka na powrót o 0,5%'];
+  return ['nb', 'GOTOWY'];
+}
+function wywolane() { return progi.filter((p) => p.stan === 'wywolany'); }
+function rysujProgi() {
+  $('progi').replaceChildren(...progi.map((p, i) => {
+    const k = document.createElement('div'); k.className = 'karta';
+    const v = wartosc(p.n), m = miejsca(p.n);
+    k.innerHTML = '<div class="glowa"><span class="nazwa"></span><span class="teraz"></span></div>';
+    k.querySelector('.nazwa').textContent = p.n;
+    const t = k.querySelector('.teraz'); t.textContent = 'teraz ' + v.toFixed(m).replace('.', ',') + (p.stare ? ' (Z ' + p.stare + ')' : ''); if (p.stare) t.classList.add('stare');
+    const pola = document.createElement('div'); pola.className = 'pola';
+    for (const [klucz, etyk, znak] of [['gora', 'Powyżej', '▲'], ['dol', 'Poniżej', '▼']]) {
+      const l = document.createElement('label'); const s = document.createElement('span'); s.className = 'znak'; s.textContent = znak; l.append(s, document.createTextNode(etyk));
+      const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = p[klucz]; inp.placeholder = 'brak';
+      inp.addEventListener('input', () => { p[klucz] = inp.value; sprawdz(); rysujStan(); }); l.append(inp); pola.append(l);
+    }
+    k.append(pola);
+    const [kl, tx] = status(p); const chip = document.createElement('span'); chip.className = 'chip ' + kl; chip.textContent = tx; k.append(chip);
+    const w = document.createElement('div'); w.className = 'wiersz';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Usuń pozycję'; b.className = 'ostrozny';
+    b.addEventListener('click', () => { progi.splice(i, 1); rysuj(); }); w.append(b); k.append(w);
+    return k;
+  }));
+  const wolne = POZ.filter(([n]) => !progi.some((p) => p.n === n));
+  $('nowa').replaceChildren(...wolne.map(([n]) => Object.assign(document.createElement('option'), { value: n, textContent: n })));
+  $('dodaj').disabled = progi.length >= MAX || wolne.length === 0;
+  const bajty = 6 + 10 * progi.length;
+  $('miejsce').textContent = 'Zajęte pozycje: ' + progi.length + ' z ' + MAX + ' (zapis ' + bajty + ' B z najwyżej 206 B).';
+}
+function sprawdz() {
+  const e = $('blad'); e.hidden = true; let msg = '';
+  for (const p of progi) {
+    const g = liczba(p.gora), d = liczba(p.dol);
+    if (p.gora !== '' && g === null || p.dol !== '' && d === null) msg = p.n + ': wpisz liczbę (np. 4,25).';
+    else if (g !== null && g <= 0 || d !== null && d <= 0) msg = p.n + ': próg musi być większy od zera.';
+    else if (g !== null && d !== null && d >= g) msg = p.n + ': próg dolny musi być niższy niż górny.';
+    if (msg) break;
+  }
+  if (msg) { e.textContent = msg; e.hidden = false; }
+  $('zapisz').disabled = !!msg || progi.length === 0 && false;
+  return !msg;
+}
+function uwagiPrzekroczone() {
+  const u = []; for (const p of progi) {
+    const v = wartosc(p.n), g = liczba(p.gora), d = liczba(p.dol);
+    if (g !== null && v >= g && p.stan !== 'wywolany') u.push(p.n + ' jest już powyżej progu: alarm zadziała po spadku poniżej ' + (g * (1 - HIST)).toFixed(miejsca(p.n)).replace('.', ',') + ' i ponownym przekroczeniu.');
+    if (d !== null && v <= d && p.stan !== 'wywolany') u.push(p.n + ' jest już poniżej progu: alarm zadziała po wzroście powyżej ' + (d * (1 + HIST)).toFixed(miejsca(p.n)).replace('.', ',') + ' i ponownym spadku.');
+  } return u;
+}
+function rysujWywolane() {
+  const w = wywolane(), el = $('wywolane');
+  el.replaceChildren(...w.map((p) => {
+    const d = document.createElement('div'); d.className = 'wywolany'; d.setAttribute('role', 'status');
+    const g = p.gorny !== false && liczba(p.gora) !== null && wartosc(p.n) >= liczba(p.gora);
+    const prog = g ? liczba(p.gora) : liczba(p.dol);
+    d.innerHTML = '<b></b><div class="opis"></div><div class="wiersz"><button type="button">Skasuj alarm</button></div>';
+    d.querySelector('b').textContent = '⚠ ' + p.n + (g ? ' powyżej ' : ' poniżej ') + String(prog).replace('.', ',');
+    d.querySelector('.opis').textContent = 'Teraz ' + wartosc(p.n).toFixed(miejsca(p.n)).replace('.', ',') + (p.stare ? ' (dane z ' + p.stare + ')' : '') + ', od ' + p.od + '. Baner jest na ekranie Notowania.';
+    d.querySelector('button').addEventListener('click', () => { p.stan = 'wyciszony'; rysuj(); });
+    return d;
+  }));
+}
+function rysujPanel(idx) {
+  const c = $('podglad').getContext('2d'), p = powierzchnia(c);
+  c.drawImage(TLO, 0, 0);
+  const w = wywolane();
+  if (!w.length) return;
+  const i = Math.min(idx || 0, w.length - 1), a = w[i];
+  const g = liczba(a.gora) !== null && wartosc(a.n) >= liczba(a.gora);
+  baner(p, { nazwa: a.n, wartosc: wartosc(a.n), prog: g ? liczba(a.gora) : liczba(a.dol), gorny: g, miejsca: miejsca(a.n), stare: a.stare }, i + 1, w.length);
+}
+function rysujStan() {
+  const w = wywolane(), u = uwagiPrzekroczone();
+  $('stan').textContent = w.length ? 'Alarmy na tablicy: ' + w.length + ' (' + w.map((p) => p.n).join(', ') + ').' : progi.length ? 'Brak wywołanych alarmów. Pozycji z progami: ' + progi.length + '.' : 'Nie ustawiono żadnych progów.';
+  const e = $('blad'); if (!e.hidden) return;
+  const uw = document.getElementById('uw'); if (uw) uw.remove();
+  if (u.length) { const d = document.createElement('div'); d.className = 'uwaga'; d.id = 'uw'; d.textContent = u.join(' '); $('zapisz').before(d); }
+}
+function rysuj() { rysujProgi(); sprawdz(); rysujWywolane(); rysujStan(); rysujPanel(0); }
+
+$('dodaj').addEventListener('click', () => { const n = $('nowa').value; if (n && progi.length < MAX) { progi.push({ n, gora: '', dol: '', stan: 'uzbrojony', od: '', stare: null }); rysuj(); } });
+$('zapisz').addEventListener('click', () => { if (sprawdz()) { $('stan').textContent = 'Zapisano progi (' + progi.length + ' pozycji). Tablica sprawdzi je przy następnym pliku z danymi.'; } });
+let cykl = 0; setInterval(() => { const w = wywolane(); if (w.length > 1) { cykl = (cykl + 1) % w.length; rysujPanel(cykl); } }, 3000);
+$('scenariusz').addEventListener('change', () => ustaw($('scenariusz').value));
+function ustaw(s) {
+  progi = [
+    { n: 'BTC', gora: '100000', dol: '90000', stan: 'uzbrojony', od: '', stare: null },
+    { n: 'EURPLN', gora: '', dol: '4,2', stan: 'uzbrojony', od: '', stare: null },
+    { n: 'SPX', gora: '6900', dol: '', stan: 'uzbrojony', od: '', stare: null },
+  ];
+  POZ.find((x) => x[0] === 'BTC')[1] = s === 'wywolany' || s === 'dwa' ? 101250 : 98200;
+  if (s === 'wywolany') { progi[0].stan = 'wywolany'; progi[0].od = '14:05'; }
+  if (s === 'dwa') { progi[0].stan = 'wywolany'; progi[0].od = '14:05'; progi[2].gora = '6800'; progi[2].stan = 'wywolany'; progi[2].od = '15:20'; }
+  if (s === 'stare') { progi = [{ n: 'ZLOTO', gora: '4200', dol: '', stan: 'wywolany', od: 'pt 17:10', stare: '05.12' }, progi[1]]; }
+  if (s === 'pusto') progi = [];
+  $('scenariusz').value = s; rysuj();
+}
+const par = new URLSearchParams(location.hash.slice(1));
+TLO.onload = () => ustaw(par.get('s') || 'gotowe');
+if (TLO.complete) ustaw(par.get('s') || 'gotowe');
+</script>
+</body>
+</html>
