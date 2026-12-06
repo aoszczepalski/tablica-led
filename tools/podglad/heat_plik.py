@@ -1,4 +1,7 @@
-"""Buduje mock/heatmapy.json (podgląd heat map) z jednorazowo zebranych danych build/heat_dane.json.
+"""UWAGA: wynik zawiera prawdziwe kursy, NIE zapisywać go jako mock/heatmapy.json (publiczne repo i Pages): tam ma być
+zmyślony przykład z tools/mock/heat_mock.py.
+
+Buduje mock/heatmapy.json (podgląd heat map) z jednorazowo zebranych danych build/heat_dane.json.
 
     python tools/podglad/heat_plik.py build/heat_dane.json mock/heatmapy.json
 

@@ -175,6 +175,65 @@ for (const [g, m, ekran] of plan) {
   assert.equal(st.wersja, 'symulator');
 }
 
+// Odświeżenie strony = restart tablicy: wybór na stałe wraca (zapis jak NVS), tryby czasowe i F8 nie.
+{
+  const { przywrocWybor, zapamietajWybor } = await import(pathToFileURL(path.join(katalog, 'zrodla.js')));
+  const tabela = r.tabelaWyboru();
+  const wiersz = (id) => tabela.findIndex((w) => w.id === id);
+  const dysk = new Map();
+  const magazyn = { getItem: (k) => dysk.get(k) ?? null, setItem: (k, v) => dysk.set(k, v), removeItem: (k) => dysk.delete(k) };
+  const t0 = czas(12, 10);
+  const nowy = async (zDanymi) => {
+    const x = await wczytajRdzen(fs.readFileSync(path.join(katalog, 'symulator.wasm')));
+    x.ustawienia({ poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0 });
+    if (zDanymi) {
+      x.wczytajHeat(fs.readFileSync('mock/heatmapy.json', 'utf8'));
+      x.wczytajSpolki(fs.readFileSync('mock/spolki.json', 'utf8'));
+      x.wczytajKalendarz(fs.readFileSync('mock/kalendarz.json', 'utf8'));
+    }
+    return x;
+  };
+  const a = await nowy(true);
+  a.polecenie('plan', 0, 0, t0);
+  assert.equal(a.wybierzEkran(wiersz('omowienia.mag7'), t0), true);
+  a.rysuj({ teraz: t0 });
+  zapamietajWybor(a, magazyn);
+  assert.equal(dysk.get('tablica-led-wybor'), '1:omowienia.mag7');
+  assert.equal(a.wybierzEkranNaCzas(wiersz('swiat.mapa'), 60, t0), true);  // czas nie nadpisuje zapisu
+  a.rysuj({ teraz: t0 });
+  zapamietajWybor(a, magazyn);
+  assert.equal(dysk.get('tablica-led-wybor'), '1:omowienia.mag7');
+  assert.equal(a.wybierzEkranNaCzas(wiersz('inne.f8'), 15, t0), true);
+  a.rysuj({ teraz: t0 });
+  zapamietajWybor(a, magazyn);
+  assert.equal(dysk.get('tablica-led-wybor'), '1:omowienia.mag7', 'F8 nie jest zapisywany');
+
+  // "Restart": nowy rdzeń, ten sam zapis. Wybór na stałe wraca, czasowy znika.
+  const b = await nowy(true);
+  przywrocWybor(b, magazyn);
+  let s = b.rysuj({ teraz: t0 });
+  assert.equal(s.pokazany, 10, 'MAG 7 wrócił po restarcie');
+  assert.equal(s.wybor, wiersz('omowienia.mag7'));
+  assert.equal(s.wyborCzas, -1, 'wybór na czas nie przeżywa restartu');
+
+  // Zapis z ekranem, który stracił dane (brak plików): jak na tablicy wraca do planu, a zapis znika.
+  const c = await nowy(false);
+  przywrocWybor(c, magazyn);
+  s = c.rysuj({ teraz: t0 });
+  assert.notEqual(s.pokazany, 10);
+  assert.equal(s.wybor, -1);
+  assert.equal(c.tekstWyboru(), '');
+
+  // Wróć do planu doby kasuje zapis; śmieci w zapisie są ignorowane.
+  a.polecenie('plan', 0, 0, t0);
+  a.rysuj({ teraz: t0 });
+  zapamietajWybor(a, magazyn);
+  assert.equal(dysk.has('tablica-led-wybor'), false);
+  dysk.set('tablica-led-wybor', '1:nie.ma.takiego');
+  przywrocWybor(b, magazyn);
+  assert.equal(b.rysuj({ teraz: t0 }).wybor, -1);
+}
+
 // Wybór ręczny, jasność i surowe kolory.
 const dzien = r.rysuj({ teraz: czas(12, 10), ekran: 4 });
 assert.equal(dzien.pokazany, 4);

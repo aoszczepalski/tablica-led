@@ -44,6 +44,8 @@ double sunDayAlt = 6, sunNightAlt = -6;
 double lightLux = 100;
 double lastShownBrightness = 0;
 double lastRequestedBrightness = 0;  // jasność przed ogranicznikiem prądu (do stanu pilota)
+int pinnedGroupSel = -1, pinnedViewSel = -1;  // wybór na stałe zapisany przez stronę (jak NVS na tablicy)
+std::string choiceText;
 int changePaletteSel = 0;  // kolory zmian z pilota (przeżywają tl_settings)
 std::string pilotJson;  // ostatni stan pilota (JSON jak /api/stan tablicy)
 bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
@@ -84,6 +86,8 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.fadeMs = fadeMs;
   s.mandelbrotPalette = mandelbrotPalette;
   s.changePalette = changePaletteSel;
+  s.pinnedGroup = pinnedGroupSel;
+  s.pinnedView = pinnedViewSel;
   s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
   s.heatEnabled = true;
   s.heatBoard = heatBoardSelected;
@@ -258,6 +262,33 @@ int tl_choice_timed(int entry, int minutes, double nowMs) {
   return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, choiceAvailability(board, true)) ? 1 : 0;
 }
 
+// Wybór na stałe do zapisu w przeglądarce (jak klucz "wybor" w NVS tablicy): tekst "1:identyfikator" albo pusty. Tryby
+// czasowe i F8 nie są zapisywane. Zwraca długość, wskaźnik: tl_choice_text_ptr.
+TL_EXPORT(tl_choice_text)
+int tl_choice_text() {
+  choiceText = remote.choice >= 0 && choicePersistable(remote.choice) ? pinnedChoiceText(remote.choice) : std::string();
+  return static_cast<int>(choiceText.size());
+}
+TL_EXPORT(tl_choice_text_ptr) const char* tl_choice_text_ptr() { return choiceText.data(); }
+
+// "Start tablicy": odtwarza zapisany wybór (tekst pod tl_data_ptr), tak jak restoreChoice po starcie. Przepada wszystko poza
+// wyborem na stałe (wybór na czas znika). 1 = wybór odtworzony.
+TL_EXPORT(tl_choice_restore)
+int tl_choice_restore(int length) {
+  const int index = length > 0 && length < 100
+      ? pinnedChoiceFromText(std::string_view(dataText, static_cast<std::size_t>(length))) : -1;
+  if (index >= 0) {
+    pinnedGroupSel = static_cast<int>(choiceEntry(index).group);
+    pinnedViewSel = choiceEntry(index).view;
+  } else {
+    pinnedGroupSel = pinnedViewSel = -1;
+  }
+  settings.pinnedGroup = pinnedGroupSel;
+  settings.pinnedView = pinnedViewSel;
+  restoreChoice(remote, settings);
+  return remote.choice >= 0 ? 1 : 0;
+}
+
 // Identyfikator wiersza tabeli wyboru (np. "kalendarz.tydzien") i liczba wierszy: strona nie ma własnej listy ekranów.
 TL_EXPORT(tl_choice_count) int tl_choice_count() { return kChoiceEntries; }
 TL_EXPORT(tl_choice_id) const char* tl_choice_id(int entry) { return choiceEntry(entry).id; }
@@ -352,6 +383,7 @@ TL_EXPORT(tl_render)
 void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, int panelLook) {
   const auto now = static_cast<int64_t>(nowMs);
   expireRemote(remote, now);
+  validateChoice(remote, settings, choiceAvailability(board, true));  // jak tablica: wybór bez danych wraca do NOTOWAN
   const Segment segment = segmentAt(now, settings.schedule);
   const bool forced = screen >= 0 && screen < kScreenCount;
   if (settings.autoBrightness) {

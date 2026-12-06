@@ -145,6 +145,18 @@ export async function wczytajRdzen(bajty) {
       return Array.from({ length: x.tl_choice_count() }, (_, i) => ({ id: tekst(x.tl_choice_id(i)), tylkoNaCzas: x.tl_choice_timed_only(i) === 1 }));
     },
 
+    // Wybór na stałe do zapisu w przeglądarce ("1:identyfikator" albo ""), jak zapis w NVS tablicy.
+    tekstWyboru() {
+      const n = x.tl_choice_text();
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_choice_text_ptr(), n));
+    },
+
+    // Jak start tablicy: odtwarza zapisany wybór na stałe. true: odtworzony.
+    przywrocWybor(tekst) {
+      wpisz(tekst);
+      return x.tl_choice_restore(dlugosc(tekst)) === 1;
+    },
+
     // Polecenie pilota z adresu /api/polecenie (nazwa, v, min jako teksty), rozbiór jak w firmware. true: przyjęte.
     poleceniePilota(nazwa, wartosc, minuty, teraz = Date.now()) {
       const bajty = new TextEncoder().encode(`${nazwa}\0${wartosc}\0${minuty}\0`);

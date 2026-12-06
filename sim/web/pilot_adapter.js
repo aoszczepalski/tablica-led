@@ -27,9 +27,8 @@
     return u;
   };
 
-  let rdzen = null;
+  let rdzen = null, zrodla = null;
   async function wczytajWszystko() {
-    const zrodla = await import(katalog + 'zrodla.js');
     const glowne = await zrodla.wczytajDaneGlowne(rdzen, { podstawa, paczka, pobierz: oryginal });
     const dodatkowe = await zrodla.wczytajDodatkowe(rdzen, { podstawa, paczka, pobierz: oryginal });
     opisDanych = `Dane główne: ${glowne.mock ? 'MOCK (przykładowe)' : 'prawdziwe'}, ${glowne.opis}. ${zrodla.opisDodatkowych(dodatkowe)}`;
@@ -41,6 +40,7 @@
   }
 
   const gotowy = (async () => {
+    zrodla = await import(katalog + 'zrodla.js');
     const { wczytajRdzen } = await import(katalog + 'rdzen.js');
     const odpowiedz = await oryginal(katalog + 'symulator.wasm', { cache: 'no-cache' });
     if (!odpowiedz.ok) throw new Error('symulator.wasm: błąd ' + odpowiedz.status);
@@ -50,6 +50,7 @@
     rdzen.slonce(u.jasnoscSlonce, u.slonceDzien, u.slonceNoc);
     await wczytajWszystko();
     rdzen.ustawienia(u);
+    zrodla.przywrocWybor(rdzen);  // jak start tablicy: wybór na stałe wraca, tryby czasowe nie
     return rdzen;
   })();
 
@@ -58,6 +59,7 @@
   function rysuj(teraz) {
     const opcje = { teraz, naEkranie: performance.now() - startEkranu, ekran: -1, trybJasnosci: 0, wygladPanelu: true };
     let s = rdzen.rysuj(opcje);
+    zrodla.zapamietajWybor(rdzen);
     const klucz = [s.pokazany, s.reczny ? s.recznyOd : s.poczatek, s.wybor, s.wyborCzas, s.wyborCzasDo].join(' ');
     if (klucz !== kluczEkranu) {
       kluczEkranu = klucz;

@@ -2,7 +2,7 @@
 // tutaj są tylko kontrolki, zegar symulacji i rysowanie diod na canvasie.
 import { pamiec, pobierzPrywatne } from './prywatne.js';
 import { ETYKIETY_WYBORU, EKRANY, wczytajRdzen } from './rdzen.js';
-import { opisDodatkowych, wczytajDodatkowe } from './zrodla.js';
+import { opisDodatkowych, przywrocWybor, wczytajDodatkowe, zapamietajWybor } from './zrodla.js';
 
 const $ = (id) => document.getElementById(id);
 const KLUCZ = 'tablica-led-symulator';
@@ -233,6 +233,7 @@ function klatka() {
   rdzen.slonce(u.jasnoscSlonce, u.slonceDzien, u.slonceNoc);
   rdzen.swiatlo(u.autoJasnosc, luksyZSuwaka());
   stan = rdzen.rysuj(opcje());
+  zapamietajWybor(rdzen);
   const klucz = stan.reczny ? 'reczny ' + stan.pokazany + ' ' + stan.recznyOd : stan.pokazany + ' ' + stan.poczatek;
   if (klucz !== kluczEkranu) {
     // Nowy ekran: zegar animacji rusza od zera.
@@ -706,6 +707,7 @@ async function start() {
   }
   zbudujListeEkranow();
   await wczytajPlikiDodatkowe();
+  przywrocWybor(rdzen);  // jak start tablicy: wybór na stałe wraca, tryby czasowe nie
   dopasujSkale();
   podlaczKontrolki();
   zastosujUstawienia();

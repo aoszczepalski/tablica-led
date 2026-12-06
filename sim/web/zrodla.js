@@ -64,7 +64,7 @@ export async function wczytajDodatkowe(rdzen, { podstawa, paczka, pobierz = fetc
 export function opisDodatkowych(lista) {
   const nazwy = { 'spolki.json': 'WIG20 i MAG 7', 'kalendarz.json': 'Kalendarz', 'heatmapy.json': 'Heat mapy' };
   const rodzaje = {
-    prawdziwe: 'prawdziwe', mock: 'MOCK (zmyślone liczby)', podglad: 'podgląd (kursy zebrane 4-5.12.2026, nie na żywo)',
+    prawdziwe: 'prawdziwe', mock: 'MOCK (zmyślone liczby)', podglad: 'podgląd (nie na żywo)',
   };
   const skady = { prywatne: 'z prywatnego repo', publikowane: 'publikowane', paczka: 'z paczki strony' };
   return lista.map((p) => (p.skad === 'brak'
@@ -100,4 +100,23 @@ export async function wczytajDaneGlowne(rdzen, { podstawa, paczka, pobierz = fet
     } catch { /* następne źródło */ }
   }
   return { skad: 'brak', mock: true, opis: 'brak danych' };
+}
+
+// Wybór ekranu "na stałe" przeżywa odświeżenie strony tak jak restart tablicy (NVS): zapisujemy tylko wybór na stałe,
+// bez trybów czasowych i bez F8 (rdzeń: tl_choice_text). Wołać przywroc po wczytaniu plików, zapamietaj po każdym rysowaniu.
+const KLUCZ_WYBORU = 'tablica-led-wybor';
+const magazynDomyslny = () => { try { return globalThis.localStorage; } catch { return null; } };
+
+export function przywrocWybor(rdzen, magazyn = magazynDomyslny()) {
+  let tekst = '';
+  try { tekst = magazyn?.getItem(KLUCZ_WYBORU) ?? ''; } catch { /* brak pamięci przeglądarki */ }
+  if (tekst) rdzen.przywrocWybor(tekst);
+}
+
+let ostatnioZapisany = null;
+export function zapamietajWybor(rdzen, magazyn = magazynDomyslny()) {
+  const tekst = rdzen.tekstWyboru();
+  if (tekst === ostatnioZapisany) return;
+  ostatnioZapisany = tekst;
+  try { if (tekst) magazyn?.setItem(KLUCZ_WYBORU, tekst); else magazyn?.removeItem(KLUCZ_WYBORU); } catch { /* tryb prywatny */ }
 }
