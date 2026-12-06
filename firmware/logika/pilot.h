@@ -161,6 +161,11 @@ struct PilotStatus {
   int64_t timedChoiceUntilMs = 0;  // do kiedy (UTC), 0: brak
   int choiceState[kChoiceEntries] = {};
   bool planOwn = false;          // plan własny doby zapisany i włączony (edytor planu, GET /api/plan)
+  // Rysowanie (C11): sesja trwa (jeden telefon rysuje), liczba zapisanych rysunków 1-16, rysunek na stałe (0-16, -1 brak) i kroki cofania.
+  bool drawSession = false;
+  int drawSaved = 0;
+  int drawPinned = -1;
+  int drawUndo = 0;
   uint32_t planVersion = 0;      // numer zapisu planu: zmiana mówi stronie, że ma pobrać /api/plan jeszcze raz
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)

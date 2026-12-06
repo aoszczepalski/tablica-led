@@ -554,6 +554,10 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
   st.stallCount = 4000000000u;
   st.planOwn = true;  // plan doby: dwa małe pola w stanie (reszta w osobnym GET /api/plan)
   st.planVersion = 4000000000u;
+  st.drawSession = true;  // rysowanie: cztery male pola
+  st.drawSaved = 16;
+  st.drawPinned = 16;
+  st.drawUndo = 50;
   for (int i = 0; i < 12; ++i) {
     fw::ScreenTiming t;
     t.screen = i;
@@ -590,6 +594,12 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
   std::printf("  najwiekszy mozliwy stan: %zu B z %zu B bufora (zapas %zu B)\n", json.size(),
               static_cast<size_t>(fw::kStatusJsonCapacity), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size());
   CHECK(json.size() + 1024 <= fw::kStatusJsonCapacity);
+  CHECK(json.size() + 2048 <= fw::kStatusJsonCapacity);  // C11: zapas co najmniej 2 KB wobec 20 KB
+  {
+    const size_t fragment = std::string(",\"rysS\":1,\"rysN\":16,\"rysP\":16,\"rysK\":50").size();  // nowe pola rysowania w najgorszym razie
+    std::printf("  pola rysowania w /api/stan: %zu B (4 pola)\n", fragment);
+    CHECK(fragment < 80 && json.find("\"rysS\":1,\"rysN\":16,\"rysP\":16,\"rysK\":50") != std::string::npos);
+  }
   // Skrajność poza testem zapasu: wszystkie listy z danych pełne (27 + 20 + 10 pozycji). Bufor 20 KB musi
   // to zmieścić bez realokacji (z zapasem 1 KB).
   fill(st.spolkiDiag, 19, 55, 'd');
