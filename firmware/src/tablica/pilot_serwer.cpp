@@ -23,6 +23,7 @@
 #include "pilot_strona.h"
 #include "samoloty.h"
 #include "siec.h"
+#include "wifi_sieci.h"
 #include "wspolne/pamiec.h"
 
 using namespace tablica;
@@ -292,6 +293,18 @@ void handleStatus() {
     live.wifiDownS = link.downSinceMs < 0 ? 0 : (monotonicMs() - link.downSinceMs) / 1000;
     live.wifiLongestDownS = link.longestDownMs / 1000;
     live.wifiReconnectTries = link.reconnectTries;
+    // Dwie znane sieci: numer, nazwy (nigdy hasła) i chwila ostatniego przełączenia (z czasu pracy na UTC).
+    {
+      const WifiNetInfo net = wifiNetInfo();
+      live.wifiNetCount = net.count;
+      live.wifiNetNumber = wifiConnected() && net.active >= 0 ? net.active + 1 : 0;
+      live.wifiNetName = live.wifiNetNumber > 0 ? std::string_view(fw::wifiNetworkName(*config, net.active)) : std::string_view();
+      live.wifiNet1 = config->wifiName;
+      live.wifiNet2 = config->wifi2Name;
+      live.wifiSwitches = net.switches;
+      const int64_t upS = esp_timer_get_time() / 1000000;
+      live.wifiSwitchMs = net.hasSwitch && live.nowMs > 0 ? live.nowMs - (upS - static_cast<int64_t>(net.lastSwitchUptimeS)) * 1000 : 0;
+    }
     live.serverRestarts = link.serverRestarts;
     live.serverProbeFails = link.serverProbeFails;
     live.serverRequests = requestsHandled;

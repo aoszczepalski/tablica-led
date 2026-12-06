@@ -200,6 +200,13 @@ struct PilotStatus {
   int64_t wifiDownS = 0;             // od ilu sekund WiFi nie działa, 0: działa
   int64_t wifiLongestDownS = 0;      // najdłuższa przerwa od startu
   uint32_t wifiReconnectTries = 0;   // próby przywrócenia połączenia przez nadzór
+  // Dwie znane sieci (logika/wifi_sieci). Tylko nazwy sieci (SSID), nigdy hasła.
+  int wifiNetNumber = 0;             // numer aktywnej sieci (1 albo 2), 0: brak połączenia albo nie wiadomo
+  int wifiNetCount = 0;              // ile sieci zapisano (0, 1, 2)
+  std::string wifiNetName;           // nazwa aktywnej sieci
+  std::string wifiNet1, wifiNet2;    // nazwy zapisanych sieci (pusta druga: nie zapisana)
+  int64_t wifiSwitchMs = 0;          // kiedy ostatnio przełączono się na inną sieć (UTC, ms), 0: nie było od startu
+  uint32_t wifiSwitches = 0;         // ile razy od startu
   uint32_t serverRestarts = 0;       // ile razy nadzór uruchomił serwer pilota od nowa
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu

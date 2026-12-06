@@ -97,6 +97,33 @@ Jasność na start jest niska (dzień 20%, noc 8%). Podnieś ją w tym samym mie
 
 Wejście w ustawienia później: **przytrzymaj BOOT 3 sekundy**, puść, gdy pojawi się napis. Wyjście bez zapisu: krótko BOOT (albo 10 minut bezczynności).
 
+### Druga sieć WiFi z wyprzedzeniem (przeprowadzka 1.01.2027)
+
+Nowe WiFi możesz wpisać do tablicy zawczasu, jeszcze w starym mieszkaniu. Nic nie trzeba potem robić: gdy tablica nie zobaczy starej sieci, sama połączy się z nową. Nic się przy tym nie kasuje, a hasła nigdzie nie są pokazywane.
+
+**Jak dodać drugą sieć (krok po kroku):**
+
+1. Przytrzymaj **BOOT 3 sekundy**, puść, gdy pojawi się napis USTAWIENIA. Połącz telefon z siecią `TABLICA-....` (hasło z tablicy), strona ustawień otworzy się sama (albo `192.168.4.1`).
+2. Zjedź do sekcji **Druga sieć (z wyprzedzeniem)**. Zobaczysz tam "Druga sieć: nie zapisana" (a wyżej nazwę pierwszej sieci).
+3. Zaznacz **Zmień drugą sieć**, wpisz **nazwę** i **hasło** nowej sieci (2,4 GHz, hasło 8 do 64 znaków; sieć bez hasła: zaznacz "Druga sieć bez hasła"). Nie ruszaj pól pierwszej sieci.
+4. Naciśnij **Zapisz i uruchom ponownie**. Strona potwierdzenia napisze "Druga sieć: zapisana jako ..." (nazwa tak, hasło nie).
+5. Usunięcie drugiej sieci: ta sama sekcja, zaznacz **Usuń drugą sieć**.
+
+**Jak to działa, po ludzku:** tablica próbuje najpierw tej sieci, z którą połączyła się ostatnio, a jeśli jej nie widzi (przez 15 sekund), próbuje drugiej. Gdy stara sieć zniknie na dobre, tablica zostaje przy nowej, także po restarcie. Gdy obie sieci działają, nie skacze między nimi. Do pierwszej wróci dopiero wtedy, gdy druga przestanie działać, albo (przy ponownym łączeniu, np. po zerwaniu) najwyżej raz na 6 godzin sprawdzi, czy pierwsza wróciła. Gdy nie ma żadnej z sieci, tablica ponawia próby jak dotąd (po 2, 5, 10 minut, potem co zwykły odstęp) i czeka, aż któraś się pojawi; po jej pojawieniu się łączy się sama.
+
+**Jak sprawdzić, że działa:**
+
+- Wejdź na stronę pilota (`http://tablica.local`), sekcja **Diagnostyka**, wiersz "WiFi: sieć 2 z 2 (nazwa), ostatnie przełączenie GG:MM". Widać w nim, z którą siecią tablica jest połączona, i obie zapisane nazwy (haseł nie ma nigdzie).
+- Bezpieczna próba przed przeprowadzką (nie sprawdzone na sprzęcie): wpisz jako drugą sieć hotspot w telefonie (2,4 GHz), wyłącz na chwilę router starej sieci albo odsuń tablicę, i zobacz po kilku minutach, czy w Diagnostyce jest "sieć 2 z 2". Potem włącz router i usuń hotspot.
+- Literówka w drugiej sieci wyjdzie dopiero w nowym miejscu (z domu nie da się jej sprawdzić inaczej niż hotspotem). Jeśli po przeprowadzce tablica nie łączy się, wejdź w ustawienia (BOOT 3 s) i popraw drugą sieć.
+
+**Co zrobić przy przeprowadzce 1.01.2027:**
+
+1. Przed wyjazdem wpisz nową sieć jako drugą (kroki wyżej) i sprawdź, że strona potwierdzenia ją pokazała.
+2. Przewieź tablicę, podłącz. Nic więcej: po włączeniu w nowym miejscu stara sieć jest niewidoczna, więc po ok. 15 sekundach tablica połączy się z nową i pobierze dane.
+3. Pilot: jeśli wchodzisz przez `http://tablica.local`, nic się nie zmienia (sparowanie zostaje). Jeśli wchodziłeś po adresie IP, nowa sieć da nowy adres: zobaczysz go na ekranie startowym, w ustawieniach ("Adres tablicy") albo w routerze, a telefon może poprosić o sparowanie PIN-em jeszcze raz (PIN pokazuje tablica).
+4. Gdy już wszystko działa, możesz wejść w ustawienia i wpisać nową sieć jako pierwszą (Zmień sieć), a drugą usunąć. Nie jest to konieczne.
+
 ## 7. Zwykła praca
 
 Po starcie: `LACZE Z WIFI`, `USTAWIAM CZAS`, potem ekrany. Po zaniku prądu tablica pokazuje ostatnie pobrane dane od razu, gdy ustawi zegar. Dane pobiera co 30 minut i włącza WiFi tylko na ten czas. Od 1.12 do 6.01 o każdej :00 i :30 w dzień zamiast mapy przez 2 minuty jest scena świąteczna z prawdziwym niebem. W południe to najjaśniejszy ekran: sprawdź po godzinie temperaturę, czy sanie i śnieg poruszają się płynnie i czy co 10 sekund obraz nie przycina.

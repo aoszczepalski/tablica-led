@@ -16,6 +16,7 @@
 #include "power_estimate.h"
 #include "siec.h"
 #include "siec_probna.h"
+#include "wifi_sieci.h"
 #include "wspolne/pamiec.h"
 
 namespace fw = tablica::fw;
@@ -50,6 +51,17 @@ void sendMessage(WebServer& server, const char* text) {
   server.send(200, "text/html; charset=utf-8", page);
 }
 
+// Jedna próba połączenia w trybie ustawień (telefon zostaje połączony z punktem dostępu tablicy).
+class PortalRadio : public fw::WifiRadio {
+ public:
+  bool tryConnect(const std::string& name, const std::string& password, uint32_t timeoutMs) override {
+    WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str());
+    const uint32_t start = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < timeoutMs) delay(200);
+    return WiFi.status() == WL_CONNECTED;
+  }
+};
+
 // Sprawdza stronę instalatora i instaluje nowszy program. Zwraca opis wyniku; true = trzeba restartu.
 bool updateFromInternet(const fw::DeviceConfig& config, std::string& message) {
   if (!config.hasWifi()) {
@@ -57,10 +69,11 @@ bool updateFromInternet(const fw::DeviceConfig& config, std::string& message) {
     return false;
   }
   WiFi.mode(WIFI_AP_STA);
-  WiFi.begin(config.wifiName.c_str(), config.wifiPassword.empty() ? nullptr : config.wifiPassword.c_str());
-  const uint32_t start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 25000) delay(200);
-  if (WiFi.status() != WL_CONNECTED || !syncClock()) {
+  // Obie znane sieci (ostatnia działająca pierwsza), tak samo jak w pracy tablicy.
+  fw::WifiNetworks networks;
+  networks.begin(config, 0);
+  PortalRadio radio;
+  if (!networks.connect(config, radio, 0) || !syncClock()) {
     message = "Nie udało się połączyć z WiFi albo ustawić czasu.";
     return false;
   }
@@ -140,6 +153,11 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
       return;
     }
     saveConfig(config);
+    // Zmiana którejkolwiek sieci zeruje "ostatnią działającą" (applyForm ustawia 0): zapisujemy to jednym małym kluczem.
+    if (fw::networkChanged(before, config) || before.wifi2Name != config.wifi2Name ||
+        before.wifi2Password != config.wifi2Password) {
+      saveLastNetwork(config.wifiPreferred);
+    }
     // Zmiana sieci jest próbna: po 2 minutach bez połączenia tablica wraca do poprzedniej (main.cpp).
     if (fw::networkChanged(before, config)) {
       std::string oldName, oldPassword;

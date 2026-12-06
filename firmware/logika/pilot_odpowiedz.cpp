@@ -30,6 +30,13 @@ const std::string& StatusBuffer::build(const LiveFields& live) {
   status_.wifiDownS = live.wifiDownS;
   status_.wifiLongestDownS = live.wifiLongestDownS;
   status_.wifiReconnectTries = live.wifiReconnectTries;
+  status_.wifiNetNumber = live.wifiNetNumber;
+  status_.wifiNetCount = live.wifiNetCount;
+  status_.wifiNetName.assign(live.wifiNetName.data(), live.wifiNetName.size());
+  status_.wifiNet1.assign(live.wifiNet1.data(), live.wifiNet1.size());
+  status_.wifiNet2.assign(live.wifiNet2.data(), live.wifiNet2.size());
+  status_.wifiSwitchMs = live.wifiSwitchMs;
+  status_.wifiSwitches = live.wifiSwitches;
   status_.serverRestarts = live.serverRestarts;
   status_.serverProbeFails = live.serverProbeFails;
   status_.serverRequests = live.serverRequests;
