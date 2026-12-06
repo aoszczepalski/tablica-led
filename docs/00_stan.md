@@ -27,6 +27,9 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Pilot: nowy układ strony (gałąź `firmware`, 5.12.2026)
 - Wdrożony zaakceptowany układ (`docs/17_pilot_uklad.md`): jedna lista kafli w trzech grupach, tryb Na stałe/15 min/1 h/3 h, F8 tylko na czas, wzornik jako "Test paneli 1 min" w Diagnostyce, zwijane sekcje; w rdzeniu 17 wierszy wyboru i polecenie `wybor` z czasem. Strona oglądana tylko w Chrome na 390 px, kompilacja g++ i iPhone Safari niesprawdzone.
 
+## Rysowanie z telefonu (C11, 6.12.2026)
+- Zaprogramowane po akceptacji makiety (`docs/18_rysowanie.md`, sekcja 9): plotno 128x64 i cofanie 50 krokow w PSRAM, plik `.rys` z CRC32, 16 rysunkow plus Szkic, sesja jednego telefonu, ekran `kDrawing`, wiersz `inne.rysowanie` zaprogramowany, sekcja "Rysowanie" na stronie pilota, rysowanie dziala tez w `/pilot/` symulatora. Ogranicznik pradu bez wyjatku. Test pamieci (500 polecen, zapis i wczytanie): netto 0 B, pamiec wewnetrzna +0, sesja 294 912 B PSRAM; `/api/stan` max 15 645 B z 20 480 B. **Na tablicy nieuruchomione, kompilacja `rysowanie.cpp`, `pilot_serwer.cpp`, `main.cpp`, `pamiec.cpp` tylko w CI, dotyk na iPhonie niesprawdzony.**
+
 ## Otwarte sprawy i decyzje
 - Odczyt Diagnostyki z dbb889e: etapy pierwszego pobrania (ubytek ok. 40 KB), pamięć netto pilota, test 20 kliknięć w 5 s, limit nagłówka HTTP. Po nim decyzja: własny sdkconfig (WiFi w PSRAM), 8 / 7 / 6 bitów pamięci panelu.
 - Heat mapy: akceptacja makiety `docs/img/heat_makieta.png`. Do rozstrzygnięcia: kryptowaluty ze stablecoinami, legalne źródło kapitalizacji, pokrycie etykiet STOXX.
