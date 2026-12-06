@@ -566,6 +566,7 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
     q.sinceMs = 9999999999999LL;
     st.quarantine.push_back(q);
   }
+  for (int i = 0; i < 8; ++i) st.seriesNotes.push_back(SeriesNote{"STOXX600 NAJDLUZSZA", "ZAMROZONA", "2026-12-01"});
   // Liczby wierszy z kodu tablicy: dziennik awarii 10 x 240 znaków (kCrashLogEntryMax), etapy pamięci 16, historia pamięci 18,
   // stosy 7, zacięcia 5 x 219 (bufor 220), pobrania 5 x 199 (bufor 200), pamięć pilota 6 wierszy i wiersz bufora odpowiedzi.
   // Długości wierszy pamięci i stosów to największe, jakie dają ich formaty (pięć liczb o największej szerokości, nazwa etapu). Listy z danych (zamrożone serie spółek, pozycje kalendarza bez daty, decyzje bez WYN) są zwykle

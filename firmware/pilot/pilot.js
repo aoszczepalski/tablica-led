@@ -514,6 +514,15 @@ function opisKwarantanny() {
   return lista.map((q) => `${q.poz}: odrzucona wartość ${q.wartosc === null ? 'nieznana' : q.wartosc.toLocaleString('pl-PL')}, od ${opisGodziny(q.od)}`).join('; ') + '.';
 }
 
+// Kontrola serii automatu: wartość zamrożona (ta sama przez kilka sesji) albo źródło z datą starszą niż pokazywana.
+function opisKontroliSerii() {
+  const lista = stan.kontrolaSerii || [];
+  if (lista.length === 0) return 'brak (żadna seria nie jest zamrożona, żadne źródło nie cofnęło daty).';
+  return lista.map((k) => k.powod === 'ZAMROZONA'
+    ? `${k.poz}: seria zamrożona, ostatnia prawdziwa zmiana ${k.data} (na tablicy wartość stara)`
+    : `${k.poz}: źródło oddało datę ${k.data}, starszą niż pokazywana (zostaje nowsza wartość)`).join('; ') + '.';
+}
+
 // Przypomnienie z kalendarza: pozycje listy YAML bez daty, do uzupełnienia na najbliższe 30 dni.
 function opisKalendarza() {
   if (!stan.kalendarzWczytany) return 'tablica nie ma pliku kalendarz.json (jeszcze nie pobrany albo go nie ma w repo, powód w wierszu pobierania), więc nie wiadomo, których dat brakuje.';
@@ -552,6 +561,7 @@ function pokazDiagnostyke() {
     `Pobrania danych od północy (czas Warszawy): ${(stan.pobraniaDzis || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200 nowy plik: ${(stan.pobraniaDzis || [])[0] || 0}, 304 bez zmian: ${(stan.pobraniaDzis || [])[1] || 0}, błąd: ${(stan.pobraniaDzis || [])[2] || 0}). Wczoraj: ${(stan.pobraniaWczoraj || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200: ${(stan.pobraniaWczoraj || [])[0] || 0}, 304: ${(stan.pobraniaWczoraj || [])[1] || 0}, błąd: ${(stan.pobraniaWczoraj || [])[2] || 0}). Liczone od uruchomienia tablicy, bez zapisu do pamięci.`,
     `Pamięć wewnętrzna przy ostatnim pobraniu: ${stan.pobranieSlad || 'brak'}. Alokacje bufory mbedTLS: ${stan.tlsAlokacje || 'brak danych'}.`,
     `Kwarantanna automatu danych (wartość odrzucona jako podejrzany skok, tablica pokazuje ostatnią dobrą): ${opisKwarantanny()}`,
+    `Kontrola serii automatu danych: ${opisKontroliSerii()}`,
     `Kalendarz: ${opisKalendarza()}`,
     `Decyzje banków bez WYN po terminie: ${(stan.kalendarzBezWyn || []).length === 0 ? 'brak.' : 'UWAGA, ' + stan.kalendarzBezWyn.join('; ') + '.'}`,
     opisPobraniaPliku('Pobieranie spolki.json', stan.spolkiPobranie),

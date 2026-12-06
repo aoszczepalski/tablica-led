@@ -3,8 +3,10 @@
 Nagrania w `fixtury_zmyslone/<scenariusz>/` generuje `zrob_fixtury.py`: uklad prawdziwych odpowiedzi Yahoo, FRED,
 CoinGecko, GPW Benchmark i BondSpot, ale wszystkie liczby wymyslone, bez zadnego prawdziwego notowania. Pokrywaja
 przypadki z N2: zla swieca, BTC x100, cofnieta data, pusta odpowiedz, zamrozona seria. Testy opisuja, jak automat
-reaguje TERAZ (odrzucenie, ostrzezenie, ostatnia dobra wartosc); gdzie reakcja jest slabsza, niz zakladal N2, test
-nosi nazwe `ustalenie_...` i zapisuje stan faktyczny (nie zmienia logiki).
+reaguje (odrzucenie, ostrzezenie, ostatnia dobra wartosc). Testy `ustalenie_...` zapisuja stan faktyczny tam, gdzie
+reakcja jest slabsza, niz zakladal N2, a decyzji o zmianie nie ma (spadek zlota o 25%, Yahoo z pusta lista swiec).
+Cofnieta data i zamrozona seria paska i 10Y maja od wydania 6.12.2026 testy docelowe (decyzja wlasciciela,
+docs/03_dane.md, "Zamrozona seria"); wzorcem porownawczym jest zamrozenie spolek po zerowym wolumenie (PZU, SPOLKI).
 
 Chwila odniesienia: 3.12.2026 22:30 UTC. Przebieg bazowy 7 godzin wczesniej (ten sam dzien, bo adresy zalezne od daty).
 Bez sieci.
@@ -13,11 +15,15 @@ import json
 import shutil
 import tempfile
 import unittest
-from datetime import timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from pipeline.__main__ import sprawdz_schemat, uruchom
+from pipeline import skladanie, spolki, zamrozenie
+from pipeline.plan_zrodel import Ogniwo
+from pipeline.pobieracz import Pobieracz, Zrodlo
 from pipeline.siec import Odtwarzanie
+from pipeline.stan import Stan
 from pipeline.testy.zrob_fixtury import KATALOG, SCENARIUSZE, TERAZ, generuj
 from pipeline.zrodla import rynki
 
@@ -37,6 +43,14 @@ def pl10(dane):
     return next(e for e in dane["rentownosci_10y"] if e["kod"] == "PL")
 
 
+def kontrola(dane):
+    """{(poz, powod): data} z pola `kontrola_serii` (Diagnostyka)."""
+    return {(k["poz"], k["powod"]): k["data"] for k in dane.get("kontrola_serii", [])}
+
+
+CZAS_TERAZ = TERAZ.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 class Fixtury(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -49,15 +63,21 @@ class Fixtury(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.katalog, ignore_errors=True)
 
-    def przebieg(self, scenariusz, awarie=(), z_pamiecia=True):
-        """(dane, wynik): przebieg na fixturach scenariusza, domyslnie z pamiecia po przebiegu bazowym."""
+    def przebieg(self, scenariusz, awarie=(), z_pamiecia=True, historia=None, teraz=TERAZ):
+        """(dane, wynik): przebieg na fixturach scenariusza, domyslnie z pamiecia po przebiegu bazowym. `historia`:
+        {klucz stanu: [(data, wartosc)]} dopisane do pamieci przed przebiegiem (pamiec sprzed kilku dni)."""
         stan = None
         if z_pamiecia:
             kopia = Path(tempfile.mkdtemp())
             self.addCleanup(shutil.rmtree, kopia, ignore_errors=True)
             shutil.copytree(self.katalog / "stan", kopia / "stan")
             stan = kopia / "stan"
-        kod, d, w, _ = uruchom(Odtwarzanie(KATALOG / scenariusz, awarie), TERAZ, stan)
+            if historia:
+                pamiec = Stan(stan)
+                for klucz, punkty in historia.items():
+                    pamiec.dane["historia"][klucz] = [list(x) for x in punkty] + pamiec.dane["historia"].get(klucz, [])
+                pamiec.zapisz()
+        kod, d, w, _ = uruchom(Odtwarzanie(KATALOG / scenariusz, awarie), teraz, stan)
         self.assertEqual(kod, 0, "plik ma przejsc schemat mimo wadliwej odpowiedzi jednego zrodla")
         self.assertEqual(sprawdz_schemat(d), [])
         return d, w
@@ -97,6 +117,7 @@ class Fixtury(unittest.TestCase):
             self.assertLessEqual(self.pasek[n]["wartosc"], self.pasek[n]["ath"])
         self.assertEqual((pl10(self.baza)["zrodlo"], pl10(self.baza)["data"]), ("bondspot", "2026-12-03"))
         self.assertNotIn("kwarantanna", self.baza)
+        self.assertNotIn("kontrola_serii", self.baza)  # pierwszy przebieg: nic cofnietego ani zamrozonego
         self.assertFalse({"PASEK_SPX", "PASEK_ZLOTO", "PASEK_WIG", "PASEK_BTC", "10Y_PL"} & kody(self.baza))
 
     # ---------- zla swieca ----------
@@ -115,19 +136,17 @@ class Fixtury(unittest.TestCase):
         spis = json.loads((KATALOG / sc / "spis.json").read_text(encoding="utf-8"))
         return next(w["plik"] for a, w in spis.items() if fragment in a)
 
-    def test_zla_swieca_biezaca_spx_odrzucony_zapas_z_fred(self):
+    def test_zla_swieca_biezaca_spx_odrzucony_zapas_fred_nie_cofa_daty(self):
+        # Swieca Yahoo odrzucona, a zapas FRED ma date poprzedniego dnia: ochrona N5 (jak dla 10Y i stop) nie pozwala mu
+        # cofnac pozycji z 3.12 na 2.12. Zostaje ostatnia dobra wartosc z awaria (zrodlo glowne nie dalo wartosci).
         d, w = self.przebieg("zla_swieca_biezaca")
         self.assertTrue(self.uwagi(w, "pasek_SPX", "skok dzienny -60.0% poza zakresem"))
+        self.assertTrue(self.uwagi(w, "pasek_SPX", "fred_SP500", "starsza niż pokazywana"))
         spx = pozycje(d)["SPX"]
-        self.assertEqual(spx["zrodlo"], "fred_SP500")  # zapas, a nie wadliwa swieca Yahoo
-        self.assertLess(abs(spx["wartosc"] / self.pasek["SPX"]["wartosc"] - 1), 0.05)
-
-    def test_ustalenie_zapas_fred_cofa_date_pozycji_paska(self):
-        # USTALENIE: zapas FRED ma date poprzedniego dnia, a pasek (inaczej niz rentownosci, `_wartosc`) nie porownuje
-        # daty z tym, co juz pokazuje. Pozycja cofa sie z 3.12 na 2.12 bez ostrzezenia w pliku.
-        d, _ = self.przebieg("zla_swieca_biezaca")
-        self.assertEqual((self.pasek["SPX"]["data"], pozycje(d)["SPX"]["data"]), ("2026-12-03", "2026-12-02"))
-        self.assertNotIn("PASEK_SPX", kody(d))
+        for pole in ("wartosc", "data", "zrodlo"):
+            self.assertEqual(spx[pole], self.pasek["SPX"][pole], pole)
+        self.assertIn("PASEK_SPX", kody(d))
+        self.assertNotIn(("SPX", "COFNIETA"), kontrola(d))  # cofnal sie tylko zapas, a glowne zrodlo samo zawiodlo
 
     def test_zla_swieca_biezaca_bez_zapasu_zostaje_ostatnia_dobra_wartosc(self):
         d, _ = self.przebieg("zla_swieca_biezaca", awarie=("fredgraph.csv?id=SP500",))
@@ -154,14 +173,17 @@ class Fixtury(unittest.TestCase):
         self.assertNotIn("kwarantanna", d)
 
     # ---------- BTC x100 ----------
-    def test_btc_x100_odrzucony_zostaje_zapas_z_fred_bez_x100(self):
+    def test_btc_x100_odrzucony_zapas_z_fred_nie_cofa_daty(self):
         d, w = self.przebieg("btc_x100")
         self.assertTrue(self.uwagi(w, "pasek_BTC", "kwarantanna: skok", "ponad limit typu krypto"))
         btc = pozycje(d)["BTC"]
-        self.assertEqual(btc["zrodlo"], "fred_CBBTCUSD")
-        self.assertLess(btc["wartosc"], 2 * self.pasek["BTC"]["wartosc"])
-        # Zapas z FRED ma date poprzedniego dnia (jak wyzej: pasek nie pilnuje cofniecia daty).
-        self.assertEqual(btc["data"], "2026-12-02")
+        # Zapas z FRED ma date poprzedniego dnia: po kwarantannie nie cofa pozycji (N5), zostaje ostatnia dobra wartosc
+        # (nie x100) z awaria, a kwarantanna jest widoczna w pliku.
+        self.assertTrue(self.uwagi(w, "pasek_BTC", "fred_CBBTCUSD", "starsza niż pokazywana"))
+        self.assertEqual((btc["zrodlo"], btc["wartosc"], btc["data"]),
+                         (self.pasek["BTC"]["zrodlo"], self.pasek["BTC"]["wartosc"], self.pasek["BTC"]["data"]))
+        self.assertIn("PASEK_BTC", kody(d))
+        self.assertEqual([(k["poz"], k["wartosc"]) for k in d["kwarantanna"]], [("BTC", 100 * self.pasek["BTC"]["wartosc"])])
 
     def test_btc_x100_bez_zapasu_zostaje_ostatnia_dobra_wartosc_i_widac_kwarantanne(self):
         d, _ = self.przebieg("btc_x100", awarie=("CBBTCUSD",))
@@ -188,18 +210,21 @@ class Fixtury(unittest.TestCase):
         self.assertTrue(self.uwagi(w, "10y_PL", "starsza niż pokazywana"))
         self.assertNotIn("10Y_PL", kody(d))  # zrodlo dziala, tylko nie ma nowszej daty: bez awarii
         self.assertNotIn("nowe_od_utc", pl)  # i bez falszywej nowosci w rotacji
+        self.assertEqual(kontrola(d)[("10Y PL", "COFNIETA")], "2026-12-02")  # wpis dla Diagnostyki
 
-    def test_ustalenie_cofnieta_data_pozycji_paska_zastepuje_nowsza_wartosc(self):
-        # USTALENIE: dla paska nie ma ochrony z `_wartosc` (A2): starsza data ze zrodla zastepuje nowsza. Pozycja dostaje
-        # tylko flage "opozniony" (data przed ostatnia sesja), bez ostrzezenia w pliku i bez zachowania nowszej liczby.
-        d, _ = self.przebieg("cofnieta_data")
+    def test_cofnieta_data_pozycji_paska_nie_zastepuje_nowszej_wartosci(self):
+        # Ta sama ochrona co dla 10Y i stop (N5, audyt A2): starsza data ze zrodla nie nadpisuje nowszej wartosci. Zrodlo
+        # dziala, tylko nie ma nowszej daty, wiec bez awarii na tablicy; ostrzezenie w uwagach i w polu `kontrola_serii`
+        # (Diagnostyka), pozycja nie jest "opozniona".
+        d, w = self.przebieg("cofnieta_data")
         for n in POZYCJE:
             nowa = pozycje(d)[n]
-            self.assertEqual(nowa["data"], "2026-12-01", n)
-            if n != "BTC":  # kurs BTC z CoinGecko jest biezacy niezaleznie od znacznika czasu
-                self.assertNotEqual(nowa["wartosc"], self.pasek[n]["wartosc"], n)
-            self.assertTrue(nowa.get("opozniony"), n)
+            for pole in ("wartosc", "data", "zrodlo"):
+                self.assertEqual(nowa[pole], self.pasek[n][pole], (n, pole))
+            self.assertFalse(nowa.get("opozniony"), n)
             self.assertNotIn("PASEK_" + n, kody(d), n)
+            self.assertEqual(kontrola(d)[(n, "COFNIETA")], "2026-12-01", n)  # odrzucona starsza data ze zrodla
+            self.assertTrue(self.uwagi(w, "pasek_" + n, "starsza niż pokazywana"), n)
 
     # ---------- pusta odpowiedz ----------
     def test_pusta_odpowiedz_zostaje_ostatnia_dobra_wartosc_z_ostrzezeniem(self):
@@ -242,25 +267,141 @@ class Fixtury(unittest.TestCase):
         self.assertEqual((zloto["wartosc"], zloto["data"]), (self.pasek["ZLOTO"]["wartosc"], self.pasek["ZLOTO"]["data"]))
         self.assertIn("PASEK_ZLOTO", kody(d))
 
-    def test_zamrozona_seria_btc_ze_starym_znacznikiem_dostaje_flage_opoznienia(self):
+    def test_zamrozona_seria_btc_ze_starym_znacznikiem_nie_cofa_pozycji(self):
+        # Zrodlo oddaje znacznik sprzed 3 dni: starsza data nie nadpisuje nowszej wartosci (N5), zostaje wartosc z 3.12,
+        # a Diagnostyka dostaje wpis o cofnietej dacie.
         d, _ = self.przebieg("zamrozona_seria")
         btc = pozycje(d)["BTC"]
-        self.assertEqual(btc["data"], "2026-11-30")
-        self.assertTrue(btc.get("opozniony"))
-        self.assertNotIn("PASEK_BTC", kody(d))  # 3 dni to jeszcze nie awaria (limit 10 dni), tylko szary kolor
+        self.assertEqual((btc["data"], btc["wartosc"]), (self.pasek["BTC"]["data"], self.pasek["BTC"]["wartosc"]))
+        self.assertEqual(kontrola(d)[("BTC", "COFNIETA")], "2026-11-30")
+        self.assertNotIn("PASEK_BTC", kody(d))
 
-    def test_ustalenie_stala_wartosc_przy_plynacych_datach_nie_jest_wykrywana(self):
-        # USTALENIE: pasek i rentownosci nie wykrywaja zamrozonej serii o biezacych datach (jak robi to SPOLKI przez zerowy
-        # wolumen, pipeline/spolki.py). Dwanascie sesji tej samej ceny to wartosc biezaca ze zmiana 0, bez ostrzezenia.
+    # ---------- zamrozona seria: pasek i 10Y (sesje rynku), waluty i krypto (godziny) ----------
+    def test_stala_wartosc_przy_plynacych_datach_jest_zamrozona(self):
+        # Pasek: ta sama wartosc przez 3+ sesje rynku = ostrzezenie w Diagnostyce, a na tablicy wartosc stara wg reguly
+        # swiezosci: szara od zaraz (`szara_od_utc`) i z data ostatniej prawdziwej zmiany ("Z dd.mm"), nie biala.
         d, w = self.przebieg("zamrozona_seria")
         p = pozycje(d)
         for n in ("SPX", "WIG"):
-            self.assertEqual((p[n]["zmiana_proc_1d"], p[n]["zmiana_proc_1w"], p[n]["data"]), (0.0, 0.0, "2026-12-03"), n)
-            self.assertNotIn("PASEK_" + n, kody(d), n)
-            self.assertFalse(p[n].get("opozniony"), n)
-        self.assertEqual(pl10(d)["data"], "2026-12-03")
+            self.assertEqual((p[n]["zmiana_proc_1d"], p[n]["zmiana_proc_1w"]), (0.0, 0.0), n)  # tak mowi zrodlo
+            self.assertEqual(p[n]["data"], "2026-11-17", n)  # ostatnia prawdziwa zmiana, 12 sesji temu
+            self.assertTrue(p[n]["opozniony"], n)
+            self.assertLessEqual(p[n]["szara_od_utc"], CZAS_TERAZ, n)
+            self.assertEqual(kontrola(d)[(n, "ZAMROZONA")], "2026-11-17", n)
+            self.assertTrue(self.uwagi(w, n, "seria zamrożona od"), n)
+            self.assertNotIn("PASEK_" + n, kody(d), n)  # to nie awaria zrodla, tylko stara wartosc
+            self.assertIsNotNone(p[n]["wartosc"], n)  # wartosc zostaje, zmienia sie tylko jej swiezosc
+        # Pozycje niezamrozone: zloto (urwane daty, odrzucone jako stare) i BTC (cofnieta data, inna kontrola).
+        self.assertFalse({("ZLOTO", "ZAMROZONA"), ("BTC", "ZAMROZONA")} & set(kontrola(d)))
+
+    def test_zamrozona_seria_10y_pl_liczy_fixingi_bondspot_z_historii(self):
+        # PL liczy kolejne fixingi BondSpot z historii pamieci (zrodlo oddaje tylko ostatni fixing i jeden sprzed 30 dni).
+        # Fixtura: te same rentownosci w ostatnich 5 fixingach; pamiec ma trzy poprzednie dni z ta sama wartoscia.
+        wartosc = pl10(self.przebieg("zamrozona_seria")[0])["wartosc"]
+        historia = {"10y_PL": [(date(2026, 11, 30), wartosc), (date(2026, 12, 1), wartosc), (date(2026, 12, 2), wartosc)]}
+        d, w = self.przebieg("zamrozona_seria", historia=historia)
+        pl = pl10(d)
+        self.assertEqual(pl["wartosc"], wartosc)
+        self.assertEqual(pl["data"], "2026-11-30")  # data ostatniej prawdziwej zmiany, nie dzien ostatniego fixingu
+        self.assertEqual(kontrola(d)[("10Y PL", "ZAMROZONA")], "2026-11-30")
+        # Rentownosc stara od zaraz: szara i zolta (z data), nie biala.
+        self.assertLessEqual(pl["zolta_od_utc"], CZAS_TERAZ)
+        self.assertEqual(pl["szara_od_utc"], pl["zolta_od_utc"])
         self.assertNotIn("10Y_PL", kody(d))
-        self.assertFalse(self.uwagi(w, "pasek_SPX"))
+        # Dwa fixingi z ta sama wartoscia (12.02 i 12.03) to jeszcze nie zamrozenie.
+        d2, _ = self.przebieg("zamrozona_seria", historia={"10y_PL": [(date(2026, 12, 2), wartosc)]})
+        self.assertNotIn(("10Y PL", "ZAMROZONA"), kontrola(d2))
+        self.assertEqual(pl10(d2)["data"], "2026-12-03")
+
+    def test_normalna_seria_nie_jest_zamrozona(self):
+        d, _ = self.przebieg("baza", teraz=PRZED + timedelta(hours=1))
+        self.assertFalse([k for k in kontrola(d) if k[1] == "ZAMROZONA" and k[0] != "BTC"])
+
+    def test_zamrozenie_liczy_sesje_rynku_a_nie_dni_kalendarzowe(self):
+        # NYSE: 26.11.2026 (Thanksgiving) bez sesji. 25.11 i 27.11 to dwie sesje mimo trzech dni kalendarzowych.
+        czas = datetime(2026, 12, 1, 22, 0, tzinfo=timezone.utc)
+        dwie = [(date(2026, 11, 24), 100.0), (date(2026, 11, 25), 101.0), (date(2026, 11, 27), 101.0)]
+        self.assertIsNone(zamrozenie.zamrozona_wg_sesji(dwie, "XNYS", czas))
+        trzy = dwie + [(date(2026, 11, 30), 101.0)]
+        self.assertEqual(zamrozenie.zamrozona_wg_sesji(trzy, "XNYS", czas), date(2026, 11, 25))
+        # Weekend: piatek i poniedzialek to dwie sesje, wtorek trzecia.
+        pn = [(date(2026, 11, 27), 5.0), (date(2026, 11, 30), 5.0)]
+        self.assertIsNone(zamrozenie.zamrozona_wg_sesji(pn, "XWAR", czas))
+        self.assertEqual(zamrozenie.zamrozona_wg_sesji(pn + [(date(2026, 12, 1), 5.0)], "XWAR", czas), date(2026, 11, 27))
+        # Zmiana w ostatniej sesji zeruje odcinek, a wartosc sprzed przerwy nie liczy sie do niego.
+        self.assertIsNone(zamrozenie.zamrozona_wg_sesji(trzy + [(date(2026, 12, 1), 102.0)], "XNYS", czas))
+        # Fixingi (PL) liczymy po punktach, takze dla dat niepolaczonych kalendarzem.
+        self.assertEqual(zamrozenie.zamrozona_wg_sesji(
+            [(date(2026, 12, d), 5.5) for d in (1, 2, 3)], None, czas, fixingi=True), date(2026, 12, 1))
+
+    def test_waluty_i_krypto_progi_w_godzinach(self):
+        # Wartosc, ktora automat widzi bez zmiany co najmniej PROG_GODZIN, jest zamrozona; krotszy czas nie.
+        class Falszywy:
+            dane = {}
+        stan = Falszywy()
+        t0 = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        self.assertEqual(zamrozenie.PROG_GODZIN, {"waluta": 144, "krypto_zywe": 6, "krypto_dzienne": 72})
+        for rodzaj, godziny in zamrozenie.PROG_GODZIN.items():
+            stan.dane = {}
+            klucz = "pasek_" + rodzaj
+            self.assertIsNone(zamrozenie.zamrozona_wg_godzin(stan, klucz, 1.1234, t0, rodzaj))
+            przed = t0 + timedelta(hours=godziny) - timedelta(minutes=1)
+            self.assertIsNone(zamrozenie.zamrozona_wg_godzin(stan, klucz, 1.1234, przed, rodzaj), rodzaj)
+            self.assertEqual(zamrozenie.zamrozona_wg_godzin(stan, klucz, 1.1234, t0 + timedelta(hours=godziny), rodzaj),
+                             t0.date(), rodzaj)
+            # Zmiana wartosci zeruje licznik.
+            self.assertIsNone(zamrozenie.zamrozona_wg_godzin(stan, klucz, 1.1235, t0 + timedelta(hours=godziny, minutes=5),
+                                                             rodzaj), rodzaj)
+
+    def test_btc_bez_zmiany_przez_godziny_w_przebiegu_jest_zamrozony(self):
+        # Fixtury sa statyczne: kurs BTC z przebiegu bazowego (7 h wczesniej) jest ten sam, wiec po progu 6 h pozycja jest
+        # zamrozona (szara przez `opozniony`, z data pierwszego zobaczenia kursu). Po 5 h jeszcze nie.
+        d, w = self.przebieg("baza")
+        btc = pozycje(d)["BTC"]
+        self.assertEqual(kontrola(d)[("BTC", "ZAMROZONA")], PRZED.date().isoformat())
+        self.assertTrue(btc["opozniony"])
+        self.assertEqual(btc["data"], PRZED.date().isoformat())
+        self.assertNotIn("szara_od_utc", btc)  # krypto: o szarosci decyduje rdzen po `opozniony` (bez giełdy)
+        d5, _ = self.przebieg("baza", teraz=PRZED + timedelta(hours=5))
+        self.assertNotIn(("BTC", "ZAMROZONA"), kontrola(d5))
+        self.assertFalse(pozycje(d5)["BTC"].get("opozniony"))
+
+    def test_stopy_bankow_centralnych_sa_wylaczone_z_kontroli_zamrozenia(self):
+        # Ta sama stala wartosc w dlugim szeregu: stopa (rzadko sie zmienia) nie daje ostrzezenia ani starej wartosci,
+        # rentownosc 10Y z tych samych punktow tak.
+        class Falszywy:
+            def __init__(self):
+                self.stan = Stan(None)
+                self.teraz = TERAZ
+                self.dziennik = {}
+        szereg = [(date(2026, 11, 17) + timedelta(days=k), 4.25) for k in range(17) if (k % 7) not in (5, 6)]
+        zrodlo = Zrodlo("probne", "PROBNE", lambda siec, dzis: szereg)
+        pob = Falszywy()
+        pob.wez = lambda z: szereg
+        wynik = skladanie.Wynik()
+        skladanie._wartosc(pob, wynik, "stopa_DE", [Ogniwo(zrodlo)], "stopa")
+        self.assertEqual((wynik.kontrola, wynik.zamrozone), ({}, {}))
+        skladanie._wartosc(pob, wynik, "10y_DE", [Ogniwo(zrodlo)], "10y")
+        self.assertEqual(set(wynik.kontrola), {("10Y DE", "ZAMROZONA")})
+        self.assertEqual(wynik.zamrozone["10y_DE"], date(2026, 11, 17))
+
+    # ---------- wzorzec porownawczy: zamrozenie spolek (SPOLKI), PZU ----------
+    def test_wzorzec_pzu_zerowy_wolumen_to_zamrozenie_w_spolkach(self):
+        # PZU (zmyslone liczby): w SPOLKI seria jest zamrozona, gdy ostatnie ZAMROZENIE_SESJI (2) swiece maja wolumen 0
+        # (sygnal mocny: bez obrotu kurs nie powstaje). Pasek i 10Y nie maja wolumenu, wiec patrza na te sama wartosc przez
+        # 3 sesje (sygnal slabszy, stad wyzszy prog). Oba mechanizmy maja ten sam skutek: wartosc stara z data ostatniej
+        # prawdziwej zmiany.
+        aktywne = [("2026-11-30", 50.0, 50.0, 1200.0), ("2026-12-01", 50.4, 50.4, 900.0)]
+        zero = [("2026-12-02", 50.4, 50.4, 0.0), ("2026-12-03", 50.4, 50.4, 0.0)]
+        czyste, zamrozona, od, ile = spolki.czysc_zamrozone(aktywne + zero)
+        self.assertEqual((czyste, zamrozona, od, ile), (aktywne, True, "2026-12-02", 2))
+        # Pojedyncze zero (zawieszenie) nie wyzwala reguly.
+        self.assertFalse(spolki.czysc_zamrozone(aktywne + zero[:1])[1])
+        # Ta sama cena bez wolumenu: pasek wymaga 3 sesji (12.01, 12.02, 12.03) i data wskazuje 12.01 (ostatnia zmiana 50.4).
+        punkty = [(date.fromisoformat(b[0]), b[1]) for b in aktywne + zero]
+        czas = datetime(2026, 12, 3, 22, 0, tzinfo=timezone.utc)
+        self.assertEqual(zamrozenie.zamrozona_wg_sesji(punkty, "XWAR", czas), date(2026, 12, 1))
+        self.assertIsNone(zamrozenie.zamrozona_wg_sesji(punkty[:-1], "XWAR", czas))  # dwie sesje: jeszcze nie
 
 
 if __name__ == "__main__":

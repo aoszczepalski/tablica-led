@@ -204,6 +204,7 @@ struct PilotStatus {
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
   std::vector<QuarantineEntry> quarantine;  // kwarantanna automatu z ostatniego dane.json (do 8 pozycji)
+  std::vector<SeriesNote> seriesNotes;      // kontrola serii z ostatniego dane.json: zamrożone i cofnięte daty (do 8 pozycji)
   // Kalendarz (kalendarz.json): czy plik jest wczytany i pozycje YAML bez daty ("KRAJ ETYKIETA"), do uzupełnienia na najbliższe 30 dni.
   bool calendarLoaded = false;
   LineList calendarUndated;
