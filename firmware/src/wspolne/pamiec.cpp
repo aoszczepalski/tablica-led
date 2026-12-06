@@ -191,6 +191,25 @@ bool saveUserPlan(const tablica::UserPlan& plan) {
   return ok;
 }
 
+int loadDrawingPin() {
+  Preferences p;
+  if (!p.begin(kSpace, true)) return -1;
+  const int slot = p.isKey("rysnr") ? p.getInt("rysnr", -1) : -1;
+  p.end();
+  return slot >= 0 && slot <= 16 ? slot : -1;
+}
+
+void saveDrawingPin(int slot) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (slot < 0) {
+    if (p.isKey("rysnr")) p.remove("rysnr");
+  } else if (p.getInt("rysnr", -1) != slot) {
+    p.putInt("rysnr", slot);
+  }
+  p.end();
+}
+
 void clearUserPlan() {
   Preferences p;
   if (!p.begin(kSpace, false)) return;

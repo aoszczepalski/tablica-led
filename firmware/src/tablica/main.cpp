@@ -30,6 +30,7 @@
 #include "power_estimate.h"
 #include "rdzenie.h"
 #include "remote.h"
+#include "rysowanie.h"
 #include "render.h"
 #include "samoloty.h"
 #include "scheduler.h"
@@ -564,6 +565,7 @@ void setup() {
   if (wantsSettings || !config.hasWifi()) runPortal(config, panels, button);
 
   if (!LittleFS.begin(true)) Serial.println("BLAD: pamiec plikow");
+  if (!drawingBegin()) Serial.println("BLAD: rysowanie (blokada)");
   {
     ModelInPsram inPsram;
     parseBoardData(readStored(), board);  // po zaniku prądu ostatnie dane od razu
@@ -682,6 +684,11 @@ void loop() {
                                      fetchQueue.extras().settled(fw::ExtraFile::kCalendar) || lastFetchState == 3);
     xSemaphoreGive(boardLock);
   }
+  {
+    const DrawingStats drawStats = drawingStats();  // rysowanie: pamięć na płótno i rysunek zapisany do pokazania na stałe
+    choiceAvail.drawingReady = drawStats.ready;
+    choiceAvail.drawingPinned = drawStats.pinned >= 0 ? 1 : 0;
+  }
   remoteSetAvailability(choiceAvail);
   if (remoteValidateChoice(settings)) remoteSaveChoice();
   const Remote remote = remoteGet(now);
@@ -728,9 +735,18 @@ void loop() {
   if (!pin.empty()) {  // parowanie telefonu: PIN zamiast ekranu
     fw::drawMessage(frame, "PILOT", "PIN " + pin, "WPISZ GO W TELEFONIE", "WAZNY 2 MINUTY");
     if (brightness < 40) brightness = 40;
+  } else if (screen == Screen::kDrawing) {
+    // Rysowanie: piksele z usługi pod jej mutexem (krótko, bez czekania na zapis rysunku). Bez blokady zostaje poprzednia klatka.
+    if (drawingTryLock(5)) {
+      board.drawingPixels = drawingPixels(shown.timed);
+      renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
+      board.drawingPixels = nullptr;
+      drawingUnlock();
+    }
   } else {
     renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
   }
+  drawingSetShown(screen == Screen::kDrawing && shown.timed && pin.empty());
   xSemaphoreGive(boardLock);
   const uint32_t phaseRenderEndUs = micros();
   // Brak WiFi: mała pomarańczowa ikona w wolnym rogu każdego ekranu, dopiero po 60 s ciągłego braku. Pilot trzyma
@@ -924,6 +940,13 @@ void loop() {
     status.heatFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kHeat));
     status.heatLoaded = board.heat != nullptr;
     status.heatEnabled = settings.heatEnabled;
+    {
+      const DrawingStats drawStats = drawingStats();
+      status.drawSession = drawStats.session;
+      status.drawSaved = drawStats.saved;
+      status.drawPinned = drawStats.pinned;
+      status.drawUndo = drawStats.undo;
+    }
     status.spolkiFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kSpolki));
     status.calendarFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kCalendar));
     status.accessDenied = board.accessDenied;

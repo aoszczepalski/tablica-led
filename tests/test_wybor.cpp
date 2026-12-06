@@ -63,8 +63,8 @@ TEST(wybor_tabela_grupy_widoki_i_kolejnosc_plansz_heat) {
   CHECK(choiceEntry(entry("swiat.mapa")).screen == Screen::kMap && choiceEntry(entry("swiat.niebo")).screen == Screen::kSky);
   CHECK(choiceEntry(entry("swiat.uklad")).screen == Screen::kSolar && choiceEntry(entry("swiat.swieta")).screen == Screen::kXmas);
   CHECK(choiceEntry(entry("inne.f8")).screen == Screen::kWarsaw && choiceEntry(entry("inne.mandelbrot")).screen == Screen::kMandelbrot);
-  // Rysowania nie ma w rdzeniu ("w budowie"), wzornika diod na liście nie ma (to przycisk w Diagnostyce).
-  CHECK(!choiceEntry(entry("inne.rysowanie")).programmed);
+  // Rysowanie jest w rdzeniu (C11, ekran kDrawing), wzornika diod na liście nie ma (to przycisk w Diagnostyce).
+  CHECK(choiceEntry(entry("inne.rysowanie")).programmed && choiceEntry(entry("inne.rysowanie")).screen == Screen::kDrawing);
   CHECK(entry("inne.wzornik") == -1);
   for (int i = 0; i < kChoiceEntries; ++i) CHECK(choiceEntry(i).screen != Screen::kTest);
   // Heat mapy: numer planszy w tabeli to numer planszy w pliku (S&P 500, WIG, STOXX 600, KRYPTO).
@@ -148,7 +148,7 @@ TEST(wybor_przyciski_nieaktywne_z_powodem_i_nie_przelaczaja) {
   Settings f8on = off;
   f8on.f8Enabled = true;
   CHECK(choiceStatus(entry("inne.f8"), f8on, boards(0)) == ChoiceStatus::kAvailable);
-  CHECK(choiceStatus(entry("inne.rysowanie"), f8on, boards(4)) == ChoiceStatus::kNotProgrammed);
+  CHECK(choiceStatus(entry("inne.rysowanie"), f8on, boards(4)) == ChoiceStatus::kNoData);  // bez pamięci na płótno (drawingReady)
   // Polecenie nieaktywnego przycisku jest odrzucone i niczego nie zmienia.
   const char* blocked[] = {"heat.sp500", "omowienia.mag7", "kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac",
                            "inne.rysowanie", "inne.f8"};
@@ -374,8 +374,8 @@ TEST(wybor_polecenie_z_adresu_i_stan_dla_strony_pilota) {
   CHECK(json.find("\"wybor\":2,") != std::string::npos);
   CHECK(json.find("\"wyborBrak\":3,\"wyborBrakWiersz\":4,") != std::string::npos);
   // notowania dostępne, S&P i WIG dostępne, STOXX i KRYPTO, WIG20, MAG 7 i trzy widoki kalendarza bez danych.
-  // Dalej: mapa, niebo, układ, F5 i Mandelbrot dostępne, F8 wyłączony w ustawieniach (2), Rysowanie w budowie (1).
-  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,3,3,3,3,3,0,0,0,0,2,0,1]") != std::string::npos);
+  // Dalej: mapa, niebo, układ, F5 i Mandelbrot dostępne, F8 wyłączony w ustawieniach (2), Rysowanie bez pamięci na płótno w tym teście (3).
+  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,3,3,3,3,3,0,0,0,0,2,0,3]") != std::string::npos);
   // Wybór na czas: wiersz i koniec w stanie.
   status.timedChoice = entry("swiat.mapa");
   status.timedChoiceUntilMs = 1234567890123;
@@ -554,6 +554,10 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
   st.stallCount = 4000000000u;
   st.planOwn = true;  // plan doby: dwa małe pola w stanie (reszta w osobnym GET /api/plan)
   st.planVersion = 4000000000u;
+  st.drawSession = true;  // rysowanie: cztery male pola
+  st.drawSaved = 16;
+  st.drawPinned = 16;
+  st.drawUndo = 50;
   for (int i = 0; i < 12; ++i) {
     fw::ScreenTiming t;
     t.screen = i;
@@ -590,6 +594,12 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
   std::printf("  najwiekszy mozliwy stan: %zu B z %zu B bufora (zapas %zu B)\n", json.size(),
               static_cast<size_t>(fw::kStatusJsonCapacity), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size());
   CHECK(json.size() + 1024 <= fw::kStatusJsonCapacity);
+  CHECK(json.size() + 2048 <= fw::kStatusJsonCapacity);  // C11: zapas co najmniej 2 KB wobec 20 KB
+  {
+    const size_t fragment = std::string(",\"rysS\":1,\"rysN\":16,\"rysP\":16,\"rysK\":50").size();  // nowe pola rysowania w najgorszym razie
+    std::printf("  pola rysowania w /api/stan: %zu B (4 pola)\n", fragment);
+    CHECK(fragment < 80 && json.find("\"rysS\":1,\"rysN\":16,\"rysP\":16,\"rysK\":50") != std::string::npos);
+  }
   // Skrajność poza testem zapasu: wszystkie listy z danych pełne (27 + 20 + 10 pozycji). Bufor 20 KB musi
   // to zmieścić bez realokacji (z zapasem 1 KB).
   fill(st.spolkiDiag, 19, 55, 'd');

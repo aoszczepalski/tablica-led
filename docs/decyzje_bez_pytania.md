@@ -25,6 +25,17 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | 1. Plan doby | Mandelbrot w planie wlasnym | dozwolony | jest w zaakceptowanej makiecie (docs/makiety/pilot_plan_doby.html); lista decyzji wlasciciela go nie wymieniala, ale nie wykluczala |
 | Poprawka OTA | /wgraj bez znanej wersji pliku | wymaga zaznaczonego pola potwierdzenia (dodatek poza zadaniem) | tablica nie zna wersji wgrywanego pliku, wiec nie moze sama ocenic downgrade; zmiana jest jedna w konfiguracja.cpp i portal.cpp |
 | Poprawka OTA | porownanie wersji | numer wydania = GITHUB_RUN_NUMBER workflow firmware (NUMER_WERSJI, wersja.json pole numer); brak numeru = odmowa; build lokalny numer 0 | skrot commitu nie ma kolejnosci; pierwsze wydanie z poprawka trzeba wgrac kablem lub starym mechanizmem (stary program nie zna numeru) |
+| C11 (docs/18) | Nazwa rysunku | do 16 znakow (UTF-8, polskie znaki), do 24 B w pliku, bez cudzyslowu i ukosnika | nazwa idzie do JSON bez zamiany znakow; 16 znakow z polskimi literami miesci sie w 24 B tylko po obcieciu, wiec obcinamy po znakach i bajtach |
+| C11 | Rysunek na stale | wczytywany do osobnego bufora 24 KB w PSRAM (poza sesja), numer w NVS (`rysnr`), po restarcie wraca; utrata pliku cofa wybor | "na stale" musi dzialac bez telefonu i bez sesji, a czytanie pliku w kazdej klatce byloby zbyt wolne |
+| C11 | Plotno na czas | bieżące płótno zostaje w pamięci tak długo, jak jest pokazywane (wybór na czas), nawet po końcu sesji; potem się zwalnia | rysunek ma byc na tablicy do konca czasu, takze po zamknieciu strony |
+| C11 | Numer telefonu | losowy numer strony z `localStorage` w kazdym zapytaniu (`?o=`), nie adres IP ani ciasteczko | jeden telefon moze miec kilka kart, a ciasteczko parowania jest wspolne; numer odroznia karty |
+| C11 | Zgubione paczki | numer kolejny paczki, powtorzony ostatni potwierdzany bez wykonania, inny to 409 `seq` i strona pobiera plotno z tablicy | ponowienie po zerwaniu WiFi nie rysuje dwa razy, a rozjazd naprawia sie bez bledu dla uzytkownika |
+| C11 | Cofnij i ponow | liczy tablica (kolejka krokow jest u niej); strona po paczce pobiera plotno | jedno zrodlo prawdy, bez drugiej kolejki w telefonie |
+| C11 | Szkic | autozapis z zadania pilota (co 50 ms sprawdza bezczynnosc), pod mutexem rysowania; petla rysowania probuje mutex 5 ms i pomija klatke | zapis 24 KB we flashu trwa chwile, a ekran rysowania nie ma animacji, wiec pominiecie jednej klatki nie jest widoczne |
+| C11 | Bufor listy | stały bufor 2048 B (jeden blok w PSRAM), najdluzsza mozliwa lista (17 pozycji) ma ok. 1,5 KB z rachunku, test mierzy krotsza (348 B) | zero alokacji w obsludze zapytan |
+| C11 | Miniatury | brak w galerii (nazwa, rozmiar, tryb, liczba kolorow) | dekodowanie plikow na tablicy pod zapytanie wymagaloby trzeciego bufora; do rozwazenia po sprawdzeniu pamieci na sprzecie |
+| C11 | Miernik pradu na telefonie | liczony w telefonie tym samym modelem co rdzen (0,8 A pusty, 16 A biel, limit z `/api/stan`), tylko ostrzezenie | ostrzezenie przed pokazaniem; prawde i tak wymusza ogranicznik na tablicy |
+| C11 | Symulator | usluga z rdzenia w WASM, pamiec plikow w RAM strony (rysunki znikaja po odswiezeniu) | to samo zachowanie co na tablicy bez LittleFS |
 
 ## Blokady
 

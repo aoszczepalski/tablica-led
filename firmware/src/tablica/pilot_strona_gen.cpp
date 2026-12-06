@@ -61,6 +61,79 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
     </details>
     <button type="button" id="pokaz-wszystkie" aria-pressed="false">Pokaz wszystkich ekranów (po 20 s)</button>
 
+    <details class="sekcja" id="rys-sek">
+      <summary>Rysowanie</summary>
+      <div>
+        <div id="rys-baner" class="baner szary" role="status"></div>
+        <p id="rys-tryb-opis" class="opis" role="status"></p>
+        <button type="button" id="rys-pokaz" class="glowny">Pokaż rysunek na tablicy</button>
+        <button type="button" id="rys-plan" class="plan" hidden>Zdejmij rysunek z tablicy (plan)</button>
+        <p class="opis">Czas pokazywania wybierasz nad listą ekranów (Na stałe, 15 min, 1 h, 3 h).</p>
+        <div id="rys-info" class="opis" role="status" hidden></div>
+        <p id="rys-zajete" class="komunikat" role="status" hidden></p>
+
+        <h3>Płótno 128 x 64</h3>
+        <div id="rys-studio">
+          <div id="rys-fs-bar">
+            <span class="t" id="rys-fs-t">Rysowanie</span>
+            <button type="button" id="rys-fs-obroc" aria-pressed="true">Obróć</button>
+            <button type="button" id="rys-fs-siatka" aria-pressed="true">Siatka</button>
+            <button type="button" id="rys-fs-zamknij">Zamknij</button>
+          </div>
+          <div id="rys-box">
+            <div class="stage" id="rys-stage" role="img" aria-label="Płótno do rysowania, 128 na 64 diody">
+              <canvas id="rys-c" width="128" height="64"></canvas>
+              <canvas id="rys-siatka" width="1024" height="512"></canvas>
+            </div>
+          </div>
+          <div class="odczyt"><span id="rys-odczyt-poz">dioda x ?, y ?</span><span id="rys-odczyt-zmiany">nie rysujesz</span></div>
+          <div id="rys-tools">
+            <div class="pal" id="rys-pal" role="group" aria-label="Kolory"></div>
+            <div class="narz" id="rys-narz">
+              <button type="button" data-g="1" aria-pressed="false" aria-label="Grubość 1 dioda"><span class="kropka k1"></span>1</button>
+              <button type="button" data-g="2" aria-pressed="false" aria-label="Grubość 2 diody"><span class="kropka k2"></span>2</button>
+              <button type="button" data-g="3" aria-pressed="true" aria-label="Grubość 3 diody"><span class="kropka k3"></span>3</button>
+              <button type="button" id="rys-gumka" aria-pressed="false">Gumka</button>
+              <button type="button" id="rys-cofnij" disabled>Cofnij</button>
+              <button type="button" id="rys-ponow" disabled>Ponów</button>
+              <button type="button" id="rys-wyczysc" class="ostrozny tylko-normalnie">Wyczyść</button>
+              <button type="button" id="rys-fs-otworz" class="tylko-normalnie">Pełny ekran</button>
+            </div>
+            <div class="odczyt normalnie"><span id="rys-kroki"></span><label class="cb"><input type="checkbox" id="rys-siatka-chk" checked> siatka</label></div>
+          </div>
+        </div>
+        <p class="opis">Gumka przywraca czarne tło. Cofnij i Ponów działają na całe pociągnięcie (od dotknięcia do uniesienia palca). Biały zużywa najwięcej prądu (niżej). Pierwsze dotknięcie płótna zaczyna sesję rysowania, tylko jeden telefon rysuje naraz.</p>
+        <button type="button" id="rys-zakoncz" hidden>Zakończ rysowanie (zwolnij płótno)</button>
+
+        <h3>Prąd i jasność</h3>
+        <div class="miernik" aria-hidden="true"><i id="rys-m-pasek"></i><s id="rys-m-limit"></s></div>
+        <div class="skala" aria-hidden="true"><span>0 A</span><span>kreska: limit prądu</span><span>4 A</span></div>
+        <dl class="stan">
+          <div><dt>Szacunek prądu</dt><dd id="rys-p-prad">0,8 A</dd></div>
+          <div><dt>Jasność na tablicy</dt><dd id="rys-p-jasn">-</dd></div>
+        </dl>
+        <div id="rys-p-ostrz" class="ostrzezenie" role="status" hidden></div>
+        <p class="opis" id="rys-p-info"></p>
+
+        <h3>Moje rysunki (zapis w pamięci tablicy)</h3>
+        <p class="opis">Zapis idzie do pamięci plików tablicy, tylko po dotknięciu "Zapisz". Do 16 rysunków, zostają po restarcie i po wyłączeniu zasilania. Pozycja "Szkic" zapisuje się sama, gdy przez 10 minut nikt nie rysuje (jedna kopia, nadpisywana).</p>
+        <div class="wiersz"><input type="text" id="rys-nazwa" maxlength="16" placeholder="nazwa rysunku (do 16 znaków)" aria-label="Nazwa rysunku"></div>
+        <div class="wiersz"><select id="rys-gdzie" aria-label="Gdzie zapisać"></select><button type="button" id="rys-zapisz">Zapisz</button></div>
+        <div id="rys-lista"></div>
+        <p class="opis" id="rys-lista-suma"></p>
+
+        <details class="nied">
+          <summary>Jak to działa (skrót)</summary>
+          <div class="opis">
+            <p><b>Na tablicy jest jedno płótno</b> (24 576 bajtów w pamięci PSRAM). Telefon wysyła tylko małe paczki z pociągnięciami co ok. 80 ms, nie obrazy.</p>
+            <p><b>Na czas:</b> rysunek jest na tablicy do końca czasu (nawet gdy zamkniesz stronę), potem tablica wraca do tego, co było. Płótno zostaje jeszcze 10 minut w pamięci, potem zapisuje się jako "Szkic".</p>
+            <p><b>Na stałe:</b> tablica pokazuje <b>zapisany</b> rysunek i po restarcie sama go wczytuje. Niezapisanego nie da się pokazać na stałe.</p>
+            <p><b>Jasność i prąd:</b> rysunek podlega jasności z planu, suwakowi i ogranicznikowi prądu jak każdy ekran. Zbyt jasny rysunek tablica przyciemnia w całości.</p>
+          </div>
+        </details>
+      </div>
+    </details>
+
     <details class="sekcja" id="plan-sek">
       <summary>Plan doby</summary>
       <div>
@@ -285,6 +358,7 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
 
   <script src="/pilot.js"></script>
   <script src="/plan.js"></script>
+  <script src="/rysuj.js"></script>
 </body>
 </html>
 )PILOT";
@@ -406,6 +480,51 @@ label.cb input { width: 24px; height: 24px; min-height: 0; margin: 0; flex: none
 .glowny { background: var(--akcent); color: #06121f; border-color: var(--akcent); font-weight: 700; }
 .glowny[disabled] { background: var(--panel); color: var(--przygaszony); border-color: var(--linia); font-weight: 400; }
 button[disabled] { opacity: .45; cursor: default; }
+/* Rysowanie z telefonu (rysuj.js, makieta docs/makiety/pilot_rysowanie.html). Uwaga: w pełnym ekranie strona jest zablokowana (body.blok). */
+body.blok { position: fixed; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; overscroll-behavior: none; max-width: none; padding: 0; }
+.ostrzezenie { background: #3a2a0a; border: 1px solid #ff8a1a; color: #ffd9a8; border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: .88rem; }
+.ostrzezenie[hidden], .komunikat[hidden], .baner[hidden], #rys-sek button[hidden], #rys-sek .opis[hidden] { display: none; }
+#rys-sek .baner.szary { background: #10161d; border-color: var(--linia); color: var(--przygaszony); }
+#rys-sek .glowny { width: 100%; min-height: 48px; }
+.stage { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border: 1px solid var(--linia); border-radius: 6px; overflow: hidden; background: #000; cursor: crosshair; margin: 0 auto; }
+.stage canvas { position: absolute; left: 0; top: 0; width: auto; border: 0; border-radius: 0; transform-origin: 0 0; image-rendering: pixelated; display: block; pointer-events: none; }
+#rys-siatka.wyl { display: none; }
+#rys-box { display: block; }
+#rys-fs-bar { display: none; align-items: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px; border-bottom: 1px solid var(--linia); background: #0e141b; }
+#rys-fs-bar .t { flex: 1; min-width: 0; font-size: .8rem; color: var(--przygaszony); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rys-fs-bar button { margin: 0; min-height: 44px; padding: 6px 10px; font-size: .9rem; }
+.odczyt { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--przygaszony); font-size: .78rem; margin-top: 6px; }
+.odczyt label.cb { margin: 0; min-height: 0; color: var(--przygaszony); }
+.odczyt label.cb input { width: 18px; height: 18px; }
+#rys-tools { margin-top: 8px; }
+.pal { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw { width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 10px; border: 2px solid #0b0f14; box-shadow: 0 0 0 1px var(--linia); flex: 0 0 auto; position: relative; }
+button.sw[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff; }
+.sw.wlasny { overflow: hidden; display: block; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.sw.wlasny input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; min-height: 0; }
+.narz { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.narz button { margin: 0; padding: 6px 4px; font-size: .9rem; line-height: 1.15; }
+.kropka { display: inline-block; background: currentColor; vertical-align: middle; margin-right: 4px; }
+.kropka.k1 { width: 5px; height: 5px; } .kropka.k2 { width: 9px; height: 9px; } .kropka.k3 { width: 13px; height: 13px; }
+button.ostrozny.potw { background: #3a1f1a; border-color: var(--zly); font-weight: 700; }
+#rys-studio.fs { position: fixed; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 100; background: var(--tlo); display: flex; flex-direction: column; margin: 0; }
+#rys-studio.fs #rys-fs-bar { display: flex; }
+#rys-studio.fs #rys-box { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#rys-studio.fs .stage { margin: 0; }
+#rys-studio.fs #rys-tools { flex: 0 0 auto; margin: 0; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: #0e141b; border-top: 1px solid var(--linia); }
+#rys-studio.fs .pal { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; -webkit-overflow-scrolling: touch; padding: 2px 2px 6px; }
+#rys-studio.fs .odczyt, #rys-studio.fs .normalnie, #rys-studio.fs .tylko-normalnie { display: none; }
+#rys-studio.fs .narz { grid-template-columns: repeat(6, 1fr); margin-top: 2px; gap: 6px; }
+.miernik { position: relative; height: 14px; background: #10161d; border: 1px solid var(--linia); border-radius: 7px; overflow: hidden; margin: 8px 0 4px; }
+.miernik i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--akcent); }
+.miernik i.duzo { background: #ff8a1a; }
+.miernik s { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #fff; }
+.skala { display: flex; justify-content: space-between; color: var(--przygaszony); font-size: .7rem; }
+.rys { padding: 10px 0; border-top: 1px solid #1e2833; }
+.rys .nazwa { font-weight: 600; overflow-wrap: anywhere; }
+.rys .meta { font-size: .74rem; color: var(--przygaszony); margin-bottom: 6px; }
+.rys .akcje { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.rys .akcje button { margin: 0; padding: 6px 4px; font-size: .85rem; min-height: 44px; }
 )PILOT";
 
 const char kPilotJs[] = R"PILOT(// Pilot tablicy. Strona nie liczy niczego sama: wysyła polecenia i pokazuje stan oraz klatkę z tablicy.
@@ -600,6 +719,8 @@ function wybierz(indeks) {
     return Promise.resolve(false);
   }
   podpowiedz = '';
+  // Kafel RYSOWANIE otwiera sekcję rysowania (rysuj.js) i pokazuje rysunek w wybranym czasie.
+  if (WYBOR[indeks][0] === 'inne.rysowanie' && typeof RYS_KAFEL === 'function') return RYS_KAFEL();
   return polecenie('wybor', indeks, tryb).then(() => true);
 }
 
@@ -913,7 +1034,7 @@ function opisKodu(kod) {
   return kod === -1 ? 'brak połączenia' : `HTTP ${kod}`;
 }
 
-const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz'];
+const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysowanie'];
 
 function czasyEkranow() {
   const lista = stan.klatkiEkranow || [];
@@ -1684,6 +1805,663 @@ const PLAN = (() => {
     rysujWszystko();
   }
   start();
+})();
+)PILOT";
+
+const char kPilotDrawJs[] = R"PILOT('use strict';
+// Rysowanie z telefonu (sekcja "Rysowanie" strony pilota, C11). Układ i zachowanie: docs/makiety/pilot_rysowanie.html i
+// docs/18_rysowanie.md. Telefon trzyma własną kopię płótna (do rysowania bez opóźnienia) i wysyła na tablicę małe paczki
+// (POST /api/rysuj, do 256 B, co ok. 80 ms), nie obrazy. Prawdą jest płótno w tablicy: po błędzie numeru paczki (409 "seq")
+// i po otwarciu rysunku strona pobiera je na nowo (GET /api/plotno). Jasność i limit prądu liczy tablica; tu jest tylko
+// ostrzeżenie z miernikiem (bez blokowania kolorów), liczone tym samym modelem co core/power_estimate (przybliżenie).
+// Format paczki: core/drawing.h. Wymaga pilot.js (globalne: $, stan, polecenie, tryb, godzina, dzien, WYBOR).
+
+// model (czyste funkcje i kolejka paczek, testowane w tests/pilot_js/rysuj.test.js)
+const RYS_MODEL = (() => {
+  const W = 128, H = 64;
+  const MAX_PUNKTOW = 120;      // kDrawMaxPoints
+  const MAX_PACZKA = 256;       // kDrawPacketMax
+  const KROKI = 50;             // kDrawUndoSteps
+  const OP_LINIA = 1, OP_COFNIJ = 2, OP_PONOW = 3, OP_WYCZYSC = 4;
+  const MODEL_PRADU = { spoczynek: 0.8, pelnaBiel: 16 };  // jak core/power_estimate (domyślny model), przybliżenie
+  const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+
+  // Bity pierwszego bajtu po numerze: 0 koniec pociągnięcia, 1 gumka, 2-3 grubość minus 1.
+  const flagi = (gumka, grubosc, koniec) => (koniec ? 1 : 0) | (gumka ? 2 : 0) | ((grubosc - 1) << 2);
+
+  function paczkaLinii(seq, fl, rgb, punkty) {
+    const n = punkty.length;
+    const b = new Uint8Array(8 + 2 * n);
+    b[0] = OP_LINIA; b[1] = seq & 255; b[2] = (seq >> 8) & 255; b[3] = fl;
+    b[4] = rgb[0]; b[5] = rgb[1]; b[6] = rgb[2]; b[7] = n;
+    for (let i = 0; i < n; i++) { b[8 + 2 * i] = punkty[i][0]; b[9 + 2 * i] = punkty[i][1]; }
+    return b;
+  }
+  const paczkaProsta = (op, seq) => Uint8Array.of(op, seq & 255, (seq >> 8) & 255);
+
+  // Kolejka paczek do wysłania po kolei. Pociągnięcie to jedna pozycja, do której dochodzą punkty (jedna paczka może nieść
+  // ich do 120, dłuższe dzielimy, a każda następna zaczyna od ostatniego punktu poprzedniej, więc linia jest ciągła).
+  // Numer paczki nadajemy dopiero przy wysyłaniu i zatwierdzamy po odpowiedzi; ponowienie tej samej paczki jest bezpieczne
+  // (tablica rozpoznaje powtórzony numer).
+  class Kolejka {
+    constructor() { this.zeruj(0); }
+    zeruj(seq) { this.pozycje = []; this.seq = seq & 65535; this.wLocie = null; }
+    poczatek(gumka, grubosc, rgb) {
+      this.pozycje.push({ linia: true, gumka, grubosc, rgb, pkt: [], przeniesiony: false, koniec: false });
+    }
+    otwarta() { const o = this.pozycje[this.pozycje.length - 1]; return o && o.linia && !o.koniec ? o : null; }
+    punkt(x, y) {
+      const o = this.otwarta();
+      if (!o) return;
+      const ost = o.pkt[o.pkt.length - 1];
+      if (ost && ost[0] === x && ost[1] === y) return;
+      o.pkt.push([x, y]);
+    }
+    zakoncz() { const o = this.otwarta(); if (o) o.koniec = true; }
+    operacja(op) { this.pozycje.push({ linia: false, op }); }
+    nowych(o) { return o.pkt.length - (o.przeniesiony ? 1 : 0); }
+    gotowa() {
+      const p = this.pozycje[0];
+      if (!p) return false;
+      return !p.linia || this.nowych(p) > 0 || p.koniec;
+    }
+    // Następna paczka {bajty, seq} albo null. Do czasu potwierdz() ta sama paczka jest zwracana ponownie.
+    wez() {
+      if (this.wLocie) return this.wLocie;
+      if (!this.gotowa()) return null;
+      const p = this.pozycje[0];
+      const seq = (this.seq + 1) & 65535;
+      if (!p.linia) { this.wLocie = { bajty: paczkaProsta(p.op, seq), seq, wziete: 0, koniec: true }; return this.wLocie; }
+      const wziete = Math.min(MAX_PUNKTOW, p.pkt.length);
+      const koniec = p.koniec && p.pkt.length <= MAX_PUNKTOW;
+      const bajty = paczkaLinii(seq, flagi(p.gumka, p.grubosc, koniec), p.rgb, p.pkt.slice(0, wziete));
+      this.wLocie = { bajty, seq, wziete, koniec };
+      return this.wLocie;
+    }
+    potwierdz() {
+      const w = this.wLocie;
+      if (!w) return;
+      this.wLocie = null;
+      this.seq = w.seq;
+      const p = this.pozycje[0];
+      if (w.koniec) { this.pozycje.shift(); return; }
+      p.pkt = p.pkt.slice(w.wziete - 1);  // ostatni wysłany punkt zostaje jako początek następnej paczki
+      p.przeniesiony = true;
+    }
+    pusta() { return !this.pozycje.length; }
+  }
+
+  // Wartość kanału po gamma CIE (jak core/panel_model) i średnia moc obrazu 0-1 (8 bitów).
+  const lin = (v) => { const L = v * 100 / 255; return L <= 8 ? L / 903.3 : Math.pow((L + 16) / 116, 3); };
+  const TAB = Array.from({ length: 256 }, (_, i) => Math.floor(lin(i) * 255 + 0.5) / 255);
+  function sredniaMoc(piksele) {
+    let s = 0;
+    for (let i = 0; i < piksele.length; i++) s += TAB[piksele[i]];
+    return piksele.length ? s / piksele.length : 0;
+  }
+  const prad = (moc, jasnosc, m = MODEL_PRADU) => m.spoczynek + moc * m.pelnaBiel * jasnosc / 100;
+  // Jasność po ograniczniku (w procentach, jedno miejsce po przecinku w dół), jak limitedBrightness w rdzeniu.
+  function jasnoscPoLimicie(moc, jasnosc, limit, m = MODEL_PRADU) {
+    if (prad(moc, jasnosc, m) <= limit) return jasnosc;
+    return Math.max(0, Math.floor((limit - m.spoczynek) / (moc * m.pelnaBiel / 100) * 10) / 10);
+  }
+
+  // Pozycja palca na płótnie. Obrót: płótno obrócone o 90 stopni w prawo w pionowym telefonie.
+  function punktNaPlotnie(x, y, skala, obrot) {
+    const lx = obrot ? y / skala : x / skala;
+    const ly = obrot ? (H * skala - x) / skala : y / skala;
+    return [Math.max(0, Math.min(W - 1, Math.floor(lx))), Math.max(0, Math.min(H - 1, Math.floor(ly)))];
+  }
+
+  // Ta sama kreska co w rdzeniu (Bresenham, kwadratowy pędzel), do rysowania na kopii w telefonie.
+  function kreska(piksele, x0, y0, x1, y1, rozmiar, rgb) {
+    const stempel = (x, y) => {
+      const a = -((rozmiar - 1) >> 1);
+      for (let dy = 0; dy < rozmiar; dy++) for (let dx = 0; dx < rozmiar; dx++) {
+        const px = x + a + dx, py = y + a + dy;
+        if (px < 0 || py < 0 || px >= W || py >= H) continue;
+        const i = (py * W + px) * 3;
+        piksele[i] = rgb[0]; piksele[i + 1] = rgb[1]; piksele[i + 2] = rgb[2];
+      }
+    };
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let e = dx + dy;
+    for (;;) {
+      stempel(x0, y0);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * e;
+      if (e2 >= dy) { e += dy; x0 += sx; }
+      if (e2 <= dx) { e += dx; y0 += sy; }
+    }
+  }
+
+  // Tekst błędu (pole "kod" z odpowiedzi tablicy).
+  const KODY = {
+    zajete: 'Rysuje inny telefon.',
+    brak_sesji: 'Sesja rysowania wygasła (10 minut bez rysowania). Rysunek zapisał się jako Szkic.',
+    seq: 'Paczki rozjechały się z tablicą, pobieram płótno z tablicy.',
+    za_czesto: 'Za dużo paczek naraz, spróbuj za chwilę.',
+    pamiec: 'Tablica nie ma pamięci na płótno.',
+    nazwa: 'Nazwa rysunku jest niepoprawna (do 16 znaków, bez cudzysłowu i ukośnika).',
+    numer: 'Zły numer rysunku.',
+    pelne: 'Pamięć rysunków pełna (16 z 16): nadpisz jeden albo usuń.',
+    miejsce: 'Za mało miejsca w pamięci plików tablicy.',
+    zapis: 'Zapis w pamięci tablicy się nie udał.',
+    brak: 'Nie ma takiego rysunku.',
+    uszkodzony: 'Plik rysunku jest uszkodzony.',
+    paczka: 'Tablica odrzuciła paczkę.',
+    za_duze: 'Paczka za duża.',
+  };
+  const tekstBledu = (kod) => KODY[kod] || 'Tablica odrzuciła polecenie.';
+
+  return { W, H, MAX_PUNKTOW, MAX_PACZKA, KROKI, OP_COFNIJ, OP_PONOW, OP_WYCZYSC, MODEL_PRADU, hex, flagi, paczkaLinii, paczkaProsta, Kolejka,
+    sredniaMoc, prad, jasnoscPoLimicie, punktNaPlotnie, kreska, tekstBledu };
+})();
+
+// strona
+(() => {
+  if (typeof document === 'undefined' || !document.getElementById('rys-sek')) return;
+  const M = RYS_MODEL;
+  const { W, H } = M;
+  const IND_RYS = WYBOR.findIndex((w) => w[0] === 'inne.rysowanie');
+  const przecinek = (x, d) => x.toFixed(d).replace('.', ',');
+
+  // Numer tej strony (losowy, w telefonie): tablica wpuszcza do rysowania jedną stronę naraz.
+  let wlasciciel = 0;
+  try { wlasciciel = Number(localStorage.getItem('rysId')) || 0; } catch { /* tryb prywatny bez zapisu */ }
+  if (!wlasciciel) {
+    const los = new Uint32Array(1);
+    crypto.getRandomValues(los);
+    wlasciciel = (los[0] % 4294967294) + 1;
+    try { localStorage.setItem('rysId', String(wlasciciel)); } catch { /* bez zapisu też działa, numer do końca karty */ }
+  }
+
+  const pix = new Uint8Array(W * H * 3);
+  const kolejka = new M.Kolejka();
+  let sesja = false;          // ta strona rysuje (tablica zaakceptowała start)
+  let zajete = false;         // rysuje inny telefon
+  let zmiany = false;         // niezapisane zmiany na płótnie
+  let wysylanie = false;
+  let blad = 0;
+  let nazwaPlotna = '';
+  let lista = [];             // rysunki z tablicy [{n, nazwa, b, k, m, t}]
+  let limitInfo = null;
+
+  // sieć
+  async function zapytanie(adres, metoda, tresc) {
+    const opcje = { method: metoda, credentials: 'same-origin', cache: 'no-store', headers: metoda === 'POST' ? { 'X-Pilot': '1' } : {} };
+    if (tresc !== undefined) { opcje.body = tresc; opcje.headers['Content-Type'] = typeof tresc === 'string' ? 'text/plain; charset=utf-8' : 'application/octet-stream'; }
+    return fetch(adres, opcje);
+  }
+  const adres = (sciezka, n) => `${sciezka}?o=${wlasciciel}` + (n !== undefined ? `&n=${n}` : '');
+  async function json(odp) { try { return await odp.json(); } catch { return { ok: false, kod: 'blad' }; } }
+
+  function komunikat(tekst, zly = true) {
+    const e = $('rys-info');
+    e.textContent = tekst;
+    e.className = zly ? 'komunikat' : 'opis';
+    e.hidden = !tekst;
+  }
+
+  async function pobierzPlotno() {
+    const odp = await zapytanie(adres('/api/plotno'), 'GET');
+    if (!odp.ok) { const j = await json(odp); return j; }
+    const bajty = new Uint8Array(await odp.arrayBuffer());
+    if (bajty.length !== W * H * 3) return { ok: false, kod: 'blad' };
+    pix.set(bajty);
+    kolejka.zeruj(Number(odp.headers.get('X-Seq')) || 0);
+    odswiez();
+    return { ok: true };
+  }
+
+  async function start() {
+    if (sesja) return true;
+    let odp;
+    try { odp = await zapytanie(adres('/api/rysuj/sesja') + '&k=start', 'POST'); } catch { komunikat('Brak połączenia z tablicą.'); return false; }
+    const j = await json(odp);
+    if (!j.ok) {
+      zajete = j.kod === 'zajete';
+      komunikat(M.tekstBledu(j.kod));
+      pokazStan();
+      return false;
+    }
+    zajete = false;
+    sesja = true;
+    komunikat('');
+    const p = await pobierzPlotno().catch(() => ({ ok: false }));
+    if (!p.ok) { sesja = false; komunikat(M.tekstBledu(p.kod)); return false; }
+    pokazStan();
+    return true;
+  }
+
+  async function zakonczSesje() {
+    if (!sesja) return;
+    await wyslijWszystko();
+    try { await zapytanie(adres('/api/rysuj/sesja') + '&k=stop', 'POST'); } catch { /* sesja i tak wygaśnie */ }
+    sesja = false;
+    komunikat('Zakończono rysowanie. Płótno zostało w tablicy, niezapisany rysunek jest w Szkicu.', false);
+    pokazStan();
+    odswiezListe();
+  }
+
+  // Wysyła paczki po jednej (następna dopiero po odpowiedzi). Zdalne odrzucenia: seq (pobranie płótna), brak sesji.
+  async function pompa() {
+    if (wysylanie) return;
+    wysylanie = true;
+    try {
+      for (;;) {
+        const paczka = kolejka.wez();
+        if (!paczka) break;
+        let odp;
+        try { odp = await zapytanie(adres('/api/rysuj'), 'POST', paczka.bajty); } catch {
+          blad++;
+          if (blad > 4) { komunikat('Brak połączenia z tablicą. Rysunek na telefonie jest, na tablicy mogą brakować ostatnich kresek.'); break; }
+          await new Promise((r) => setTimeout(r, 400 * blad));
+          continue;
+        }
+        blad = 0;
+        const j = await json(odp);
+        if (j.ok) { kolejka.potwierdz(); continue; }
+        if (j.kod === 'za_czesto') { await new Promise((r) => setTimeout(r, 200)); continue; }
+        if (j.kod === 'seq' || j.kod === 'brak_sesji') {
+          komunikat(M.tekstBledu(j.kod), j.kod !== 'seq');
+          kolejka.zeruj(0);
+          sesja = false;
+          if (await start()) komunikat(M.tekstBledu(j.kod), j.kod !== 'seq');
+          break;
+        }
+        if (j.kod === 'zajete') { sesja = false; zajete = true; kolejka.zeruj(0); komunikat(M.tekstBledu(j.kod)); pokazStan(); break; }
+        kolejka.zeruj(j.seq || 0);
+        komunikat(M.tekstBledu(j.kod));
+        break;
+      }
+    } finally { wysylanie = false; }
+  }
+  async function wyslijWszystko() {
+    for (let i = 0; i < 20 && (!kolejka.pusta() || wysylanie); i++) {
+      if (!wysylanie) await pompa();
+      else await new Promise((r) => setTimeout(r, 50));
+      if (blad > 4) break;
+    }
+  }
+
+  // płótno
+  const cv = $('rys-c'), cx = cv.getContext('2d');
+  let rafWisi = false;
+  function narysuj() {
+    const img = cx.createImageData(W, H), d = img.data;
+    for (let i = 0, o = 0; i < pix.length; i += 3, o += 4) { d[o] = pix[i]; d[o + 1] = pix[i + 1]; d[o + 2] = pix[i + 2]; d[o + 3] = 255; }
+    cx.putImageData(img, 0, 0);
+  }
+  function odswiez() {
+    if (rafWisi) return;
+    rafWisi = true;
+    requestAnimationFrame(() => { rafWisi = false; narysuj(); pokazPrad(); pokazStan(); });
+  }
+
+  // prąd: tylko ostrzeżenie i miernik
+  function pokazPrad() {
+    const s = stan || {};
+    const limit = s.limitPradu > 0 ? s.limitPradu : 3.5;
+    const jasn = s.jasnoscZadana > 0 ? s.jasnoscZadana : 60;
+    const moc = M.sredniaMoc(pix);
+    const a = M.prad(moc, jasn);
+    const jOgr = M.jasnoscPoLimicie(moc, jasn, limit);
+    const ogr = jOgr < jasn;
+    $('rys-p-prad').textContent = przecinek(a, 1) + ' A' + (ogr ? ' (po limicie ' + przecinek(M.prad(moc, jOgr), 1) + ' A)' : '');
+    $('rys-p-jasn').textContent = Math.round(jasn) + '%' + (ogr ? ' (limit: ' + przecinek(jOgr, 1) + '%)' : '');
+    const pasek = $('rys-m-pasek');
+    pasek.style.width = Math.min(100, a / 4 * 100) + '%';
+    pasek.className = ogr ? 'duzo' : '';
+    $('rys-m-limit').style.left = Math.min(100, limit / 4 * 100) + '%';
+    const o = $('rys-p-ostrz');
+    o.hidden = !ogr;
+    if (ogr) {
+      o.textContent = 'Za dużo jasnych diod: przy jasności ' + Math.round(jasn) + '% rysunek brałby ok. ' + przecinek(a, 1) + ' A. Limit prądu to ' + przecinek(limit, 1) +
+        ' A, więc tablica przyciemni CAŁY rysunek do ' + przecinek(jOgr, 1) + '% (nie tylko białe miejsca). Ciemniejsze kolory albo mniej wypełnienia: obraz zostanie jaśniejszy.';
+    }
+    const bialy = Math.floor((limit - M.MODEL_PRADU.spoczynek) / M.MODEL_PRADU.pelnaBiel * 1000) / 10;
+    $('rys-p-info').textContent = 'Cały ekran biały tablica pokaże najwyżej z jasnością ' + przecinek(bialy, 1) + '% (limit ' + przecinek(limit, 1) +
+      ' A). Szacunek z modelu, nie pomiar: ' + przecinek(M.MODEL_PRADU.spoczynek, 1) + ' A pusty, ' + M.MODEL_PRADU.pelnaBiel + ' A pełna biel.';
+    $('rys-fs-t').textContent = przecinek(a, 1) + ' A' + (ogr ? ', przyciemni do ' + Math.round(jOgr) + '%' : ', bez limitu');
+  }
+
+  // stan sesji i tablicy
+  function pokazStan() {
+    const s = stan || {};
+    const inny = zajete || (s.rysS === 1 && !sesja);
+    const cofniec = sesja && s.rysK >= 0 ? s.rysK : 0;
+    $('rys-cofnij').disabled = !sesja;
+    $('rys-ponow').disabled = !sesja;
+    $('rys-kroki').textContent = sesja ? 'Do cofnięcia: ' + cofniec + ' z ' + M.KROKI : '';
+    $('rys-zajete').hidden = !inny;
+    $('rys-zajete').textContent = 'Rysuje inny telefon. Możesz obejrzeć rysunki z listy, ale rysować będzie można, gdy tamten skończy (najpóźniej po 10 minutach bez rysowania).';
+    $('rys-stage').style.opacity = inny ? '.45' : '1';
+    $('rys-zakoncz').hidden = !sesja;
+    $('rys-odczyt-zmiany').textContent = !sesja ? 'nie rysujesz' : zmiany ? 'niezapisane zmiany' : 'bez zmian';
+    const na = s.ekran === 12;
+    $('rys-baner').className = na ? 'baner' : 'baner szary';
+    $('rys-baner').textContent = na
+      ? 'Na tablicy jest RYSOWANIE.' + (s.wyborCzas === IND_RYS && s.wyborCzasDo > s.teraz ? ' Do ' + godzina.format(s.wyborCzasDo) + ', potem wraca do poprzedniego ekranu.' : ' Na stałe (po restarcie wraca).')
+      : 'Rysunek jest na płótnie tablicy tylko wtedy, gdy ktoś rysuje. Tablica go nie pokazuje: wybierz czas nad listą ekranów i dotknij "Pokaż rysunek na tablicy".';
+    $('rys-plan').hidden = !na;
+    $('rys-tryb-opis').textContent = tryb === 0
+      ? 'Na stałe: tablica pokazuje ZAPISANY rysunek (z listy niżej) i po restarcie sama go wczytuje.'
+      : 'Rysunek pokaże się na ' + (tryb === 15 ? '15 minut' : tryb === 60 ? '1 godzinę' : '3 godziny') + ' (także niezapisany), potem tablica wróci do poprzedniego ekranu.';
+  }
+
+  // układ: zwykły i pełny ekran z obrotem
+  let pelny = false, obrot = true, siatka = true, skala = 3, rotAkt = false;
+  const stage = $('rys-stage'), box = $('rys-box'), sg = $('rys-siatka');
+  function rysujSiatke() {
+    const g = sg.getContext('2d');
+    g.clearRect(0, 0, 1024, 512);
+    g.lineWidth = 2;
+    for (let x = 0; x <= W; x++) { g.strokeStyle = x % 8 === 0 ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.13)'; g.beginPath(); g.moveTo(x * 8, 0); g.lineTo(x * 8, 512); g.stroke(); }
+    for (let y = 0; y <= H; y++) { g.strokeStyle = y % 8 === 0 ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.13)'; g.beginPath(); g.moveTo(0, y * 8); g.lineTo(1024, y * 8); g.stroke(); }
+  }
+  function uklad() {
+    const wys = window.innerHeight > window.innerWidth;
+    rotAkt = pelny && obrot && wys;
+    const bw = box.clientWidth || 300, bh = pelny ? box.clientHeight : 1e9;
+    const lw = rotAkt ? H : W, lh = rotAkt ? W : H;
+    skala = Math.max(1, Math.min((bw - 2) / lw, (bh - 2) / lh));
+    stage.style.width = (lw * skala + 2) + 'px';
+    stage.style.height = (lh * skala + 2) + 'px';
+    for (const el of [cv, sg]) {
+      el.style.width = (W * skala) + 'px';
+      el.style.height = (H * skala) + 'px';
+      el.style.transform = rotAkt ? 'translate(' + (H * skala) + 'px,0) rotate(90deg)' : 'none';
+      el.style.left = '1px';
+      el.style.top = '1px';
+    }
+    sg.classList.toggle('wyl', !siatka);
+    $('rys-fs-siatka').setAttribute('aria-pressed', String(siatka));
+    $('rys-fs-obroc').setAttribute('aria-pressed', String(obrot));
+    $('rys-fs-obroc').hidden = !wys;
+  }
+  function punkt(ev) {
+    const r = stage.getBoundingClientRect();
+    return M.punktNaPlotnie(ev.clientX - r.left - 1, ev.clientY - r.top - 1, skala, rotAkt);
+  }
+  function pelnyEkran(on) {
+    pelny = on;
+    $('rys-studio').classList.toggle('fs', on);
+    document.body.classList.toggle('blok', on);
+    if (on) window.scrollTo(0, 0);
+    uklad();
+    odswiez();
+  }
+  $('rys-fs-otworz').addEventListener('click', async () => { if (await start()) pelnyEkran(true); });
+  $('rys-fs-zamknij').addEventListener('click', () => pelnyEkran(false));
+  $('rys-fs-obroc').addEventListener('click', () => { obrot = !obrot; uklad(); });
+  $('rys-fs-siatka').addEventListener('click', () => { siatka = !siatka; $('rys-siatka-chk').checked = siatka; uklad(); });
+  $('rys-siatka-chk').addEventListener('change', (e) => { siatka = e.target.checked; uklad(); });
+  window.addEventListener('resize', uklad);
+  window.addEventListener('orientationchange', () => setTimeout(uklad, 150));
+
+  // narzędzia
+  const KOLORY = [['czerwony', '#ff2a2a'], ['pomarańczowy', '#ff8a1a'], ['żółty', '#ffd400'], ['limonkowy', '#a6ff2a'], ['zielony', '#39ff6a'], ['turkusowy', '#19e6c8'],
+    ['błękitny', '#8ff0ff'], ['niebieski', '#3a6bff'], ['fioletowy', '#9a4bff'], ['magenta', '#ff3df0'], ['różowy', '#ff8fb8'], ['biały', '#ffffff'], ['szary', '#808080'], ['brązowy', '#8a4b1a']];
+  let kolor = KOLORY[0][1], grub = 3, gumka = false;
+  const pal = $('rys-pal');
+  for (const [nazwa, h] of KOLORY) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sw'; b.style.background = h; b.dataset.h = h;
+    b.setAttribute('aria-label', nazwa);
+    b.setAttribute('aria-pressed', String(h === kolor));
+    b.addEventListener('click', () => { kolor = h; gumka = false; zaznacz(); });
+    pal.append(b);
+  }
+  const wl = document.createElement('label');
+  wl.className = 'sw wlasny';
+  wl.setAttribute('aria-label', 'własny kolor');
+  const wi = document.createElement('input');
+  wi.type = 'color'; wi.value = '#ff7a00';
+  wi.addEventListener('input', () => { kolor = wi.value; gumka = false; zaznacz(); });
+  wl.append(wi);
+  pal.append(wl);
+  function zaznacz() {
+    for (const b of pal.querySelectorAll('button.sw')) b.setAttribute('aria-pressed', String(!gumka && b.dataset.h === kolor));
+    for (const b of $('rys-narz').querySelectorAll('[data-g]')) b.setAttribute('aria-pressed', String(Number(b.dataset.g) === grub));
+    $('rys-gumka').setAttribute('aria-pressed', String(gumka));
+  }
+  for (const b of $('rys-narz').querySelectorAll('[data-g]')) b.addEventListener('click', () => { grub = Number(b.dataset.g); zaznacz(); });
+  $('rys-gumka').addEventListener('click', () => { gumka = !gumka; zaznacz(); });
+  zaznacz();
+
+  async function operacja(op) {
+    if (!(await start())) return;
+    kolejka.operacja(op);
+    zmiany = true;
+    if (op === M.OP_WYCZYSC) { pix.fill(0); odswiez(); }
+    await wyslijWszystko();
+    if (op !== M.OP_WYCZYSC) await pobierzPlotno().catch(() => {});
+  }
+  // Cofnięcie i ponowienie liczy tablica (kolejka kroków jest u niej), więc po paczce pobieramy płótno.
+  $('rys-cofnij').addEventListener('click', () => operacja(M.OP_COFNIJ));
+  $('rys-ponow').addEventListener('click', () => operacja(M.OP_PONOW));
+  let wyczyscTimer = 0;
+  $('rys-wyczysc').addEventListener('click', () => {
+    const b = $('rys-wyczysc');
+    if (!b.classList.contains('potw')) {
+      b.classList.add('potw'); b.textContent = 'Na pewno?';
+      wyczyscTimer = setTimeout(() => { b.classList.remove('potw'); b.textContent = 'Wyczyść'; }, 3000);
+      return;
+    }
+    clearTimeout(wyczyscTimer);
+    b.classList.remove('potw'); b.textContent = 'Wyczyść';
+    operacja(M.OP_WYCZYSC);
+  });
+
+  // pociągnięcia: Pointer Events, paczki co 80 ms
+  let rysuje = false, ost = null, flushT = 0;
+  const rgbKreski = () => (gumka ? [0, 0, 0] : M.hex(kolor));
+  function ruch(p) {
+    if (ost && ost[0] === p[0] && ost[1] === p[1]) return;
+    if (ost) M.kreska(pix, ost[0], ost[1], p[0], p[1], grub, rgbKreski()); else M.kreska(pix, p[0], p[1], p[0], p[1], grub, rgbKreski());
+    ost = p;
+    kolejka.punkt(p[0], p[1]);
+    zmiany = true;
+    odswiez();
+  }
+  stage.addEventListener('pointerdown', async (ev) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    ev.preventDefault();
+    if (!sesja) { await start(); return; }  // pierwsze dotknięcie otwiera sesję, rysuje się od następnego
+    try { stage.setPointerCapture(ev.pointerId); } catch { /* Safari bez przechwycenia też działa */ }
+    rysuje = true; ost = null;
+    kolejka.poczatek(gumka, grub, rgbKreski());
+    ruch(punkt(ev));
+    clearInterval(flushT);
+    flushT = setInterval(pompa, 80);
+  });
+  stage.addEventListener('pointermove', (ev) => {
+    const p = punkt(ev);
+    $('rys-odczyt-poz').textContent = 'dioda x ' + p[0] + ', y ' + p[1];
+    if (!rysuje) return;
+    ev.preventDefault();
+    const lista2 = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+    for (const e of (lista2.length ? lista2 : [ev])) ruch(punkt(e));
+  });
+  function koniecRysowania() {
+    if (!rysuje) return;
+    rysuje = false;
+    clearInterval(flushT);
+    kolejka.zakoncz();
+    ost = null;
+    pompa();
+    odswiez();
+  }
+  stage.addEventListener('pointerup', koniecRysowania);
+  stage.addEventListener('pointercancel', koniecRysowania);
+  // Safari: bez tego strona potrafi się przewijać albo powiększać mimo touch-action.
+  for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+  for (const t of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) stage.addEventListener(t, (e) => e.preventDefault());
+  document.addEventListener('touchmove', (e) => { if (pelny && !e.target.closest('.pal')) e.preventDefault(); }, { passive: false });
+
+  // galeria: lista z tablicy, zapis, otwarcie, usunięcie
+  async function odswiezListe() {
+    try {
+      const odp = await zapytanie('/api/rysunki', 'GET');
+      if (!odp.ok) return;
+      const j = await odp.json();
+      lista = j.r || [];
+      limitInfo = j;
+      pokazListe();
+    } catch { /* lista odświeży się przy następnej okazji */ }
+  }
+  const blokKB = (b) => Math.ceil(b / 4096) * 4;
+  let usunPotw = -1;
+  function przycisk(tekst, fn, klasa) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = tekst;
+    if (klasa) b.className = klasa;
+    b.addEventListener('click', fn);
+    return b;
+  }
+  function pokazListe() {
+    const L = $('rys-lista');
+    L.replaceChildren();
+    for (const r of lista) {
+      const d = document.createElement('div');
+      d.className = 'rys';
+      const n = document.createElement('div');
+      n.className = 'nazwa';
+      n.textContent = (r.n ? '#' + r.n + ' ' : 'Szkic: ') + (r.n ? r.nazwa : r.nazwa) + (limitInfo && limitInfo.pin === r.n ? ' (na stałe)' : '');
+      const m = document.createElement('div');
+      m.className = 'meta';
+      m.textContent = przecinek(r.b / 1024, 1) + ' KB (' + (r.m === 1 ? 'paleta + RLE' : 'surowy RGB') + ', ' + r.k + ' kol.), w pamięci plików ' + blokKB(r.b) + ' KB' +
+        (r.t > 1e9 ? ', ' + dzien.format(r.t * 1000) + ' ' + godzina.format(r.t * 1000) : '');
+      const a = document.createElement('div');
+      a.className = 'akcje';
+      a.append(
+        przycisk('Otwórz', () => otworz(r)),
+        przycisk('Na tablicę', () => naTablice(r)),
+        przycisk(usunPotw === r.n ? 'Na pewno?' : 'Usuń', () => usun(r), 'ostrozny' + (usunPotw === r.n ? ' potw' : '')),
+      );
+      d.append(n, m, a);
+      L.append(d);
+    }
+    const zapisane = lista.filter((r) => r.n > 0);
+    const razem = lista.reduce((s, r) => s + r.b, 0), blok = lista.reduce((s, r) => s + blokKB(r.b), 0);
+    $('rys-lista-suma').textContent = 'Zapisane: ' + zapisane.length + ' z ' + (limitInfo ? limitInfo.max : 16) + ' (plus Szkic). Razem ' + przecinek(razem / 1024, 1) +
+      ' KB, w pamięci plików z zaokrągleniem do bloków 4 KB: ' + blok + ' KB.' + (limitInfo ? ' Wolne w pamięci tablicy: ' + Math.floor(limitInfo.wolne / 1024) + ' KB.' : '');
+    const sel = $('rys-gdzie');
+    const poprzedni = sel.value;
+    sel.replaceChildren();
+    const pelne = zapisane.length >= (limitInfo ? limitInfo.max : 16);
+    const nowy = document.createElement('option');
+    nowy.value = '0';
+    nowy.textContent = pelne ? 'Pełno: nadpisz jeden' : 'Nowy';
+    nowy.disabled = pelne;
+    sel.append(nowy);
+    for (const r of zapisane) {
+      const op = document.createElement('option');
+      op.value = String(r.n);
+      op.textContent = 'Nadpisz #' + r.n + ' ' + r.nazwa;
+      sel.append(op);
+    }
+    sel.value = [...sel.options].some((o) => o.value === poprzedni && !o.disabled) ? poprzedni : (pelne && zapisane.length ? String(zapisane[0].n) : '0');
+  }
+  async function otworz(r) {
+    if (zmiany && $('rys-info').dataset.otw !== String(r.n)) {
+      $('rys-info').dataset.otw = String(r.n);
+      komunikat('Masz niezapisane zmiany. Dotknij "Otwórz" jeszcze raz, żeby je porzucić i otworzyć: ' + r.nazwa + '.');
+      return;
+    }
+    $('rys-info').dataset.otw = '';
+    if (!(await start())) return;
+    await wyslijWszystko();
+    const odp = await zapytanie(adres('/api/rysunki/otworz', r.n), 'POST');
+    const j = await json(odp);
+    if (!j.ok) { komunikat(M.tekstBledu(j.kod)); return; }
+    const p = await pobierzPlotno().catch(() => ({ ok: false }));
+    if (!p.ok) { komunikat(M.tekstBledu(p.kod)); return; }
+    zmiany = false;
+    nazwaPlotna = r.nazwa;
+    komunikat('Otwarto: ' + r.nazwa + ' (historia cofania wyczyszczona).', false);
+  }
+  async function usun(r) {
+    if (usunPotw !== r.n) {
+      usunPotw = r.n;
+      pokazListe();
+      setTimeout(() => { if (usunPotw === r.n) { usunPotw = -1; pokazListe(); } }, 3000);
+      return;
+    }
+    usunPotw = -1;
+    const odp = await zapytanie(adres('/api/rysunki/usun', r.n), 'POST');
+    const j = await json(odp);
+    komunikat(j.ok ? 'Usunięto: ' + r.nazwa + '.' : M.tekstBledu(j.kod), !j.ok);
+    odswiezListe();
+  }
+  $('rys-zapisz').addEventListener('click', async () => {
+    if (!(await start())) return;
+    await wyslijWszystko();
+    const nazwa = ($('rys-nazwa').value || nazwaPlotna || 'Bez nazwy').slice(0, 16);
+    $('rys-zapisz').disabled = true;
+    komunikat('Zapisuję w pamięci tablicy...', false);
+    try {
+      const odp = await zapytanie(adres('/api/rysunki/zapisz', Number($('rys-gdzie').value)), 'POST', nazwa);
+      const j = await json(odp);
+      if (!j.ok) { komunikat(M.tekstBledu(j.kod)); return; }
+      zmiany = false;
+      nazwaPlotna = nazwa;
+      komunikat('Zapisano "' + nazwa + '" jako #' + j.n + '. Zapis trwa chwilę, tablica rysuje dalej.', false);
+      odswiezListe();
+    } catch { komunikat('Brak połączenia z tablicą.'); } finally { $('rys-zapisz').disabled = false; pokazStan(); }
+  });
+  $('rys-zakoncz').addEventListener('click', zakonczSesje);
+
+  // co pokazuje tablica
+  // Na stałe: zapisany rysunek (n) wczytuje się do osobnego bufora w tablicy i dopiero wtedy kafel jest dostępny.
+  async function pokazNaTablicy(slot) {
+    if (tryb === 0) {
+      let n = slot;
+      if (n === undefined) n = stan && stan.rysP > 0 ? stan.rysP : (lista.find((r) => r.n > 0) || {}).n;
+      if (!n) { komunikat('Na stałe da się pokazać tylko zapisany rysunek (po restarcie tablica wczytuje go z pamięci plików). Zapisz rysunek albo wybierz 15 min, 1 h lub 3 h.'); return false; }
+      const odp = await zapytanie(adres('/api/rysunki/stale', n), 'POST');
+      const j = await json(odp);
+      if (!j.ok) { komunikat(M.tekstBledu(j.kod)); return false; }
+    } else if (!sesja && !(await start())) {
+      return false;  // na czas pokazujemy bieżące płótno, a ono istnieje tylko w sesji
+    } else {
+      await wyslijWszystko();
+    }
+    komunikat('');
+    await polecenie('wybor', IND_RYS, tryb);
+    odswiezListe();
+    return true;
+  }
+  async function naTablice(r) {
+    if (tryb === 0) { await pokazNaTablicy(r.n); return; }
+    await otworz(r);
+    if (!zmiany) await pokazNaTablicy();
+  }
+  $('rys-pokaz').addEventListener('click', () => pokazNaTablicy());
+  $('rys-plan').addEventListener('click', () => polecenie('plan'));
+  for (const b of document.querySelectorAll('.tryb button')) b.addEventListener('click', () => setTimeout(pokazStan, 0));
+
+  // Kafel RYSOWANIE na liście ekranów: otwiera sekcję i pokazuje rysunek w wybranym czasie (pilot.js, wybierz()).
+  window.RYS_KAFEL = async () => {
+    $('rys-sek').open = true;
+    $('rys-sek').scrollIntoView({ block: 'start' });
+    return pokazNaTablicy();
+  };
+
+  $('rys-sek').addEventListener('toggle', () => {
+    if (!$('rys-sek').open) return;
+    uklad();
+    odswiezListe();
+    start();
+  });
+  // Stan tablicy (rysS, rysK, ekran) przychodzi razem ze stanem pilota: odświeżamy ekran sekcji po każdym.
+  setInterval(() => { if ($('rys-sek').open && !document.hidden) { pokazPrad(); pokazStan(); } }, 3000);
+
+  rysujSiatke();
+  uklad();
+  narysuj();
+  pokazStan();
 })();
 )PILOT";
 

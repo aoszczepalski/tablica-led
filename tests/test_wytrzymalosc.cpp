@@ -18,6 +18,8 @@
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
+#include "rys_pomoc.h"
+#include "rysunki.h"
 #include "scheduler.h"
 #include "settings.h"
 #include "testing.h"
@@ -668,4 +670,113 @@ TEST(plan_500_zapytan_i_polecen_netto_zero_bez_alokacji) {
   st.planVersion = 4000000000u;
   std::printf("  pola planu w /api/stan: +%zu B\n", fw::statusJson(st).size() - without);
   CHECK(fw::statusJson(st).size() - without < 80);
+}
+
+// ---------- rysowanie (C11): 500 polecen /api/rysuj i cykle sesji bez wzrostu pamieci ----------
+// Ta sama sciezka co w pilot_serwer.cpp: DrawingService (paczka, cofnij, ponow, wyczysc, zapis, otwarcie, lista). Duze bloki
+// (plotno 24 576 B, kolejka 256 KB, bufor roboczy 8 KB, drugie plotno rysunku na stale) ida przez operator new i licznik
+// uznaje je za PSRAM (>= 2048 B), tak jak prog PSRAM na tablicy. Warunek: pamiec WEWNETRZNA ani drgnie, w petli zero alokacji.
+TEST(rysowanie_500_polecen_i_cykle_sesji_netto_zero_pamiec_wewnetrzna_bez_zmian) {
+  static rystest::MemFiles mem;
+  mem.reset();
+  fw::DrawingService svc(mem);
+  svc.refreshList();
+  std::string json;
+  json.reserve(fw::kDrawListJsonCapacity);
+  const uint32_t owner = 0xA1B2C3D4u;
+  const std::size_t internal0 = liveInternal, psram0 = livePsram, bytes0 = liveBytes, blocks0 = liveBlocks;
+  CHECK(svc.start(owner, 0) == fw::DrawStatus::kOk);
+  const std::size_t sessionInternal = liveInternal - internal0, sessionPsram = livePsram - psram0;
+  CHECK(sessionInternal == 0);                                  // koszt pamieci wewnetrznej sesji: 0
+  CHECK(sessionPsram == kDrawCanvasBytes + kDrawUndoBudget + kDrawWorkBytes);
+  // Rysunek na stale: drugie plotno 24 KB w PSRAM, tez 0 w pamieci wewnetrznej.
+  {
+    uint8_t pkt[32];
+    const uint8_t pt[2] = {30, 30};
+    CHECK(svc.packet(owner, pkt, rystest::linePacket(pkt, 1, 1, 255, 0, 0, pt, 1), 10) == fw::DrawStatus::kOk);
+    int slot = 0;
+    CHECK(svc.save(owner, 0, "Start", 1700000000u, 20, &slot) == fw::DrawStatus::kOk && slot == 1);
+    CHECK(svc.pin(1) == fw::DrawStatus::kOk);
+  }
+  const std::size_t pinnedPsram = livePsram - psram0 - sessionPsram;
+  CHECK(liveInternal == internal0 && pinnedPsram == kDrawCanvasBytes);
+  Random rng;
+  uint16_t seq = 2;
+  int64_t now = 1000;
+  const std::size_t baseInternal = liveInternal, basePsram = livePsram, baseBytes = liveBytes, baseBlocks = liveBlocks;
+  const std::size_t allocsBefore = totalAllocs;
+  std::size_t worstInternal = 0, worstPsram = 0, ops = 0, saves = 0, opens = 0, lists = 0, maxList = 0;
+  for (int i = 0; i < 500; ++i) {
+    now += 100;  // 10 polecen na sekunde: pod limitem 20/s
+    uint8_t pkt[256];
+    size_t size;
+    const int kind = rng.below(20);
+    if (kind == 0) {
+      size = rystest::simplePacket(pkt, 2, seq);
+    } else if (kind == 1) {
+      size = rystest::simplePacket(pkt, 3, seq);
+    } else if (kind == 2) {
+      size = rystest::simplePacket(pkt, 4, seq);
+    } else {
+      uint8_t pts[240];
+      const int n = 1 + rng.below(120);
+      for (int k = 0; k < n; ++k) {
+        pts[2 * k] = static_cast<uint8_t>(rng.below(128));
+        pts[2 * k + 1] = static_cast<uint8_t>(rng.below(64));
+      }
+      const uint8_t flags = static_cast<uint8_t>((rng.below(3) << 2) | (rng.below(8) == 0 ? 2 : 0) | (rng.below(4) == 0 ? 0 : 1));
+      size = rystest::linePacket(pkt, seq, flags, static_cast<uint8_t>(rng.below(256)), static_cast<uint8_t>(rng.below(256)),
+                                 static_cast<uint8_t>(rng.below(256)), pts, n);
+    }
+    CHECK(svc.packet(owner, pkt, size, now) == fw::DrawStatus::kOk);
+    ++seq;
+    ++ops;
+    if (i % 50 == 25) {  // zapis i otwarcie (z kodowaniem i dekodowaniem strumieniowym) oraz lista
+      int slot = 0;
+      CHECK(svc.save(owner, 1 + rng.below(4), "Cykl", 1700000000u + static_cast<uint32_t>(i), now, &slot) == fw::DrawStatus::kOk);
+      ++saves;
+      CHECK(svc.open(owner, slot, now) == fw::DrawStatus::kOk);
+      ++opens;
+      svc.listJson(json);
+      ++lists;
+      if (json.size() > maxList) maxList = json.size();
+    }
+    if (liveInternal > worstInternal) worstInternal = liveInternal;
+    if (livePsram > worstPsram) worstPsram = livePsram;
+    CHECK(liveInternal == baseInternal && livePsram == basePsram && liveBytes == baseBytes && liveBlocks == baseBlocks);
+  }
+  std::printf("  rysowanie, 500 polecen (%zu paczek/cofniec, %zu zapisow, %zu otwarc, %zu list): netto %lld B, wewnetrzna %+lld B, PSRAM %+lld B, "
+              "alokacji w petli %zu, najdluzsza lista %zu B z %zu B\n",
+              ops, saves, opens, lists, static_cast<long long>(liveBytes) - static_cast<long long>(baseBytes),
+              static_cast<long long>(liveInternal) - static_cast<long long>(baseInternal),
+              static_cast<long long>(livePsram) - static_cast<long long>(basePsram), totalAllocs - allocsBefore, maxList,
+              fw::kDrawListJsonCapacity);
+  std::printf("  rysowanie, pamiec sesji: wewnetrzna %zu B, PSRAM %zu B (plotno %zu + kolejka %zu + bufor %zu), rysunek na stale w PSRAM %zu B\n",
+              sessionInternal, sessionPsram, kDrawCanvasBytes, kDrawUndoBudget, kDrawWorkBytes, pinnedPsram);
+  CHECK(totalAllocs == allocsBefore);            // zero alokacji w petli
+  CHECK(worstInternal == baseInternal);          // pamiec wewnetrzna ani razu nie wzrosla
+  CHECK(maxList < fw::kDrawListJsonCapacity);
+  CHECK(svc.undoCount() <= kDrawUndoSteps && svc.sessionActive());
+  // Cykl sesji: start, 100 polecen, stop (z autozapisem Szkicu), zwolnienie plotna: bloki wracaja do stanu sprzed sesji, 50 razy.
+  svc.unpin();
+  CHECK(svc.stop(owner, now, 5) == fw::DrawStatus::kOk);
+  svc.tick(now, 5, false);
+  CHECK(!svc.hasLiveCanvas() && liveInternal == internal0 && livePsram == psram0 && liveBytes == bytes0 && liveBlocks == blocks0);
+  for (int cycle = 0; cycle < 50; ++cycle) {
+    CHECK(svc.start(owner, now) == fw::DrawStatus::kOk);
+    uint16_t s2 = 1;
+    for (int k = 0; k < 100; ++k) {
+      now += 100;
+      uint8_t pkt[64];
+      const uint8_t pts[4] = {static_cast<uint8_t>(rng.below(128)), static_cast<uint8_t>(rng.below(64)), static_cast<uint8_t>(rng.below(128)),
+                              static_cast<uint8_t>(rng.below(64))};
+      const size_t size = rystest::linePacket(pkt, s2++, 1, static_cast<uint8_t>(1 + rng.below(255)), 7, 9, pts, 2);
+      CHECK(svc.packet(owner, pkt, size, now) == fw::DrawStatus::kOk);
+    }
+    CHECK(svc.stop(owner, now, 5) == fw::DrawStatus::kOk);
+    svc.tick(now, 5, false);
+    CHECK(liveInternal == internal0 && livePsram == psram0 && liveBytes == bytes0 && liveBlocks == blocks0);
+  }
+  std::printf("  rysowanie, 50 cykli sesji po 100 polecen: pamiec po cyklu wraca do stanu sprzed sesji (wewnetrzna %+lld B, PSRAM %+lld B)\n",
+              static_cast<long long>(liveInternal) - static_cast<long long>(internal0), static_cast<long long>(livePsram) - static_cast<long long>(psram0));
 }

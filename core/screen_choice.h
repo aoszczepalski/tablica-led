@@ -29,6 +29,7 @@ enum class ChoiceNeed : uint8_t {
   kSpolkiMag7,   // wczytany spolki.json z pozycjami MAG 7
   kCalendarData,  // wczytany kalendarz.json z co najmniej jednym wpisem
   kF8Enabled,     // próby F8 włączone w ustawieniach (Settings::f8Enabled)
+  kDrawing,       // rysowanie: pamięć na płótno jest dostępna (ChoiceAvailability::drawingReady)
 };
 
 // Kody są częścią odpowiedzi /api/stan (wyborDost), strona pilota ma do nich teksty.
@@ -58,6 +59,8 @@ struct ChoiceAvailability {
   int spolkiWig20 = 0;  // liczba pozycji WIG20 w wczytanym spolki.json, kBoardsUnknown: jeszcze nie wiadomo
   int spolkiMag7 = 0;   // liczba pozycji MAG 7 jak wyżej
   int calendarEvents = 0;  // liczba wpisów w wczytanym kalendarz.json, kBoardsUnknown: jeszcze nie wiadomo
+  bool drawingReady = false;  // rysowanie: tablica ma pamięć (PSRAM) na płótno, wybór na czas możliwy
+  int drawingPinned = 0;      // rysowanie: 1, gdy jest zapisany rysunek do pokazywania na stałe (wczytany do pamięci)
 };
 
 const ChoiceEntry& choiceEntry(int index);   // index 0..kChoiceEntries-1

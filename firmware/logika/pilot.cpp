@@ -325,6 +325,14 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   out += s.planOwn ? "true" : "false";
   putKey(out, "planZmiana");
   put(out, s.planVersion);
+  putKey(out, "rysS");
+  put(out, s.drawSession ? 1 : 0);
+  putKey(out, "rysN");
+  put(out, s.drawSaved);
+  putKey(out, "rysP");
+  put(out, s.drawPinned);
+  putKey(out, "rysK");
+  put(out, s.drawUndo);
   putKey(out, "teraz");
   put(out, s.nowMs);
   putKey(out, "daneZ");

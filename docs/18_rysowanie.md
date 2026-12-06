@@ -185,3 +185,29 @@ Makieta zaakceptowana z rekomendacjami z sekcji 5 (commit 1e72ae8). Rozstrzygnie
 Kolejnosc wdrozenia: druga siec WiFi, potem plan doby, potem rysowanie. **Kodu rysowania nie piszemy, dopoki wlasciciel nie da osobnego polecenia.**
 
 Wymog przed wydaniem rysowania: test pamieci z sekcji 4 (500 polecen `/api/rysuj`, netto 0 B, pamiec wewnetrzna bez spadku: 0 malych alokacji w petli na komputerze, a na tablicy po 100 paczkach roznica najmniejszej wolnej pamieci wewnetrznej 0 KB wedlug Diagnostyki).
+
+## 9. Wdrozenie (C11, 6.12.2026)
+
+Kod napisany na polecenie wlasciciela po akceptacji makiety. **Na tablicy nieuruchomiony**: `rysowanie.cpp`, `pilot_serwer.cpp`, `main.cpp` i `pamiec.cpp` kompiluje tylko CI (galaz `firmware`); wszystko inne jest testowane na komputerze.
+
+**Gdzie co jest**
+- Rdzen: `core/drawing.*` (plotno 128x64, kolejka cofania 50 krokow i budzet 256 KB, parser paczek), `core/drawing_codec.*` (plik `.rys`: naglowek 48 B z CRC32, paleta + RLE albo surowy RGB, sprawdzenie calego pliku przed zapisem na plotno), ekran `Screen::kDrawing` (12) w `core/render.cpp`, wiersz `inne.rysowanie` jest teraz zaprogramowany (kolejnosc wierszy i stare numery bez zmian).
+- Logika bez Arduino: `firmware/logika/rysunki.*` (sesja jednego telefonu, limit 20 paczek na sekunde, 16 rysunkow plus Szkic, autozapis po 10 minutach, rysunek na stale w osobnym buforze). Pamiec plikow jest wstrzykiwana, testy na komputerze.
+- Tablica: `firmware/src/tablica/rysowanie.*` (LittleFS `/r/NN.rys`, bloki w PSRAM, jeden mutex), trasy w `pilot_serwer.cpp`, render i dostepnosc wyboru w `main.cpp`, numer rysunku na stale w NVS (`rysnr`).
+- Strona: `firmware/pilot/rysuj.js` (sekcja "Rysowanie" w `index.html`, style w `pilot.css`), kafel RYSOWANIE otwiera sekcje. Symulator: ta sama usluga w `sim/api.cpp`, rysowanie dziala tez w `/pilot/` symulatora (rysunki gina po odswiezeniu strony).
+
+**Protokol** (wszystkie zapytania z `?o=` = numer strony, losowy, trzymany w telefonie; bledy w polu `kod`):
+- `POST /api/rysuj/sesja?o=&k=start|stop`, `POST /api/rysuj?o=` (tresc do 256 B, ponad to 413; limit 20 na sekunde, 429), `GET /api/plotno?o=` (24 576 B RGB, naglowek `X-Seq`).
+- `GET /api/rysunki` (lista), `POST /api/rysunki/zapisz?o=&n=` (nazwa w tresci; n=0 pierwszy wolny), `.../otworz`, `.../usun`, `.../stale?n=` (n=0 zwalnia).
+- Paczka: `[op][seq u16][...]`; linia lamana (op 1: flagi, kolor, do 120 punktow), cofnij, ponow, wyczysc (3 B). Powtorzony ostatni numer jest potwierdzany bez wykonania, inny to 409 `seq`, wtedy strona pobiera plotno z tablicy i zaczyna od numeru z tablicy.
+- `/api/stan`: nowe pola `rysS` (ktos rysuje), `rysN` (zapisane), `rysP` (na stale, -1 brak), `rysK` (kroki do cofniecia), razem 39 B.
+
+**Pamiec** (test `rysowanie_500_polecen_i_cykle_sesji_netto_zero_pamiec_wewnetrzna_bez_zmian`, komputer, licznik globalnego `operator new`, bloki od 2048 B liczone jako PSRAM):
+- Sesja rysowania: 0 B pamieci wewnetrznej, 294 912 B PSRAM (plotno 24 576 + kolejka cofania 262 144 + bufor roboczy 8 192). Rysunek na stale: 24 576 B PSRAM. Bufor listy: 2048 B PSRAM.
+- 500 polecen `/api/rysuj` plus zapis i wczytanie: netto 0 B, 0 alokacji w petli, pamiec wewnetrzna +0; 50 cykli sesji wraca do stanu wyjsciowego.
+- `/api/stan` najwiekszy: 15 645 B z 20 480 B (zapas 4 835 B, wymog 2 KB).
+- Obiekty statyczne i mutex w pamieci wewnetrznej: rzad 1 KB, NIE zmierzone na tablicy.
+
+**Zachowanie**: na czas pokazuje biezace plotno (takze niezapisane), na stale tylko zapisany rysunek (bez niego rdzen odrzuca wybor, a utrata pliku cofa wybor jak brak danych). Rysunek nie wchodzi do pokazu wszystkich ekranow ani do planu doby. Ogranicznik pradu dziala jak dla kazdego ekranu (`limitedBrightness` w petli rysowania, bez wyjatku); telefon pokazuje tylko ostrzezenie z miernikiem (ten sam model co `core/power_estimate`, przyblizenie).
+
+**Niesprawdzone**: kompilacja i dzialanie na ESP32 (zapis 24 KB we flashu pod mutexem: klatka ekranu rysowania moze sie wtedy raz pominac), dotyk i obrot plotna na iPhonie, czas `GET /api/plotno` przez WiFi, pamiec wewnetrzna po 100 paczkach wedlug Diagnostyki, kilka kart tego samego telefonu. Brak miniatur w galerii (lista z nazwa, rozmiarem i trybem pliku; miniatury wymagalyby dekodowania na tablicy albo w telefonie).

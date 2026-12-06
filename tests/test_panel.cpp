@@ -185,7 +185,7 @@ TEST(wszystkie_ekrany_bez_danych_i_na_skrajnych_czasach) {
   for (int i = 0; i < kScreenCount; ++i) {
     // Przed pierwszym pobraniem danych każdy ekran coś pokazuje.
     renderScreen(fb, static_cast<Screen>(i), now, 0, none, settings);
-    CHECK(litPixels(fb) > 150);
+    if (static_cast<Screen>(i) != Screen::kDrawing) CHECK(litPixels(fb) > 150);  // rysunek bez płótna jest czarny
     // Skrajne czasy nie wychodzą poza bufor (sanitizer na Linuksie).
     renderScreen(fb, static_cast<Screen>(i), 0, -1000, none, settings);
     renderScreen(fb, static_cast<Screen>(i), fromWarsaw(2040, 12, 31, 23, 59), 9000000000000LL, none, settings);

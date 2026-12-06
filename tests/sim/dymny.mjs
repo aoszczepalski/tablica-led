@@ -139,7 +139,39 @@ for (const [g, m, ekran] of plan) {
       assert.ok(!klatki.get(grupa[i]).equals(klatki.get(grupa[j])), `${grupa[i]} i ${grupa[j]} wyglądają tak samo`);
     }
   }
-  assert.equal(st.wyborDost[wiersz('inne.rysowanie')], 1, 'Rysowanie to wiersz "w budowie"');
+  // Rysowanie (C11): ta sama usługa co na tablicy. Wiersz dostępny, "na stałe" tylko z zapisanym rysunkiem, na czas pokazuje płótno.
+  {
+    const w = wiersz('inne.rysowanie');
+    const ja = 123456789;
+    assert.equal(st.wyborDost[w], 0, 'Rysowanie jest dostępne w symulatorze');
+    assert.equal(r.wybierzEkran(w, t0), false, 'na stałe bez zapisanego rysunku rdzeń odrzuca');
+    assert.equal(r.rysunekOp(0, ja, 0, undefined, t0).status, 0, 'start sesji');
+    assert.equal(r.rysunekOp(0, 987, 0, undefined, t0).status, 2, 'drugi telefon dostaje "zajęte"');
+    const paczka = Uint8Array.of(1, 1, 0, 1 | (2 << 2), 255, 40, 40, 2, 10, 10, 60, 30);  // linia czerwona, grubość 3, koniec
+    const odp = r.rysunekOp(2, ja, 0, paczka, t0);
+    assert.equal(odp.status, 0);
+    assert.equal(odp.seq, 1);
+    assert.equal(r.rysunekOp(2, ja, 0, paczka, t0).status, 1, 'powtórzona paczka to powtórka, nie rysuje drugi raz');
+    const plotno = r.plotnoRysowania();
+    assert.equal(plotno.length, 128 * 64 * 3);
+    assert.deepEqual(Array.from(plotno.slice((10 * 128 + 10) * 3, (10 * 128 + 10) * 3 + 3)), [255, 40, 40]);
+    assert.equal(r.wybierzEkranNaCzas(w, 15, t0), true, 'na czas pokazuje bieżące płótno');
+    assert.equal(r.rysuj({ teraz: t0 }).pokazany, 12);
+    assert.ok(Buffer.from(r.klatka()).some((v) => v > 200), 'rysunek jest na klatce');
+    const zapis = r.rysunekOp(3, ja, 0, new TextEncoder().encode('Domek'), t0);
+    assert.equal(zapis.status, 0);
+    assert.equal(zapis.slot, 1);
+    assert.equal(r.rysunekOp(6, ja, 1, undefined, t0).status, 0, 'rysunek na stałe');
+    const lista = JSON.parse(r.listaRysunkow());
+    assert.equal(lista.pin, 1);
+    assert.equal(lista.r.find((x) => x.n === 1).nazwa, 'Domek');
+    assert.equal(r.wybierzEkran(w, t0), true, 'na stałe z zapisanym rysunkiem');
+    assert.equal(r.rysuj({ teraz: t0 }).pokazany, 12);
+    assert.ok(Buffer.from(r.klatka()).some((v) => v > 200), 'zapisany rysunek jest na klatce');
+    assert.equal(r.rysunekOp(1, ja, 0, undefined, t0).status, 0, 'koniec sesji');
+    r.wybierzEkran(0, t0);
+    r.rysunekOp(7, ja, 0, undefined, t0);
+  }
   assert.equal(st.wyborDost[wiersz('inne.f8')], 0, 'F8 jest w symulatorze włączone');
   assert.equal(r.wybierzEkran(wiersz('inne.f8'), t0), false, 'F8 na stałe rdzeń odrzuca');
 

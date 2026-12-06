@@ -58,6 +58,79 @@
     </details>
     <button type="button" id="pokaz-wszystkie" aria-pressed="false">Pokaz wszystkich ekranów (po 20 s)</button>
 
+    <details class="sekcja" id="rys-sek">
+      <summary>Rysowanie</summary>
+      <div>
+        <div id="rys-baner" class="baner szary" role="status"></div>
+        <p id="rys-tryb-opis" class="opis" role="status"></p>
+        <button type="button" id="rys-pokaz" class="glowny">Pokaż rysunek na tablicy</button>
+        <button type="button" id="rys-plan" class="plan" hidden>Zdejmij rysunek z tablicy (plan)</button>
+        <p class="opis">Czas pokazywania wybierasz nad listą ekranów (Na stałe, 15 min, 1 h, 3 h).</p>
+        <div id="rys-info" class="opis" role="status" hidden></div>
+        <p id="rys-zajete" class="komunikat" role="status" hidden></p>
+
+        <h3>Płótno 128 x 64</h3>
+        <div id="rys-studio">
+          <div id="rys-fs-bar">
+            <span class="t" id="rys-fs-t">Rysowanie</span>
+            <button type="button" id="rys-fs-obroc" aria-pressed="true">Obróć</button>
+            <button type="button" id="rys-fs-siatka" aria-pressed="true">Siatka</button>
+            <button type="button" id="rys-fs-zamknij">Zamknij</button>
+          </div>
+          <div id="rys-box">
+            <div class="stage" id="rys-stage" role="img" aria-label="Płótno do rysowania, 128 na 64 diody">
+              <canvas id="rys-c" width="128" height="64"></canvas>
+              <canvas id="rys-siatka" width="1024" height="512"></canvas>
+            </div>
+          </div>
+          <div class="odczyt"><span id="rys-odczyt-poz">dioda x ?, y ?</span><span id="rys-odczyt-zmiany">nie rysujesz</span></div>
+          <div id="rys-tools">
+            <div class="pal" id="rys-pal" role="group" aria-label="Kolory"></div>
+            <div class="narz" id="rys-narz">
+              <button type="button" data-g="1" aria-pressed="false" aria-label="Grubość 1 dioda"><span class="kropka k1"></span>1</button>
+              <button type="button" data-g="2" aria-pressed="false" aria-label="Grubość 2 diody"><span class="kropka k2"></span>2</button>
+              <button type="button" data-g="3" aria-pressed="true" aria-label="Grubość 3 diody"><span class="kropka k3"></span>3</button>
+              <button type="button" id="rys-gumka" aria-pressed="false">Gumka</button>
+              <button type="button" id="rys-cofnij" disabled>Cofnij</button>
+              <button type="button" id="rys-ponow" disabled>Ponów</button>
+              <button type="button" id="rys-wyczysc" class="ostrozny tylko-normalnie">Wyczyść</button>
+              <button type="button" id="rys-fs-otworz" class="tylko-normalnie">Pełny ekran</button>
+            </div>
+            <div class="odczyt normalnie"><span id="rys-kroki"></span><label class="cb"><input type="checkbox" id="rys-siatka-chk" checked> siatka</label></div>
+          </div>
+        </div>
+        <p class="opis">Gumka przywraca czarne tło. Cofnij i Ponów działają na całe pociągnięcie (od dotknięcia do uniesienia palca). Biały zużywa najwięcej prądu (niżej). Pierwsze dotknięcie płótna zaczyna sesję rysowania, tylko jeden telefon rysuje naraz.</p>
+        <button type="button" id="rys-zakoncz" hidden>Zakończ rysowanie (zwolnij płótno)</button>
+
+        <h3>Prąd i jasność</h3>
+        <div class="miernik" aria-hidden="true"><i id="rys-m-pasek"></i><s id="rys-m-limit"></s></div>
+        <div class="skala" aria-hidden="true"><span>0 A</span><span>kreska: limit prądu</span><span>4 A</span></div>
+        <dl class="stan">
+          <div><dt>Szacunek prądu</dt><dd id="rys-p-prad">0,8 A</dd></div>
+          <div><dt>Jasność na tablicy</dt><dd id="rys-p-jasn">-</dd></div>
+        </dl>
+        <div id="rys-p-ostrz" class="ostrzezenie" role="status" hidden></div>
+        <p class="opis" id="rys-p-info"></p>
+
+        <h3>Moje rysunki (zapis w pamięci tablicy)</h3>
+        <p class="opis">Zapis idzie do pamięci plików tablicy, tylko po dotknięciu "Zapisz". Do 16 rysunków, zostają po restarcie i po wyłączeniu zasilania. Pozycja "Szkic" zapisuje się sama, gdy przez 10 minut nikt nie rysuje (jedna kopia, nadpisywana).</p>
+        <div class="wiersz"><input type="text" id="rys-nazwa" maxlength="16" placeholder="nazwa rysunku (do 16 znaków)" aria-label="Nazwa rysunku"></div>
+        <div class="wiersz"><select id="rys-gdzie" aria-label="Gdzie zapisać"></select><button type="button" id="rys-zapisz">Zapisz</button></div>
+        <div id="rys-lista"></div>
+        <p class="opis" id="rys-lista-suma"></p>
+
+        <details class="nied">
+          <summary>Jak to działa (skrót)</summary>
+          <div class="opis">
+            <p><b>Na tablicy jest jedno płótno</b> (24 576 bajtów w pamięci PSRAM). Telefon wysyła tylko małe paczki z pociągnięciami co ok. 80 ms, nie obrazy.</p>
+            <p><b>Na czas:</b> rysunek jest na tablicy do końca czasu (nawet gdy zamkniesz stronę), potem tablica wraca do tego, co było. Płótno zostaje jeszcze 10 minut w pamięci, potem zapisuje się jako "Szkic".</p>
+            <p><b>Na stałe:</b> tablica pokazuje <b>zapisany</b> rysunek i po restarcie sama go wczytuje. Niezapisanego nie da się pokazać na stałe.</p>
+            <p><b>Jasność i prąd:</b> rysunek podlega jasności z planu, suwakowi i ogranicznikowi prądu jak każdy ekran. Zbyt jasny rysunek tablica przyciemnia w całości.</p>
+          </div>
+        </details>
+      </div>
+    </details>
+
     <details class="sekcja" id="plan-sek">
       <summary>Plan doby</summary>
       <div>
@@ -282,5 +355,6 @@
 
   <script src="/pilot.js"></script>
   <script src="/plan.js"></script>
+  <script src="/rysuj.js"></script>
 </body>
 </html>

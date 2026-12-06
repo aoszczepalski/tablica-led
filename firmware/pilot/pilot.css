@@ -115,3 +115,48 @@ label.cb input { width: 24px; height: 24px; min-height: 0; margin: 0; flex: none
 .glowny { background: var(--akcent); color: #06121f; border-color: var(--akcent); font-weight: 700; }
 .glowny[disabled] { background: var(--panel); color: var(--przygaszony); border-color: var(--linia); font-weight: 400; }
 button[disabled] { opacity: .45; cursor: default; }
+/* Rysowanie z telefonu (rysuj.js, makieta docs/makiety/pilot_rysowanie.html). Uwaga: w pełnym ekranie strona jest zablokowana (body.blok). */
+body.blok { position: fixed; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; overscroll-behavior: none; max-width: none; padding: 0; }
+.ostrzezenie { background: #3a2a0a; border: 1px solid #ff8a1a; color: #ffd9a8; border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: .88rem; }
+.ostrzezenie[hidden], .komunikat[hidden], .baner[hidden], #rys-sek button[hidden], #rys-sek .opis[hidden] { display: none; }
+#rys-sek .baner.szary { background: #10161d; border-color: var(--linia); color: var(--przygaszony); }
+#rys-sek .glowny { width: 100%; min-height: 48px; }
+.stage { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border: 1px solid var(--linia); border-radius: 6px; overflow: hidden; background: #000; cursor: crosshair; margin: 0 auto; }
+.stage canvas { position: absolute; left: 0; top: 0; width: auto; border: 0; border-radius: 0; transform-origin: 0 0; image-rendering: pixelated; display: block; pointer-events: none; }
+#rys-siatka.wyl { display: none; }
+#rys-box { display: block; }
+#rys-fs-bar { display: none; align-items: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px; border-bottom: 1px solid var(--linia); background: #0e141b; }
+#rys-fs-bar .t { flex: 1; min-width: 0; font-size: .8rem; color: var(--przygaszony); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rys-fs-bar button { margin: 0; min-height: 44px; padding: 6px 10px; font-size: .9rem; }
+.odczyt { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--przygaszony); font-size: .78rem; margin-top: 6px; }
+.odczyt label.cb { margin: 0; min-height: 0; color: var(--przygaszony); }
+.odczyt label.cb input { width: 18px; height: 18px; }
+#rys-tools { margin-top: 8px; }
+.pal { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw { width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 10px; border: 2px solid #0b0f14; box-shadow: 0 0 0 1px var(--linia); flex: 0 0 auto; position: relative; }
+button.sw[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff; }
+.sw.wlasny { overflow: hidden; display: block; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.sw.wlasny input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; min-height: 0; }
+.narz { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.narz button { margin: 0; padding: 6px 4px; font-size: .9rem; line-height: 1.15; }
+.kropka { display: inline-block; background: currentColor; vertical-align: middle; margin-right: 4px; }
+.kropka.k1 { width: 5px; height: 5px; } .kropka.k2 { width: 9px; height: 9px; } .kropka.k3 { width: 13px; height: 13px; }
+button.ostrozny.potw { background: #3a1f1a; border-color: var(--zly); font-weight: 700; }
+#rys-studio.fs { position: fixed; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 100; background: var(--tlo); display: flex; flex-direction: column; margin: 0; }
+#rys-studio.fs #rys-fs-bar { display: flex; }
+#rys-studio.fs #rys-box { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#rys-studio.fs .stage { margin: 0; }
+#rys-studio.fs #rys-tools { flex: 0 0 auto; margin: 0; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: #0e141b; border-top: 1px solid var(--linia); }
+#rys-studio.fs .pal { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; -webkit-overflow-scrolling: touch; padding: 2px 2px 6px; }
+#rys-studio.fs .odczyt, #rys-studio.fs .normalnie, #rys-studio.fs .tylko-normalnie { display: none; }
+#rys-studio.fs .narz { grid-template-columns: repeat(6, 1fr); margin-top: 2px; gap: 6px; }
+.miernik { position: relative; height: 14px; background: #10161d; border: 1px solid var(--linia); border-radius: 7px; overflow: hidden; margin: 8px 0 4px; }
+.miernik i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--akcent); }
+.miernik i.duzo { background: #ff8a1a; }
+.miernik s { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #fff; }
+.skala { display: flex; justify-content: space-between; color: var(--przygaszony); font-size: .7rem; }
+.rys { padding: 10px 0; border-top: 1px solid #1e2833; }
+.rys .nazwa { font-weight: 600; overflow-wrap: anywhere; }
+.rys .meta { font-size: .74rem; color: var(--przygaszony); margin-bottom: 6px; }
+.rys .akcje { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.rys .akcje button { margin: 0; padding: 6px 4px; font-size: .85rem; min-height: 44px; }

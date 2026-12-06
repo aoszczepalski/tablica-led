@@ -1,7 +1,7 @@
 // Ładuje rdzeń C++ (WebAssembly) i daje stronie wygodne funkcje. Używa go też test w Node.
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
-export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz'];
+export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysowanie'];
 // Napisy do identyfikatorów z tabeli wyboru rdzenia (core/screen_choice.cpp). Które wiersze są i czy działają, mówi rdzeń;
 // test (tests/sim/dymny.mjs) pilnuje, że każdy wiersz ma tu napis.
 export const ETYKIETY_WYBORU = {
@@ -164,6 +164,24 @@ export async function wczytajRdzen(bajty) {
       new Uint8Array(x.memory.buffer, x.tl_data_ptr(), bajty.length).set(bajty);
       const n = (t) => new TextEncoder().encode(t).length;
       return x.tl_pilot_command(n(nazwa), n(wartosc), n(minuty), teraz) === 1;
+    },
+
+    // Rysowanie z telefonu (usługa z firmware/logika/rysunki.cpp). op jak w tl_draw (sim/api.cpp): 0 start, 1 koniec, 2 paczka,
+    // 3 zapis (bajty to nazwa), 4 otwarcie, 5 usunięcie, 6 rysunek na stałe, 7 zwolnienie, 8 dotknięcie. status: DrawStatus.
+    rysunekOp(op, wlasciciel, slot = 0, bajty = new Uint8Array(0), teraz = Date.now()) {
+      if (bajty.length > x.tl_data_capacity()) throw new Error('za duża treść');
+      if (bajty.length) new Uint8Array(x.memory.buffer, x.tl_data_ptr(), bajty.length).set(bajty);
+      const status = x.tl_draw(op, wlasciciel, slot, bajty.length, teraz);
+      return { status, seq: x.tl_draw_seq(), slot: x.tl_draw_slot() };
+    },
+    // Bieżące płótno rysowania (128x64 RGB) albo null.
+    plotnoRysowania() {
+      const wsk = x.tl_draw_canvas_ptr();
+      return wsk ? new Uint8Array(x.memory.buffer, wsk, PIKSELE * 3).slice() : null;
+    },
+    listaRysunkow() {
+      const dl = x.tl_draw_list();
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_draw_json_ptr(), dl));
     },
 
     // Stan jak odpowiedź /api/stan tablicy (JSON). Wołać po rysuj() z tym samym czasem.

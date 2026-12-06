@@ -29,10 +29,10 @@ constexpr ChoiceEntry kEntries[kChoiceEntries] = {
     {ChoiceGroup::kWorld, 2, "swiat.uklad", true, Screen::kSolar, -1, ChoiceNeed::kNothing, false},
     // Świąteczny F5 do wyboru cały rok; plan doby pokazuje go sam tylko od 1.12 do 6.01 (core/scheduler.cpp).
     {ChoiceGroup::kWorld, 3, "swiat.swieta", true, Screen::kXmas, -1, ChoiceNeed::kNothing, false},
-    // INNE: F8 tylko na czas (stałe odpytywanie adsb.fi jest poza zgodą), Mandelbrot, Rysowanie w budowie.
+    // INNE: F8 tylko na czas (stałe odpytywanie adsb.fi jest poza zgodą), Mandelbrot, Rysowanie (C11, na stałe tylko zapisany rysunek).
     {ChoiceGroup::kOther, 0, "inne.f8", true, Screen::kWarsaw, -1, ChoiceNeed::kF8Enabled, true},
     {ChoiceGroup::kOther, 1, "inne.mandelbrot", true, Screen::kMandelbrot, -1, ChoiceNeed::kNothing, false},
-    {ChoiceGroup::kOther, 2, "inne.rysowanie", false, Screen::kDay, -1, ChoiceNeed::kNothing, false},
+    {ChoiceGroup::kOther, 2, "inne.rysowanie", true, Screen::kDrawing, -1, ChoiceNeed::kDrawing, false},
 };
 
 constexpr std::string_view kVersionPrefix = "1:";
@@ -60,6 +60,7 @@ ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvail
   const ChoiceEntry& e = kEntries[index];
   if (!e.programmed) return ChoiceStatus::kNotProgrammed;
   if (e.need == ChoiceNeed::kF8Enabled && !settings.f8Enabled) return ChoiceStatus::kDisabled;
+  if (e.need == ChoiceNeed::kDrawing && !avail.drawingReady) return ChoiceStatus::kNoData;
   if (e.need == ChoiceNeed::kHeatBoard) {
     if (!settings.heatEnabled) return ChoiceStatus::kDisabled;
     if (avail.heatBoards == kBoardsUnknown) return ChoiceStatus::kWaiting;
