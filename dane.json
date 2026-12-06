@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-06T12:01:30Z",
+"wygenerowano_utc":"2026-12-06T12:31:42Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-06","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-06T01:16:23Z"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-12-03","zrodlo":"nyfed","nowe_od_utc":"2026-12-04T17:46:19Z"},
@@ -94,8 +94,8 @@
 {"nazwa":"SWIG80","wartosc":29194.6,"zmiana_proc_1d":0.08,"data":"2026-12-04","zrodlo":"gpw_swig80","zmiana_proc_1m":-0.92,"zmiana_proc_1w":2.53,"szara_od_utc":"2026-12-07T08:25:00Z","ath":32380.61,"ath_data":"2026-06-01","od_szczytu_proc":-9.84},
 {"nazwa":"DAX","wartosc":25917.05,"zmiana_proc_1d":0.4,"data":"2026-12-04","zrodlo":"yahoo_^GDAXI","zmiana_proc_1m":-1.97,"zmiana_proc_1w":1.87,"szara_od_utc":"2026-12-07T08:25:00Z","ath":26771.8809,"ath_data":"2026-11-12","od_szczytu_proc":-3.19},
 {"nazwa":"MDAX","wartosc":30545.04,"zmiana_proc_1d":0.36,"data":"2026-12-04","zrodlo":"yahoo_^MDAXI","zmiana_proc_1m":-2.03,"zmiana_proc_1w":2.83,"szara_od_utc":"2026-12-07T08:25:00Z","ath":36275.6211,"ath_data":"2021-09-02","od_szczytu_proc":-15.8},
-{"nazwa":"BTC","wartosc":45006.0,"zmiana_proc_1d":3.75,"data":"2026-12-06","zrodlo":"coingecko","zmiana_proc_1m":-40.79,"zmiana_proc_1w":-24.14,"ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-63.91},
-{"nazwa":"ETH","wartosc":1405.19,"zmiana_proc_1d":2.13,"data":"2026-12-06","zrodlo":"coingecko_eth","zmiana_proc_1m":-37.15,"zmiana_proc_1w":-14.64,"ath":4831.24,"ath_data":"2025-08-21","od_szczytu_proc":-70.91},
+{"nazwa":"BTC","wartosc":45678.0,"zmiana_proc_1d":8.93,"data":"2026-12-06","zrodlo":"coingecko","zmiana_proc_1m":-39.9,"zmiana_proc_1w":-23.01,"ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-63.38},
+{"nazwa":"ETH","wartosc":1415.63,"zmiana_proc_1d":6.54,"data":"2026-12-06","zrodlo":"coingecko_eth","zmiana_proc_1m":-36.68,"zmiana_proc_1w":-14.0,"ath":4831.24,"ath_data":"2025-08-21","od_szczytu_proc":-70.7},
 {"nazwa":"EURUSD","wartosc":1.0801,"zmiana_proc_1d":-0.24,"data":"2026-12-04","zrodlo":"ebc_eurusd","zmiana_proc_1m":-4.14,"zmiana_proc_1w":-1.42,"szara_od_utc":"2026-12-07T15:10:00Z"},
 {"nazwa":"EURPLN","wartosc":4.449,"zmiana_proc_1d":0.16,"data":"2026-12-04","zrodlo":"nbp_eur","zmiana_proc_1m":1.08,"zmiana_proc_1w":-0.41,"szara_od_utc":"2026-12-07T11:15:00Z"},
 {"nazwa":"USDPLN","wartosc":4.1175,"zmiana_proc_1d":0.42,"data":"2026-12-04","zrodlo":"nbp_usd","zmiana_proc_1m":5.31,"zmiana_proc_1w":1.03,"szara_od_utc":"2026-12-07T11:15:00Z"},
@@ -159,5 +159,5 @@
 "1 25544U 98067A   26339.39182338  .00008014  00000+0  14959-3 0  9993",
 "2 25544  51.6302 172.8034 0007312  97.4680 262.7140 15.49729228598295"
 ],
-"voyager1":{"czas_utc":"2026-12-05T16:00:00Z","km":25933184621,"kms":18.2437}
+"voyager1":{"czas_utc":"2026-12-06T12:00:00Z","km":25934485198,"kms":17.8854}
 }
