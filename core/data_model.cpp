@@ -274,6 +274,22 @@ void readQuarantine(JsonReader& r, BoardData& data) {
   });
 }
 
+constexpr std::size_t kMaxSeriesNotes = 8;
+
+void readSeriesNotes(JsonReader& r, BoardData& data) {
+  r.array([&]() {
+    SeriesNote note;
+    r.object([&](std::string_view key) {
+      if (key == "poz") readText(r, note.name);
+      else if (key == "powod") readText(r, note.reason);
+      else if (key == "data") readText(r, note.date);
+    });
+    if (!note.name.empty() && !note.reason.empty() && data.seriesNotes.size() < kMaxSeriesNotes) {
+      data.seriesNotes.push_back(std::move(note));
+    }
+  });
+}
+
 }  // namespace
 
 bool parseUtc(std::string_view s, int64_t& outMs) {
@@ -345,6 +361,8 @@ ParseStatus parseBoardData(std::string_view json, BoardData& out) {
       readWarnings(r, data);
     } else if (key == "kwarantanna") {
       readQuarantine(r, data);
+    } else if (key == "kontrola_serii") {
+      readSeriesNotes(r, data);
     }
   });
   if (!r.ok() || !r.atEnd()) return ParseStatus::kBadJson;

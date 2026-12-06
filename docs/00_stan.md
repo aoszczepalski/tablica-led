@@ -15,6 +15,9 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Świeżość wartości
 - Jedna reguła wg kalendarza rynku: biała, ciepła szara `#b0a690` (o sesję w tyle), żółta z datą (10Y, dwie sesje w tyle). Opóźnienia publikacji rentowności w `pipeline/opoznienia_publikacji.json` (mediana z kilku dni, próbki krótkie; bondspot +1,0 h pod drugi fixing). Tolerancja po otwarciu: opóźnienie źródła plus 5 minut, tablica budzi się wokół terminów szarzenia i żółknięcia (firmware: pola `szara_od_utc`, `zolta_od_utc`, do wgrania z kolejnym wydaniem).
 
+## Kontrola serii (6.12.2026, wchodzi z następnym wydaniem)
+- Pasek ma ochronę przed cofnięciem daty jak 10Y i stopy (N5), a pasek i 10Y wykrywają zamrożoną serię (3 sesje bez zmiany wartości; waluty i krypto w godzinach, stopy wyłączone): stara wartość na tablicy i wiersz "Kontrola serii" w Diagnostyce. Progi godzinowe i próg 3 dla 10Y czekają na potwierdzenie właściciela: `docs/03_dane.md`, "Zamrożona seria i cofnięta data". Do wgrania razem z nową wersją firmware (pole `kontrola_serii` czyta rdzeń); niesprawdzone na prawdziwych danych na żywo.
+
 ## Czeka na gałęziach
 - `firmware`: rdzenie ekranów SPÓŁKI (WIG20, MAG 7) i KALENDARZ (dzień, tydzień, miesiąc) w budowie; bez pipeline'u i pobierania pliku w firmware przyciski pokażą "brak danych".
 

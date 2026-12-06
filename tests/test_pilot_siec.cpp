@@ -128,6 +128,16 @@ TEST(pilot_kwarantanna_w_diagnostyce) {
   CHECK(contains(statusJson(status), "\"poz\":\"AB\""));
 }
 
+TEST(pilot_kontrola_serii_w_diagnostyce) {
+  BoardData data;
+  CHECK(parseBoardData("{\"wersja\":2,\"stopy\":[],\"kontrola_serii\":[{\"poz\":\"SPX\",\"powod\":\"ZAMROZONA\","
+                       "\"data\":\"2026-12-01\"}]}", data) == ParseStatus::kOk);
+  PilotStatus status;
+  CHECK(contains(statusJson(status), "\"kontrolaSerii\":[]"));
+  status.seriesNotes = data.seriesNotes;
+  CHECK(contains(statusJson(status), "\"kontrolaSerii\":[{\"poz\":\"SPX\",\"powod\":\"ZAMROZONA\",\"data\":\"2026-12-01\"}]"));
+}
+
 TEST(pilot_kalendarz_przypomina_o_pozycjach_bez_daty) {
   BoardData data;
   PilotStatus status;

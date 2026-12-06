@@ -161,10 +161,13 @@ class Automat(unittest.TestCase):
         d["gpw_fazy_utc"] = fazy
         # Najgorszy przypadek pola "kwarantanna": 8 pozycji (docs/03_dane.md).
         d["kwarantanna"] = [{"poz": "STOPA TR", "wartosc": 123.4567, "od_utc": "2026-11-30T10:00:00Z"}] * 8
+        # Najgorszy przypadek pola "kontrola_serii" (zamrożone i cofnięte daty): 8 pozycji o najdłuższej nazwie.
+        d["kontrola_serii"] = [{"poz": "STOXX600 NASDAQ", "powod": "ZAMROZONA", "data": "2026-11-17"}] * 8
         self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 20)
         self.assertEqual(len(d["gieldy"]), 37)
         self.assertFalse(sprawdz_schemat(d))
         rozmiar = len(na_tekst(d).encode("utf-8"))
+        # Zmierzone 6.12.2026: 22 613 B z kwarantanną, 23 170 B z kontrolą serii (8 pozycji), budżet 28 672 B.
         self.assertLess(rozmiar, BUDZET_ROZMIARU)
         self.assertGreater(rozmiar, len(na_tekst(self.dane).encode("utf-8")))
 

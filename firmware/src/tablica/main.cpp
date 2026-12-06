@@ -925,6 +925,7 @@ void loop() {
     if (slowListsMs == 0 || millis() - slowListsMs >= 10000) {
       slowListsMs = millis() | 1;
       status.quarantine = fw::quarantineEntries(board);
+      status.seriesNotes = board.seriesNotes;
       fw::fillCalendarStatus(board, status, utcNowMs());
       fw::fillSpolkiStatus(board, status);
     }
