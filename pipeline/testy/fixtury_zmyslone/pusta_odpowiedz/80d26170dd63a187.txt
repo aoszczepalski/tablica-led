@@ -1,0 +1,1 @@
+[{"mode":"RANGE","isin":"PL9999999995","from":"1991-01-01","to":"2026-12-03","data":[],"zmyslone":true}]

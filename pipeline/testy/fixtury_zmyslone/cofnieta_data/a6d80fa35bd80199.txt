@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html><head><title>BondSpot - Fixing obligacji</title></head>
+<body>
+<!-- ZMYSLONE: fixtura testowa, wszystkie liczby wymyslone -->
+<div class="header"><h2>Fixing obligacji</h2></div>
+<p>BondSpot SA -  FIXING PIERWSZY SPW, Data: 2026-12-03</p>
+<table class="tab_01"><thead><tr><th>LP</th><th>Nazwa</th><th>ISIN</th><th>Cena K</th><th>Cena S</th><th>Rent.K</th><th>Rent.S</th><th>Cena fix</th><th>Rent fix</th></tr></thead><tbody>
+<tr><td>1</td><td>PS0527</td><td>PL9900000001</td><td>100.00</td><td>100.10</td><td>2.73</td><td>2.63</td><td>100.05</td><td>2.68</td></tr>
+<tr><td>2</td><td>DS0727</td><td>PL9900000002</td><td>100.00</td><td>100.10</td><td>2.93</td><td>2.83</td><td>100.05</td><td>2.88</td></tr>
+<tr><td>3</td><td>OK0128</td><td>PL9900000003</td><td>100.00</td><td>100.10</td><td>3.83</td><td>3.73</td><td>100.05</td><td>3.78</td></tr>
+<tr><td>4</td><td>WS0428</td><td>PL9900000004</td><td>100.00</td><td>100.10</td><td>3.93</td><td>3.83</td><td>100.05</td><td>3.88</td></tr>
+<tr><td>5</td><td>DS1035</td><td>PL9900000005</td><td>100.00</td><td>100.10</td><td>5.03</td><td>4.93</td><td>100.05</td><td>4.98</td></tr>
+<tr><td>6</td><td>DS0436</td><td>PL9900000006</td><td>100.00</td><td>100.10</td><td>5.33</td><td>5.23</td><td>100.05</td><td>5.28</td></tr>
+</tbody></table>
+</body></html>

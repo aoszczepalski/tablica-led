@@ -1,0 +1,1 @@
+{"chart":{"result":[{"meta":{"currency":"USD","symbol":"^GSPC","shortName":"ZMYSLONE indeks A","instrumentType":"ZMYSLONE","gmtoffset":-18000,"timezone":"EST","regularMarketTime":1796331600,"regularMarketPrice":5265.93,"regularMarketChangePercent":0.514,"zmyslone":true},"timestamp":[],"indicators":{"quote":[{"close":[]}]}}],"error":null},"zmyslone":true}

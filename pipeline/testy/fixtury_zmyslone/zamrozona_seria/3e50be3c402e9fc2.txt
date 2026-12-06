@@ -1,0 +1,1 @@
+{"bitcoin":{"usd":44570.18,"usd_24h_change":0.4,"last_updated_at":1796077500},"zmyslone":true}
