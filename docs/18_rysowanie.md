@@ -167,3 +167,21 @@ Rdzeń: nowy przenośny moduł `core/drawing.{h,cpp}` (płótno, kolejka cofania
 - **Ocena trwałości flasha** i **czas zapisu 24 KB** z danych katalogowych, nie z pomiaru.
 - **Test pamięci:** opis testu, nie wynik. Dopiero po kodzie.
 - Zgodność tej makiety z aktualnym kodem pilota (gałąź `pilot2`: tabela 17 wierszy, polecenie `wybor` z czasem, bufor stanu 20 KB) sprawdzona czytaniem kodu i dokumentów, nie uruchomieniem strony pilota z tablicą.
+
+## 8. Decyzje wlasciciela 6.12.2026
+
+Makieta zaakceptowana z rekomendacjami z sekcji 5 (commit 1e72ae8). Rozstrzygniecia:
+
+1. Narzedzia i paleta jak w makiecie (pedzel 1-3, gumka, cofnij, ponow, wyczysc, zapis; 14 kolorow plus wlasny).
+2. Cofanie: 50 krokow, kolejka w PSRAM (budzet 256 KB).
+3. Autozapis "Szkic" po 10 minutach bez rysowania.
+4. Na stale tylko zapisany rysunek.
+5. Jeden telefon rysuje naraz; drugi widzi komunikat "rysuje inny telefon".
+6. Obrot plotna w pelnym ekranie zostaje; ocena wygody na iPhonie po wydaniu.
+7. Rysunek poza pokazem wszystkich ekranow.
+8. Ogranicznik pradu ZAWSZE dziala i nigdy go nie omijamy. W telefonie tylko ostrzezenie z miernikiem, bez blokady kolorow.
+9. 16 rysunkow, nazwa do 16 znakow.
+
+Kolejnosc wdrozenia: druga siec WiFi, potem plan doby, potem rysowanie. **Kodu rysowania nie piszemy, dopoki wlasciciel nie da osobnego polecenia.**
+
+Wymog przed wydaniem rysowania: test pamieci z sekcji 4 (500 polecen `/api/rysuj`, netto 0 B, pamiec wewnetrzna bez spadku: 0 malych alokacji w petli na komputerze, a na tablicy po 100 paczkach roznica najmniejszej wolnej pamieci wewnetrznej 0 KB wedlug Diagnostyki).
