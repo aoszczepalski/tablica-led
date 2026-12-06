@@ -3,8 +3,8 @@
 // Bez Arduino, testy na komputerze (tests/test_pliki_dodatkowe.cpp). Zasady:
 //  - jedno połączenie naraz: dane.json, spolki.json i kalendarz.json idą po kolei (FetchQueue); F8 i pilot
 //    dzielą z nimi jedną blokadę TLS w lacze.cpp, więc nigdy nie ma dwóch sesji TLS naraz;
-//  - zgoda na połączenie według BIEŻĄCEJ pamięci wewnętrznej jak dla F8 (36 KB wolnej i 20 KB największego bloku);
-//    brak pamięci to odłożenie i ponowienie później, nigdy restart;
+//  - zgoda na połączenie według BIEŻĄCEJ pamięci wewnętrznej (26 KB wolnej i 16 KB największego bloku, uzasadnienie
+//    przy stałych niżej); brak pamięci to odłożenie i ponowienie później, nigdy restart;
 //  - plik uszkodzony albo starszy od tego, który tablica już ma, nie zastępuje dobrego.
 #include <cstddef>
 #include <cstdint>
@@ -31,9 +31,22 @@ constexpr std::size_t kExtraMaxBody = 16 * 1024;
 // heatmapy.json ma do 8 KB (cel pipeline: BUDZET_B 8192); ten sam limit odpowiedzi co dla pozostałych plików.
 
 // ---------- zgoda na połączenie według pamięci ----------
-// Jak dla F8 (f8MemoryAllowsConnect): bieżąca wolna pamięć wewnętrzna co najmniej 36 KB i największy blok 20 KB.
-constexpr std::size_t kExtraMinFreeInternal = 36 * 1024;
-constexpr std::size_t kExtraMinBlockInternal = 20 * 1024;
+// Zgoda wynika z REALNEGO kosztu jednego połączenia, nie z progu F8 (36 KB i 20 KB). Pomiar z tablicy (Diagnostyka,
+// "pamięć wewnętrzna przy pobraniu"): połączenie TLS zabiera ok. 11 KB pamięci wewnętrznej, a największy wolny blok
+// w jego trakcie spada do ok. 9 KB (duże bufory mbedTLS idą do PSRAM, tls_pamiec.cpp). Z tego:
+//  - wolna pamięć co najmniej 26 KB = koszt 11 KB plus zapas 15 KB. Zapas ma wystarczyć na to, co w tej chwili
+//    robi reszta programu (pilot, rysowanie, WiFi): po zestawieniu połączenia zostaje co najmniej 15 KB;
+//  - największy blok co najmniej 16 KB = ok. 1,8 razy blok w trakcie połączenia (9 KB). Połączenie nie potrzebuje
+//    jednego bloku tej wielkości (wszystkie duże bufory są w PSRAM), więc to zapas na rozdrobnienie sterty, a nie
+//    wymóg mbedTLS.
+// Poprzednie 36 KB i 20 KB (jak dla F8) były za ostre względem realnego stanu tablicy po kilku godzinach (ok. 31 KB
+// wolnej, blok 21-22 KB): kalendarz był odkładany 15 razy z rzędu, choć dane.json (bez żadnej zgody) pobierał się
+// poprawnie przy tych samych wartościach. F8 zostaje przy 36 KB i 20 KB (f8_siec.h): trzyma połączenie dłużej
+// i jednocześnie rysuje samoloty, więc potrzebuje większego zapasu.
+constexpr std::size_t kExtraConnectCostInternal = 11 * 1024;  // zmierzony koszt połączenia (przed minus w trakcie)
+constexpr std::size_t kExtraConnectBlockDuring = 9 * 1024;    // zmierzony największy blok w trakcie połączenia
+constexpr std::size_t kExtraMinFreeInternal = 26 * 1024;
+constexpr std::size_t kExtraMinBlockInternal = 16 * 1024;
 inline bool extraMemoryAllowsConnect(std::size_t freeNow, std::size_t largestBlock) {
   return freeNow >= kExtraMinFreeInternal && largestBlock >= kExtraMinBlockInternal;
 }

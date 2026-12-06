@@ -48,11 +48,25 @@ TEST(pliki_dodatkowe_klasyfikacja_odpowiedzi) {
   CHECK(classifyExtraResponse(0, -1) == FileResult::kError);
 }
 
-TEST(pliki_dodatkowe_zgoda_wedlug_pamieci_jak_dla_f8) {
-  CHECK(extraMemoryAllowsConnect(36 * 1024, 20 * 1024));
-  CHECK(!extraMemoryAllowsConnect(36 * 1024 - 1, 20 * 1024));
-  CHECK(!extraMemoryAllowsConnect(36 * 1024, 20 * 1024 - 1));
+TEST(pliki_dodatkowe_zgoda_wedlug_realnego_kosztu_polaczenia) {
+  // Progi wynikaja z pomiaru: koszt polaczenia 11 KB, blok w trakcie 9 KB (pliki_dodatkowe.h).
+  CHECK(kExtraConnectCostInternal == 11 * 1024 && kExtraConnectBlockDuring == 9 * 1024);
+  CHECK(kExtraMinFreeInternal == 26 * 1024 && kExtraMinBlockInternal == 16 * 1024);
+  CHECK(kExtraMinFreeInternal >= 2 * kExtraConnectCostInternal);                       // co najmniej dwukrotny koszt
+  CHECK(kExtraMinFreeInternal - kExtraConnectCostInternal >= 15 * 1024);               // zostaje 15 KB po zestawieniu
+  CHECK(kExtraMinBlockInternal > kExtraConnectBlockDuring);                            // blok z zapasem nad zmierzonym
+  CHECK(extraMemoryAllowsConnect(26 * 1024, 16 * 1024));
+  CHECK(!extraMemoryAllowsConnect(26 * 1024 - 1, 16 * 1024));
+  CHECK(!extraMemoryAllowsConnect(26 * 1024, 16 * 1024 - 1));
   CHECK(!extraMemoryAllowsConnect(0, 0));
+  // Stan z tablicy po kilku godzinach (diagnostyka 6.12.2026): wolne 31 KB, blok 21-22 KB. Dane.json pobieral sie
+  // poprawnie, a kalendarz byl odkladany 15 razy. Teraz idzie.
+  CHECK(extraMemoryAllowsConnect(31 * 1024, 21 * 1024));
+  CHECK(extraMemoryAllowsConnect(31 * 1024, 22 * 1024));
+  CHECK(extraMemoryAllowsConnect(30 * 1024, 20 * 1024));  // i stan "po pobraniu" 31 KB, blok 20 KB
+  // Nadal odmowa, gdy naprawde brakuje: blok 9 KB (jak w trakcie polaczenia) albo wolne 20 KB.
+  CHECK(!extraMemoryAllowsConnect(31 * 1024, 9 * 1024));
+  CHECK(!extraMemoryAllowsConnect(20 * 1024, 20 * 1024));
   CHECK(minutesAfterDeferral(1) == 2 && minutesAfterDeferral(2) == 5 && minutesAfterDeferral(3) == 10 &&
         minutesAfterDeferral(50) == 10);
 }
@@ -169,6 +183,34 @@ TEST(pliki_dodatkowe_brak_pamieci_odklada_bez_polaczenia_i_bez_utraty_pliku) {
   CHECK(extraMemoryAllowsConnect(48 * 1024, 30 * 1024));
   p.answered(ExtraFile::kSpolki, FileResult::kNotModified, 304, 0, now, i.generatedMs, nullptr);
   CHECK(p.info(ExtraFile::kSpolki).deferralsInRow == 0 && p.info(ExtraFile::kSpolki).deferrals == 4);
+}
+
+TEST(pliki_dodatkowe_przy_realnym_stanie_pamieci_nie_ma_odkladania) {
+  // Realny stan z diagnostyki 6.12.2026 (wolne 31 KB, blok 21-22 KB): zadne z pietnastu kolejnych pytan o kalendarz
+  // nie jest odkladane.
+  FetchQueue q;
+  ExtraFilePlanner& p = q.extras();
+  p.setEnabled(ExtraFile::kHeat, false);
+  p.setEnabled(ExtraFile::kSpolki, false);
+  int64_t now = fromWarsaw(2026, 12, 6, 19, 0);
+  int connections = 0;
+  for (int round = 0; round < 15; ++round) {
+    FetchSource src = FetchSource::kData;
+    CHECK(q.next(now, false, src));
+    CHECK(src == FetchSource::kCalendar);
+    CHECK(q.begin(src));
+    const uint32_t freeNow = static_cast<uint32_t>(31 - round % 2) * 1024, block = static_cast<uint32_t>(21 + round % 2) * 1024;
+    if (extraMemoryAllowsConnect(freeNow, block)) {
+      ++connections;
+      p.answered(ExtraFile::kCalendar, FileResult::kNotModified, 304, 0, now, kNoTime, nullptr);
+    } else {
+      p.deferred(ExtraFile::kCalendar, now, freeNow, block);
+    }
+    q.end(src);
+    now = p.info(ExtraFile::kCalendar).nextDueMs;
+  }
+  CHECK(connections == 15);
+  CHECK(p.info(ExtraFile::kCalendar).deferrals == 0 && p.info(ExtraFile::kCalendar).deferralsInRow == 0);
 }
 
 TEST(pliki_dodatkowe_kolejnosc_polaczen_nigdy_rownolegle) {
