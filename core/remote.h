@@ -125,6 +125,10 @@ struct Shown {
   bool show = false;       // trwa pokaz wszystkich ekranów
   bool pinned = false;     // ekran z wyboru w pilocie (na stałe albo na czas), gdy nic go nie nadpisuje
   bool timed = false;      // pinned, a wybór jest z czasem (endMs to jego koniec)
+  // Ekran z planu własnego (UserPlan) z wyborem widoku: plansza heat map albo widok kalendarza, -1: nie dotyczy
+  // (pokazany jest wybór z pilota albo nadpisanie, albo ekran planu bez widoku). Rysowanie: applyPlanView.
+  int planBoard = -1;
+  int planCalendarView = -1;
 };
 
 // Ekrany dostępne dla "następny" i "poprzedni": bez wzornika, świąteczny tylko w sezonie, F8 tylko przy f8Enabled.
@@ -169,6 +173,8 @@ bool sunBrightnessOn(const Remote& remote, const Settings& settings);
 
 // Ustawienia z paletą z pilota.
 Settings withRemote(const Settings& settings, const Remote& remote);
+// Dopisuje do ustawień rysowania widok ekranu z planu własnego (heat, kalendarz) z Shown. Wołać po withRemote.
+void applyPlanView(Settings& settings, const Shown& shown);
 
 // Polecenie z nazwy (adres pilota): ekran, plan, nastepny, poprzedni, jasniej, ciemniej, wygas, wlacz, paleta, f8, wybor.
 bool parseCommand(std::string_view name, int value, int minutes, Command& out);

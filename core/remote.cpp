@@ -1,6 +1,7 @@
 #include "remote.h"
 
 #include "civil_time.h"
+#include "user_plan.h"
 
 namespace tablica {
 namespace {
@@ -371,7 +372,8 @@ bool sunBrightnessOn(const Remote& remote, const Settings& settings) {
 
 Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light,
               const ChoiceAvailability& avail) {
-  const Segment segment = segmentAt(nowMs, settings.schedule);
+  // Plan własny: ekran zależny od danych bez danych to NOTOWANIA (planAvailable); pozostałe odcinki bez zmian.
+  const Segment segment = planAvailable(segmentAt(nowMs, settings.schedule), settings, avail);
   Shown shown;
   shown.planned = segment.screen;
   shown.night = segment.night;
@@ -438,6 +440,11 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   shown.palette = remote.palette >= 0 ? remote.palette : settings.mandelbrotPalette;
   shown.heatBoard = remote.heatBoard >= -1 ? remote.heatBoard : settings.heatBoard;
   if (shown.pinned && choiceEntry(chosen).board >= 0) shown.heatBoard = choiceEntry(chosen).board;
+  if (!shown.manual && !shown.show && !shown.pinned) {  // ekran z planu własnego z widokiem (heat, kalendarz)
+    shown.planBoard = planViewBoard(segment);
+    shown.planCalendarView = planViewCalendar(segment);
+    if (shown.planBoard >= 0) shown.heatBoard = shown.planBoard;
+  }
   return shown;
 }
 
@@ -460,6 +467,11 @@ Settings withRemote(const Settings& settings, const Remote& remote) {
   s.tickerPaused = remote.tickerPaused;
   s.tickerSpeed = remote.tickerSpeed;
   return s;
+}
+
+void applyPlanView(Settings& settings, const Shown& shown) {
+  if (shown.planBoard >= 0) settings.heatBoard = clampInt(shown.planBoard, -1, 3);
+  if (shown.planCalendarView >= 0) settings.calendarView = clampInt(shown.planCalendarView, 0, 2);
 }
 
 bool parseCommand(std::string_view name, int value, int minutes, Command& out) {

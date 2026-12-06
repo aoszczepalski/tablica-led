@@ -3,6 +3,27 @@
 
 namespace tablica {
 
+// Plan własny użytkownika (edytor w pilocie, docs/19_plan_doby_edytor.md). Dwa rodzaje dni: dni robocze (pon-pt, także
+// święta w środku tygodnia) i weekend (sob-nd), każdy to cykl przedziałów pokrywający dobę kalendarzową (czas warszawski).
+// Przedział i trwa od start[i] do start[i+1], ostatni do północy, a od północy do start[0] obowiązuje ostatni (więc 22-7 to
+// jeden wpis). O północy obowiązuje plan następnego dnia. Siatka 15 minut (start 0-95). Bez alokacji, kopiowalne.
+constexpr int kPlanSlotMin = 15;
+constexpr int kPlanSlots = 96;
+constexpr int kPlanMaxEntries = 12;  // na rodzaj dnia
+constexpr int kPlanCodeNight = 200;  // wzór CYKL NOCNY (niebo 30 min, potem Układ, mapa, niebo, mapa); inne kody to wiersz tabeli wyboru
+constexpr int kPlanFlagMapWindows = 1;  // tylko przy Notowaniach: mapa o :00 i :30 na 2 minuty (w sezonie F5)
+struct PlanEntry {
+  unsigned char start = 0;  // kwadrans doby 0-95
+  unsigned char code = 0;   // wiersz tabeli wyboru (core/screen_choice, 0 = NOTOWANIA jako ekran) albo kPlanCodeNight
+  unsigned char flags = 0;
+};
+struct UserPlan {
+  bool enabled = false;      // false: plan domyślny (pozostałe pola ignorowane)
+  bool holidayF5 = true;     // od 1.12 do 6.01 w okienkach mapy ekran F5 zamiast mapy
+  unsigned char count[2] = {0, 0};  // liczba przedziałów: [0] dni robocze, [1] weekend
+  PlanEntry entries[2][kPlanMaxEntries];
+};
+
 // Plan doby, czas warszawski. Godziny w minutach od północy, długości w minutach.
 struct Schedule {
   int dayStartMin = 7 * 60;
@@ -19,6 +40,8 @@ struct Schedule {
   // Zamiast planu przez całą dobę sam ekran Notowania (w nocy przyciemniony wg jasności nocnej). Mapa, niebo, Układ, F5
   // i Mandelbrot wtedy tylko na żądanie z pilota. Rdzeń ma tu false (pełny plan); tablica ustawia true (pamiec.cpp).
   bool onlyQuotes = false;
+  // Plan własny z pilota (UserPlan). Pierwszeństwo: onlyMandelbrot, potem plan własny, potem onlyQuotes, potem plan wbudowany.
+  UserPlan plan;
 };
 
 // Model poboru prądu paneli (ampery przy 5 V). Domyślne wartości to szacunek z docs/02_sprzet.md;

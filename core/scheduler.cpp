@@ -1,6 +1,9 @@
 #include "scheduler.h"
 
+#include <initializer_list>
+
 #include "civil_time.h"
+#include "screen_choice.h"
 
 namespace tablica {
 namespace {
@@ -50,9 +53,94 @@ Segment nighttime(int64_t utcMs, int64_t nightStartMs, int64_t nightEndMs, const
   return {Screen::kSky, true, introEnd, nightEndMs};  // nieosiągalne: części sumują się do cyklu
 }
 
+// Plan własny (UserPlan). Granice przedziałów to chwile (fromWarsaw) dla doby kalendarzowej, a przedział wyszukuje się po
+// chwili, nie po godzinie na zegarze: przy zmianie czasu plan nie ma dziur ani powtórzeń (wiosną granica w nieistniejącej
+// godzinie przesuwa się o godzinę, jesienią w powtórzonej godzinie liczy się pierwsze wystąpienie).
+int64_t planBoundary(int year, int month, int day, int slot) {
+  return fromWarsaw(year, month, day, slot / 4, slot % 4 * kPlanSlotMin);
+}
+
+Segment userSegment(int64_t utcMs, const Schedule& p) {
+  const UserPlan& u = p.plan;
+  const LocalTime t = toWarsaw(utcMs);
+  const int kind = t.weekday >= 5 ? 1 : 0;
+  const int n = u.count[kind];
+  const PlanEntry* entries = u.entries[kind];
+  const int64_t midnight = planBoundary(t.year, t.month, t.day, 0);
+  const int64_t nextMidnight = planBoundary(t.year, t.month, t.day + 1, 0);
+  int64_t bound[kPlanMaxEntries + 1];
+  for (int i = 0; i < n; ++i) bound[i] = planBoundary(t.year, t.month, t.day, entries[i].start);
+  bound[n] = nextMidnight;
+
+  int which = n - 1;
+  int64_t start = midnight;
+  int64_t end = bound[0];
+  // Początek przedziału liczony od wczoraj, gdy bieżący kawałek jest ciągiem przedziału z poprzedniej doby.
+  int64_t origin = planBoundary(t.year, t.month, t.day - 1, entries[n - 1].start);
+  if (utcMs >= bound[0]) {
+    for (int i = n - 1; i >= 0; --i) {
+      if (utcMs >= bound[i]) {
+        which = i;
+        break;
+      }
+    }
+    start = bound[which];
+    end = bound[which + 1];
+    origin = start;
+  }
+  if (end < start) end = start;  // zabezpieczenie: granice rosną, a zmiana czasu może je tylko zrównać
+
+  const PlanEntry& entry = entries[which];
+  Segment segment{Screen::kDay, false, start, end};
+  if (entry.code == kPlanCodeNight) {
+    segment = nighttime(utcMs, origin, end, p);
+    if (segment.startMs < start) segment.startMs = start;
+  } else if (entry.code < kChoiceEntries) {
+    const ChoiceEntry& row = choiceEntry(entry.code);
+    const bool season = isHolidaySeason(t.month, t.day);
+    if (!row.programmed || row.timedOnly) {
+      segment.screen = Screen::kDay;  // F8, Rysowanie: nie wchodzą do planu (sanitized odrzuca taki plan, to zabezpieczenie)
+    } else if (row.screen == Screen::kXmas && !season) {
+      segment.screen = Screen::kDay;  // F5 poza sezonem: Notowania
+    } else if (row.group == ChoiceGroup::kQuotes) {
+      if ((entry.flags & kPlanFlagMapWindows) != 0) {
+        // Okienka o :00 i :30 (offset strefy to pełne godziny, więc pasują do doby UTC). Okienko liczy się, gdy zaczyna
+        // się wewnątrz przedziału; przedział zaczęty w środku półgodziny czeka na następne.
+        const int64_t half = 30 * kMinuteMs;
+        const int64_t slotStart = utcMs - utcMs % half;
+        const int64_t windowEnd = slotStart + 2 * kMinuteMs;
+        const int64_t slotEnd = slotStart + half;
+        if (slotStart >= start && utcMs < windowEnd) {
+          segment = {(season && u.holidayF5) ? Screen::kXmas : Screen::kMap, false, slotStart, smaller(windowEnd, end)};
+        } else if (slotStart >= start) {
+          segment = {Screen::kDay, false, windowEnd, smaller(slotEnd, end)};
+        } else {
+          segment = {Screen::kDay, false, start, smaller(slotEnd, end)};
+        }
+      }
+    } else {
+      segment.screen = row.screen;
+      if (row.need != ChoiceNeed::kNothing) segment.choice = entry.code;
+    }
+  }
+  // Jasność dzienna i nocna zmienia się o godzinach dnia i nocy (jak w planie wbudowanym), więc odcinki tną się też na nich.
+  const int64_t dayStartAt = fromWarsaw(t.year, t.month, t.day, p.dayStartMin / 60, p.dayStartMin % 60);
+  const int64_t nightStartAt = fromWarsaw(t.year, t.month, t.day, p.nightStartMin / 60, p.nightStartMin % 60);
+  for (const int64_t cut : {dayStartAt, nightStartAt}) {
+    if (cut > segment.startMs && cut <= utcMs) segment.startMs = cut;
+    if (cut > utcMs && cut < segment.endMs) segment.endMs = cut;
+  }
+  segment.night = !(utcMs >= dayStartAt && utcMs < nightStartAt);
+  return segment;
+}
+
 }  // namespace
 
 Segment segmentAt(int64_t utcMs, const Schedule& p) {
+  if (p.plan.enabled && !p.onlyMandelbrot) {
+    const int kind = toWarsaw(utcMs).weekday >= 5 ? 1 : 0;
+    if (p.plan.count[kind] >= 1 && p.plan.count[kind] <= kPlanMaxEntries) return userSegment(utcMs, p);
+  }
   const LocalTime t = toWarsaw(utcMs);
   const int minuteOfDay = t.hour * 60 + t.minute;
   if (minuteOfDay >= p.dayStartMin && minuteOfDay < p.nightStartMin) {
