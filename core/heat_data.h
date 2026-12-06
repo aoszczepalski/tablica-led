@@ -23,6 +23,7 @@ struct HeatBoard {
   std::string dominance;  // "M7 32%", puste gdy plansza nie ma
   int64_t quotesMs = kNoTime;     // czas najstarszego kursu narysowanych kafelków (UTC)
   int64_t greyFromMs = kNoTime;   // od tej chwili kursy są o sesję w tyle (reguła świeżości), kNoTime: zawsze świeże
+  int64_t yellowFromMs = kNoTime; // od tej chwili o dwie sesje i więcej (krypto: po dobie): żółty napis kursów, kNoTime: nigdy
   std::vector<HeatTile> tiles;
 };
 
@@ -31,8 +32,10 @@ struct HeatBoards {
   std::vector<HeatBoard> boards;
 };
 
-// Przy błędzie `out` zostaje bez zmian.
+// Przy błędzie `out` zostaje bez zmian. Dwa przebiegi po tekście: pierwszy zlicza kafelki, drugi buduje wektory z dokładną
+// rezerwacją (bez podwajania pojemności: ok. 18 B na kafelek i nic ponad to; docs/13_heat_mapy.md, "Pamięć"). Na tablicy woła się
+// to pod ModelInPsram (main.cpp), więc plansze i wszystko, co ma 16 B albo więcej, lądują w PSRAM; tu nie ma innych alokacji.
 ParseStatus parseHeatBoards(std::string_view json, HeatBoards& out);
 
-// Kolor kafelka dla zmiany w procentach: symetryczna skala do +-10% (docs/13_heat_mapy.md), dokładnie 0 ma własny kolor.
+constexpr int kHeatMaxBoards = 8;  // dla tylu plansz wektory mają dokładną rezerwację (ekran zna cztery)
 }  // namespace tablica

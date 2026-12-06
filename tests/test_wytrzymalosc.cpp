@@ -12,6 +12,7 @@
 #include "civil_time.h"
 #include "data_model.h"
 #include "framebuffer.h"
+#include "heat_data.h"
 #include "pilot_odpowiedz.h"
 #include "power_estimate.h"
 #include "remote.h"
@@ -26,24 +27,42 @@ std::size_t liveBytes = 0;
 std::size_t liveBlocks = 0;   // zywe alokacje
 std::size_t totalAllocs = 0;  // wszystkie alokacje od startu programu
 constexpr std::size_t kHeader = 16;
+// Podział jak na tablicy (main.cpp): alokacje od progu trafiają do PSRAM, mniejsze zostają w pamięci wewnętrznej. Domyślny próg
+// to 2048 B (setup: heap_caps_malloc_extmem_enable(2048)); na czas wczytywania pliku modelu ModelInPsram obniża go do 16 B.
+std::size_t psramThreshold = 2048;
+std::size_t liveInternal = 0, livePsram = 0, blocksInternal = 0, blocksPsram = 0;
 
 void* allocate(std::size_t size) {
   void* raw = std::malloc(size + kHeader);
   if (raw == nullptr) std::abort();
-  *static_cast<std::size_t*>(raw) = size;
+  const bool psram = size >= psramThreshold;
+  static_cast<std::size_t*>(raw)[0] = size;
+  static_cast<std::size_t*>(raw)[1] = psram ? 1 : 0;
   liveBytes += size;
   ++liveBlocks;
   ++totalAllocs;
+  (psram ? livePsram : liveInternal) += size;
+  ++(psram ? blocksPsram : blocksInternal);
   return static_cast<char*>(raw) + kHeader;
 }
 
 void release(void* p) {
   if (p == nullptr) return;
   void* raw = static_cast<char*>(p) - kHeader;
-  liveBytes -= *static_cast<std::size_t*>(raw);
+  const std::size_t size = static_cast<std::size_t*>(raw)[0];
+  const bool psram = static_cast<std::size_t*>(raw)[1] != 0;
+  liveBytes -= size;
   --liveBlocks;
+  (psram ? livePsram : liveInternal) -= size;
+  --(psram ? blocksPsram : blocksInternal);
   std::free(raw);
 }
+
+// Odpowiednik ModelInPsram z firmware/src/tablica/main.cpp: w tym zakresie od 16 B w górę wszystko idzie do PSRAM.
+struct ModelInPsram {
+  ModelInPsram() { psramThreshold = 16; }
+  ~ModelInPsram() { psramThreshold = 2048; }
+};
 }  // namespace
 
 void* operator new(std::size_t size) { return allocate(size); }
@@ -317,6 +336,52 @@ TEST(pobieranie_50_razy_bez_wzrostu_pamieci) {
     CHECK(liveBytes == base);
   }
   std::printf("  pamiec zywa po pobraniu: %zu B, najwiecej %zu B\n", base, worst);
+}
+
+// ---------- heat mapy: plik heatmapy.json wczytywany wiele razy ----------
+// Jak adoptExtra w main.cpp: nowy obiekt budowany pod ModelInPsram, podmiana, zwolnienie starego. Plik rozmiaru produkcyjnego
+// (zmyslony, 7,6 KB: 170+65+131+14 kafelkow z `pipeline/testy/heatmapy/pelny_zmyslony.json`). Warunek wejscia do rdzenia: koszt w pamieci
+// WEWNETRZNEJ ok. 0 (nie 12 KB jak przy podwajaniu wektorow), a w PSRAM tyle, ile kafelkow (18 B na kafelek) i nic ponad to.
+TEST(heat_wczytywanie_50_razy_netto_zero_pamiec_wewnetrzna_okolo_zera) {
+  std::ifstream in("pipeline/testy/heatmapy/pelny_zmyslony.json", std::ios::binary);
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  CHECK(text.size() > 6000 && text.size() < 8192);
+  std::unique_ptr<HeatBoards> held;
+  const auto load = [&]() {
+    std::unique_ptr<HeatBoards> fresh;
+    {
+      ModelInPsram inPsram;
+      fresh.reset(new HeatBoards());
+      CHECK(parseHeatBoards(text, *fresh) == ParseStatus::kOk);
+    }
+    held = std::move(fresh);  // stary obiekt zwalniany po podmianie
+  };
+  const std::size_t before_internal = liveInternal, before_psram = livePsram;  // reszta programu testowego ma swoje żywe bloki
+  load();  // rozgrzewka
+  const std::size_t baseInternal = liveInternal - before_internal, basePsram = livePsram - before_psram, baseBytes = liveBytes, baseBlocks = liveBlocks;
+  std::size_t worstInternal = 0, worstPsram = 0;
+  for (int i = 0; i < 50; ++i) {
+    load();
+    worstInternal = liveInternal - before_internal > worstInternal ? liveInternal - before_internal : worstInternal;
+    worstPsram = livePsram - before_psram > worstPsram ? livePsram - before_psram : worstPsram;
+    CHECK(liveBytes == baseBytes && liveBlocks == baseBlocks);
+    CHECK(liveInternal - before_internal == baseInternal && livePsram - before_psram == basePsram);
+  }
+  std::size_t tiles = 0;
+  for (const HeatBoard& b : held->boards) tiles += b.tiles.size();
+  std::printf("  heat: %zu kafelkow, plik %zu B; trwale: wewnetrzna %zu B, PSRAM %zu B (%zu B na kafelek); szczyt przy podmianie: wewnetrzna %zu B, PSRAM %zu B\n",
+              tiles, text.size(), baseInternal, basePsram, tiles ? basePsram / tiles : 0, worstInternal, worstPsram);
+  CHECK(baseInternal == 0);                                     // pod ModelInPsram nic z modelu nie zostaje w pamieci wewnetrznej
+  CHECK(basePsram <= tiles * sizeof(HeatTile) + 4 * sizeof(HeatBoard) + 64);  // dokladna rezerwacja, bez podwajania
+  // Gdyby wczytywac bez ModelInPsram (prog 2048 B), wektory kafelkow (>= 2 KB) i tak ida do PSRAM; w wewnetrznej zostaje tylko reszta.
+  held.reset();
+  CHECK(liveBytes < baseBytes);
+  {
+    const std::size_t internal0 = liveInternal, psram0 = livePsram;
+    std::unique_ptr<HeatBoards> plain(new HeatBoards());
+    CHECK(parseHeatBoards(text, *plain) == ParseStatus::kOk);
+    std::printf("  heat bez ModelInPsram (prog 2048 B): wewnetrzna %zu B, PSRAM %zu B\n", liveInternal - internal0, livePsram - psram0);
+  }
 }
 
 // ---------- pilot: 500 zapytan o stan bez wzrostu pamieci ----------

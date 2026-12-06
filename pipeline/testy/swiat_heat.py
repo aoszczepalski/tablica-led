@@ -129,6 +129,12 @@ if __name__ == "__main__":
         kod, doc, uwagi, dziennik = uruchom_zmyslony(Path(t))
     doc = dict(doc, mock=True, zrodlo="PRZYKLAD: dane zmyslone (pipeline/testy/swiat_heat.py), nie notowania")
     cel.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+    with tempfile.TemporaryDirectory() as t:  # plik rozmiaru produkcyjnego (7-8 KB) do testu pamieci rdzenia
+        duzy = zmyslony_sklad(ile=(170, 80, 131))
+        duzy["krypto"]["limit"] = 14
+        kod2, doc2, _, _ = uruchom_zmyslony(Path(t), sklad=duzy)
+    cel.with_name("pelny_zmyslony.json").write_text(
+        json.dumps(dict(doc2, mock=True), ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     sklad = cel.with_name("sklad_zmyslony.json")
     sklad.write_text(json.dumps(zmyslony_sklad(), ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     print(cel, cel.stat().st_size, "B", kod, uwagi, sklad)

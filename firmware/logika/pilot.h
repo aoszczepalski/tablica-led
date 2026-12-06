@@ -82,7 +82,7 @@ struct QuarantineEntry {
   int64_t sinceMs = 0;        // od kiedy (UTC), 0: nieznane
 };
 
-// Pobieranie pliku dodatkowego (spolki.json albo kalendarz.json) do sekcji Diagnostyka: ostatnia próba, wynik, rozmiar.
+// Pobieranie pliku dodatkowego (spolki.json, kalendarz.json albo heatmapy.json) do sekcji Diagnostyka: ostatnia próba, wynik, rozmiar.
 // result: FileResult z pliki_dodatkowe.h (0 jeszcze nie było, 1 nowy 200, 2 bez zmian 304, 3 błąd, 4 odłożone z powodu
 // pamięci, 5 pliku nie ma (404), 6 odmowa dostępu, 7 plik uszkodzony, 8 plik starszy od posiadanego).
 struct FileFetchStatus {
@@ -210,7 +210,9 @@ struct PilotStatus {
   LineList calendarUndated;
   LineList calendarLate;  // decyzje banków bez WYN dłużej niż 30 min po terminie (calendarDiagnostics)
   // Pobieranie dodatkowych plików (pliki_dodatkowe.h) i wpisy spolkiDiagnostics (zamrożone serie, B/D).
-  FileFetchStatus spolkiFetch, calendarFetch;
+  FileFetchStatus spolkiFetch, calendarFetch, heatFetch;
+  bool heatLoaded = false;   // tablica ma heatmapy.json
+  bool heatEnabled = false;  // Settings::heatEnabled: bez włączenia plik nie jest pobierany
   bool spolkiLoaded = false;
   LineList spolkiDiag;
   LineList crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart

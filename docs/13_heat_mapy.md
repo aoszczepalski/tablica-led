@@ -1,6 +1,6 @@
 # Heat mapy (nowy ekran, po Pilocie 2.0)
 
-**Stan 5.12.2026: ekran heat map jest w rdzeniu (`Screen::kHeat`, `core/screens/heat_screen`) i w symulatorze, na prawdziwych danych zebranych jednorazowo (`mock/heatmapy.json`). Podgląd w /proby/ do akceptacji właściciela. Automat produkcyjny heatmapy.json i pobieranie przez tablicę jeszcze nie istnieją.**
+**Stan 5.12.2026: ekran heat map jest w rdzeniu (`Screen::kHeat`, `core/screens/heat_screen`) i w symulatorze, na prawdziwych danych zebranych jednorazowo (`mock/heatmapy.json`). Podgląd w /proby/ do akceptacji właściciela. Automat heatmapy.json i pobieranie przez tablicę są napisane (6.12.2026, sekcje niżej), na GitHubie i sprzęcie nieuruchomione.**
 
 ## Format heatmapy.json (wersja 1)
 
@@ -15,34 +15,75 @@ napis kursów jest ciepły szary zamiast białego (reguła świeżości, `pipeli
 
 Specyfikacja właściciela (5.12.2026, makieta `heatmapy4.png`): cztery plansze w rotacji (S&P 500 z "M7 xx%", WIG z "WIG20 xx%", STOXX 600 bez dominującej grupy, KRYPTO z "BTC xx%"), układ: nazwa F5 #5ab4ff, dominacja F3 #ffb000, zegar HH:MM F5 #5ab4ff z :SS F3 #3a7fc0 (y 0), linia "KURSY Z PT 04.12 22:00" i data "SO 05.12" w beżu #b09a7a (y 8), treemap x 0-110, y 14-63 z czarną linią 1 diody między kafelkami, skala x 124-127 z opisami +10, 0, -10 (F3). Skala kolorów symetryczna do +-10%: dokładnie 0,0 ciemny fiolet #3c3048, do +-0,3% przygaszony granat #34465e albo bordo #763e3e, ok. +-1,5% pastelowy błękit albo róż, ok. +-4% nasycony niebieski albo czerwony, +-10% i więcej ciemny granat albo ciemna czerwień. Etykiety: czarne na pastelach, białe na ciemnych; dwie linie (nazwa F5 i zmiana F3) gdy kafelek mieści tekst z 1 diodą marginesu i ma co najmniej 13 wierszy, jedna linia od 7 wierszy, krótszy alias, mniejsze bez napisu.
 
-## Automat heatmapy.json (6.12.2026, etap A: pipeline i makiety, na GitHubie nieuruchomiony)
+## Automat heatmapy.json (6.12.2026, druga fala po decyzjach właściciela; na GitHubie i sprzęcie nieuruchomiony)
 
-`pipeline/heatmapy.py` (`python -m pipeline.heatmapy --stan build/heatmapy`, też `python -m pipeline --heatmapy`), testy na zmyślonym świecie
-`pipeline/testy/test_heatmapy.py` (bez sieci). Jedno pobranie na dobę po sesji USA (cykl od 22:30 czasu warszawskiego, ponowienia co 30 minut,
-najwyżej 8 prób na cykl, ponowienie pobiera tylko plansze, których jeszcze nie ma). Plik i pamięć (`heatmapy_stan.json`: numer cyklu, próby) leżą
-TYLKO w prywatnym repo, gałąź `heatmapy` (`tools/prywatne_heat.py`, wzór `prywatne_spolki.py`); workflow `.github/workflows/heatmapy.yml` ma na razie
-tylko ręczny start (bez budzika) i nie był uruchamiany. Publicznie wolno tylko przykład zmyślony: `pipeline/testy/heatmapy/przyklad_zmyslony.json`
-(`"mock":true`, odświeża go `python -m pipeline.testy.swiat_heat PLIK`) i `docs/img/heat_przyklad_*.png`.
+`pipeline/heatmapy.py` (`python -m pipeline.heatmapy --stan KATALOG`, też `python -m pipeline --heatmapy`), testy na zmyślonym świecie
+`pipeline/testy/test_heatmapy.py` (bez sieci). Plik, pamięć (`heatmapy_stan.json`) i skład (`heat_sklad.json`) leżą TYLKO w prywatnym repo, gałąź
+`heatmapy` (`tools/prywatne_heat.py`); workflow `.github/workflows/heatmapy.yml` ma na razie tylko ręczny start. Publicznie jest wyłącznie zmyślony
+przykład: `pipeline/testy/heatmapy/przyklad_zmyslony.json` (`"mock":true`), `pelny_zmyslony.json` (pełna wielkość, do testu pamięci),
+`sklad_zmyslony.json` (przykład składu) i `docs/img/heat_przyklad_*.png` (generuje je `python -m pipeline.testy.swiat_heat`).
 
-Źródła: S&P 500 i STOXX 600: Yahoo chart v8 (jedno zapytanie na spółkę, `range=5d`, odstęp 0,3 s, odmowa 403/429 przerywa pobieranie i niczego nie
-obchodzi); WIG: archiwum notowań GPW (jedno zapytanie, po ISIN, zmiana z kolumny GPW) tam, gdzie skład ma ISIN (dziś WIG20), reszta Yahoo `.WA`; krypto:
-CoinGecko `/coins/markets` i `/global` (publiczne, bez klucza). Czas kursu jest prawdziwy (`regularMarketTime` Yahoo, zamknięcie sesji GPW z
-kalendarza, `last_updated` CoinGecko); `kursy_utc` to czas najstarszego narysowanego kafelka, `szara_od_utc` z `swiezosc.pasek` (akcje) albo
-`kursy_utc` + 26 h (krypto, moja propozycja). Pozycja z kursem starszym o ponad 4 dni od najnowszego na planszy, ze zmianą ponad 60% (split) albo bez
-ceny nie jest rysowana; plansza z mniej niż 80% wycenionych pozycji nie jest zapisywana (zostaje poprzednia z pliku, dziennik to widzi).
+Decyzje właściciela (6.12.2026):
+- **Skład i kapitalizacje (`heat_sklad.json`) tylko prywatnie.** Pipeline czyta plik z katalogu stanu (brak pliku: kod wyjścia 2 i uwaga, nic nie liczy);
+  w publicznym repo plik jest w `.gitignore`, a historia go nie zawiera (`git log --all -- pipeline/dane_ref/heat_sklad.json` puste). Odświeżanie ręczne:
+  `tools/podglad/zbuduj_sklad_heat.py` (zapis do katalogu prywatnego).
+- **Bez stablecoinów i bez Figure Heloc** (lista wykluczeń w składzie krypto).
+- **Krypto co godzinę** (CoinGecko, `KRYPTO_CO_MIN` = 55 min, po błędzie za 10 min); akcje raz na dobę po sesji USA (cykl od 22:30 czasu warszawskiego,
+  ponowienia co 30 min, najwyżej 8 prób na cykl). Napis "KURSY Z" jest ciepły szary po 2 h bez nowych danych krypto (`szara_od_utc`) i żółty po 24 h
+  (nowe pole `zolta_od_utc`, rdzeń: `HeatBoard::yellowFromMs`). Akcje: szara od otwarcia następnej sesji, żółta od otwarcia drugiej (kalendarze giełd).
+- **Układ kafli zamrożony.** Prostokąty leżą w stanie (`stan["uklad"]`) i są przeliczane tylko w poniedziałek przed sesją (tydzień zaczyna się
+  w niedzielę po 22:30, gdy rusza nowy cykl) i po zmianie składu (hash aliasów i liczba kafli) albo gdy nowa pozycja nie ma miejsca. W pliku są tylko
+  prostokąty. W ciągu tygodnia kafel nie zmienia miejsca, rośnie i maleje tylko kolor. Test: `UkladZamrozony` (ten sam układ od poniedziałku do soboty,
+  zmiana po niedzielnym przebiegu, zmiana po zmianie składu).
+- **Yahoo: odstęp co najmniej 1 s** między zapytaniami (`ODSTEP_YAHOO_S`), cache kursów w stanie na czas cyklu (ponowienie nie pyta drugi raz o to
+  samo), po 403/429 wstrzymanie źródła na 6 h bez ponawiania (zasada N6), po timeoucie na 1 h; plansza bez świeżych danych zostaje z ostatnim plikiem
+  i jego datą (rośnie szarość i żółć napisu). Niczego nie obchodzimy (żadnego crumb, żadnych nagłówków udających przeglądarkę).
+- **STOXX 600 bez żadnych napisów** (w pliku puste skróty, `cfg["napisy"]=False`; rdzeń ich nie rysuje: test `heat_plansza_z_pustymi_skrotami_nie_rysuje_zadnych_napisow`).
+  S&P 500 ma 170 kafli, STOXX 131, bez łączenia małych w "resztę", liczby % jak na makietach.
 
-Kapitalizacje (rozmiar kafelka): `pipeline/dane_ref/heat_sklad.json` (skład i kapitalizacje odniesienia z 4.12.2026, odświeżane ręcznie raz na kwartal
-`tools/podglad/zbuduj_sklad_heat.py`); żywa kapitalizacja = `kap_ref * kurs / kurs_ref`, MAG 7 z liczby akcji w `m7_akcje.yaml`. Bez kursów walut: dla spółek
-STOXX spoza strefy euro to przybliżenie. Udział grupy ("M7 32%") liczony względem żywych kapitalizacji planszy i odniesienia reszty listy.
+Źródła: S&P 500 i STOXX 600: Yahoo chart v8 (jedno zapytanie na spółkę, `range=5d`); WIG: archiwum notowań GPW (jedno zapytanie, po ISIN) tam, gdzie skład
+ma ISIN, reszta Yahoo `.WA`; krypto: CoinGecko `/coins/markets` i `/global` (publiczne, bez klucza). Pozycja z kursem starszym o ponad 4 dni od najnowszego
+na planszy, ze zmianą ponad 60% (split) albo bez ceny nie jest rysowana; plansza z mniej niż 80% wycenionych pozycji nie jest zapisywana.
 
-Format: bez zmian względem wersji 1, rdzeń (`parseHeatBoards`) czyta plik bez poprawek (test `heat_czyta_przyklad_z_automatu_i_rysuje_kazda_plansze`).
-Jedyna różnica: kafelek, na którym rdzeń i tak nie narysuje napisu (widoczne mniej niż 7 wierszy albo 4 kolumny), ma pusty skrót `""`; obraz identyczny
-co do diody (sprawdzone na prawdziwym pliku), plik o ok. 1,2 KB mniejszy. Makiety z rdzenia: `python tools/podglad/heat_makieta_rdzen.py PLIK KATALOG [--przyklad]`
-(`tools/podglad/heat_render.cpp` rysuje `renderScreen(kHeat)`).
+Kapitalizacja żywa = `kap_ref * kurs / kurs_ref`, MAG 7 z liczby akcji w `m7_akcje.yaml`. Bez kursów walut: dla spółek STOXX spoza strefy euro to przybliżenie.
 
-Rozmiar prawdziwego pliku: 7,6 KB (170 + 65 + 131 + 14 kafelków; S&P ograniczony do 170 kafelków, `kafelki` w składzie). Pamięć `parseHeatBoards` (pomiar na komputerze,
-licznik `operator new`, bez tekstu pliku): trwale 12,2 KB, szczyt 14,0 KB; `HeatTile` 18 B, a wektory rosną podwajaniem (256+128+256+16 miejsc zamiast 380
-kafelków). Rezerwacja dokładnej liczby kafelków w rdzeniu zeszłaby do ok. 7 KB trwale (nie zrobione: etap A nie rusza rdzenia). Do tego tekst pliku 7,6 KB.
+Format: wersja 1 z jednym nowym, opcjonalnym polem planszy `zolta_od_utc` (brak pola: nigdy żółty). Puste skróty `""` dla kafli bez napisu (rdzeń
+i tak ich nie rysuje: widoczne mniej niż 7 wierszy albo 4 kolumny); obraz identyczny co do diody. Makiety z rdzenia: `python tools/podglad/heat_makieta_rdzen.py PLIK
+KATALOG [--przyklad]`.
+
+### Pamięć (rdzeń i firmware)
+
+`parseHeatBoards` czyta plik dwuprzebiegowo: pierwszy przebieg liczy kafle i plansze bez alokacji, drugi rezerwuje wektory na dokładną liczbę (bez
+podwajania). Na tablicy plansze (`HeatBoards`) i bufory parsowania powstają w zakresie `ModelInPsram` (`heap_caps_malloc_extmem_enable(16)`): bloki od 16 B
+trafiają do PSRAM, pamięć wewnętrzna zostaje prawie nietknięta. Test `heat_wczytywanie_50_razy_netto_zero_pamiec_wewnetrzna_okolo_zera`
+(`tests/test_wytrzymalosc.cpp`) dzieli alokacje według progu 2048 B na "wewnętrzne" i "PSRAM" tak jak firmware i sprawdza zero wycieku po 50 wczytaniach;
+pomiar (6.12.2026, plik zmyślony 7991 B, 385 kafli w 4 planszach): trwale **0 B pamięci wewnętrznej i 7346 B w PSRAM** (19 B na kafel), szczyt przy podmianie
+taki sam (stary i nowy obiekt nie są naraz większe niż ta wartość, bo wektory mają dokładną rezerwację), netto zero po 50 wczytaniach. Dla porównania wczytanie
+bez `ModelInPsram` (próg 2048 B): 2090 B wewnętrznej i 5256 B PSRAM, a przed rezerwacją dokładną wektory podwajały się (ok. 12 KB trwale).
+Do tego tekst pliku (do 8 KB) w buforze odpowiedzi pobierania, jak dla spółek. Sprzętu i fragmentacji sterty ESP-IDF test nie sprawdza.
+
+### Pobieranie przez tablicę
+
+`firmware/logika/pliki_dodatkowe`: `ExtraFile::kHeat`, adres `.../contents/heatmapy.json?ref=heatmapy` (prywatne repo, ten sam token), czwarte źródło w
+`FetchQueue` (po dane.json, spolki.json, kalendarz.json, zawsze jedno połączenie naraz). Zgoda pamięci jak dla spółek (36 KB wolnej i blok 20 KB), brak pamięci to
+odłożenie 2/5/10 minut, nie restart. ETag i 304; plik uszkodzony albo starszy od posiadanego nie zastępuje dobrego; ostatni dobry plik leży w LittleFS
+(`/heatmapy.json`) i wraca przy starcie. Tablica pyta co godzinę (`kHeatRegularMin`), co z godzinnym krypto i raz-na-dobę akcjami daje świeżość do ok. 1 h; po błędzie
+sieci za 20 minut, po 404 co godzinę. Pobieranie tylko przy `Settings::heatEnabled` (portal: sekcja "Heat mapy", domyślnie wyłączone); wyłączony plik nie ma terminu.
+Diagnostyka pilota ma wiersz "Pobieranie heatmapy.json" jak dla spółek.
+
+### Wyzwalacz godzinowy (propozycja)
+
+Budzik cron-job.org co godzinę (`workflow_dispatch` na `heatmapy.yml`, jak `strona.yml`); `--czy-potrzebne` kończy przebieg bez pracy, gdy nic nie jest do zrobienia.
+Nie włączone, workflow nieuruchamiany na GitHubie.
+
+### Opcje zmniejszenia liczby zapytań do Yahoo (bez zmiany liczby kafli)
+
+Dziś: 170 (S&P) + 131 (STOXX) + ok. 50 (WIG poza WIG20, reszta z archiwum GPW) = ok. 350 zapytań na dobę, odstęp 1 s (ok. 6 minut), raz po sesji.
+1. Jedno zapytanie zbiorcze `v8/finance/spark` na wiele symboli (do ok. 20 w zapytaniu): ok. 18 zapytań zamiast 350. NIE sprawdzone na żywo; wymaga weryfikacji,
+   czy działa bez crumb (jeśli nie, odpada: nie obchodzimy).
+2. Pomijać symbole nienotowane tego dnia (święta lokalne): do kilku procent oszczędności, w dni typu 24.12 nawet połowa.
+3. Dla S&P ponowienie pobiera tylko brakujące symbole (zrobione, cache cyklu): w zwykły dzień 350, przy błędzie nie więcej niż 350 + brakujące.
+4. WIG całkowicie z archiwum GPW (wymaga ISIN w składzie dla wszystkich 65): minus ok. 50 zapytań Yahoo.
 
 ## Co jest w repo
 

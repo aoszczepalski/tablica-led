@@ -142,3 +142,63 @@ TEST(heat_czyta_przyklad_z_automatu_i_rysuje_kazda_plansze) {
     CHECK(!(frame.get(1, 15) == color::kBlack));  // pierwszy kafelek pokrywa lewy gorny rog mapy
   }
 }
+
+namespace {
+bool rowHas(const FrameBuffer& frame, int y, Rgb c) {
+  for (int x = 0; x < 100; ++x) {
+    if (frame.get(x, y) == c) return true;
+  }
+  return false;
+}
+}  // namespace
+
+TEST(heat_zolta_od_utc_napis_kursow_bialy_szary_zolty) {
+  HeatBoards boards;
+  const char* text =
+      "{\"wersja\":1,\"plansze\":[{\"nazwa\":\"KRYPTO\",\"kursy_utc\":\"2026-12-05T10:00:00Z\","
+      "\"szara_od_utc\":\"2026-12-05T12:00:00Z\",\"zolta_od_utc\":\"2026-12-06T10:00:00Z\",\"k\":[[0,14,60,50,25,\"BTC\"]]}]}";
+  CHECK(parseHeatBoards(text, boards) == ParseStatus::kOk);
+  CHECK(boards.boards[0].yellowFromMs == utcMsFromCivil(2026, 12, 6, 10, 0));
+  BoardData data;
+  data.heat = &boards;
+  Settings settings;
+  FrameBuffer frame;
+  const auto line = [&](int64_t now, Rgb c) {
+    drawHeatScreen(frame, now, 0, data, settings);
+    return rowHas(frame, 9, c) || rowHas(frame, 10, c);
+  };
+  CHECK(line(utcMsFromCivil(2026, 12, 5, 11, 59), color::kWhite));
+  CHECK(line(utcMsFromCivil(2026, 12, 5, 12, 0), color::kWarmGray));
+  CHECK(line(utcMsFromCivil(2026, 12, 6, 9, 59), color::kWarmGray));
+  CHECK(line(utcMsFromCivil(2026, 12, 6, 10, 0), color::kYellow));
+  CHECK(!line(utcMsFromCivil(2026, 12, 6, 10, 0), color::kWarmGray));
+}
+
+TEST(heat_plansza_z_pustymi_skrotami_nie_rysuje_zadnych_napisow) {
+  // STOXX 600 bez podpisow (decyzja wlasciciela 6.12.2026): puste skroty, duze kafelki, w polu kafelka tylko jego kolor.
+  HeatBoards boards;
+  const char* text =
+      "{\"wersja\":1,\"plansze\":[{\"nazwa\":\"STOXX600\",\"k\":[[0,14,60,50,25,\"\"],[60,14,51,25,-40,\"\"],[60,39,51,25,0,\"\"]]}]}";
+  CHECK(parseHeatBoards(text, boards) == ParseStatus::kOk);
+  BoardData data;
+  data.heat = &boards;
+  Settings settings;
+  FrameBuffer frame;
+  drawHeatScreen(frame, fromWarsaw(2026, 12, 5, 9, 30), 0, data, settings);
+  for (const HeatTile& t : boards.boards[0].tiles) {
+    const Rgb c = heatColor(t.change10 / 10.0);
+    for (int y = t.y; y < t.y + t.h - 1; ++y) {
+      for (int x = t.x; x < t.x + t.w - 1; ++x) CHECK(frame.get(x, y) == c);
+    }
+  }
+}
+
+TEST(heat_wektory_maja_dokladna_rezerwacje) {
+  // Przyklad z automatu: bez podwajania pojemnosci (na tablicy to PSRAM; tests/test_wytrzymalosc.cpp mierzy bajty).
+  std::ifstream in("pipeline/testy/heatmapy/przyklad_zmyslony.json", std::ios::binary);
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  HeatBoards boards;
+  CHECK(parseHeatBoards(text, boards) == ParseStatus::kOk);
+  CHECK(boards.boards.capacity() == boards.boards.size());
+  for (const HeatBoard& b : boards.boards) CHECK(b.tiles.capacity() == b.tiles.size());
+}

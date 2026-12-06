@@ -3,6 +3,11 @@ name: heatmapy
 # Heat mapy (docs/13_heat_mapy.md): liczy heatmapy.json raz na dobe po sesji USA (22:30 czasu warszawskiego) i ponawia,
 # gdy dane nie przyszly (pipeline/heatmapy.py). Wynik i pamiec leza TYLKO w prywatnym repo tablica-led-dane, gałąź `heatmapy`
 # (tools/prywatne_heat.py, ten sam klucz DANE_DEPLOY_KEY). Nic nie trafia na Pages ani na gałąź `dane`.
+# PROPOZYCJA WYZWALACZA (do decyzji wlasciciela, nie wlaczona): budzik godzinowy w cron-job.org, tak jak dla strona.yml
+# (POST https://api.github.com/repos/<wlasciciel>/tablica-led/actions/workflows/heatmapy.yml/dispatches, body {"ref":"main"},
+# token z prawem Actions: write, harmonogram "co godzine, minuta 7"). Samo "--czy-potrzebne" decyduje, co jest do zrobienia:
+# krypto gdy minelo 55 minut od ostatniego udanego pobrania, akcje raz na dobe od 22:30 czasu warszawskiego; wiekszosc
+# godzinnych przebiegow konczy sie po sekundzie bez zapisu. Tablica pyta o plik co godzine (304 bez tresci, gdy bez zmian).
 # Na razie TYLKO reczne uruchomienie (workflow_dispatch): budzik z cron-job.org i zadanie w strona.yml dopiero po akceptacji makiet
 # i po sprawdzeniu pierwszego przebiegu. Workflow nieuruchamiany ani niesprawdzany na GitHubie (stan: napisany).
 on:

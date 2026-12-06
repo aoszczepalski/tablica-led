@@ -515,6 +515,11 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   };
   fileFetch("spolkiPobranie", s.spolkiFetch);
   fileFetch("kalendarzPobranie", s.calendarFetch);
+  fileFetch("heatPobranie", s.heatFetch);
+  putKey(out, "heatWczytane");
+  out += s.heatLoaded ? "true" : "false";
+  putKey(out, "heatWlaczone");
+  out += s.heatEnabled ? "true" : "false";
   putKey(out, "spolkiWczytane");
   out += s.spolkiLoaded ? "true" : "false";
   putKey(out, "spolkiDiag");
