@@ -1,0 +1,74 @@
+name: heatmapy
+
+# Heat mapy (docs/13_heat_mapy.md): liczy heatmapy.json raz na dobe po sesji USA (22:30 czasu warszawskiego) i ponawia,
+# gdy dane nie przyszly (pipeline/heatmapy.py). Wynik i pamiec leza TYLKO w prywatnym repo tablica-led-dane, gałąź `heatmapy`
+# (tools/prywatne_heat.py, ten sam klucz DANE_DEPLOY_KEY). Nic nie trafia na Pages ani na gałąź `dane`.
+# PROPOZYCJA WYZWALACZA (do decyzji wlasciciela, nie wlaczona): budzik godzinowy w cron-job.org, tak jak dla strona.yml
+# (POST https://api.github.com/repos/<wlasciciel>/tablica-led/actions/workflows/heatmapy.yml/dispatches, body {"ref":"main"},
+# token z prawem Actions: write, harmonogram "co godzine, minuta 7"). Samo "--czy-potrzebne" decyduje, co jest do zrobienia:
+# krypto gdy minelo 55 minut od ostatniego udanego pobrania, akcje raz na dobe od 22:30 czasu warszawskiego; wiekszosc
+# godzinnych przebiegow konczy sie po sekundzie bez zapisu. Tablica pyta o plik co godzine (304 bez tresci, gdy bez zmian).
+# Na razie TYLKO reczne uruchomienie (workflow_dispatch): budzik z cron-job.org i zadanie w strona.yml dopiero po akceptacji makiet
+# i po sprawdzeniu pierwszego przebiegu. Workflow nieuruchamiany ani niesprawdzany na GitHubie (stan: napisany).
+on:
+  workflow_dispatch:
+    inputs:
+      wymus:
+        description: "Policz teraz, nawet gdy cykl jest zrobiony"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heatmapy
+  cancel-in-progress: false
+
+jobs:
+  heatmapy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+
+      # Fail closed: błąd dostępu do prywatnego repo to czerwony przebieg i żaden zapis.
+      - name: Pamiec heat map (prywatne repo)
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
+        run: >
+          python tools/prywatne_heat.py pobierz build/heatmapy
+          --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
+
+      - name: Czy cos jest do pobrania
+        id: czy
+        env:
+          WYMUS: ${{ inputs.wymus }}
+        run: |
+          set -euo pipefail
+          if [ "$WYMUS" = "true" ]; then
+            echo "potrzebne=true" >> "$GITHUB_OUTPUT"
+          else
+            python -m pipeline.heatmapy --stan build/heatmapy --czy-potrzebne
+          fi
+
+      - name: Obliczenie heatmapy.json
+        if: steps.czy.outputs.potrzebne == 'true'
+        run: >
+          python -m pipeline.heatmapy --stan build/heatmapy --wyjscie build/heatmapy/heatmapy.json
+          --raport "$GITHUB_STEP_SUMMARY" ${{ inputs.wymus == true && '--wymus' || '' }}
+
+      # Zapis tylko z main (przebieg z innej gałęzi liczy, ale nic nie wysyla).
+      - name: Zapis w prywatnym repo
+        if: steps.czy.outputs.potrzebne == 'true' && github.ref == 'refs/heads/main'
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
+        run: >
+          python tools/prywatne_heat.py zapisz build/heatmapy
+          --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git

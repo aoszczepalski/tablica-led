@@ -11,3 +11,8 @@ firmware/dist/
 
 # Dane makiet SPOLKI (licencje niejasne, docs/14_spolki_makiety.md)
 tools/podglad/dane_spolki_makieta*.json
+
+# Sklad heat map (licencja zrodel kapitalizacji niejasna): tylko prywatne repo, nigdy do publicznego
+pipeline/dane_ref/heat_sklad.json
+heat_sklad.json
+!pipeline/testy/heatmapy/sklad_zmyslony.json

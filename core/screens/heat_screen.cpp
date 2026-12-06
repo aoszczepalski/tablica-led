@@ -125,7 +125,8 @@ void drawHeatScreen(Canvas& f, int64_t nowMs, int64_t screenMs, const BoardData&
     const LocalTime q = toWarsaw(board.quotesMs);
     std::snprintf(buffer, sizeof buffer, "KURSY Z %s %02d.%02d %02d:%02d", kDays[q.weekday], q.day, q.month, q.hour, q.minute);
     const bool grey = board.greyFromMs != kNoTime && nowMs >= board.greyFromMs;
-    drawText(f, 0, 8, buffer, kF3, grey ? color::kWarmGray : color::kWhite);
+    const bool yellow = board.yellowFromMs != kNoTime && nowMs >= board.yellowFromMs;  // dwie sesje i więcej (krypto: doba)
+    drawText(f, 0, 8, buffer, kF3, yellow ? color::kYellow : grey ? color::kWarmGray : color::kWhite);
   }
   for (const HeatTile& t : board.tiles) f.rect(t.x, t.y, t.w - 1, t.h - 1, heatColor(t.change10 / 10.0));
   for (const HeatTile& t : board.tiles) {

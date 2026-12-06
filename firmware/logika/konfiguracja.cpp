@@ -339,6 +339,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body, std::string* 
     } else {
       return "Znacznik domu: podaj obie współrzędne albo zostaw oba pola puste.";
     }
+    field("heat");
+    s.heatEnabled = has;
     field("f8");
     s.f8Enabled = has;
     field("pilot");
@@ -454,6 +456,9 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   static const char* const palettes[kMandelbrotPalettes] = {"złoto i błękit", "lód", "szarości"};
   for (int n = 0; n < kMandelbrotPalettes; ++n) option(n, palettes[n], n == s.mandelbrotPalette);
   h += "</select>";
+
+  h += "<h2>Heat mapy</h2>";
+  check("Włącz heat mapy (osobny plik heatmapy.json, ekrany wybierane z pilota; krypto odświeżane co godzinę)", "heat", s.heatEnabled);
 
   h += "<h2>Warszawa z samolotami (próba)</h2>";
   check("Włącz próby ekranu F8 (WiFi działa wtedy cały czas pokazu)", "f8", s.f8Enabled);

@@ -105,6 +105,15 @@ struct QuarantineItem {
   int64_t sinceMs = kNoTime;  // od kiedy odrzucana (UTC)
 };
 
+// Ostrzeżenie kontroli serii z automatu (pole "kontrola_serii"): pozycja, powód (ZAMROZONA albo COFNIETA) i data
+// (ostatnia prawdziwa zmiana albo odrzucona starsza data). Tylko do Diagnostyki pilota; to, że wartość jest stara,
+// tablica pokazuje zwykłą regułą świeżości (szara_od_utc, zolta_od_utc, opozniony), więc ekrany tego nie rysują.
+struct SeriesNote {
+  std::string name;    // np. "SPX", "10Y PL"
+  std::string reason;  // "ZAMROZONA" albo "COFNIETA"
+  std::string date;    // RRRR-MM-DD
+};
+
 struct BoardData {
   bool loaded = false;
   bool mock = false;  // dane przykładowe nie starzeją się
@@ -127,6 +136,7 @@ struct BoardData {
   VoyagerFix voyager;
   std::vector<Warning> warnings;
   std::vector<QuarantineItem> quarantine;  // pole "kwarantanna" (do 8 pozycji)
+  std::vector<SeriesNote> seriesNotes;     // pole "kontrola_serii" (do 8 pozycji)
 
   // nullptr, gdy kraju nie ma w danych.
   const CountryData* country(std::string_view code) const;

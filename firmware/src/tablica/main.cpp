@@ -64,6 +64,7 @@ namespace {
 constexpr const char* kDataFile = "/dane.json";
 constexpr const char* kSpolkiFile = "/spolki.json";
 constexpr const char* kCalendarFile = "/kalendarz.json";
+constexpr const char* kHeatFile = "/heatmapy.json";
 
 fw::DeviceConfig config;
 Panels panels;
@@ -89,7 +90,10 @@ volatile int64_t lastFetchErrorMs = 0;
 // Obie struktury i kolejka są chronione przez boardLock; board.spolki i board.calendar wskazują na te obiekty.
 std::unique_ptr<SpolkiData> spolkiHeld;
 std::unique_ptr<CalendarData> calendarHeld;
+// Heat mapy (heatmapy.json): plansze i bufory parsowania w PSRAM (ModelInPsram), pamięć wewnętrzna prawie nietknięta.
+std::unique_ptr<HeatBoards> heatHeld;
 fw::FetchQueue fetchQueue;
+volatile bool heatEnabledNow = false;  // Settings::heatEnabled (domyślnie wyłączone): bez tego heat mapy się nie pobierają
 std::string extraEtag[fw::kExtraFiles];  // tylko zadanie pobierania
 fw::FetchCounter fetchCounter;  // pobrania na dobę (chroniony przez boardLock), tylko w RAM
 // Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
@@ -220,8 +224,9 @@ fw::FileResult adoptExtra(const std::string& body, std::unique_ptr<T>& held, con
 // połączenie wg bieżącej pamięci jak dla F8; brak pamięci to odłożenie (ponowienie później), nigdy restart.
 void fetchExtra(fw::ExtraFile which) {
   const bool isSpolki = which == fw::ExtraFile::kSpolki;
-  const fw::FetchSource source = isSpolki ? fw::FetchSource::kSpolki : fw::FetchSource::kCalendar;
-  const char* name = isSpolki ? "spolki.json" : "kalendarz.json";
+  const bool isHeat = which == fw::ExtraFile::kHeat;
+  const fw::FetchSource source = isSpolki ? fw::FetchSource::kSpolki : isHeat ? fw::FetchSource::kHeat : fw::FetchSource::kCalendar;
+  const char* name = isSpolki ? "spolki.json" : isHeat ? "heatmapy.json" : "kalendarz.json";
   std::string& etag = extraEtag[static_cast<int>(which)];
   xSemaphoreTake(boardLock, portMAX_DELAY);
   const bool begun = fetchQueue.begin(source);
@@ -240,7 +245,7 @@ void fetchExtra(fw::ExtraFile which) {
                   static_cast<unsigned>(freeNow), static_cast<unsigned>(blockNow));
     return;
   }
-  ExtraDownload got = downloadExtra(isSpolki ? fw::kSpolkiUrl : fw::kCalendarUrl, config.token, etag);
+  ExtraDownload got = downloadExtra(isSpolki ? fw::kSpolkiUrl : isHeat ? fw::kHeatUrl : fw::kCalendarUrl, config.token, etag);
   tlsUnlock();
   fw::FileResult result = got.result;
   const uint32_t bytes = static_cast<uint32_t>(got.body.size());
@@ -250,6 +255,10 @@ void fetchExtra(fw::ExtraFile which) {
       result = adoptExtra<SpolkiData>(got.body, spolkiHeld, board.spolki,
                                       [](std::string_view text, int64_t heldMs, SpolkiData& fresh) { return fw::judgeSpolki(text, heldMs, fresh); },
                                       kSpolkiFile, "/spolki.tmp", generatedMs);
+    } else if (isHeat) {
+      result = adoptExtra<HeatBoards>(got.body, heatHeld, board.heat,
+                                      [](std::string_view text, int64_t heldMs, HeatBoards& fresh) { return fw::judgeHeat(text, heldMs, fresh); },
+                                      kHeatFile, "/heatmapy.tmp", generatedMs);
     } else {
       result = adoptExtra<CalendarData>(got.body, calendarHeld, board.calendar,
                                         [](std::string_view text, int64_t heldMs, CalendarData& fresh) { return fw::judgeCalendar(text, heldMs, fresh); },
@@ -276,10 +285,12 @@ void runExtras() {
   for (int n = 0; n < fw::kExtraFiles; ++n) {
     fw::FetchSource source = fw::FetchSource::kSpolki;
     xSemaphoreTake(boardLock, portMAX_DELAY);
+    fetchQueue.extras().setEnabled(fw::ExtraFile::kHeat, heatEnabledNow);
     const bool due = fetchQueue.next(utcNowMs(), false, source);
     xSemaphoreGive(boardLock);
     if (!due) return;
-    fetchExtra(source == fw::FetchSource::kSpolki ? fw::ExtraFile::kSpolki : fw::ExtraFile::kCalendar);
+    fetchExtra(source == fw::FetchSource::kSpolki ? fw::ExtraFile::kSpolki
+               : source == fw::FetchSource::kHeat ? fw::ExtraFile::kHeat : fw::ExtraFile::kCalendar);
   }
 }
 
@@ -311,6 +322,7 @@ void fetchTask(void*) {
     bool extrasRan = false;
     if (!dataDue) {
       xSemaphoreTake(boardLock, portMAX_DELAY);
+      fetchQueue.extras().setEnabled(fw::ExtraFile::kHeat, heatEnabledNow);
       const int64_t extraDue = fetchQueue.extras().nextDueMs();
       xSemaphoreGive(boardLock);
       if (!config.token.empty() && extraDue != kNoTime && extraDue <= wakeMs && wakeMs >= extrasHoldMs) {
@@ -579,6 +591,15 @@ void setup() {
         spolkiHeld = std::move(held);
       }
     }
+    const std::string storedHeat = readStored(kHeatFile);
+    if (!storedHeat.empty()) {
+      std::unique_ptr<HeatBoards> held(new (std::nothrow) HeatBoards());
+      if (held && fw::judgeHeat(storedHeat, kNoTime, *held) == fw::LoadVerdict::kAccepted) {
+        fetchQueue.extras().restored(fw::ExtraFile::kHeat, held->generatedMs, static_cast<uint32_t>(storedHeat.size()));
+        board.heat = held.get();
+        heatHeld = std::move(held);
+      }
+    }
     const std::string storedCalendar = readStored(kCalendarFile);
     if (!storedCalendar.empty()) {
       std::unique_ptr<CalendarData> held(new (std::nothrow) CalendarData());
@@ -662,11 +683,11 @@ void loop() {
   }
   // Wybór ekranu z pilota zależy od danych (heat mapy): stan danych co obieg, a wybór bez danych wraca do NOTOWAN.
   ChoiceAvailability choiceAvail;
+  heatEnabledNow = settings.heatEnabled;
   {
     xSemaphoreTake(boardLock, portMAX_DELAY);
-    const bool dataSettled = lastFetchState == 1 || lastFetchState == 2;
     // Pliki dodatkowe są pobierane osobno: "nie wiadomo" trwa do pierwszej odpowiedzi o tym pliku (albo do odmowy dostępu).
-    choiceAvail = choiceAvailability(board, dataSettled, fetchQueue.extras().settled(fw::ExtraFile::kSpolki) || lastFetchState == 3,
+    choiceAvail = choiceAvailability(board, fetchQueue.extras().settled(fw::ExtraFile::kHeat) || lastFetchState == 3, fetchQueue.extras().settled(fw::ExtraFile::kSpolki) || lastFetchState == 3,
                                      fetchQueue.extras().settled(fw::ExtraFile::kCalendar) || lastFetchState == 3);
     xSemaphoreGive(boardLock);
   }
@@ -828,6 +849,8 @@ void loop() {
     status.choice = remote.choice;
     status.choiceLost = remote.choiceLost;
     status.choiceLostEntry = remote.choiceLostEntry;
+    status.timedChoice = remote.timedChoice;
+    status.timedChoiceUntilMs = remote.timedChoice >= 0 ? remote.timedUntilMs : 0;
     for (int i = 0; i < kChoiceEntries; ++i) status.choiceState[i] = static_cast<int>(choiceStatus(i, settings, choiceAvail));
     status.lastFetchMs = lastFetchMs;
     status.lastFetchState = lastFetchState;
@@ -923,9 +946,13 @@ void loop() {
     if (slowListsMs == 0 || millis() - slowListsMs >= 10000) {
       slowListsMs = millis() | 1;
       status.quarantine = fw::quarantineEntries(board);
+      status.seriesNotes = board.seriesNotes;
       fw::fillCalendarStatus(board, status, utcNowMs());
       fw::fillSpolkiStatus(board, status);
     }
+    status.heatFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kHeat));
+    status.heatLoaded = board.heat != nullptr;
+    status.heatEnabled = settings.heatEnabled;
     status.spolkiFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kSpolki));
     status.calendarFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kCalendar));
     status.accessDenied = board.accessDenied;

@@ -38,28 +38,60 @@ void readTile(JsonReader& r, HeatBoard& board) {
   board.tiles.push_back(tile);
 }
 
-void readBoard(JsonReader& r, HeatBoards& out) {
+// `tileCount`: liczba kafelków planszy z pierwszego przebiegu (dokładna rezerwacja wektora).
+void readBoard(JsonReader& r, HeatBoards& out, int tileCount) {
   HeatBoard board;
   r.object([&](std::string_view key) {
     if (key == "nazwa") r.string(board.name);
     else if (key == "dom") r.string(board.dominance);
     else if (key == "kursy_utc") readTimeField(r, board.quotesMs);
     else if (key == "szara_od_utc") readTimeField(r, board.greyFromMs);
-    else if (key == "k") r.array([&]() { readTile(r, board); });
+    else if (key == "zolta_od_utc") readTimeField(r, board.yellowFromMs);
+    else if (key == "k") {
+      if (tileCount > 0) board.tiles.reserve(static_cast<std::size_t>(tileCount));
+      r.array([&]() { readTile(r, board); });
+    }
   });
   if (!board.name.empty() && !board.tiles.empty()) out.boards.push_back(std::move(board));
+}
+
+// Pierwszy przebieg: ile kafelków ma każda plansza (kolejność jak w pliku), bez żadnej alokacji.
+int countTiles(std::string_view json, int* counts, int maxBoards) {
+  JsonReader r(json);
+  int boards = 0;
+  r.object([&](std::string_view key) {
+    if (key != "plansze") return;
+    r.array([&]() {
+      const int index = boards++;
+      r.object([&](std::string_view field) {
+        if (field != "k" || index >= maxBoards) return;
+        int n = 0;
+        r.array([&]() { ++n; });
+        counts[index] = n;
+      });
+    });
+  });
+  return boards < maxBoards ? boards : maxBoards;
 }
 
 }  // namespace
 
 ParseStatus parseHeatBoards(std::string_view json, HeatBoards& out) {
   HeatBoards data;
+  int counts[kHeatMaxBoards] = {};
+  const int boardCount = countTiles(json, counts, kHeatMaxBoards);
+  if (boardCount > 0) data.boards.reserve(static_cast<std::size_t>(boardCount));
+  int index = 0;
   JsonReader r(json);
   double version = 0;
   const bool isObject = r.object([&](std::string_view key) {
     if (key == "wersja") r.number(version);
     else if (key == "wygenerowano_utc") readTimeField(r, data.generatedMs);
-    else if (key == "plansze") r.array([&]() { readBoard(r, data); });
+    else if (key == "plansze") r.array([&]() {
+      const int tiles = index < kHeatMaxBoards ? counts[index] : 0;
+      ++index;
+      readBoard(r, data, tiles);
+    });
   });
   if (!r.ok() || !r.atEnd()) return ParseStatus::kBadJson;
   if (!isObject || version != 1 || data.boards.empty()) return ParseStatus::kNotData;

@@ -310,6 +310,10 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.choiceLost);
   putKey(out, "wyborBrakWiersz");
   put(out, s.choiceLostEntry);
+  putKey(out, "wyborCzas");
+  put(out, s.timedChoice);
+  putKey(out, "wyborCzasDo");
+  put(out, s.timedChoiceUntilMs);
   putKey(out, "wyborDost");
   out += "[";
   for (int i = 0; i < kChoiceEntries; ++i) {
@@ -461,6 +465,20 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     out += '}';
   }
   out += ']';
+  putKey(out, "kontrolaSerii");
+  out += '[';
+  for (size_t i = 0; i < s.seriesNotes.size(); ++i) {
+    const SeriesNote& n = s.seriesNotes[i];
+    if (i > 0) out += ',';
+    out += "{\"poz\":";
+    putString(out, n.name);
+    out += ",\"powod\":";
+    putString(out, n.reason);
+    out += ",\"data\":";
+    putString(out, n.date);
+    out += '}';
+  }
+  out += ']';
   putKey(out, "kalendarzWczytany");
   out += s.calendarLoaded ? "true" : "false";
   putKey(out, "kalendarzBezDaty");
@@ -511,6 +529,11 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   };
   fileFetch("spolkiPobranie", s.spolkiFetch);
   fileFetch("kalendarzPobranie", s.calendarFetch);
+  fileFetch("heatPobranie", s.heatFetch);
+  putKey(out, "heatWczytane");
+  out += s.heatLoaded ? "true" : "false";
+  putKey(out, "heatWlaczone");
+  out += s.heatEnabled ? "true" : "false";
   putKey(out, "spolkiWczytane");
   out += s.spolkiLoaded ? "true" : "false";
   putKey(out, "spolkiDiag");
@@ -629,6 +652,7 @@ void PilotStatus::recycle() {
   fresh.panelMode.swap(panelMode);
   fresh.screenTimings.swap(screenTimings);
   fresh.quarantine.swap(quarantine);
+  fresh.seriesNotes.swap(seriesNotes);
   fresh.calendarUndated.swap(calendarUndated);
   fresh.calendarLate.swap(calendarLate);
   fresh.spolkiDiag.swap(spolkiDiag);
