@@ -20,6 +20,7 @@ TEKSTY = [
     ("kPilotIndex", "index.html"),
     ("kPilotCss", "pilot.css"),
     ("kPilotJs", "pilot.js"),
+    ("kPilotPlanJs", "plan.js"),
     ("kPilotManifest", "manifest.webmanifest"),
 ]
 

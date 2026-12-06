@@ -611,6 +611,7 @@ void setup() {
   if (!beginLink()) Serial.println("BLAD: brak pamieci na blokady sieci");
   if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
   remoteRestoreChoice(config.settings);  // wybór ekranu z pilota przeżywa restart
+  remoteInitPlan(config.settings.schedule.plan);  // plan własny z pamięci nieulotnej (blob "planu")
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
   memMark("po lacznosci i pilocie (stan)");
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", fw::kStackFetch, nullptr, 1, &fetchHandle, 0);
@@ -649,7 +650,11 @@ void loop() {
     return;
   }
 
-  const Settings& settings = config.settings;
+  // Ustawienia z planem własnym z pilota (zmienia się w czasie pracy, zapis w pamięci nieulotnej): kopia co obieg, bez alokacji.
+  Settings liveSettings = config.settings;
+  uint32_t planVersion = 0;
+  remoteGetPlan(liveSettings.schedule.plan, &planVersion);
+  const Settings& settings = liveSettings;
   // Raz po starcie, gdy pilot jest włączony: adres, pod którym wejdzie telefon (gdy tablica.local nie działa).
   static bool addressShown = false;
   if (!addressShown && settings.remoteEnabled) {
@@ -680,7 +685,7 @@ void loop() {
   remoteSetAvailability(choiceAvail);
   if (remoteValidateChoice(settings)) remoteSaveChoice();
   const Remote remote = remoteGet(now);
-  const Settings drawing = withRemote(settings, remote);
+  Settings drawing = withRemote(settings, remote);
   // Automatyczna jasność (domyślnie wyłączona): odczyt czujnika, wygładzanie i krzywa w rdzeniu.
   static LightController lightControl;
   static int64_t lightUpdatedMs = 0;
@@ -693,6 +698,7 @@ void loop() {
   }
   const AutoLight autoLight = lightControl.state(now, settings);
   const Shown shown = resolve(remote, now, settings, autoLight, choiceAvail);
+  applyPlanView(drawing, shown);  // plansza heat i widok kalendarza z planu własnego
   Screen screen = shown.screen;
   if (screen == Screen::kWarsaw && !ensureF8()) screen = shown.planned;  // bez pamięci F8 nie ruszamy
   const bool showPlanes = screen == Screen::kWarsaw;
@@ -809,6 +815,8 @@ void loop() {
     status.blank = shown.blank;
     status.palette = shown.palette;
     status.heatBoard = shown.heatBoard;
+    status.planOwn = settings.schedule.plan.enabled;
+    status.planVersion = planVersion;
     status.choice = remote.choice;
     status.choiceLost = remote.choiceLost;
     status.choiceLostEntry = remote.choiceLostEntry;

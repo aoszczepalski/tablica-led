@@ -145,6 +145,7 @@ def main():
     krok("strona pilota w firmware zgodna z firmware/pilot", [sys.executable, "tools/zasoby/pilot.py", "--sprawdz"])
     krok("transport strony pilota (kolejka, ponowienia)", ["node", "tests/pilot_js/transport.test.js"])
     krok("strona pilota: sekcja Ekrany (wybór grup i widoków)", ["node", "tests/pilot_js/wybor.test.js"])
+    krok("strona pilota: edytor planu doby (model, ładunek, zapis)", ["node", "tests/pilot_js/plan.test.js"])
     krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
     krok("mock/spolki.json zgodny z danymi przykładowymi makiet", ["node", "tools/mock/spolki.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",

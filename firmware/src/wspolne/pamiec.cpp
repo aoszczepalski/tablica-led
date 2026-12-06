@@ -3,6 +3,7 @@
 #include <Preferences.h>
 
 #include "dziennik_awarii.h"
+#include "plan_zapis.h"
 
 #include "power_estimate.h"
 #include "screen_choice.h"
@@ -65,6 +66,17 @@ void loadConfig(DeviceConfig& config) {
     const int choice = tablica::pinnedChoiceFromText(p.isKey("wybor") ? p.getString("wybor").c_str() : "");
     s.pinnedGroup = choice >= 0 ? static_cast<int>(tablica::choiceEntry(choice).group) : -1;
     s.pinnedView = choice >= 0 ? tablica::choiceEntry(choice).view : -1;
+  }
+  // Plan własny doby (edytor w pilocie): blob "planu" z sumą CRC16. Brak klucza, uszkodzony albo niepoprawny zapis daje plan
+  // domyślny (jak dziś), nigdy pusty ekran. Klucza nie rusza saveConfig (portal nie kasuje planu).
+  s.schedule.plan = tablica::UserPlan();
+  if (p.isKey("planu")) {
+    uint8_t blob[tablica::fw::kPlanBlobMax + 8];
+    const size_t length = p.getBytesLength("planu");
+    if (length >= 1 && length <= sizeof blob && p.getBytes("planu", blob, sizeof blob) == length) {
+      tablica::UserPlan decoded;
+      if (tablica::fw::decodePlanBlob(blob, length, decoded) == tablica::fw::PlanDecode::kOk) s.schedule.plan = decoded;
+    }
   }
   s.homeShown = p.getInt("dom", 0) != 0;
   s.homeLatitude = p.getDouble("domsz", 0);
@@ -165,6 +177,24 @@ void savePinnedChoice(const std::string& text) {
   } else {
     p.putString("wybor", text.c_str());
   }
+  p.end();
+}
+
+bool saveUserPlan(const tablica::UserPlan& plan) {
+  uint8_t blob[tablica::fw::kPlanBlobMax];
+  const size_t length = tablica::fw::encodePlanBlob(plan, blob, sizeof blob);
+  if (length == 0) return false;
+  Preferences p;
+  if (!p.begin(kSpace, false)) return false;
+  const bool ok = p.putBytes("planu", blob, length) == length;
+  p.end();
+  return ok;
+}
+
+void clearUserPlan() {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (p.isKey("planu")) p.remove("planu");
   p.end();
 }
 

@@ -28,6 +28,9 @@ struct Segment {
   bool night;  // jasność nocna
   int64_t startMs;
   int64_t endMs;
+  // Plan własny: wiersz tabeli wyboru (core/screen_choice), z którego pochodzi odcinek, gdy ekran zależy od danych albo
+  // widoku (heat, WIG20, MAG 7, kalendarz); -1: nie dotyczy. resolve zamienia go na NOTOWANIA, gdy brak danych.
+  int choice = -1;
 };
 
 // Sezon świąteczny (czas warszawski): od 1.12 do 6.01 włącznie.

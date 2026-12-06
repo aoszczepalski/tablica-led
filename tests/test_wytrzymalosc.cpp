@@ -14,12 +14,14 @@
 #include "framebuffer.h"
 #include "heat_data.h"
 #include "pilot_odpowiedz.h"
+#include "plan_zapis.h"
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
 #include "scheduler.h"
 #include "settings.h"
 #include "testing.h"
+#include "user_plan.h"
 
 // Licznik żywej pamięci (tylko dla tego programu testowego): każdy blok ma 16 bajtów nagłówka z rozmiarem.
 namespace {
@@ -117,6 +119,42 @@ Screen expectedPlanScreen(int64_t nowMs, const Schedule& p) {
   return Screen::kMap;
 }
 
+// Niezależne od scheduler.cpp wyliczenie ekranu dla planu użytkownika z makePlanOwn(): dni robocze 6:00 NOTOWANIA z okienkami
+// mapy, 12:00 niebo, 18:00 mapa, 22:00 cykl nocny (przed 6:00 ciąg nocy od 22:00 poprzedniego dnia); weekend cały dzień niebo.
+Screen expectedOwnScreen(int64_t nowMs, const Schedule& p) {
+  const LocalTime t = toWarsaw(nowMs);
+  if (t.weekday >= 5) return Screen::kSky;
+  const int minute = t.hour * 60 + t.minute;
+  if (minute >= 6 * 60 && minute < 12 * 60) {
+    if (minute % 30 < 2) return isHolidaySeason(t.month, t.day) ? Screen::kXmas : Screen::kMap;
+    return Screen::kDay;
+  }
+  if (minute >= 12 * 60 && minute < 18 * 60) return Screen::kSky;
+  if (minute >= 18 * 60 && minute < 22 * 60) return Screen::kMap;
+  const int evening = t.day - (minute < 6 * 60 ? 1 : 0);
+  const int64_t nightStart = fromWarsaw(t.year, t.month, evening, 22, 0);
+  const int64_t elapsed = (nowMs - nightStart) / kMinuteMs;
+  if (elapsed < p.skyIntroMin) return Screen::kSky;
+  const int64_t r = (elapsed - p.skyIntroMin) % (p.solarMin + p.mapNightMin + p.skyMin + p.mapNightMin);
+  if (r < p.solarMin) return Screen::kSolar;
+  if (r < p.solarMin + p.mapNightMin) return Screen::kMap;
+  if (r < p.solarMin + p.mapNightMin + p.skyMin) return Screen::kSky;
+  return Screen::kMap;
+}
+
+UserPlan makePlanOwn() {
+  UserPlan plan;
+  plan.enabled = true;
+  plan.count[0] = 4;
+  plan.entries[0][0] = {6 * 4, 0, kPlanFlagMapWindows};
+  plan.entries[0][1] = {12 * 4, 11, 0};
+  plan.entries[0][2] = {18 * 4, 10, 0};
+  plan.entries[0][3] = {22 * 4, kPlanCodeNight, 0};
+  plan.count[1] = 1;
+  plan.entries[1][0] = {0, 11, 0};
+  return plan;
+}
+
 // Różne wersje zepsutego pliku: żadna nie może zmienić ostatnich dobrych danych ani wywrócić programu.
 void feedBrokenFiles(BoardData& board, const std::string& good, Random& rnd) {
   const std::size_t countries = board.countries.size();
@@ -157,8 +195,10 @@ struct Stats {
 };
 
 // Jedno okno czasu o długości `days` dni od północy (czasu warszawskiego) dnia startDay.
-void runWindow(int year, int month, int startDay, int days, Stats& stats, std::size_t* liveAfterWarmup) {
+void runWindow(int year, int month, int startDay, int days, Stats& stats, std::size_t* liveAfterWarmup,
+               const UserPlan* userPlan = nullptr) {
   Settings plan;
+  if (userPlan != nullptr) plan.schedule.plan = *userPlan;
   plan.sunBrightness = false;  // ten test sprawdza jasność z planu doby; jasność według Słońca ma tests/test_slonce.cpp
   const Settings settings = sanitized(plan);
   const std::string good = mockText();
@@ -209,7 +249,7 @@ void runWindow(int year, int month, int startDay, int days, Stats& stats, std::s
     CHECK(segment.startMs <= now && now < segment.endMs);
     CHECK(shown.planned == segment.screen);
     if (!shown.manual) {
-      CHECK(shown.screen == expectedPlanScreen(now, settings.schedule));
+      CHECK(shown.screen == (userPlan != nullptr ? expectedOwnScreen(now, settings.schedule) : expectedPlanScreen(now, settings.schedule)));
       double expected = brightnessAt(segment, now, settings) + remote.brightnessDelta;
       expected = expected < 0 ? 0 : (expected > 100 ? 100 : expected);
       CHECK(shown.brightness == (remote.blank ? 0.0 : expected));
@@ -220,7 +260,7 @@ void runWindow(int year, int month, int startDay, int days, Stats& stats, std::s
     CHECK(shown.brightness >= 0 && shown.brightness <= 100);
     CHECK(!shown.blank || shown.brightness == 0);
     CHECK(!remote.screenSet || remote.untilMs == kUntilCancelled || now < remote.untilMs);
-    if (t.hour >= 7 && t.hour < 22 && !shown.manual) {
+    if (userPlan == nullptr && t.hour >= 7 && t.hour < 22 && !shown.manual) {
       CHECK(shown.screen == Screen::kDay || shown.screen == Screen::kMap || shown.screen == Screen::kXmas);
     }
 
@@ -267,6 +307,23 @@ TEST(wytrzymalosc_plan_doby_w_dwoch_oknach_po_14_dni) {
   CHECK(liveAfterSecond <= liveAfterFirst + 4096);
   std::printf("  wytrzymalosc: %d klatek (w tym %d z nadpisaniem, %d bez danych), najwiekszy pobor %.2f A nad limitem\n",
               stats.frames, stats.manualFrames, stats.noDataFrames, stats.worstAmpsOverLimit);
+}
+
+TEST(wytrzymalosc_plan_wlasny_uzytkownika_w_dwoch_oknach_po_14_dni) {
+  const UserPlan own = makePlanOwn();
+  CHECK(planValid(own));
+  Stats stats;
+  std::size_t liveAfterWarmup = 0;
+  runWindow(2026, 12, 25, 14, stats, &liveAfterWarmup, &own);
+  const std::size_t liveAfterFirst = liveBytes;
+  runWindow(2027, 3, 22, 14, stats, nullptr, &own);
+  runWindow(2027, 10, 25, 14, stats, nullptr, &own);  // doba 25-godzinna (31.10.2027)
+  const std::size_t liveAfterThird = liveBytes;
+  CHECK(stats.frames > 7000);
+  CHECK(stats.manualFrames > 0 && stats.noDataFrames > 100);
+  CHECK(liveAfterWarmup != 0 && liveAfterThird <= liveAfterFirst + 4096);
+  std::printf("  plan wlasny: %d klatek, zywa pamiec po rozgrzewce %zu B, po oknie 1 %zu B, po oknie 3 %zu B, nad limitem %.2f A\n",
+              stats.frames, liveAfterWarmup, liveAfterFirst, liveAfterThird, stats.worstAmpsOverLimit);
 }
 
 TEST(wytrzymalosc_doby_ze_zmiana_czasu_maja_ciagly_plan) {
@@ -538,4 +595,77 @@ TEST(pilot_licznik_alokacji_widzi_dawny_sposob_budowania_stanu) {
   const std::size_t perCycle = (totalAllocs - before) / 10;
   std::printf("  dawny sposob (nowy obiekt co obieg): %zu alokacji na obieg, nowy: 0\n", perCycle);
   CHECK(perCycle >= 20);
+}
+
+// ---------- plan doby: 500 zapytan GET /api/plan i 500 polecen plan bez wzrostu pamieci ----------
+// Ta sama sciezka co w pilot_serwer.cpp: odpowiedz budowana w stalym buforze (planJsonInto), polecenie czytane z hex
+// do obiektu na stosie (decodePlanHex) i wpisywane do Settings (zwykla kopia pol, bez alokacji).
+TEST(plan_500_zapytan_i_polecen_netto_zero_bez_alokacji) {
+  const UserPlan own = makePlanOwn();
+  Settings settings;
+  settings.schedule.plan = own;
+  settings = sanitized(settings);
+  ChoiceAvailability avail;
+  avail.heatBoards = 4;
+  avail.spolkiWig20 = 20;
+  avail.spolkiMag7 = 7;
+  avail.calendarEvents = 5;
+  uint8_t payload[fw::kPlanPayloadMax];
+  const size_t payloadSize = fw::encodePlanPayload(own, payload, sizeof payload);
+  CHECK(payloadSize == 4 + 3 * 5);
+  std::string hex;
+  hex.reserve(fw::kPlanBodyMax);
+  for (size_t i = 0; i < payloadSize; ++i) {
+    static const char* digits = "0123456789abcdef";
+    hex += digits[payload[i] >> 4];
+    hex += digits[payload[i] & 15];
+  }
+  std::string json;
+  json.reserve(fw::kPlanJsonCapacity);
+  const char* firstData = json.data();
+  for (int i = 0; i < 20; ++i) fw::planJsonInto(json, settings, i % 2 == 0, 1, 1764670000000LL, avail);  // rozgrzewka
+  const std::size_t baseBytes = liveBytes, baseBlocks = liveBlocks, allocsBefore = totalAllocs;
+  std::size_t worstBytes = baseBytes, worstBlocks = baseBlocks, maxJson = 0;
+  for (int i = 0; i < 500; ++i) {
+    fw::planJsonInto(json, settings, i % 2 == 0, static_cast<uint32_t>(i), 1764670000000LL + i * 60000LL, avail);
+    CHECK(json.data() == firstData);
+    if (json.size() > maxJson) maxJson = json.size();
+    UserPlan decoded;
+    CHECK(fw::decodePlanHex(hex, decoded) == fw::PlanDecode::kOk);
+    settings.schedule.plan = decoded;  // jak applyPlan w pilot_serwer.cpp
+    CHECK(planValid(settings.schedule.plan));
+    const PlanMoment moment = planMomentAt(settings, 1764670000000LL + i * 60000LL, avail);
+    CHECK(moment.endMs > moment.startMs);
+    if (liveBytes > worstBytes) worstBytes = liveBytes;
+    if (liveBlocks > worstBlocks) worstBlocks = liveBlocks;
+  }
+  std::printf("  plan, 500 zapytan i 500 polecen: netto %lld B, zywych alokacji %lld, najwiecej w trakcie +%zu B, alokacji razem %zu; "
+              "najdluzsza odpowiedz %zu B z %zu B bufora\n",
+              static_cast<long long>(liveBytes) - static_cast<long long>(baseBytes),
+              static_cast<long long>(liveBlocks) - static_cast<long long>(baseBlocks), worstBytes - baseBytes,
+              totalAllocs - allocsBefore, maxJson, fw::kPlanJsonCapacity);
+  CHECK(liveBytes == baseBytes && liveBlocks == baseBlocks && worstBlocks == baseBlocks);
+  CHECK(totalAllocs == allocsBefore);
+  CHECK(maxJson < fw::kPlanJsonCapacity);
+  // Najwiekszy plan (12 + 12 przedzialow): odpowiedz i podglad tez w stalym buforze, polecenie w limicie tresci.
+  UserPlan big;
+  big.enabled = true;
+  big.count[0] = big.count[1] = 12;
+  for (int k = 0; k < 2; ++k)
+    for (int i = 0; i < 12; ++i) big.entries[k][i] = {static_cast<unsigned char>(i * 8), static_cast<unsigned char>(i % 2 == 0 ? 10 : 11), 0};
+  CHECK(planValid(big));
+  Settings bs;
+  bs.schedule.plan = big;
+  fw::planJsonInto(json, bs, true, 4000000000u, 1764670000000LL, avail);
+  CHECK(json.data() == firstData && json.size() < fw::kPlanJsonCapacity);
+  CHECK(fw::encodePlanPayload(big, payload, sizeof payload) * 2 <= fw::kPlanBodyMax);
+  std::printf("  plan 12+12 przedzialow: odpowiedz %zu B, tresc polecenia %zu znakow, blob NVS %zu B\n", json.size(),
+              fw::encodePlanPayload(big, payload, sizeof payload) * 2, static_cast<size_t>(fw::kPlanBlobMax));
+  // Stan z dwoma polami planu mieści się w limicie (największy możliwy stan sprawdza test_wybor.cpp i test_wifi_sieci.cpp).
+  fw::PilotStatus st;
+  const size_t without = fw::statusJson(st).size();
+  st.planOwn = true;
+  st.planVersion = 4000000000u;
+  std::printf("  pola planu w /api/stan: +%zu B\n", fw::statusJson(st).size() - without);
+  CHECK(fw::statusJson(st).size() - without < 80);
 }

@@ -19,6 +19,7 @@
 #include "lacze.h"
 #include "nadzor_lacza.h"
 #include "pilot_odpowiedz.h"
+#include "plan_zapis.h"
 #include "stosy.h"
 #include "pilot_strona.h"
 #include "samoloty.h"
@@ -54,6 +55,15 @@ ChoiceAvailability choiceAvail;  // pod Guard; ustawiane z pętli rysowania (rem
 fw::StatusBuffer* statusBuffer = nullptr;  // stan do pokazania i stały bufor JSON; tworzony w beginRemote (po ustawieniu progu PSRAM)
 fw::PilotAuth auth;
 fw::RefreshLimiter refreshLimiter;
+// Plan własny doby (edytor w pilocie): źródłem prawdy w czasie pracy jest ten obiekt (pod Guard), zapis w pamięci
+// nieulotnej robi handler. Pętla rysowania kopiuje go co obieg (remoteGetPlan). Bufory odpowiedzi i szkicu są stałe:
+// używa ich tylko zadanie serwera (jedno), więc zapytania o plan nie alokują.
+UserPlan livePlan;
+uint32_t planVersion = 0;
+std::string planJson;  // stały bufor odpowiedzi /api/plan (kPlanJsonCapacity, jeden blok w PSRAM)
+UserPlan planDraft;
+Settings planScratch;
+int64_t lastPlanSaveMs = -1000000;
 
 const fw::DeviceConfig* config = nullptr;
 const FrameBuffer* frameSource = nullptr;
@@ -376,6 +386,120 @@ void handleCommand() {
   sendJson(200, "{\"ok\":true}");
 }
 
+// Treść polecenia planu (ładunek w zapisie szesnastkowym) do bufora na stosie. false: brak, za długa albo błąd odczytu.
+bool readBody(char* buffer, size_t capacity, size_t& length) {
+  const size_t total = req->content_len;
+  length = 0;
+  if (total == 0 || total > capacity) return false;
+  int timeouts = 0;
+  while (length < total) {
+    const int got = httpd_req_recv(req, buffer + length, total - length);
+    if (got == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
+    if (got <= 0) return false;
+    length += static_cast<size_t>(got);
+  }
+  return true;
+}
+
+// Odpowiedź planu: plan z `settings` (zapisany albo szkic) i to, co plan pokazuje teraz, za godzinę i kiedy się zmieni.
+void sendPlan(const Settings& settings, bool preview) {
+  const int64_t now = utcNowMs();
+  if (now < 0) {
+    sendJson(503, "{\"blad\":\"brak czasu\"}");
+    return;
+  }
+  ChoiceAvailability avail;
+  uint32_t version;
+  {
+    Guard guard;
+    avail = choiceAvail;
+    version = planVersion;
+  }
+  fw::planJsonInto(planJson, settings, preview, version, now, avail);
+  sendJson(200, planJson);
+}
+
+// Ustawienia z planem zapisanym na tablicy (scratch: bez kopii na stosie zadania serwera).
+const Settings& settingsWithLivePlan() {
+  planScratch = config->settings;
+  Guard guard;
+  planScratch.schedule.plan = livePlan;
+  return planScratch;
+}
+
+void sendPlanError(const char* reason) {
+  char text[200];
+  snprintf(text, sizeof text, "{\"blad\":\"zly plan\",\"powod\":\"%s\"}", reason);
+  sendJson(400, text);
+}
+
+void handlePlanGet() {
+  if (!admit(false, true)) return;
+  sendPlan(settingsWithLivePlan(), false);
+}
+
+// Zapis planu z pilota. Walidacja w rdzeniu (planValid): niedozwolony ekran, granice, liczba przedziałów. Zapis do flash
+// najwyżej co 2 s (jeden blob ok. 80 B).
+void handlePlanSave() {
+  if (!admit(true, true)) return;
+  char body[fw::kPlanBodyMax];
+  size_t length = 0;
+  if (!readBody(body, sizeof body, length)) {
+    sendPlanError("brak tresci albo za dluga");
+    return;
+  }
+  const fw::PlanDecode decoded = fw::decodePlanHex(std::string_view(body, length), planDraft);
+  if (decoded != fw::PlanDecode::kOk) {
+    sendPlanError(fw::planDecodeText(decoded));
+    return;
+  }
+  if (monotonicMs() - lastPlanSaveMs < 2000) {
+    sendJson(429, "{\"blad\":\"za czesto\"}");
+    return;
+  }
+  lastPlanSaveMs = monotonicMs();
+  if (!saveUserPlan(planDraft)) {
+    sendJson(500, "{\"blad\":\"zapis planu sie nie udal\"}");
+    return;
+  }
+  {
+    Guard guard;
+    livePlan = planDraft;
+    planVersion = planVersion + 1;
+  }
+  sendPlan(settingsWithLivePlan(), false);
+}
+
+// Podgląd szkicu bez zapisu: to samo co GET, ale dla planu z treści polecenia.
+void handlePlanPreview() {
+  if (!admit(true, true)) return;
+  char body[fw::kPlanBodyMax];
+  size_t length = 0;
+  if (!readBody(body, sizeof body, length)) {
+    sendPlanError("brak tresci albo za dluga");
+    return;
+  }
+  const fw::PlanDecode decoded = fw::decodePlanHex(std::string_view(body, length), planDraft);
+  if (decoded != fw::PlanDecode::kOk) {
+    sendPlanError(fw::planDecodeText(decoded));
+    return;
+  }
+  planScratch = config->settings;
+  planScratch.schedule.plan = planDraft;
+  sendPlan(planScratch, true);
+}
+
+void handlePlanDefault() {
+  if (!admit(true, true)) return;
+  clearUserPlan();
+  {
+    Guard guard;
+    livePlan = UserPlan();
+    planVersion = planVersion + 1;
+  }
+  sendPlan(settingsWithLivePlan(), false);
+}
+
 void handleFrame() {
   if (!admit(false, true)) return;
   if (frameSource == nullptr) {
@@ -466,6 +590,7 @@ void servePage(const char* type, const char* body, bool page) {
   httpd_resp_send(req, body, HTTPD_RESP_USE_STRLEN);
 }
 
+void handlePlanJs() { servePage("text/javascript; charset=utf-8", kPilotPlanJs, false); }
 void handlePage() { servePage("text/html; charset=utf-8", kPilotIndex, true); }
 void handleCss() { servePage("text/css; charset=utf-8", kPilotCss, false); }
 void handleJs() { servePage("text/javascript; charset=utf-8", kPilotJs, false); }
@@ -503,7 +628,7 @@ bool startHttpServer() {
   cfg.task_priority = 1;
   cfg.core_id = 0;
   cfg.max_open_sockets = kMaxSockets;      // zapas na gniazda pobierania danych i samolotów (LWIP_MAX_SOCKETS 10)
-  cfg.max_uri_handlers = 16;
+  cfg.max_uri_handlers = 24;
   cfg.lru_purge_enable = true;   // pełna tablica gniazd: zamyka najdawniej używane zamiast odrzucać nowe
   cfg.recv_wait_timeout = 4;
   cfg.send_wait_timeout = 4;
@@ -522,6 +647,11 @@ bool startHttpServer() {
       {"/pilot.js", HTTP_GET, handleJs},
       {"/manifest.webmanifest", HTTP_GET, handleManifest},
       {"/ikona.png", HTTP_GET, handleIcon},
+      {"/plan.js", HTTP_GET, handlePlanJs},
+      {"/api/plan", HTTP_GET, handlePlanGet},
+      {"/api/plan", HTTP_POST, handlePlanSave},
+      {"/api/plan/podglad", HTTP_POST, handlePlanPreview},
+      {"/api/plan/domyslny", HTTP_POST, handlePlanDefault},
       {"/api/stan", HTTP_GET, handleStatus},
       {"/api/klatka", HTTP_GET, handleFrame},
       {"/api/polecenie", HTTP_POST, handleCommand},
@@ -639,12 +769,25 @@ void supervisorTask(void*) {
 bool beginRemote() {
   lock = xSemaphoreCreateMutex();
   statusBuffer = new fw::StatusBuffer();  // bufor JSON 20 KB: po ustawieniu progu PSRAM (setup), więc trafia do PSRAM
+  planJson.reserve(fw::kPlanJsonCapacity);  // stały bufor odpowiedzi planu (2 KB: od progu PSRAM, jeden blok)
   return lock != nullptr && statusBuffer != nullptr;
 }
 
 bool remoteApply(const Command& command, int64_t nowMs, const Settings& settings) {
   Guard guard;
   return applyCommand(remote, command, nowMs, settings, choiceAvail);
+}
+
+void remoteInitPlan(const UserPlan& plan) {
+  Guard guard;
+  livePlan = plan;
+}
+
+void remoteGetPlan(UserPlan& out, uint32_t* version) {
+  if (lock == nullptr) return;  // przed beginRemote: zostaje plan z ustawień
+  Guard guard;
+  out = livePlan;
+  if (version != nullptr) *version = planVersion;
 }
 
 void remoteSetAvailability(const ChoiceAvailability& avail) {

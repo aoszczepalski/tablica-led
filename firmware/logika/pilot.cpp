@@ -321,6 +321,10 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     put(out, s.choiceState[i]);
   }
   out += "]";
+  putKey(out, "planWlasny");
+  out += s.planOwn ? "true" : "false";
+  putKey(out, "planZmiana");
+  put(out, s.planVersion);
   putKey(out, "teraz");
   put(out, s.nowMs);
   putKey(out, "daneZ");

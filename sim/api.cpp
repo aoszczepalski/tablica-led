@@ -397,7 +397,8 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
     base += remote.brightnessDelta;
     shown.brightness = remote.blank ? 0 : (base < 0 ? 0 : (base > 100 ? 100 : base));
   }
-  const Settings drawing = withRemote(settings, remote);
+  Settings drawing = withRemote(settings, remote);
+  applyPlanView(drawing, shown);
   if (shown.screen == Screen::kWarsaw && recordingLoaded) {
     static F8Layers* const layers = createF8Layers(nullptr);
     const F8Home home = settings.homeShown ? f8HomeAt(settings.homeLatitude, settings.homeLongitude) : F8Home();
