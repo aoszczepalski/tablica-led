@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f14">
+<title>MAKIETA: pilot, edytor planu doby</title>
+<!-- MAKIETA do akceptacji (6.12.2026). Jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą.
+     Dane, godziny i stany są PRZYKŁADOWE. Kolory i czcionki jak w docs/makiety/pilot_uklad.html i firmware/pilot/pilot.css.
+     UWAGA: JS poniżej liczy "Teraz" i "Za godzinę" tylko na potrzeby makiety. Na prawdziwej stronie plan liczy rdzeń
+     tablicy (core/scheduler), a strona tylko pokazuje wynik (zasada z CLAUDE.md: w JS nie liczymy planu).
+     Opis modelu i decyzji: docs/19_plan_doby_edytor.md. Układ początkowy z adresu (do zrzutów):
+     #dz=sr|pt|so|lato & h=14:20 & o=0|stale|czas & p=dom|przyklad|pelny|dwanascie & tab=rob|wek & f=add|edit & s=A|C -->
+<style>
+:root { color-scheme: dark; --tlo:#0b0f14; --panel:#151b23; --tekst:#e8edf2; --przygaszony:#93a1b1; --akcent:#5ab4ff; --zly:#ff8a7a; --dobry:#7fe0a0; --linia:#2b3744; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0 auto; max-width:30rem; padding:16px; background:var(--tlo); color:var(--tekst); font:16px/1.4 system-ui,sans-serif; overflow-x:hidden; }
+h1 { font-size:1.3rem; margin:0 0 8px; } h1 span { color:var(--akcent); font-weight:400; }
+h2 { font-size:1rem; margin:24px 0 8px; color:var(--akcent); }
+h3 { font-size:.8rem; margin:16px 0 6px; color:#9fb3c8; letter-spacing:.06em; text-transform:uppercase; }
+.makieta { background:#3a2a0a; border:1px solid #ff8a1a; color:#ffcf9a; border-radius:8px; padding:8px 10px; font-size:.8rem; margin:0 0 12px; }
+button, select, input { font:inherit; color:var(--tekst); background:var(--panel); border:1px solid var(--linia); border-radius:8px; padding:10px 12px; min-height:44px; max-width:100%; }
+button { cursor:pointer; touch-action:manipulation; }
+button:active { background:#223041; }
+button:focus { outline:none; }
+:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+button[disabled] { opacity:.45; cursor:default; }
+.wiersz { display:flex; gap:8px; margin-top:8px; }
+.wiersz > * { flex:1; min-width:0; }
+.opis { color:var(--przygaszony); font-size:.85rem; margin:6px 0; }
+.baner { background:#10243a; border:1px solid var(--akcent); border-radius:8px; padding:8px 10px; margin:10px 0; font-size:.9rem; }
+.baner[hidden], .komunikat[hidden], .dobry[hidden] { display:none; }
+.komunikat { background:#3a1f1a; color:var(--zly); padding:10px; border-radius:8px; margin-top:8px; font-size:.9rem; }
+.dobry { background:#12301f; color:var(--dobry); padding:10px; border-radius:8px; margin-top:8px; font-size:.9rem; }
+.plan-wroc { width:100%; margin-top:8px; border-color:#7a8ea3; }
+/* zwijane */
+details { margin-top:12px; }
+details.sekcja { border:1px solid var(--linia); border-radius:10px; margin-top:8px; background:#10161d; padding:0 12px; }
+summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; list-style:none; font-weight:600; }
+summary::-webkit-details-marker { display:none; }
+summary::after { content:"+"; color:var(--akcent); font-size:1.3rem; }
+details[open] > summary::after { content:"\2212"; }
+details.sekcja > summary { color:var(--akcent); }
+details.sekcja > div.tresc { padding-bottom:12px; }
+details.nied { border:1px dashed #3a4654; border-radius:10px; padding:0 12px; }
+details.nied > summary { color:var(--przygaszony); font-weight:500; min-height:44px; }
+ul.nied { list-style:none; margin:0; padding:0 0 4px; }
+ul.nied li { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid #1e2833; font-size:.85rem; }
+ul.nied .pow { color:var(--przygaszony); text-align:right; font-size:.78rem; }
+/* plan doby */
+.status { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px; }
+.pig { display:inline-block; border-radius:999px; padding:2px 10px; font-size:.78rem; font-weight:600; border:1px solid var(--linia); background:var(--panel); }
+.pig[hidden], [hidden] { display:none !important; }
+.pig.nowy { background:#3a2a0a; border-color:#ff8a1a; color:#ffd9a8; }
+.pig.wlasny { background:#10243a; border-color:var(--akcent); color:#bfe1ff; }
+.teraz { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; background:var(--panel); border-radius:8px; padding:8px 10px; margin:8px 0; font-size:.92rem; }
+.teraz dt { color:var(--przygaszony); font-size:.8rem; align-self:center; }
+.teraz dd { margin:0; font-weight:600; min-width:0; overflow-wrap:anywhere; }
+.teraz dd small { font-weight:400; color:var(--przygaszony); }
+.teraz .po { color:#ffd9a8; }
+.zakladki { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--linia); border-radius:10px; overflow:hidden; margin-top:10px; }
+.zakladki button { border:0; border-left:1px solid var(--linia); border-radius:0; min-height:48px; padding:6px 4px; font-size:.95rem; line-height:1.2; }
+.zakladki button:first-child { border-left:0; }
+.zakladki button[aria-selected="true"] { background:var(--akcent); color:#06121f; font-weight:700; }
+.zakladki small { display:block; font-weight:400; font-size:.7rem; }
+/* oś doby */
+.os { position:relative; margin:12px 0 4px; }
+.os-pas { position:relative; height:34px; border-radius:6px; overflow:hidden; background:#000; border:1px solid var(--linia); }
+.os-seg { position:absolute; top:0; bottom:0; display:flex; align-items:center; justify-content:center; font-size:.62rem; font-weight:700; color:#06121f; overflow:hidden; white-space:nowrap; border-right:1px solid #0b0f14; }
+.os-okna { position:relative; height:9px; margin-top:3px; }
+.os-okno { position:absolute; top:0; height:9px; width:3px; margin-left:-1px; border-radius:1px; }
+.os-teraz { position:absolute; top:-5px; bottom:14px; width:2px; background:#fff; box-shadow:0 0 0 1px #000; z-index:3; }
+.os-teraz::before { content:"teraz"; position:absolute; top:-1px; left:4px; font-size:.62rem; color:#fff; text-shadow:0 0 3px #000, 0 0 3px #000; }
+.os-teraz.prawo::before { left:auto; right:4px; }
+.os-godz { position:relative; height:16px; font-size:.68rem; color:var(--przygaszony); }
+.os-godz span { position:absolute; transform:translateX(-50%); }
+.os-godz span:first-child { transform:none; }
+.os-godz span:last-child { transform:translateX(-100%); }
+.legenda { font-size:.72rem; color:var(--przygaszony); margin:2px 0 0; }
+/* lista przedziałów */
+ul.przedzialy { list-style:none; margin:8px 0 0; padding:0; }
+.przedzial { display:grid; grid-template-columns:10px 1fr; gap:4px 10px; padding:10px 0; border-top:1px solid #1e2833; }
+.przedzial .chip { width:10px; border-radius:3px; }
+.przedzial .tx { min-width:0; }
+.przedzial .godz { font-weight:700; }
+.przedzial .godz small { font-weight:400; color:var(--przygaszony); margin-left:6px; }
+.przedzial .ekr { font-size:.9rem; overflow-wrap:anywhere; }
+.przedzial .uw { font-size:.78rem; color:#ffd9a8; margin-top:2px; }
+.przedzial .pr { grid-column:2; display:flex; gap:8px; }
+.przedzial .pr button { flex:1; min-height:44px; padding:6px 10px; }
+.ostrozny { color:var(--zly); }
+/* formularz przedziału */
+.forma { border:1px solid var(--akcent); border-radius:10px; padding:10px 12px 12px; margin-top:12px; background:#0e1a27; }
+.forma[hidden] { display:none; }
+.forma h3 { margin-top:4px; }
+.czas { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0; }
+.czas > div { min-width:0; }
+.czas span.et { display:block; font-size:.8rem; color:var(--przygaszony); margin-bottom:2px; }
+.czas .para { display:flex; gap:4px; }
+.czas select { flex:1; min-width:0; padding:10px 6px; }
+.czas.wyl { opacity:.4; }
+.cb { display:flex; align-items:center; gap:10px; min-height:44px; margin:2px 0; color:var(--tekst); font-size:.92rem; }
+.cb input { width:24px; height:24px; min-height:0; margin:0; flex:none; accent-color:#5ab4ff; }
+.kafle { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.kafel { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:2px; min-height:56px; text-align:left; border:1px solid var(--linia); padding:8px 10px; min-width:0; }
+.kafel .n { font-weight:600; font-size:.9rem; line-height:1.2; overflow-wrap:anywhere; }
+.kafel .p { font-size:.7rem; color:var(--przygaszony); line-height:1.2; }
+.kafel .z { font-size:.66rem; letter-spacing:.08em; font-weight:700; }
+.kafel.aktywny { background:var(--akcent); border-color:var(--akcent); color:#06121f; }
+.kafel.aktywny .p { color:#0b2a44; }
+.skutek { font-size:.85rem; background:#10161d; border:1px solid var(--linia); border-radius:8px; padding:8px 10px; margin:10px 0 0; }
+.skutek b { color:var(--akcent); }
+.skutek ul { margin:4px 0 0; padding-left:18px; }
+.zasady { font-size:.85rem; color:var(--przygaszony); padding-left:20px; margin:6px 0; }
+.zasady li { margin:3px 0; }
+.zasady li.tu { color:var(--tekst); font-weight:600; }
+.glowny { background:var(--akcent); color:#06121f; border-color:var(--akcent); font-weight:700; }
+.glowny[disabled] { background:var(--panel); color:var(--przygaszony); border-color:var(--linia); font-weight:400; }
+.makieta-st { margin-top:28px; border:1px dashed #ff8a1a; border-radius:10px; padding:10px; color:#ffcf9a; font-size:.85rem; }
+.makieta-st label { display:block; margin:8px 0 0; }
+.makieta-st select, .makieta-st input { width:100%; margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="makieta">MAKIETA do akceptacji. Dane przykładowe (zmyślone), nic nie łączy się z tablicą. Dotknij zakładek, "Zmień", "Dodaj przedział", ekranów w formularzu i "Zapisz na tablicy". Na dole przełączniki tylko do oglądania (dzień, godzina, pilot).</div>
+<h1>Tablica LED <span>pilot</span></h1>
+
+<!-- Fragment sekcji Ekrany: tylko to, co wiąże się z planem -->
+<h2>Ekrany</h2>
+<div id="baner" class="baner" role="status"></div>
+<button type="button" id="wroc" class="plan-wroc">Wróć do planu doby</button>
+
+<!-- Plan doby -->
+<details class="sekcja" id="sek" open>
+  <summary>Plan doby</summary>
+  <div class="tresc">
+    <div class="status">
+      <span id="pig-rodzaj" class="pig">Plan domyślny</span>
+      <span id="pig-nowy" class="pig nowy" hidden>Niezapisane zmiany</span>
+    </div>
+    <p id="rodzaj-opis" class="opis"></p>
+
+    <dl class="teraz" id="teraz" aria-live="polite"></dl>
+
+    <div class="zakladki" role="tablist" aria-label="Rodzaj dnia">
+      <button type="button" role="tab" id="z-rob" data-tab="rob" aria-selected="true">Dni robocze<small>pon - pt</small></button>
+      <button type="button" role="tab" id="z-wek" data-tab="wek" aria-selected="false">Weekend<small>sob - nd</small></button>
+    </div>
+    <p id="dzis-info" class="opis"></p>
+
+    <div class="os" id="os">
+      <div class="os-pas" id="os-pas" role="img" aria-label="Oś doby"></div>
+      <div class="os-okna" id="os-okna"></div>
+      <div class="os-godz"><span style="left:0">0</span><span style="left:25%">6</span><span style="left:50%">12</span><span style="left:75%">18</span><span style="left:100%">24</span></div>
+      <div id="os-teraz" class="os-teraz" hidden></div>
+    </div>
+    <p class="legenda" id="legenda">Kreski pod osią: okienka mapy (:00 i :30, 2 min).</p>
+
+    <ul class="przedzialy" id="lista"></ul>
+    <p id="lista-uw" class="opis"></p>
+
+    <div class="wiersz">
+      <button type="button" id="dodaj">Dodaj przedział</button>
+      <button type="button" id="kopiuj"></button>
+    </div>
+
+    <div id="forma" class="forma" hidden>
+      <h3 id="f-tyt">Nowy przedział</h3>
+      <label class="cb"><input type="checkbox" id="f-cala"> Cała doba (24 h)</label>
+      <div class="czas" id="f-czas">
+        <div><span class="et">Od</span><div class="para"><select id="od-g" aria-label="Od, godzina"></select><select id="od-m" aria-label="Od, minuta"></select></div></div>
+        <div><span class="et">Do</span><div class="para"><select id="do-g" aria-label="Do, godzina"></select><select id="do-m" aria-label="Do, minuta"></select></div></div>
+      </div>
+      <p id="f-przez" class="opis"></p>
+      <h3>Ekran</h3>
+      <div id="f-kafle" class="kafle"></div>
+      <details class="nied" id="f-nied"><summary id="f-nied-sum">Niedostępne (0)</summary><ul class="nied" id="f-nied-lista"></ul></details>
+      <label class="cb" id="f-okno-w"><input type="checkbox" id="f-okno"> Mapa w okienkach: o :00 i :30 na 2 minuty</label>
+      <div class="skutek" id="f-skutek" aria-live="polite"></div>
+      <div id="f-blad" class="komunikat" role="alert" hidden></div>
+      <div class="wiersz"><button type="button" id="f-ok" class="glowny">Wstaw przedział</button><button type="button" id="f-anuluj">Anuluj</button></div>
+    </div>
+
+    <h3>Święta</h3>
+    <label class="cb"><input type="checkbox" id="swieta" checked> Od 1.12 do 6.01 w okienkach mapy pokaż ekran świąteczny F5 zamiast mapy</label>
+    <p class="opis" id="swieta-opis"></p>
+
+    <div id="wynik" class="dobry" role="status" hidden></div>
+    <div class="wiersz">
+      <button type="button" id="zapisz" class="glowny">Zapisz na tablicy</button>
+      <button type="button" id="cofnij">Cofnij zmiany</button>
+    </div>
+    <p class="opis" id="rozmiar"></p>
+    <div class="wiersz"><button type="button" id="domyslny" class="ostrozny">Przywróć domyślny</button></div>
+
+    <details class="nied" id="wzory">
+      <summary>Gotowe wzory</summary>
+      <div class="wiersz" style="flex-direction:column">
+        <button type="button" data-wzor="dom">Jak dziś: same NOTOWANIA całą dobę</button>
+        <button type="button" data-wzor="przyklad">Przykład: 7-17 NOTOWANIA, 17-22 mapa, 22-7 niebo</button>
+        <button type="button" data-wzor="pelny">Pełny plan z dokumentacji: dzień z mapą co 30 min, noc cyklem</button>
+      </div>
+      <p class="opis">Wzór wypełnia obie zakładki. Nic nie jest zapisane na tablicy, dopóki nie dotkniesz "Zapisz na tablicy".</p>
+    </details>
+
+    <details class="nied">
+      <summary>Co ma pierwszeństwo na tablicy</summary>
+      <ol class="zasady" id="zasady">
+        <li>Ekran na czas z pilota (15 min, 1 h, 3 h): po czasie wraca do pozycji niżej.</li>
+        <li>Pokaz wszystkich ekranów (po 20 s).</li>
+        <li>Ekran wybrany na stałe.</li>
+        <li>Plan własny z tej sekcji (jeśli zapisany).</li>
+        <li>Bez planu własnego: "tylko Notowania" z ustawień tablicy (dziś domyślnie włączone).</li>
+      </ol>
+      <p class="opis">Przycisk "Wróć do planu doby" kasuje pozycje 1 do 3. Plan własny nigdy nie kasuje i nie zmienia wyboru z pilota, tylko czeka pod nim.</p>
+    </details>
+  </div>
+</details>
+
+<details class="sekcja"><summary>Jasność</summary><div class="tresc"><p class="opis">(bez zmian, poza zakresem tej makiety)</p></div></details>
+<details class="sekcja"><summary>Ustawienia ekranów</summary><div class="tresc"><p class="opis">(bez zmian, poza zakresem tej makiety)</p></div></details>
+
+<div class="makieta-st">
+  Tylko makieta (nie będzie tego na prawdziwej stronie):
+  <label>Dzień w makiecie
+    <select id="m-dz" aria-label="Dzień">
+      <option value="sr">środa 9.12.2026 (roboczy, sezon F5)</option>
+      <option value="pt">piątek 11.12.2026 (roboczy, jutro weekend)</option>
+      <option value="so">sobota 12.12.2026 (weekend)</option>
+      <option value="lato">środa 16.06.2027 (roboczy, poza sezonem)</option>
+    </select>
+  </label>
+  <label>Godzina <input type="time" id="m-h" value="14:20"></label>
+  <label>Co robi pilot
+    <select id="m-o" aria-label="Pilot">
+      <option value="0">nic: tablica idzie według planu</option>
+      <option value="stale">wybrane na stałe: KSIĘŻYC I NIEBO</option>
+      <option value="czas">ekran na czas: MANDELBROT, 1 h</option>
+    </select>
+  </label>
+  <label>Stan tablicy
+    <select id="m-s" aria-label="Stan">
+      <option value="A">A: jak dziś (heat i F8 wyłączone, Rysowanie w budowie)</option>
+      <option value="C">C: wszystko działa</option>
+    </select>
+  </label>
+  <label>Plan startowy
+    <select id="m-p" aria-label="Plan startowy">
+      <option value="dom">brak planu własnego (domyślny)</option>
+      <option value="przyklad">przykład (7-17 NOT, 17-22 mapa, 22-7 niebo)</option>
+      <option value="pelny">pełny plan z dokumentacji</option>
+      <option value="dwanascie">12 przedziałów (do próby limitu)</option>
+    </select>
+  </label>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const N = 96;                 // doba w kwadransach
+const MAX = 12;               // najwyżej przedziałów na rodzaj dnia
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const dwie = (n) => String(n).padStart(2, '0');
+const hm = (min) => dwie(Math.floor(min / 60) % 24) + ':' + dwie(min % 60);
+const slotHm = (s) => hm((s % N) * 15);
+const czasTr = (min) => { const g = Math.floor(min / 60), m = min % 60; return (g ? g + ' h' : '') + (g && m ? ' ' : '') + (m ? m + ' min' : '') || '0 min'; };
+
+// Ekrany jak w pilot_uklad.html (ta sama tabela kafli) plus wzór planu CYKL NOCNY. Wzornika diod nie ma (ekran serwisowy).
+const E = [
+  { id:'notowania', n:'NOTOWANIA', p:'zawsze ten ekran, bez planu', g:'rynki', k:'NOTOWANIA', c:'#5ab4ff' },
+  { id:'omowienia.wig20', n:'WIG20', p:'20 spółek', g:'rynki', brak:'dane', k:'WIG20', c:'#8fa0b3' },
+  { id:'omowienia.mag7', n:'MAG 7', p:'7 spółek USA', g:'rynki', brak:'dane', k:'MAG7', c:'#8fa0b3' },
+  { id:'heat.sp500', n:'HEAT S&P 500', p:'mapa cieplna', g:'rynki', brak:'heat', k:'HEAT', c:'#d98e4a' },
+  { id:'heat.wig', n:'HEAT WIG', p:'mapa cieplna', g:'rynki', brak:'heat', k:'HEAT', c:'#d98e4a' },
+  { id:'heat.stoxx600', n:'HEAT STOXX 600', p:'mapa cieplna', g:'rynki', brak:'heat', k:'HEAT', c:'#d98e4a' },
+  { id:'heat.krypto', n:'HEAT KRYPTO', p:'mapa cieplna', g:'rynki', brak:'heat', k:'HEAT', c:'#d98e4a' },
+  { id:'kalendarz.dzien', n:'KALENDARZ DZIEŃ', p:'dziś', g:'rynki', brak:'dane', k:'KAL', c:'#6cc6c6' },
+  { id:'kalendarz.tydzien', n:'KALENDARZ TYDZIEŃ', p:'7 dni', g:'rynki', brak:'dane', k:'KAL', c:'#6cc6c6' },
+  { id:'kalendarz.miesiac', n:'KALENDARZ MIESIĄC', p:'miesiąc', g:'rynki', brak:'dane', k:'KAL', c:'#6cc6c6' },
+  { id:'swiat.mapa', n:'MAPA ŚWIATA', p:'dzień i noc, zegary, ISS', g:'swiat', k:'MAPA', c:'#3fb97a' },
+  { id:'swiat.niebo', n:'KSIĘŻYC I NIEBO', p:'faza, planety', g:'swiat', k:'NIEBO', c:'#9b7bff' },
+  { id:'swiat.uklad', n:'UKŁAD SŁONECZNY', p:'z Voyagerem 1', g:'swiat', k:'UKŁAD', c:'#ffb000' },
+  { id:'swiat.swieta', n:'ŚWIĄTECZNY F5', p:'1.12-6.01, poza sezonem NOTOWANIA', g:'swiat', k:'F5', c:'#ff6b6b' },
+  { id:'inne.f8', n:'WARSZAWA, SAMOLOTY', p:'F8, na żywo', g:'inne', brak:'f8', k:'F8', c:'#c7d46a' },
+  { id:'inne.mandelbrot', n:'MANDELBROT', p:'F7, wzory', g:'inne', k:'MAND', c:'#e05cc0' },
+  { id:'inne.rysowanie', n:'RYSOWANIE', p:'z telefonu', g:'inne', brak:'budowa', k:'RYS', c:'#aaaaaa' },
+  { id:'wzor.noc', n:'CYKL NOCNY', p:'niebo 30 min, potem Układ 5, mapa 15, niebo 5, mapa 15', g:'wzor', k:'CYKL NOCNY', c:'#5563d6' },
+];
+const POWODY = { heat:'wyłączone w ustawieniach', dane:'brak danych', czekam:'czekam na dane z sieci', f8:'próby F8 wyłączone w ustawieniach', budowa:'w budowie' };
+const GRUPY = [['rynki', 'Rynki'], ['swiat', 'Świat i niebo'], ['inne', 'Inne'], ['wzor', 'Wzory planu']];
+const byId = (id) => E.find((e) => e.id === id) || E[0];
+let stanTablicy = 'A';
+const powod = (e) => (stanTablicy === 'C' ? '' : (e.brak ? POWODY[e.brak] : ''));
+
+// ---- model planu: 96 komórek (kwadrans doby), każda ma ekran i flagę okienek mapy ----
+const komorka = (s, m) => ({ s, m: m ? 1 : 0 });
+const rowne = (a, b) => a.s === b.s && a.m === b.m;
+const wszystkie = (s, m) => Array.from({ length: N }, () => komorka(s, m));
+function maluj(cells, a, b, c) {  // a,b w kwadransach; b=0 oznacza północ (koniec doby); a=b nie wolno
+  const out = cells.map((x) => ({ ...x }));
+  const bb = b === 0 ? N : b;
+  const dl = bb > a ? bb - a : N - a + bb;
+  for (let i = 0; i < dl; i++) out[(a + i) % N] = { ...c };
+  return out;
+}
+function przedzialy(cells) {  // przebiegi cykliczne, posortowane po początku
+  const gr = [];
+  for (let i = 0; i < N; i++) if (!rowne(cells[i], cells[(i + N - 1) % N])) gr.push(i);
+  if (!gr.length) return [{ a: 0, dl: N, s: cells[0].s, m: cells[0].m }];
+  return gr.map((a, k) => { const nx = gr[(k + 1) % gr.length]; return { a, dl: (nx - a + N) % N, s: cells[a].s, m: cells[a].m }; });
+}
+const koniec = (r) => (r.a + r.dl) % N;
+const zakres = (r) => slotHm(r.a) + ' - ' + slotHm(koniec(r));
+const przezPolnoc = (r) => r.a + r.dl > N;
+const wz = (id) => {
+  const rob = { dom: wszystkie('notowania', 0), przyklad: maluj(maluj(wszystkie('notowania', 0), 28, 68, komorka('swiat.mapa', 0)), 68, 88, komorka('swiat.niebo', 0)) };
+  if (id === 'dom') return { rob: wszystkie('notowania', 0), wek: wszystkie('notowania', 0), f5: true };
+  if (id === 'przyklad') {
+    let r = wszystkie('swiat.niebo', 0);  // 22-7 niebo
+    r = maluj(r, 28, 68, komorka('notowania', 0)); r = maluj(r, 68, 88, komorka('swiat.mapa', 0));
+    let w = wszystkie('wzor.noc', 0);  // weekend: 8-23 NOTOWANIA z mapą, 23-8 cykl nocny
+    w = maluj(w, 32, 92, komorka('notowania', 1));
+    return { rob: r, wek: w, f5: true };
+  }
+  if (id === 'pelny') {
+    let r = wszystkie('wzor.noc', 0); r = maluj(r, 28, 88, komorka('notowania', 1));
+    return { rob: r, wek: r.map((x) => ({ ...x })), f5: true };
+  }
+  if (id === 'dwanascie') {
+    let r = wszystkie('notowania', 0);
+    const lista = ['notowania', 'swiat.mapa', 'swiat.niebo'];
+    for (let k = 0; k < 12; k++) r = maluj(r, k * 8, (k + 1) * 8 % N, komorka(lista[k % 3], 0));
+    return { rob: r, wek: wszystkie('notowania', 0), f5: true };
+  }
+  return null;
+};
+const kopia = (p) => ({ rob: p.rob.map((x) => ({ ...x })), wek: p.wek.map((x) => ({ ...x })), f5: p.f5 });
+const jsonPlanu = (p) => JSON.stringify([p.rob, p.wek, p.f5]);
+
+// ---- stan makiety ----
+let zapisany = null;          // null: plan domyślny (nie ma własnego)
+let szkic = kopia(wz('dom')); // edytowany
+let zakl = 'rob';
+let forma = null;             // {edit: indeks | null, a, b, cala, s, okno}
+const DNI = {
+  sr: { etykieta:'środa', typ:'rob', nastepny:'rob', sezon:true },
+  pt: { etykieta:'piątek', typ:'rob', nastepny:'wek', sezon:true },
+  so: { etykieta:'sobota', typ:'wek', nastepny:'wek', sezon:true },
+  lato: { etykieta:'środa', typ:'rob', nastepny:'rob', sezon:false },
+};
+let dz = 'sr', godz = 14 * 60 + 20, pilot = '0';
+
+// ---- obliczenie ekranu w chwili (TYLKO makieta; na tablicy liczy to core/scheduler) ----
+function ekranWPlanie(p, typ, min, sezon) {
+  const cells = p ? p[typ] : wszystkie('notowania', 0);
+  const f5 = p ? p.f5 : true;
+  const sl = Math.floor(min / 15), c = cells[sl];
+  if (c.s === 'notowania') {
+    if (c.m) {
+      const w = Math.floor(min / 30) * 30;
+      if (min - w < 2 && rowne(cells[Math.floor(w / 15)], c)) return sezon && f5 ? 'swiat.swieta' : 'swiat.mapa';
+    }
+    return 'notowania';
+  }
+  if (c.s === 'wzor.noc') {
+    let a = sl, ile = 0;
+    while (ile < N && rowne(cells[(a + N - 1) % N], c)) { a = (a + N - 1) % N; ile++; }
+    const el_ = ile >= N - 1 ? min : (min - a * 15 + 1440) % 1440;
+    if (el_ < 30) return 'swiat.niebo';
+    const e = (el_ - 30) % 40;
+    return e < 5 ? 'swiat.uklad' : e < 20 ? 'swiat.mapa' : e < 25 ? 'swiat.niebo' : 'swiat.mapa';
+  }
+  if (c.s === 'swiat.swieta' && !sezon) return 'notowania';
+  return c.s;
+}
+function wPlanie(p, min) {  // min może przekroczyć dobę: wtedy następny rodzaj dnia
+  const d = DNI[dz];
+  let typ = d.typ, m = min;
+  if (m >= 1440) { typ = d.nastepny; m -= 1440; }
+  const id = ekranWPlanie(p, typ, m, d.sezon);
+  const e = byId(id);
+  return powod(e) ? 'notowania' : id;  // niedostępny ekran: tablica pokazuje NOTOWANIA (jak validateChoice)
+}
+function nastepnaZmiana(p, min) {
+  const a = wPlanie(p, min);
+  for (let t = min + 1; t < min + 1440; t++) if (wPlanie(p, t) !== a) return { t, id: wPlanie(p, t) };
+  return null;
+}
+
+// ---- rysowanie ----
+function rysujOs(cont, okna, cells, teraz) {
+  cont.replaceChildren(); okna.replaceChildren();
+  for (const r of przedzialy(cells)) {
+    const e = byId(r.s);
+    const kawalki = przezPolnoc(r) ? [[r.a, N - r.a], [0, r.dl - (N - r.a)]] : [[r.a, r.dl]];
+    for (const [a, dl] of kawalki) {
+      const s = el('div', 'os-seg');
+      s.style.left = (a / N * 100) + '%'; s.style.width = (dl / N * 100) + '%'; s.style.background = e.c;
+      if (dl >= 14) s.textContent = e.k;
+      else if (dl >= 10) s.textContent = e.k.length > 5 ? e.k.slice(0, 4) : e.k;
+      cont.append(s);
+    }
+  }
+  for (let i = 0; i < N; i += 2) {
+    if (cells[i].s === 'notowania' && cells[i].m) {
+      const o = el('div', 'os-okno');
+      o.style.left = (i / N * 100) + '%'; o.style.background = DNI[dz].sezon && szkic.f5 ? '#ff6b6b' : '#3fb97a';
+      okna.append(o);
+    }
+  }
+}
+function rysujNaOsi() {
+  const t = $('os-teraz');
+  const typTeraz = DNI[dz].typ;
+  t.hidden = zakl !== typTeraz;
+  t.style.left = (godz / 1440 * 100) + '%';
+  t.classList.toggle('prawo', godz > 1000);
+}
+function tekstEkranu(id) { return byId(id).n; }
+function liniaPlanu(p, min) {
+  const typ = min >= 1440 ? DNI[dz].nastepny : DNI[dz].typ;
+  const id = wPlanie(p, min);
+  let t = tekstEkranu(id);
+  const c = (p ? p[typ] : wszystkie('notowania', 0))[Math.floor((min % 1440) / 15)];
+  if (c.s === 'wzor.noc') t += ' (cykl nocny)';
+  return t;
+}
+function rysujTeraz() {
+  const dl = $('teraz'); dl.replaceChildren();
+  const sav = zapisany, brudny = jsonPlanu(szkic) !== (zapisany ? jsonPlanu(zapisany) : jsonPlanu(wz('dom')));
+  const zmianaSav = nastepnaZmiana(sav, godz);
+  const wiersz = (et, tekst, klasa) => { const dt = el('dt', null, et), dd = el('dd', klasa || null); dd.append(...(Array.isArray(tekst) ? tekst : [tekst])); dl.append(dt, dd); };
+  const nazwaDnia = DNI[dz].etykieta;
+  const o = pilot;
+  let napis = null;
+  if (o === 'stale') napis = 'KSIĘŻYC I NIEBO (wybrane na stałe)';
+  if (o === 'czas') napis = 'MANDELBROT (na czas, do ' + hm(godz + 60) + ')';
+  wiersz('Na tablicy', napis ? [napis, el('small', null, ' ← pilot ma pierwszeństwo nad planem')] : liniaPlanu(sav, godz));
+  wiersz('Plan: teraz', [liniaPlanu(sav, godz), el('small', null, ' (' + nazwaDnia + ' ' + hm(godz) + ')')]);
+  wiersz('Plan: za godzinę', [liniaPlanu(sav, godz + 60), el('small', null, ' (' + hm(godz + 60) + ')')]);
+  if (zmianaSav) wiersz('Następna zmiana', [tekstEkranu(zmianaSav.id), el('small', null, ' o ' + hm(zmianaSav.t))]);
+  if (brudny) {
+    wiersz('Po zapisie: teraz', liniaPlanu(szkic, godz), 'po');
+    wiersz('Po zapisie: za godz.', liniaPlanu(szkic, godz + 60), 'po');
+  }
+  const tu = {stale: 3, czas: 0}[o];
+  const li = $('zasady').children;
+  for (let i = 0; i < li.length; i++) li[i].className = '';
+  if (o === 'czas') li[0].className = 'tu'; else if (o === 'stale') li[2].className = 'tu'; else li[zapisany ? 3 : 4].className = 'tu';
+  void tu;
+}
+function rysujBaner() {
+  const b = $('baner');
+  const plan = (o) => liniaPlanu(zapisany, godz) + (o ? '' : '');
+  if (pilot === 'czas') b.textContent = 'Na tablicy: MANDELBROT do ' + hm(godz + 60) + ', potem wraca: ' + (zapisany ? 'plan doby (' + plan() + ')' : 'plan doby (NOTOWANIA)') + '.';
+  else if (pilot === 'stale') b.textContent = 'Na tablicy: KSIĘŻYC I NIEBO na stałe. Plan doby czeka: teraz pokazałby ' + plan() + '.';
+  else b.textContent = 'Na tablicy: ' + plan() + ' (według ' + (zapisany ? 'planu własnego' : 'planu domyślnego') + ').';
+  $('wroc').className = 'plan-wroc' + (pilot === '0' ? '' : ' wazny');
+  $('wroc').style.cssText = pilot === '0' ? '' : 'background:#3a2a0a;border-color:#ff8a1a;color:#ffd9a8;font-weight:700';
+}
+function rysujLista() {
+  const cells = szkic[zakl];
+  const rs = przedzialy(cells);
+  const ul = $('lista'); ul.replaceChildren();
+  rs.forEach((r, i) => {
+    const e = byId(r.s);
+    const li = el('li', 'przedzial');
+    const chip = el('div', 'chip'); chip.style.background = e.c;
+    const tx = el('div', 'tx');
+    const g = el('div', 'godz', zakres(r));
+    g.append(el('small', null, czasTr(r.dl * 15) + (przezPolnoc(r) ? ', przez północ' : '')));
+    const ek = el('div', 'ekr', e.n + (r.m ? ', mapa :00 i :30 (2 min)' : ''));
+    tx.append(g, ek);
+    const uw = [];
+    if (powod(e)) uw.push('Dziś niedostępne (' + powod(e) + '): tablica pokaże NOTOWANIA.');
+    if (r.s === 'swiat.swieta') uw.push('Poza 1.12-6.01 ten przedział pokaże NOTOWANIA.');
+    if (r.s === 'wzor.noc' && przezPolnoc(r)) uw.push('Cykl liczy się od początku przedziału (' + slotHm(r.a) + ').');
+    if (r.m && r.s === 'notowania' && DNI[dz].sezon && szkic.f5) uw.push('Dziś w okienkach jest F5 zamiast mapy.');
+    for (const u of uw) tx.append(el('div', 'uw', u));
+    const pr = el('div', 'pr');
+    const z = el('button', null, 'Zmień'); z.type = 'button'; z.addEventListener('click', () => otworzForme(i));
+    const u = el('button', 'ostrozny', 'Usuń'); u.type = 'button'; u.disabled = rs.length === 1;
+    u.addEventListener('click', () => usun(i));
+    pr.append(z, u);
+    li.append(chip, tx, pr);
+    ul.append(li);
+  });
+  $('lista-uw').textContent = rs.length === 1
+    ? 'Jeden przedział obejmuje całą dobę. Usunąć go nie można, bo doba musi być pokryta: zmień jego ekran albo dodaj drugi przedział.'
+    : rs.length + ' z ' + MAX + ' przedziałów. Doba jest zawsze pokryta bez luk i nakładek: każdy przedział kończy się tam, gdzie zaczyna następny.';
+}
+function rysujStatus() {
+  const brudny = jsonPlanu(szkic) !== (zapisany ? jsonPlanu(zapisany) : jsonPlanu(wz('dom')));
+  $('pig-nowy').hidden = !brudny;
+  const pig = $('pig-rodzaj');
+  pig.textContent = zapisany ? 'Plan własny' : 'Plan domyślny';
+  pig.className = 'pig' + (zapisany ? ' wlasny' : '');
+  $('rodzaj-opis').textContent = zapisany
+    ? 'Zapisany na tablicy. Tablica trzyma go w pamięci nieulotnej i po restarcie dalej go stosuje.'
+    : 'Jak dziś: tablica pokazuje same NOTOWANIA przez całą dobę (w nocy przyciemnione). Mapa, niebo i Układ są tylko na żądanie z pilota.';
+  $('zapisz').disabled = !brudny;
+  $('cofnij').disabled = !brudny;
+  const jestDom = jsonPlanu(szkic) === jsonPlanu(wz('dom'));
+  $('domyslny').disabled = !zapisany && jestDom;
+  const nr = przedzialy(szkic.rob).length, nw = przedzialy(szkic.wek).length;
+  $('rozmiar').textContent = jestDom && !zapisany
+    ? 'Plan domyślny nie zajmuje pamięci tablicy (0 B).'
+    : 'Zapis w pamięci tablicy: ' + (6 + 3 * (nr + nw)) + ' B (' + nr + ' + ' + nw + ' przedziałów, najwyżej 78 B).';
+  const dd = DNI[dz];
+  $('dzis-info').textContent = 'Dziś (' + dd.etykieta + ') obowiązuje zakładka: ' + (dd.typ === 'rob' ? 'dni robocze' : 'weekend') + '. O północy tablica przechodzi na plan następnego dnia.' + (dd.nastepny !== dd.typ ? ' Dziś o północy: na plan weekendu.' : '');
+  const sezonTxt = dd.sezon ? 'Dziś jest sezon świąteczny (1.12-6.01).' : 'Dziś jest poza sezonem świątecznym, więc w okienkach jest mapa.';
+  const maOkna = [...przedzialy(szkic.rob), ...przedzialy(szkic.wek)].some((r) => r.m && r.s === 'notowania');
+  $('swieta-opis').textContent = maOkna ? sezonTxt : 'Bez okienek mapy w planie to ustawienie niczego nie zmienia. ' + sezonTxt;
+  $('swieta').checked = szkic.f5;
+  $('kopiuj').textContent = zakl === 'rob' ? 'Skopiuj do weekendu' : 'Skopiuj z dni roboczych';
+  for (const t of ['rob', 'wek']) $('z-' + t).setAttribute('aria-selected', String(t === zakl));
+}
+function rysujWszystko() {
+  rysujStatus(); rysujBaner(); rysujOs($('os-pas'), $('os-okna'), szkic[zakl]); rysujNaOsi(); rysujLista(); rysujTeraz();
+}
+
+// ---- formularz ----
+function wypelnijSelecty() {
+  for (const id of ['od-g', 'do-g']) $(id).replaceChildren(...Array.from({ length: 24 }, (_, i) => Object.assign(el('option'), { value: i, textContent: dwie(i) })));
+  for (const id of ['od-m', 'do-m']) $(id).replaceChildren(...[0, 15, 30, 45].map((m) => Object.assign(el('option'), { value: m, textContent: dwie(m) })));
+}
+function otworzForme(idx, pocz) {
+  const rs = przedzialy(szkic[zakl]);
+  if (idx != null) {
+    const r = rs[idx];
+    forma = { edit: idx, a: r.a, b: koniec(r), cala: rs.length === 1, s: r.s, okno: !!r.m };
+  } else {
+    forma = { edit: null, a: 68, b: 88, cala: false, s: 'swiat.mapa', okno: false, ...(pocz || {}) };
+  }
+  $('forma').hidden = false;
+  $('wynik').hidden = true;
+  rysujForme();
+  $('forma').scrollIntoView({ block: 'nearest' });
+}
+function zamknijForme() { forma = null; $('forma').hidden = true; }
+function rysujForme() {
+  const f = forma;
+  $('f-tyt').textContent = f.edit == null ? 'Nowy przedział (' + (zakl === 'rob' ? 'dni robocze' : 'weekend') + ')' : 'Zmieniasz przedział: ' + zakres(przedzialy(szkic[zakl])[f.edit]);
+  $('f-cala').checked = f.cala;
+  $('f-czas').className = 'czas' + (f.cala ? ' wyl' : '');
+  for (const id of ['od-g', 'od-m', 'do-g', 'do-m']) $(id).disabled = f.cala;
+  $('od-g').value = Math.floor(f.a / 4); $('od-m').value = (f.a % 4) * 15;
+  $('do-g').value = Math.floor(f.b / 4) % 24; $('do-m').value = (f.b % 4) * 15;
+  // kafle
+  const kafle = $('f-kafle'); kafle.replaceChildren();
+  for (const [g, nazwaG] of GRUPY) {
+    const lista = E.filter((e) => e.g === g && !powod(e));
+    if (!lista.length) continue;
+    const h = el('h3', null, nazwaG); h.style.gridColumn = '1 / -1'; h.style.margin = '8px 0 0';
+    kafle.append(h);
+    for (const e of lista) {
+      const b = el('button', 'kafel' + (e.id === f.s ? ' aktywny' : '')); b.type = 'button';
+      b.setAttribute('aria-pressed', String(e.id === f.s));
+      b.append(el('span', 'n', e.n), el('span', 'p', e.p));
+      if (e.id === f.s) b.append(el('span', 'z', 'WYBRANY'));
+      b.addEventListener('click', () => { f.s = e.id; if (e.id !== 'notowania') f.okno = false; rysujForme(); });
+      kafle.append(b);
+    }
+  }
+  const nied = E.filter((e) => e.g !== 'wzor' && powod(e));
+  $('f-nied-sum').textContent = 'Niedostępne (' + nied.length + ')';
+  $('f-nied').hidden = nied.length === 0;
+  $('f-nied-lista').replaceChildren(...nied.map((e) => { const li = el('li'); li.append(el('span', null, e.n), el('span', 'pow', powod(e))); return li; }));
+  $('f-okno-w').hidden = f.s !== 'notowania';
+  $('f-okno').checked = f.okno && f.s === 'notowania';
+  // walidacja i skutek
+  const blad = [];
+  const cells = szkic[zakl];
+  let nowe = cells;
+  const a = f.a, b = f.b;
+  if (!f.cala && a === b) blad.push('Początek i koniec są takie same (' + slotHm(a) + '). Podaj inny koniec albo zaznacz "Cała doba".');
+  $('f-przez').textContent = !f.cala && a !== b && (b !== 0 && b < a)
+    ? 'Przedział przez północ: od ' + slotHm(a) + ' do ' + slotHm(b) + ' następnego dnia. Część po północy należy do planu tamtego dnia.'
+    : (f.cala ? 'Ekran na całą dobę, od 00:00 do 24:00.' : '');
+  if (!blad.length) {
+    const c = komorka(f.s, f.okno && f.s === 'notowania');
+    nowe = f.cala ? wszystkie(c.s, c.m) : maluj(cells, a, b, c);
+    const ile = przedzialy(nowe).length;
+    if (ile > MAX) blad.push('Wyszłoby ' + ile + ' przedziałów, a najwyżej ' + MAX + '. Usuń któryś przedział albo połącz sąsiednie o tym samym ekranie.');
+  }
+  const sk = $('f-skutek'); sk.replaceChildren();
+  if (!blad.length) {
+    const star = przedzialy(cells);
+    const zmiany = [];
+    for (const r of star) {
+      let zost = 0;
+      for (let i = 0; i < r.dl; i++) if (rowne(nowe[(r.a + i) % N], cells[(r.a + i) % N])) zost++;
+      if (zost === r.dl) continue;
+      zmiany.push(zost === 0 ? zakres(r) + ' ' + byId(r.s).n + ': zostanie zastąpiony' : zakres(r) + ' ' + byId(r.s).n + ': zostanie ' + czasTr(zost * 15) + ' z ' + czasTr(r.dl * 15));
+    }
+    const t = el('div'); t.append(el('b', null, 'Po wstawieniu: '));
+    t.append(przedzialy(nowe).map((r) => zakres(r) + ' ' + byId(r.s).k).join(', '));
+    sk.append(t);
+    if (zmiany.length) { const u = el('ul'); for (const z of zmiany) u.append(el('li', null, z)); sk.append(el('div', null, 'Zmieni się:'), u); }
+    else sk.append(el('div', null, 'Bez zmian w planie.'));
+  } else sk.textContent = 'Nie wstawię przedziału, dopóki są błędy.';
+  $('f-blad').hidden = !blad.length;
+  $('f-blad').textContent = blad.join(' ');
+  $('f-ok').disabled = blad.length > 0;
+  $('f-ok').textContent = f.edit == null ? 'Wstaw przedział' : 'Zastosuj zmianę';
+  f.nowe = nowe;
+}
+function usun(i) {
+  const cells = szkic[zakl], rs = przedzialy(cells);
+  if (rs.length === 1) return;
+  const r = rs[i], poprz = rs[(i + rs.length - 1) % rs.length];
+  szkic[zakl] = maluj(cells, r.a, koniec(r), komorka(poprz.s, poprz.m));
+  zamknijForme();
+  komunikat('Usunięto ' + zakres(r) + ' ' + byId(r.s).n + '. Poprzedni przedział (' + byId(poprz.s).n + ') sięga teraz do ' + slotHm(koniec(r)) + '. Niezapisane.');
+  rysujWszystko();
+}
+function komunikat(t) { const w = $('wynik'); w.textContent = t; w.hidden = !t; }
+
+// ---- zdarzenia ----
+wypelnijSelecty();
+for (const b of document.querySelectorAll('.zakladki button')) b.addEventListener('click', () => { zakl = b.dataset.tab; zamknijForme(); komunikat(''); rysujWszystko(); });
+$('dodaj').addEventListener('click', () => otworzForme(null));
+$('f-anuluj').addEventListener('click', zamknijForme);
+$('f-ok').addEventListener('click', () => {
+  if (!forma || $('f-ok').disabled) return;
+  const rs0 = przedzialy(szkic[zakl]).length;
+  szkic[zakl] = forma.nowe;
+  const rs1 = przedzialy(szkic[zakl]).length;
+  zamknijForme();
+  komunikat((forma ? '' : '') + 'Plan ' + (zakl === 'rob' ? 'dni roboczych' : 'weekendu') + ' ma teraz ' + rs1 + ' ' + (rs1 === 1 ? 'przedział' : rs1 < 5 ? 'przedziały' : 'przedziałów') + (rs1 < rs0 ? ' (sąsiednie o tym samym ekranie połączyły się)' : '') + '. Niezapisane na tablicy.');
+  rysujWszystko();
+});
+const odczytCzasu = () => {
+  forma.a = Number($('od-g').value) * 4 + Number($('od-m').value) / 15;
+  forma.b = Number($('do-g').value) * 4 + Number($('do-m').value) / 15;
+};
+for (const id of ['od-g', 'od-m', 'do-g', 'do-m']) $(id).addEventListener('change', () => { odczytCzasu(); rysujForme(); });
+$('f-cala').addEventListener('change', () => { forma.cala = $('f-cala').checked; rysujForme(); });
+$('f-okno').addEventListener('change', () => { forma.okno = $('f-okno').checked; rysujForme(); });
+$('swieta').addEventListener('change', () => { szkic.f5 = $('swieta').checked; rysujWszystko(); });
+$('zapisz').addEventListener('click', () => {
+  zapisany = kopia(szkic);
+  if (jsonPlanu(zapisany) === jsonPlanu(wz('dom'))) zapisany = null;
+  zamknijForme();
+  komunikat('Zapisano na tablicy (w makiecie nic nie jest wysyłane). Plan działa od następnej minuty.');
+  rysujWszystko();
+});
+$('cofnij').addEventListener('click', () => { szkic = kopia(zapisany || wz('dom')); zamknijForme(); komunikat('Cofnięto niezapisane zmiany.'); rysujWszystko(); });
+let czekaNaPotwierdzenie = false;
+$('domyslny').addEventListener('click', () => {
+  if (!czekaNaPotwierdzenie) {
+    czekaNaPotwierdzenie = true; $('domyslny').textContent = 'Na pewno? Skasuje plan własny. Dotknij jeszcze raz';
+    setTimeout(() => { czekaNaPotwierdzenie = false; $('domyslny').textContent = 'Przywróć domyślny'; }, 4000);
+    return;
+  }
+  czekaNaPotwierdzenie = false; $('domyslny').textContent = 'Przywróć domyślny';
+  zapisany = null; szkic = kopia(wz('dom')); zamknijForme();
+  komunikat('Przywrócono domyślny: same NOTOWANIA całą dobę. Plan własny usunięty z pamięci tablicy.');
+  rysujWszystko();
+});
+$('kopiuj').addEventListener('click', () => {
+  const z = zakl === 'rob' ? 'rob' : 'wek', do_ = zakl === 'rob' ? 'wek' : 'rob';
+  szkic[do_] = szkic[z].map((x) => ({ ...x }));
+  komunikat('Skopiowano plan ' + (z === 'rob' ? 'dni roboczych do weekendu' : 'weekendu do dni roboczych') + '. Niezapisane.');
+  rysujWszystko();
+});
+for (const b of document.querySelectorAll('[data-wzor]')) b.addEventListener('click', () => { szkic = kopia(wz(b.dataset.wzor)); zamknijForme(); komunikat('Wstawiono wzór do obu zakładek. Niezapisane na tablicy.'); rysujWszystko(); });
+$('wroc').addEventListener('click', () => { pilot = '0'; $('m-o').value = '0'; rysujWszystko(); });
+$('m-dz').addEventListener('change', () => { dz = $('m-dz').value; rysujWszystko(); });
+$('m-h').addEventListener('change', () => { const [h, m] = $('m-h').value.split(':').map(Number); godz = h * 60 + m; rysujWszystko(); });
+$('m-o').addEventListener('change', () => { pilot = $('m-o').value; rysujWszystko(); });
+$('m-s').addEventListener('change', () => { stanTablicy = $('m-s').value; if (forma) rysujForme(); rysujWszystko(); });
+$('m-p').addEventListener('change', () => { ustawPlan($('m-p').value); rysujWszystko(); });
+function ustawPlan(id) {
+  zapisany = id === 'dom' ? null : kopia(wz(id));
+  szkic = kopia(wz(id));
+  zamknijForme();
+}
+
+// Stan początkowy z adresu (do zrzutów).
+const par = new URLSearchParams(location.hash.slice(1));
+if (par.get('s')) { stanTablicy = par.get('s'); $('m-s').value = stanTablicy; }
+if (par.get('dz')) { dz = par.get('dz'); $('m-dz').value = dz; }
+if (par.get('h')) { const [h, m] = par.get('h').split(':').map(Number); godz = h * 60 + m; $('m-h').value = par.get('h'); }
+if (par.get('o')) { pilot = par.get('o'); $('m-o').value = pilot; }
+if (par.get('p')) { $('m-p').value = par.get('p'); ustawPlan(par.get('p')); }
+if (par.get('tab')) zakl = par.get('tab');
+if (par.get('zm')) { const f = par.get('zm'); /* niezapisana zmiana do zrzutu */ szkic[zakl] = maluj(szkic[zakl], 68, 88, komorka(f, 0)); }
+if (par.get('f') === 'add') {
+  const pocz = {};
+  if (par.get('od')) { const [h, m] = par.get('od').split(':').map(Number); pocz.a = h * 4 + m / 15; }
+  if (par.get('do')) { const [h, m] = par.get('do').split(':').map(Number); pocz.b = h * 4 + m / 15; }
+  if (par.get('fs')) pocz.s = par.get('fs');
+  if (par.get('okno')) pocz.okno = true;
+  otworzForme(null, pocz);
+} else if (par.get('f') === 'edit') otworzForme(Number(par.get('i') || 0));
+if (par.get('x')) { const x = par.get('x'); const w = $('wynik'); w.textContent = x; w.hidden = false; }
+rysujWszystko();
+</script>
+</body>
+</html>
