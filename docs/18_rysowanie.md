@@ -120,7 +120,7 @@ Nowy test hostowy `tests/test_rysowanie.cpp` obok `tests/test_wytrzymalosc.cpp` 
 2. **Cykl sesji:** start, 100 poleceń, stop, powtórzony 50 razy: bloki PSRAM wracają do zera (brak wycieku i brak rozdrabniania przez jawne przydziały).
 3. **Poprawność:** po losowych pociągnięciach cofnięcie do zera daje płótno identyczne co do diody z początkowym, ponowienie z końcowym; wypadanie najstarszych kroków przy przepełnieniu budżetu 256 KB; kodek (paleta + RLE oraz tryb surowy) w obie strony, odrzucenie pliku z błędną sumą CRC i ze złą długością, granice współrzędnych, powtórzone `seq`, długi przebieg (powyżej 255 diod tego samego koloru).
 4. **Prąd:** biały pełny ekran i jasny rysunek przy 100% nie przekraczają 4,0 A w modelu, także przy skalibrowanym modelu (rozszerzenie testu C12).
-5. **Test sprzętowy (nie na komputerze):** w Diagnostyce przed i po 100 paczkach: różnica najmniejszej wolnej pamięci wewnętrznej 0 KB, największy blok bez spadku, po 70 s ciszy netto bliskie 0, jak w `docs/11_odpornosc.md`. Plus 24 h bez otwierania pilota (zasada przekrojowa: tablica działa sama).
+5. **Test sprzętowy (nie na komputerze):** w Diagnostyce przed i po 100 paczkach: różnica najmniejszej wolnej pamięci wewnętrznej 0 KB, największy blok bez spadku, po 130 s ciszy netto bliskie 0, jak w `docs/11_odpornosc.md`. Plus 24 h bez otwierania pilota (zasada przekrojowa: tablica działa sama).
 
 Rdzeń: nowy przenośny moduł `core/drawing.{h,cpp}` (płótno, kolejka cofania, parser paczek, kodek). Firmware dostarcza tylko pamięć (PSRAM) i plik (LittleFS), symulator ma ten sam kod, więc ekran i polecenia są sprawdzane w testach komputerowych i w symulatorze jak reszta (zgodnie z zasadą jednego kodu rysującego). Rdzeń bez wyjątków i RTTI.
 

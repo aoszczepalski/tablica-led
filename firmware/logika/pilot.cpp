@@ -705,5 +705,19 @@ void PilotStatus::recycle() {
   fetchHistory.clear();
 }
 
+void PilotStatus::reserveDiagnostics() {
+  memStages.reserve(16, 200);
+  memHistory.reserve(18, 200);
+  taskStacks.reserve(10, 100);
+  pilotMemory.reserve(10, 512);
+  stalls.reserve(5, 256);
+  fetchHistory.reserve(5, 256);
+  crashLog.reserve(10, 300);
+  fetchFailure.reserve(500);
+  fetchTrace.reserve(400);
+  tlsAllocStats.reserve(120);
+  panelMode.reserve(240);
+}
+
 }  // namespace fw
 }  // namespace tablica

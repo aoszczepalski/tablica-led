@@ -25,6 +25,7 @@
 #include "pliki_dodatkowe.h"
 #include "light.h"
 #include "portal.h"
+#include "pamiec_modelu.h"
 #include "pilot_serwer.h"
 #include "potwierdzenie.h"
 #include "power_estimate.h"
@@ -39,6 +40,7 @@
 #include "screens/xmas_screen.h"
 #include "siec.h"
 #include "stosy.h"
+#include "tekst_pierscien.h"
 #include "swiatlo.h"
 #include "wifi_icon.h"
 #include "text.h"
@@ -97,9 +99,9 @@ volatile bool heatEnabledNow = false;  // Settings::heatEnabled (domyślnie wył
 std::string extraEtag[fw::kExtraFiles];  // tylko zadanie pobierania
 fw::FetchCounter fetchCounter;  // pobrania na dobę (chroniony przez boardLock), tylko w RAM
 bool tlsExternal = false;      // bufory mbedTLS w PSRAM (tls_pamiec.cpp)
-std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock)
-std::vector<std::string> fetchHistory;  // 5 ostatnich pobrań: czasy etapów i pamięć (chroniona przez boardLock)
-std::string fetchFailureText;  // przyczyna ostatniego nieudanego pobrania (chroniona przez boardLock)
+std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock; pojemność zarezerwowana w setup)
+fw::TextRing fetchHistory;  // 5 ostatnich pobrań: czasy etapów i pamięć (chroniona przez boardLock; stałe sloty w PSRAM)
+std::string fetchFailureText;  // przyczyna ostatniego nieudanego pobrania (chroniona przez boardLock; pojemność zarezerwowana w setup)
 bool networkReverted = false;          // zawsze false: powrót do poprzedniej sieci usunięty 6.12.2026 (pole stanu zostaje)
 volatile bool wifiOnlineOnce = false;  // od startu połączono z siecią WiFi
 volatile uint32_t fetchStackFree = 0;  // najmniejszy wolny stos zadania pobierania (bajty)
@@ -130,38 +132,32 @@ struct ScreenStats {
 };
 ScreenStats screenStats[kScreenCount];  // czas klatek per ekran od startu (do Diagnostyki)
 // Pamięć wewnętrzna w punktach startu i co 10 minut (Diagnostyka): wolne KB, największy blok KB, bloki zajęte i wolne.
-std::string memStage[16];
-int memStageCount = 0;
+// Wszystkie te listy mają stałe sloty zarezerwowane raz, na starcie, w PSRAM (initDiagnosticsStorage): wpis nie alokuje,
+// więc Diagnostyka nie zjada pamięci wewnętrznej w miarę upływu czasu (wcześniej każdy nowy wpis to był osobny blok
+// w pamięci wewnętrznej, a lista rosła przez 3 godziny, w trzech kopiach: tu, w stanie pętli i w buforze pilota).
+fw::TextRing memStages;
 constexpr int kMemHistory = 18;
-std::string memHistoryLog[kMemHistory];
-uint32_t memHistoryCount = 0;
+fw::TextRing memHistoryRing;
 
-std::string memText() {
+// Tekst pamięci wewnętrznej do podanego bufora (bez tymczasowego napisu).
+void memTextInto(char* text, size_t capacity) {
   multi_heap_info_t info;
   heap_caps_get_info(&info, MALLOC_CAP_INTERNAL);
-  char text[96];
-  snprintf(text, sizeof text, "%u KB / %u KB / %u / %u (najmniej %u KB)", static_cast<unsigned>(info.total_free_bytes / 1024),
+  snprintf(text, capacity, "%u KB / %u KB / %u / %u (najmniej %u KB)", static_cast<unsigned>(info.total_free_bytes / 1024),
            static_cast<unsigned>(info.largest_free_block / 1024), static_cast<unsigned>(info.allocated_blocks),
            static_cast<unsigned>(info.free_blocks), static_cast<unsigned>(info.minimum_free_bytes / 1024));
-  return text;
 }
 
-// Na czas wczytywania danych wszystkie alokacje (także małe) idą do PSRAM: model danych (kraje, notowania, pogoda,
-// sesje) to wiele małych bloków, które inaczej zostają w pamięci wewnętrznej na stałe.
-struct ModelInPsram {
-  ModelInPsram() { heap_caps_malloc_extmem_enable(16); }
-  ~ModelInPsram() { heap_caps_malloc_extmem_enable(2048); }
-};
-
 void memMark(const char* name) {  // wołane z setup() i z zadania pobierania, nie z kilku wątków naraz
-  if (memStageCount >= 16) return;
-  memStage[memStageCount++] = std::string(name) + ": " + memText();
+  char text[160];
+  const int head = snprintf(text, sizeof text, "%s: ", name);
+  if (head > 0 && static_cast<size_t>(head) < sizeof text) memTextInto(text + head, sizeof text - static_cast<size_t>(head));
+  memStages.push(text);
 }
 
 uint32_t lastSleepLateMs = 0;  // o ile ostatnie uśpienie pętli trwało dłużej niż trzeba
 constexpr int kStallLog = 5;
-std::string stallLog[kStallLog];  // pisane i czytane tylko w pętli rysowania
-uint32_t stallCount = 0;
+fw::TextRing stallLog;  // pisane i czytane tylko w pętli rysowania
 volatile int frameMsMax = 0;  // najdluzsza klatka od ostatniego raportu stanu
 TaskHandle_t fetchHandle = nullptr;
 
@@ -370,7 +366,7 @@ void fetchTask(void*) {
             failure = got.failure;
             if (got.trace.valid) {
               xSemaphoreTake(boardLock, portMAX_DELAY);
-              fetchTraceText = fw::describeHeapTrace(got.trace);
+              fetchTraceText.assign(fw::describeHeapTrace(got.trace));  // w zarezerwowaną pojemność, bez wymiany bufora
               xSemaphoreGive(boardLock);
             }
             Serial.printf("pobieranie: HTTP %d\n", got.status);
@@ -387,6 +383,12 @@ void fetchTask(void*) {
               mark("pobieranie 4: po parsowaniu");
               if (parsed) {
                 xSemaphoreTake(boardLock, portMAX_DELAY);
+                {
+                  // Plik bez pogody "teraz" (Open-Meteo milczało) nie zabiera kafla pogody: do kWeatherCarryMaxMs zostaje
+                  // poprzednia. Kopia prognozy nocy w PSRAM, nie w pamięci wewnętrznej.
+                  ModelInPsram carryInPsram;
+                  carryOverWeather(board.weather, fresh->generatedMs, fresh->weather);
+                }
                 fresh->heat = board.heat;  // pliki dodatkowe nie znikają po wczytaniu nowego dane.json
                 fresh->spolki = board.spolki;
                 fresh->calendar = board.calendar;
@@ -437,8 +439,7 @@ void fetchTask(void*) {
                  static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
                  static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
         xSemaphoreTake(boardLock, portMAX_DELAY);
-        fetchHistory.push_back(text);
-        if (fetchHistory.size() > 5) fetchHistory.erase(fetchHistory.begin());
+        fetchHistory.push(text);
         xSemaphoreGive(boardLock);
       }
       xSemaphoreTake(boardLock, portMAX_DELAY);
@@ -452,7 +453,7 @@ void fetchTask(void*) {
       if (outcome == fw::FetchOutcome::kNewData || outcome == fw::FetchOutcome::kNotModified) failure.clear();
       if (!failure.empty()) Serial.printf("pobieranie: przyczyna: %s\n", failure.c_str());
       xSemaphoreTake(boardLock, portMAX_DELAY);
-      fetchFailureText = failure;
+      fetchFailureText.assign(failure);
       xSemaphoreGive(boardLock);
       fetchStackFree = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
       if (lastFetchState == 0 || lastFetchState == 3) lastFetchErrorMs = lastFetchMs;
@@ -532,6 +533,16 @@ void setup() {
   // Alokacje od 2 KB (bufory tekstu, wektory danych, JSON pilota) idą do PSRAM zamiast do rzadkiej pamięci wewnętrznej;
   // bufory DMA paneli, stosy zadań i małe obiekty zostają w pamięci wewnętrznej.
   heap_caps_malloc_extmem_enable(2048);
+  {
+    // Sloty list Diagnostyki i pojemność napisów o stałej długości: raz, w PSRAM, zanim cokolwiek zacznie je zapełniać.
+    ModelInPsram inPsram;
+    memStages.init(16, 200);
+    memHistoryRing.init(kMemHistory, 200);
+    fetchHistory.init(5, 256);
+    stallLog.init(kStallLog, 256);
+    fetchTraceText.reserve(400);
+    fetchFailureText.reserve(500);
+  }
   memMark("start");
   Serial.begin(115200);
   pilotLogEvent("start");  // dziennik awarii: powod ostatniego restartu, pamiec i czas pracy
@@ -787,7 +798,12 @@ void loop() {
     statusSent = millis();
     // Jeden stały obiekt stanu: co sekundę wypełniany od nowa, bez zwalniania i alokowania napisów i list (wcześniej nowy
     // obiekt z kilkudziesięcioma małymi blokami przy każdym obiegu rozdrabniał pamięć wewnętrzną).
-    static fw::PilotStatus status;
+    static fw::PilotStatus& status = *[]() {
+      ModelInPsram inPsram;  // obiekt i wszystkie jego listy wierszy od razu w PSRAM, z zarezerwowaną pojemnością
+      auto* created = new fw::PilotStatus();
+      created->reserveDiagnostics();
+      return created;
+    }();
     status.recycle();
     status.version = WERSJA;
     status.screen = static_cast<int>(screen);
@@ -877,24 +893,20 @@ void loop() {
       status.screenTimings.push_back(t);
     }
     frameMsMax = 0;
-    for (uint32_t i = stallCount > kStallLog ? stallCount - kStallLog : 0; i < stallCount; ++i) {
-      status.stalls.push_back(stallLog[i % kStallLog]);
-    }
-    status.stallCount = stallCount;
+    for (size_t i = 0; i < stallLog.size(); ++i) status.stalls.push_back(stallLog.at(i));
+    status.stallCount = stallLog.total();
     {
       xSemaphoreTake(boardLock, portMAX_DELAY);  // memStage pisze też zadanie pobierania
       static uint32_t lastMemMs = 0;
-      if (memHistoryCount == 0 || millis() - lastMemMs >= 600000) {
+      if (memHistoryRing.total() == 0 || millis() - lastMemMs >= 600000) {
         lastMemMs = millis();
-        char head[24];
-        snprintf(head, sizeof head, "%lu min od startu: ", static_cast<unsigned long>(millis() / 60000));
-        memHistoryLog[memHistoryCount % kMemHistory] = std::string(head) + memText();
-        ++memHistoryCount;
+        char line[200];
+        const int head = snprintf(line, sizeof line, "%lu min od startu: ", static_cast<unsigned long>(millis() / 60000));
+        if (head > 0 && static_cast<size_t>(head) < sizeof line) memTextInto(line + head, sizeof line - static_cast<size_t>(head));
+        memHistoryRing.push(line);
       }
-      for (uint32_t i = memHistoryCount > kMemHistory ? memHistoryCount - kMemHistory : 0; i < memHistoryCount; ++i) {
-        status.memHistory.push_back(memHistoryLog[i % kMemHistory]);
-      }
-      for (int i = 0; i < memStageCount; ++i) status.memStages.push_back(memStage[i]);
+      for (size_t i = 0; i < memHistoryRing.size(); ++i) status.memHistory.push_back(memHistoryRing.at(i));
+      for (size_t i = 0; i < memStages.size(); ++i) status.memStages.push_back(memStages.at(i));
       xSemaphoreGive(boardLock);
       // Rozmiary z tych samych stałych, co xTaskCreate (stosy.h); httpd to zadanie esp_http_server.
       static const struct {
@@ -952,7 +964,7 @@ void loop() {
     status.accessDenied = board.accessDenied;
     status.fetchFailure = fetchFailureText;
     status.fetchTrace = fetchTraceText;
-    for (const std::string& h : fetchHistory) status.fetchHistory.push_back(h);
+    for (size_t i = 0; i < fetchHistory.size(); ++i) status.fetchHistory.push_back(fetchHistory.at(i));
     xSemaphoreGive(boardLock);
     pilotReport(status);
   }
@@ -978,8 +990,7 @@ void loop() {
              static_cast<unsigned>((phaseRenderUs - phaseLockUs) / 1000), static_cast<unsigned>((phaseRenderEndUs - phaseRenderUs) / 1000),
              static_cast<unsigned>((phaseShowEndUs - showStartUs) / 1000),
              static_cast<unsigned>(spent - (phaseShowEndUs - startedUs) / 1000), static_cast<unsigned>(lastSleepLateMs));
-    stallLog[stallCount % kStallLog] = text;
-    ++stallCount;
+    stallLog.push(text);
   }
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {

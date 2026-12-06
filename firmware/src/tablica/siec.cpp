@@ -14,6 +14,7 @@
 #include <strings.h>
 #include <esp_timer.h>
 
+#include "odpowiedz_http.h"
 #include "wifi_sieci.h"
 #include "wspolne/pamiec.h"
 
@@ -79,24 +80,28 @@ constexpr std::size_t kMaxBody = 200 * 1024;
 // Wcześniejsza chwila oznacza zegar jeszcze nieustawiony (czerwiec 2026).
 constexpr time_t kEarliest = 1780000000;
 
-struct Reply {
-  std::string body;
-  std::string etag;
-  int rateRemaining = -1;
-  bool tooLong = false;
-  std::size_t maxBody = kMaxBody;
-};
+// Treść i nagłówki odpowiedzi: pojemność treści rezerwowana jednym blokiem (PSRAM), bez podwajania od pustego napisu
+// (firmware/logika/odpowiedz_http.h, testy: tests/test_pobieranie_pamiec.cpp).
+using Reply = fw::BodyCollector;
 
 esp_err_t onEvent(esp_http_client_event_t* event) {
   auto* reply = static_cast<Reply*>(event->user_data);
   if (event->event_id == HTTP_EVENT_ON_HEADER) {
-    if (strcasecmp(event->header_key, "etag") == 0) reply->etag = event->header_value;
-    if (strcasecmp(event->header_key, "x-ratelimit-remaining") == 0) reply->rateRemaining = atoi(event->header_value);
+    if (event->header_key != nullptr && event->header_value != nullptr) reply->header(event->header_key, event->header_value);
   } else if (event->event_id == HTTP_EVENT_ON_DATA) {
-    if (reply->body.size() + static_cast<std::size_t>(event->data_len) > reply->maxBody) reply->tooLong = true;
-    else reply->body.append(static_cast<const char*>(event->data), static_cast<std::size_t>(event->data_len));
+    reply->data(static_cast<const char*>(event->data), static_cast<std::size_t>(event->data_len));
   }
   return ESP_OK;
+}
+
+// Nagłówek "Authorization: Bearer <token>" z bufora na stosie (bez tymczasowego napisu w pamięci wewnętrznej).
+// Token nigdy w adresie ani dzienniku. Zbyt długi token (ponad bufor) to odmowa, nie obcięcie: obcięty dawałby 401.
+bool setAuthorization(esp_http_client_handle_t client, const std::string& token) {
+  char authorization[320];
+  const int length = snprintf(authorization, sizeof authorization, "Bearer %s", token.c_str());
+  if (length < 0 || static_cast<std::size_t>(length) >= sizeof authorization) return false;
+  esp_http_client_set_header(client, "Authorization", authorization);
+  return true;
 }
 
 esp_http_client_handle_t openClient(const char* url, Reply& reply) {
@@ -185,7 +190,18 @@ void disconnectWifi() {
 bool wifiConnected() { return WiFi.status() == WL_CONNECTED; }
 
 bool syncClock() {
+  // configTime() zatrzymuje i uruchamia SNTP od nowa oraz ustawia zmienną TZ (setenv w newlib prawdopodobnie przy każdym
+  // wywołaniu zostawia po sobie mały blok; niezmierzone na sprzęcie). Wołane przy każdym pobraniu mogło to dawać po
+  // kilkadziesiąt bajtów pamięci wewnętrznej na obieg. Dlatego tylko, gdy zegar nie jest ustawiony albo od ostatniego razu minęły 2 godziny;
+  // w pozostałych obiegach SNTP pracuje dalej samo (lwIP odpytuje serwer domyślnie co godzinę, gdy WiFi działa).
+  static bool configured = false;
+  static uint32_t configuredMs = 0;
+  constexpr uint32_t kResyncMs = 2UL * 60UL * 60UL * 1000UL;
+  const bool clockSet = utcNowMs() >= 0;
+  if (configured && clockSet && millis() - configuredMs < kResyncMs) return true;
   configTime(0, 0, "pool.ntp.org", "time.google.com");
+  configured = true;
+  configuredMs = millis();
   const uint32_t start = millis();
   while (utcNowMs() < 0) {
     if (millis() - start > 15000) return false;
@@ -197,12 +213,15 @@ bool syncClock() {
 
 Download downloadData(const std::string& token, const std::string& etag) {
   Download result;
-  Reply reply;
+  Reply reply(kMaxBody);
   result.trace.before = heapSample();
   esp_http_client_handle_t client = openClient(kDataUrl, reply);
   if (client == nullptr) return result;
-  const std::string authorization = "Bearer " + token;  // tylko w nagłówku, nigdy w adresie ani dzienniku
-  esp_http_client_set_header(client, "Authorization", authorization.c_str());
+  if (!setAuthorization(client, token)) {
+    esp_http_client_cleanup(client);
+    result.failure = "token dłuższy niż bufor nagłówka";
+    return result;
+  }
   esp_http_client_set_header(client, "Accept", "application/vnd.github.raw+json");
   esp_http_client_set_header(client, "X-GitHub-Api-Version", "2026-03-10");
   if (!etag.empty()) esp_http_client_set_header(client, "If-None-Match", etag.c_str());
@@ -244,15 +263,17 @@ Download downloadData(const std::string& token, const std::string& etag) {
 
 ExtraDownload downloadExtra(const char* url, const std::string& token, const std::string& etag) {
   ExtraDownload result;
-  Reply reply;
-  reply.maxBody = fw::kExtraMaxBody;
+  Reply reply(fw::kExtraMaxBody);
   esp_http_client_handle_t client = openClient(url, reply);
   if (client == nullptr) {
     result.failure = "nie udało się utworzyć klienta HTTP (brak pamięci)";
     return result;
   }
-  const std::string authorization = "Bearer " + token;  // tylko w nagłówku, nigdy w adresie ani dzienniku
-  esp_http_client_set_header(client, "Authorization", authorization.c_str());
+  if (!setAuthorization(client, token)) {
+    esp_http_client_cleanup(client);
+    result.failure = "token dłuższy niż bufor nagłówka";
+    return result;
+  }
   esp_http_client_set_header(client, "Accept", "application/vnd.github.raw+json");
   esp_http_client_set_header(client, "X-GitHub-Api-Version", "2026-03-10");
   if (!etag.empty()) esp_http_client_set_header(client, "If-None-Match", etag.c_str());
@@ -287,7 +308,7 @@ ExtraDownload downloadExtra(const char* url, const std::string& token, const std
 }
 
 std::string downloadPublic(const char* url) {
-  Reply reply;
+  Reply reply(kMaxBody);
   esp_http_client_handle_t client = openClient(url, reply);
   if (client == nullptr) return {};
   const esp_err_t error = esp_http_client_perform(client);

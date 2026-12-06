@@ -14,6 +14,7 @@ RequestVerdict judgeRequest(const PilotAuth& auth, std::string_view host, std::s
 }
 
 StatusBuffer::StatusBuffer() {
+  status_.reserveDiagnostics();
   json_.reserve(kStatusJsonCapacity);
   stats_.capacity = static_cast<uint32_t>(json_.capacity());
 }
