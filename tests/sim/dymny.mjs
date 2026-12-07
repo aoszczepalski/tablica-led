@@ -195,6 +195,30 @@ for (const [g, m, ekran] of plan) {
     assert.equal(stan().napisPasek, 0);
     r.polecenie('plan', 0, 0, t0);
   }
+  // Alarmy cen (C6): te same polecenia i ta sama ocena co na tablicy; alarm zapala dopiero nowy plik danych.
+  {
+    const plik = fs.readFileSync('mock/dane.json', 'utf8');
+    const drozej = plik.replace('"wygenerowano_utc":"2026-12-01T14:42:00Z"', '"wygenerowano_utc":"2026-12-01T14:57:00Z"')
+      .replace('"nazwa":"BTC","wartosc":91200', '"nazwa":"BTC","wartosc":95000');
+    assert.notEqual(drozej, plik);
+    r.wczytajDane(plik);
+    r.rysuj({ teraz: t0, ekran: 0 });
+    const bez = Buffer.from(r.klatka());
+    assert.equal(r.polecenieTresci('c=alarm&n=11&g=1&d=2', t0), -1);
+    assert.equal(r.polecenieTresci('c=alarm&n=11&g=93000&d=&zap=1', t0), 1);
+    r.rysuj({ teraz: t0, ekran: 0 });
+    assert.equal(JSON.parse(r.alarmy()).p[0].sg, 1, 'gotowy');
+    assert.equal(stan().alarmy.length, 0);
+    r.wczytajDane(drozej);
+    r.rysuj({ teraz: t0, ekran: 0 });
+    assert.equal(stan().alarmy[0].n, 11);
+    assert.ok(!bez.equals(Buffer.from(r.klatka())), 'baner na pasku');
+    assert.equal(r.polecenieTresci('c=alarmkasuj&n=11', t0), 1);
+    assert.equal(r.polecenieTresci('c=alarmusun&n=11', t0), 1);
+    r.rysuj({ teraz: t0, ekran: 0 });
+    assert.equal(stan().alarmN, 0);
+    r.wczytajDane(plik);
+  }
   assert.equal(st.wyborDost[wiersz('inne.f8')], 0, 'F8 jest w symulatorze włączone');
   assert.equal(r.wybierzEkran(wiersz('inne.f8'), t0), false, 'F8 na stałe rdzeń odrzuca');
 

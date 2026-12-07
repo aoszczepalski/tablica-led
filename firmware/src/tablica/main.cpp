@@ -75,6 +75,12 @@ FrameBuffer frame;
 RenderCache* cache = nullptr;
 BoardData board;
 SemaphoreHandle_t boardLock = nullptr;
+// Alarmy cen (C6): kopia banerów dla klatki i pól stanu pilota, jeden blok w PSRAM (setup).
+struct FrameAlarms {
+  AlarmBanners banners;
+  fw::AlarmStatus status;
+};
+FrameAlarms* frameAlarms = nullptr;
 volatile const char* netStatus = "CZEKAM NA WIFI";
 volatile bool fetchNoWifi = false;  // ostatnia próba pobrania nie połączyła się z WiFi
 // Próba F8 z portalu (przycisk po restarcie): zastosowana jako polecenie pilota, gdy zegar jest ustawiony.
@@ -626,6 +632,13 @@ void setup() {
   remoteRestoreChoice(config.settings);  // wybór ekranu z pilota przeżywa restart
   remoteInitPlan(config.settings.schedule.plan);  // plan własny z pamięci nieulotnej (blob "planu")
   remoteInitContent(config.settings.custom);      // własny napis i odliczania (klucze "napis", "odlicz")
+  {
+    ModelInPsram inPsram;
+    frameAlarms = new FrameAlarms();
+    AlarmConfig alarms;
+    loadAlarms(alarms);  // progi alarmów cen (klucz "alarmy")
+    remoteInitAlarms(alarms);
+  }
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
   memMark("po lacznosci i pilocie (stan)");
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", fw::kStackFetch, nullptr, 1, &fetchHandle, 0);
@@ -746,6 +759,10 @@ void loop() {
   const uint32_t phaseLockUs = micros();
   xSemaphoreTake(boardLock, portMAX_DELAY);
   const uint32_t phaseRenderUs = micros();
+  if (frameAlarms != nullptr) {  // ocena progów i banery: pod blokadą danych (kolejność blokad: dane, potem pilot)
+    remoteUpdateAlarms(board, now, frameAlarms->banners, frameAlarms->status);
+    board.alarms = &frameAlarms->banners;
+  }
   if (!pin.empty()) {  // parowanie telefonu: PIN zamiast ekranu
     fw::drawMessage(frame, "PILOT", "PIN " + pin, "WPISZ GO W TELEFONIE", "WAZNY 2 MINUTY");
     if (brightness < 40) brightness = 40;
@@ -761,6 +778,7 @@ void loop() {
     renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
   }
   drawingSetShown(screen == Screen::kDrawing && shown.timed && pin.empty());
+  board.alarms = nullptr;
   xSemaphoreGive(boardLock);
   const uint32_t phaseRenderEndUs = micros();
   // Brak WiFi: mała pomarańczowa ikona w wolnym rogu każdego ekranu, dopiero po 60 s ciągłego braku. Pilot trzyma
@@ -854,6 +872,7 @@ void loop() {
     status.planVersion = planVersion;
     status.custom = settings.custom;
     status.textStripUntilMs = remote.textStripUntilMs;
+    if (frameAlarms != nullptr) status.alarms = frameAlarms->status;
     status.choice = remote.choice;
     status.choiceLost = remote.choiceLost;
     status.choiceLostEntry = remote.choiceLostEntry;

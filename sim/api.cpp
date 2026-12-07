@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "alarmy_zapis.h"
 #include "calendar_data.h"
 #include "civil_time.h"
 #include "data_model.h"
@@ -116,6 +117,11 @@ std::string drawingJson;
 
 // Własny napis i odliczania (C5): jak pamięć nieulotna tablicy, ale giną po odświeżeniu strony.
 CustomContent simContent;
+// Alarmy cen (C6): progi i stany tylko w pamięci strony; ocena jak na tablicy, przed rysowaniem.
+AlarmConfig simAlarms;
+AlarmState simAlarmState;
+AlarmBanners simBanners;
+std::string simAlarmJson;
 int64_t simNowMs = 0;  // ostatni czas z rysowania albo polecenia (odliczania liczą się od niego)
 
 // Dostępność wyboru jak na tablicy: rysowanie ma pamięć, a "na stałe" wymaga zapisanego rysunku w buforze do pokazania.
@@ -385,7 +391,12 @@ int tl_content_command(int length, double nowMs) {
   const char* error = "";
   const fw::ContentChange change = fw::applyContentCommand(std::string_view(dataText, static_cast<std::size_t>(length)), simNowMs,
                                                            simContent, error);
-  if (change == fw::ContentChange::kNotMine) return 0;
+  if (change == fw::ContentChange::kNotMine) {
+    const fw::AlarmCommand alarm = fw::applyAlarmCommand(std::string_view(dataText, static_cast<std::size_t>(length)), simAlarms,
+                                                         simAlarmState, error);
+    if (alarm == fw::AlarmCommand::kNotMine) return 0;
+    return alarm == fw::AlarmCommand::kError ? -1 : 1;
+  }
   if (change == fw::ContentChange::kError) return -1;
   settings.custom = simContent;
   if (simContent.text.text[0] == '\0') remote.textStripUntilMs = 0;
@@ -452,6 +463,7 @@ int tl_pilot_status(double nowMs) {
   st.drawPinned = drawingService.pinnedSlot();
   st.drawUndo = drawingService.undoCount();
   st.custom = settings.custom;
+  fw::fillAlarmStatus(simAlarms, simAlarmState, st.alarms);
   st.textStripUntilMs = remote.textStripUntilMs;
   st.lux = -1;
   st.autoPercent = autoLight.valid ? autoLight.percent : -1;
@@ -459,6 +471,14 @@ int tl_pilot_status(double nowMs) {
   return static_cast<int>(pilotJson.size());
 }
 TL_EXPORT(tl_pilot_json_ptr) const char* tl_pilot_json_ptr() { return pilotJson.data(); }
+
+// GET /api/alarmy: zwraca długość tekstu; wskaźnik: tl_alarms_json_ptr.
+TL_EXPORT(tl_alarms_json)
+int tl_alarms_json() {
+  fw::alarmsJsonInto(simAlarmJson, simAlarms, simAlarmState);
+  return static_cast<int>(simAlarmJson.size());
+}
+TL_EXPORT(tl_alarms_json_ptr) const char* tl_alarms_json_ptr() { return simAlarmJson.data(); }
 
 // screen: -1 ekran z planu albo z pilota (tl_remote), inaczej wymuszony numer ekranu (testy).
 // brightnessMode: 0 jasność z planu i pilota, 1 dzień, 2 noc.
@@ -469,6 +489,9 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   simNowMs = now;
   expireRemote(remote, now);
   validateChoice(remote, settings, simAvailability());  // jak tablica: wybór bez danych wraca do NOTOWAN
+  evaluateAlarms(board, simAlarms, simAlarmState, now);
+  alarmBanners(simAlarms, simAlarmState, simBanners);
+  board.alarms = &simBanners;
   const Segment segment = segmentAt(now, settings.schedule);
   const bool forced = screen >= 0 && screen < kScreenCount;
   if (settings.autoBrightness) {

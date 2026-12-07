@@ -2,6 +2,7 @@
 
 #include <Preferences.h>
 
+#include "alarmy_zapis.h"
 #include "dziennik_awarii.h"
 #include "napis_zapis.h"
 #include "plan_zapis.h"
@@ -232,6 +233,24 @@ bool saveCustomText(const tablica::CustomText& text) {
 bool saveCountdowns(const tablica::CustomContent& content) {
   uint8_t blob[tablica::fw::kCountdownBlobMax] = {};
   return storeBlob("odlicz", blob, tablica::fw::encodeCountdownBlob(content, blob, sizeof blob));
+}
+
+void loadAlarms(tablica::AlarmConfig& out) {
+  Preferences p;
+  if (!p.begin(kSpace, true)) return;
+  if (p.isKey("alarmy")) {
+    uint8_t blob[tablica::fw::kAlarmBlobMax] = {};
+    const size_t length = p.getBytesLength("alarmy");
+    if (length >= 1 && length <= sizeof blob && p.getBytes("alarmy", blob, sizeof blob) == length) {
+      tablica::fw::decodeAlarmBlob(blob, length, out);
+    }
+  }
+  p.end();
+}
+
+bool saveAlarms(const tablica::AlarmConfig& config) {
+  uint8_t blob[tablica::fw::kAlarmBlobMax] = {};
+  return storeBlob("alarmy", blob, tablica::fw::encodeAlarmBlob(config, blob, sizeof blob));
 }
 
 int loadDrawingPin() {

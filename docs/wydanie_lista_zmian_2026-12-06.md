@@ -86,3 +86,21 @@ Ten plik ma w gałęzi `firmware` inne sekcje (Pilot 2.0 i poprawki). Przy scala
 4. Dodaj 3 odliczania (jedno na dziś), usuń jedno; sprawdź wybór daty w polu iOS.
 5. Odłącz zasilanie i włącz: napis i odliczania zostają, napis na pasku nie wraca.
 6. Na panelu: czytelność małego układu (5 wierszy) i beżowej daty przy nocnej jasności.
+
+## Alarmy cen (C6, 7.12.2026, na sprzęcie nieuruchomione)
+
+**Zmiany:**
+- Sekcja **Alarmy cen** na stronie pilota: próg górny i dolny dla 20 pozycji paska. Alarm zapala się raz po przekroczeniu, uzbraja ponownie po cofnięciu ceny o 0,5% progu, znika też po 6 godzinach albo przyciskiem **Skasuj alarm**. Próg już przekroczony przy ustawieniu jest cichy (strona o tym mówi).
+- Na ekranie Notowania baner zastępuje pasek: trójkąt w górę lub w dół, nazwa, cena, próg; kilka alarmów zmienia się co 3 s. Nie miga.
+- Stare, zamrożone albo niedostępne dane: żadnych nowych alarmów i żadnego uzbrajania, baner zostaje z żółtą ceną i datą. Tylko dane z `dane.json`, bez nowych źródeł.
+- Progi w pamięci nieulotnej (klucz `alarmy`, do 206 B, z sumą kontrolną), stany tylko w pamięci roboczej.
+
+**Co odczytać w Diagnostyce:** wiersz "Alarmy cen: pozycje z progami N, wstrzymane przez stare dane M, wywołane K"; pamięć wewnętrzna (wolna i największy blok) przed i po ustawieniu progów, oczekiwana różnica ok. 0.
+
+**Co przetestować na iPhonie (Safari):**
+1. Rozwiń **Alarmy cen**, dodaj pozycję: ceny na liście mają zgadzać się z paskiem. Wpisz próg z przecinkiem (klawiatura dziesiętna).
+2. Próg tuż nad bieżącą ceną BTC: po następnym pliku z wyższą ceną baner na tablicy i karta na stronie. **Skasuj alarm**.
+3. Próg już przekroczony: ostrzeżenie przed zapisem, brak alarmu.
+4. Restart tablicy: progi zostają, banery nie wracają.
+5. W weekend: pozycje giełdowe "DANE STARE: wstrzymany" albo gotowe wg reguł świeżości paska, bez nowych alarmów.
+6. Na panelu: czytelność F3 w banerze i bursztynowego pasma przy nocnej jasności.

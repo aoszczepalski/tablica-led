@@ -1,6 +1,6 @@
 # 21. Pilot 2.0, C6: alarmy cen dla pozycji paska (makieta do akceptacji)
 
-Stan 6.12.2026: **tylko makieta i opis, kodu rdzenia ani firmware nie ma.** Kod na osobne polecenie. Rekomendacje z końca dokumentu są wpisane do `docs/decyzje_bez_pytania.md` jako przyjęte.
+Stan 7.12.2026: **zaprogramowane** (rdzeń, firmware, strona pilota, symulator), na sprzęcie nieuruchomione. Poniższy opis powstał przed kodem; decyzje z wdrożenia są w `docs/decyzje_bez_pytania.md` (wiersze "C6 kod").
 
 - Makieta strony: `docs/makiety/pilot_alarmy_cen.html` (jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą; wartości i progi zmyślone). Stan początkowy z adresu: `#s=gotowe|wywolany|dwa|stare|pusto`.
 - Zrzuty strony 390 px (skala 2): `docs/img/pilot_alarmy_gotowe.png`, `pilot_alarmy_wywolany.png`, `pilot_alarmy_dwa.png`, `pilot_alarmy_stare.png`, `pilot_alarmy_pusto.png`.

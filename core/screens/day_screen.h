@@ -64,6 +64,9 @@ RotationPair rotationPair(const BoardData& data, int64_t nowMs);
 // bez niego wg dnia notowania. Kryptowaluty: młodsze niż godzina.
 bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t nowMs);
 
+// Liczba miejsc po przecinku ceny na pasku (z pliku, a bez niej według nazwy).
+int tickerDecimals(const TickerItem& item);
+
 // Ustawienia ekranu Notowania z pilota (Settings): kolory zmian, kraj przypięty, pasek (pauza i tempo).
 struct DayOptions {
   int changePalette = 0;    // 0 zielony i czerwony, 1 cyjan i pomarańcz

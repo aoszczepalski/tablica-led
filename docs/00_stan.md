@@ -53,3 +53,6 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 
 ## Własny napis i odliczania (C5, 7.12.2026)
 - W kodzie rdzenia, firmware, strony pilota i symulatora; testy komputerowe zielone. Kompilacja g++ (CI), panel, NVS i iPhone niesprawdzone. Lista do sprawdzenia: `docs/wydanie_lista_zmian_2026-12-06.md`.
+
+## Alarmy cen (C6, 7.12.2026)
+- W kodzie rdzenia, firmware, strony pilota i symulatora; testy komputerowe zielone. Kompilacja g++ (CI), panel, NVS, zachowanie na żywych danych i iPhone niesprawdzone. Histereza 0,5% i 6 godzin to propozycje bez danych o zmienności.

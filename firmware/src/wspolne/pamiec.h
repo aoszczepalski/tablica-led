@@ -1,6 +1,7 @@
 #pragma once
 // Ustawienia w pamięci nieulotnej (NVS). Wspólne dla tablicy i programu testowego paneli.
 // Token i hasło WiFi nigdy nie trafiają do dzienników.
+#include "alarms.h"
 #include "konfiguracja.h"
 
 void loadConfig(tablica::fw::DeviceConfig& config);
@@ -25,6 +26,9 @@ bool saveUserPlan(const tablica::UserPlan& plan);
 // config.settings.custom, saveConfig ich nie rusza. Pusta treść kasuje klucz. false: zapis się nie udał.
 bool saveCustomText(const tablica::CustomText& text);
 bool saveCountdowns(const tablica::CustomContent& content);
+// Progi alarmów cen (C6): klucz "alarmy" (logika/alarmy_zapis, z CRC16). Brak albo uszkodzony zapis: bez progów.
+void loadAlarms(tablica::AlarmConfig& out);
+bool saveAlarms(const tablica::AlarmConfig& config);
 void clearUserPlan();
 
 // Numer rysunku pokazywanego na stałe (C11 Rysowanie): 0 Szkic, 1-16 rysunki, -1 brak. Osobny klucz "rysnr", którego saveConfig

@@ -10,6 +10,7 @@
 #include "../market_clock.h"
 #include "../symbols.h"
 #include "../text.h"
+#include "alarm_banner.h"
 #include "text_screen.h"
 
 namespace tablica {
@@ -602,6 +603,8 @@ bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t
   return isCurrentSessionPrice(data, item, nowMs);
 }
 
+int tickerDecimals(const TickerItem& item) { return decimalsFor(item); }
+
 const char* rotationCountryCode(int index) { return index >= 0 && index < kRotationCountries ? kRotation[index] : nullptr; }
 
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, int changePalette) {
@@ -647,7 +650,9 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   for (int i = 0; i < 4; ++i) drawRow(frame, 17 + i * 9, rows[i], nowMs, data);
 
   frame.rect(0, 52, 128, 1, color::kSep);
-  if (options.textOnStrip && options.custom != nullptr && options.custom->text.text[0] != '\0') {
+  if (data.alarms != nullptr && data.alarms->count > 0) {  // alarm ceny ważniejszy niż pasek i własny napis (C6)
+    drawAlarmBanner(frame, screenMs, *data.alarms);
+  } else if (options.textOnStrip && options.custom != nullptr && options.custom->text.text[0] != '\0') {
     drawStripText(frame, screenMs, options.custom->text, kTickerSpeed);
   } else {
     gCustom = options.custom;

@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 
+#include "alarmy_zapis.h"
 #include "dziennik_awarii.h"
 #include "lacze.h"
 #include "nadzor_lacza.h"
@@ -71,6 +72,16 @@ std::string drawJson;  // stały bufor odpowiedzi /api/rysunki (kDrawListJsonCap
 std::string planJson;  // stały bufor odpowiedzi /api/plan (kPlanJsonCapacity, jeden blok w PSRAM)
 UserPlan planDraft;
 CustomContent liveContent;  // napis i odliczania (C5), pod Guard; zapis w pamięci nieulotnej robi handler
+
+// Alarmy cen (C6), pod Guard: progi, stany i chwila ostatniej oceny. Jeden obiekt w PSRAM (beginRemote).
+struct AlarmEngine {
+  AlarmConfig config;
+  AlarmState state;
+  int64_t evaluatedMs = 0;
+  bool dirty = true;  // zmienione progi: ocenić w najbliższym obiegu
+};
+AlarmEngine* alarmEngine = nullptr;
+std::string alarmJson;  // stały bufor odpowiedzi /api/alarmy (kAlarmJsonCapacity, jeden blok w PSRAM)
 Settings planScratch;
 int64_t lastPlanSaveMs = -1000000;
 
@@ -437,12 +448,47 @@ bool handleContentCommand(const char* query) {
   return true;
 }
 
+// Alarmy cen (C6): polecenie w całości w adresie (logika/alarmy_zapis). false: to inne polecenie.
+bool handleAlarmCommand(const char* query) {
+  if (alarmEngine == nullptr) return false;
+  const char* reason = "";
+  AlarmConfig toSave;
+  fw::AlarmCommand result = fw::AlarmCommand::kNotMine;
+  {
+    Guard guard;
+    result = fw::applyAlarmCommand(query, alarmEngine->config, alarmEngine->state, reason);
+    if (result == fw::AlarmCommand::kDone || result == fw::AlarmCommand::kSave) alarmEngine->dirty = true;
+    toSave = alarmEngine->config;
+  }
+  if (result == fw::AlarmCommand::kNotMine) return false;
+  if (result == fw::AlarmCommand::kError) {
+    char text[160];
+    snprintf(text, sizeof text, "{\"blad\":\"zle polecenie\",\"powod\":\"%s\"}", reason);
+    sendJson(400, text);
+  } else if (result == fw::AlarmCommand::kSave && !saveAlarms(toSave)) {
+    sendJson(500, "{\"blad\":\"zapis sie nie udal\"}");
+  } else {
+    sendJson(200, "{\"ok\":true}");
+  }
+  return true;
+}
+
+void handleAlarmsGet() {
+  if (!admit(false, true)) return;
+  {
+    Guard guard;
+    if (alarmEngine != nullptr) fw::alarmsJsonInto(alarmJson, alarmEngine->config, alarmEngine->state);
+  }
+  sendJson(200, alarmJson);  // bufor zapisuje tylko to zadanie serwera
+}
+
 void handleCommand() {
   if (!admit(true, true)) return;
   Command command;
   char query[200], nameBuf[80], valueBuf[80], minBuf[80];
   if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) query[0] = '\0';
   if (handleContentCommand(query)) return;
+  if (handleAlarmCommand(query)) return;
   if (!fw::commandFromArgs(queryArg(query, "c", nameBuf, sizeof nameBuf), queryArg(query, "v", valueBuf, sizeof valueBuf),
                            queryArg(query, "min", minBuf, sizeof minBuf), command)) {
     sendJson(400, "{\"blad\":\"zle polecenie\"}");
@@ -921,6 +967,7 @@ void servePage(const char* type, const char* body, bool page) {
 void handleDrawJs() { servePage("text/javascript; charset=utf-8", kPilotDrawJs, false); }
 void handlePlanJs() { servePage("text/javascript; charset=utf-8", kPilotPlanJs, false); }
 void handleTextJs() { servePage("text/javascript; charset=utf-8", kPilotTextJs, false); }
+void handleAlarmsJs() { servePage("text/javascript; charset=utf-8", kPilotAlarmsJs, false); }
 void handlePage() { servePage("text/html; charset=utf-8", kPilotIndex, true); }
 void handleCss() { servePage("text/css; charset=utf-8", kPilotCss, false); }
 void handleJs() { servePage("text/javascript; charset=utf-8", kPilotJs, false); }
@@ -966,6 +1013,8 @@ bool startHttpServer() {
       {"/plan.js", HTTP_GET, handlePlanJs},
       {"/rysuj.js", HTTP_GET, handleDrawJs},
       {"/napis.js", HTTP_GET, handleTextJs},
+      {"/alarmy.js", HTTP_GET, handleAlarmsJs},
+      {"/api/alarmy", HTTP_GET, handleAlarmsGet},
       {"/api/rysuj", HTTP_POST, handleDrawPacket},
       {"/api/rysuj/sesja", HTTP_POST, handleDrawSession},
       {"/api/plotno", HTTP_GET, handleCanvas},
@@ -1114,6 +1163,9 @@ bool beginRemote() {
   {
     ModelInPsram inPsram;  // bufor JSON 20 KB i wszystkie listy wierszy stanu (rezerwa w konstruktorze) w PSRAM
     statusBuffer = new fw::StatusBuffer();
+    alarmEngine = new AlarmEngine();
+    alarmJson.reserve(fw::kAlarmJsonCapacity);
+    alarmJson = "{\"p\":[],\"ceny\":[]}";
   }
   drawJson.reserve(fw::kDrawListJsonCapacity);
   planJson.reserve(fw::kPlanJsonCapacity);  // stały bufor odpowiedzi planu (2 KB: od progu PSRAM, jeden blok)
@@ -1141,6 +1193,27 @@ void remoteInitContent(const CustomContent& content) {
   if (lock == nullptr) return;
   Guard guard;
   liveContent = content;
+}
+
+void remoteInitAlarms(const AlarmConfig& config) {
+  if (lock == nullptr || alarmEngine == nullptr) return;
+  Guard guard;
+  alarmEngine->config = config;
+  alarmEngine->dirty = true;
+}
+
+void remoteUpdateAlarms(const BoardData& data, int64_t nowMs, AlarmBanners& banners, fw::AlarmStatus& status) {
+  if (lock == nullptr || alarmEngine == nullptr || nowMs < 0) return;
+  Guard guard;
+  AlarmEngine& e = *alarmEngine;
+  // Nowy plik albo zmienione progi od razu; poza tym raz na sekundę (6 godzin i oznaczenie starych cen).
+  if (e.dirty || data.generatedMs != e.state.seenGeneratedMs || nowMs - e.evaluatedMs >= 1000 || nowMs < e.evaluatedMs) {
+    evaluateAlarms(data, e.config, e.state, nowMs);
+    e.evaluatedMs = nowMs;
+    e.dirty = false;
+  }
+  alarmBanners(e.config, e.state, banners);
+  fw::fillAlarmStatus(e.config, e.state, status);
 }
 
 void remoteGetContent(CustomContent& out) {

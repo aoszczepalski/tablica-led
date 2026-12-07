@@ -147,6 +147,8 @@ struct BoardData {
   // Rysunek z telefonu (ekran kDrawing, core/drawing.h): 8192 diody RGB w cudzej pamięci (PSRAM), ustawia tablica albo symulator;
   // nullptr: nie ma płótna (ekran czarny).
   const struct Rgb* drawingPixels = nullptr;
+  // Wywołane alarmy cen do narysowania (core/alarms); ustawia pętla rysowania, nullptr: brak.
+  const struct AlarmBanners* alarms = nullptr;
   VoyagerFix voyager;
   std::vector<Warning> warnings;
   std::vector<QuarantineItem> quarantine;  // pole "kwarantanna" (do 8 pozycji)

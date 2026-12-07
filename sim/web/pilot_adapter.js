@@ -133,6 +133,9 @@
       case '/api/stan':
         rysuj(teraz);
         return new Response(rdzen.stanPilota(teraz), { headers: { 'Content-Type': 'application/json' } });
+      case '/api/alarmy':
+        rysuj(teraz);
+        return new Response(rdzen.alarmy(), { headers: { 'Content-Type': 'application/json' } });
       case '/api/klatka':
         rysuj(teraz);
         return new Response(new Uint8Array(rdzen.klatka()), { headers: { 'Content-Type': 'application/octet-stream' } });

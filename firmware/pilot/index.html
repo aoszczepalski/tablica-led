@@ -131,6 +131,25 @@
       </div>
     </details>
 
+    <ul id="alarmy-wywolane" class="karty" aria-label="Wywołane alarmy cen"></ul>
+
+    <details class="sekcja" id="alarmy-sek">
+      <summary>Alarmy cen</summary>
+      <div>
+        <p class="opis">Dla pozycji paska notowań: próg górny (alarm, gdy cena dojdzie do niego od dołu) i dolny (gdy spadnie do niego od góry). Można ustawić jeden albo oba. Alarmy sprawdza tablica przy każdym nowym pliku z danymi.</p>
+        <ul id="alarmy-progi" class="karty"></ul>
+        <h3>Dodaj pozycję</h3>
+        <div class="wiersz">
+          <select id="alarmy-nowa" aria-label="Pozycja paska"></select>
+          <button type="button" id="alarmy-dodaj">Dodaj</button>
+        </div>
+        <button type="button" id="alarmy-zapisz" class="glowny">Zapisz progi na tablicy</button>
+        <p id="alarmy-miejsce" class="opis"></p>
+        <p class="opis">Alarm zapala się raz i znowu dopiero, gdy cena cofnie się o 0,5% progu i ponownie go przekroczy. Baner jest na ekranie Notowania zamiast paska; znika po cofnięciu ceny, po 6 godzinach albo przyciskiem Skasuj alarm. Przy starych danych alarm stoi.</p>
+      </div>
+    </details>
+    <p id="alarmy-wynik" role="status" hidden></p>
+
     <details class="sekcja" id="napis-sek">
       <summary>Napis i odliczanie</summary>
       <div>
@@ -404,6 +423,7 @@
         <button type="button" id="test-paneli">Test paneli 1 min</button>
         <p class="opis">Wzornik diod na minutę, potem tablica wraca do poprzedniego ekranu.</p>
         <ul id="diagnostyka" class="opis" role="status"></ul>
+        <p id="alarmy-diag" class="opis"></p>
         <button type="button" id="wyloguj" class="ostrozny">Wyloguj wszystkie telefony</button>
       </div>
     </details>
@@ -413,5 +433,6 @@
   <script src="/plan.js"></script>
   <script src="/rysuj.js"></script>
   <script src="/napis.js"></script>
+  <script src="/alarmy.js"></script>
 </body>
 </html>

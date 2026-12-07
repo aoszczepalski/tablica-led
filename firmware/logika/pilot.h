@@ -6,6 +6,7 @@
 #include <vector>
 #include <string_view>
 
+#include "alarmy_zapis.h"
 #include "custom_content.h"
 #include "data_model.h"
 #include "remote.h"
@@ -170,6 +171,7 @@ struct PilotStatus {
   // Własny napis i odliczania (C5): w stanie jako pola napis, napisKol, napisPasek, odl.
   CustomContent custom;
   int64_t textStripUntilMs = 0;  // do kiedy napis zastępuje pasek (UTC), 0: nie
+  AlarmStatus alarms;            // alarmy cen (C6): liczby i wywołane
   uint32_t planVersion = 0;      // numer zapisu planu: zmiana mówi stronie, że ma pobrać /api/plan jeszcze raz
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)

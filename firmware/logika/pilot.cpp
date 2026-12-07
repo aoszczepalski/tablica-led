@@ -336,6 +336,7 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   putKey(out, "rysK");
   put(out, s.drawUndo);
   appendContentStatus(out, s.custom, s.textStripUntilMs, s.nowMs);
+  appendAlarmStatus(out, s.alarms);
   putKey(out, "teraz");
   put(out, s.nowMs);
   putKey(out, "daneZ");

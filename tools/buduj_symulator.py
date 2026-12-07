@@ -110,6 +110,7 @@ def kopiuj_pilota():
     nowy = html.replace('href="/pilot.css"', 'href="pilot.css">\n  <link rel="stylesheet" href="../pilot_symulator.css"')
     nowy = nowy.replace('<script src="/rysuj.js"></script>', '<script src="rysuj.js"></script>')
     nowy = nowy.replace('<script src="/napis.js"></script>', '<script src="napis.js"></script>')
+    nowy = nowy.replace('<script src="/alarmy.js"></script>', '<script src="alarmy.js"></script>')
     nowy = nowy.replace('<script src="/pilot.js"></script>', '<script src="../pilot_adapter.js"></script>\n  <script src="pilot.js"></script>')
     csp = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; "
            "connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'")
@@ -117,7 +118,7 @@ def kopiuj_pilota():
     if nowy == html or "pilot_adapter.js" not in nowy or "pilot_symulator.css" not in nowy or "Content-Security-Policy" not in nowy:
         sys.exit("NIEUDANE: firmware/pilot/index.html ma inny układ, niż zakłada kopiuj_pilota")
     (cel / "index.html").write_text(nowy, encoding="utf-8")
-    for nazwa in ("pilot.js", "pilot.css", "rysuj.js", "napis.js"):
+    for nazwa in ("pilot.js", "pilot.css", "rysuj.js", "napis.js", "alarmy.js"):
         shutil.copy2(zrodlo / nazwa, cel / nazwa)
 
 
@@ -135,7 +136,8 @@ def buduj(kompilator=None, podglad=False):
 
     # pilot.cpp z firmware/logika: ten sam kod, który na tablicy składa JSON stanu i rozbiera polecenia pilota.
     zrodla = [*sorted((KORZEN / "core").rglob("*.cpp")), KORZEN / "firmware" / "logika" / "pilot.cpp", KORZEN / "firmware" / "logika" / "rysunki.cpp",
-              KORZEN / "firmware" / "logika" / "napis_zapis.cpp", KORZEN / "firmware" / "logika" / "plan_zapis.cpp", API]
+              KORZEN / "firmware" / "logika" / "napis_zapis.cpp", KORZEN / "firmware" / "logika" / "plan_zapis.cpp",
+              KORZEN / "firmware" / "logika" / "alarmy_zapis.cpp", API]
     cel = WYNIK / "symulator.wasm"
     cmd = [str(c) for c in polecenie(kompilator, zrodla, cel)]
     proba = subprocess.run(cmd, cwd=KORZEN, capture_output=True, text=True, errors="replace")

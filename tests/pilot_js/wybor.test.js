@@ -224,7 +224,7 @@ const JAK_DZIS = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 14: 2, 
   assert.strictEqual((html.match(/Wróć do planu/g) || []).length, 1, 'jedno miejsce "Wróć do planu doby"');
   assert.strictEqual((html.match(/data-pilot="plan"/g) || []).length, 1);
   const zwijane = html.match(/<details class="sekcja"[^>]*>\s*<summary>[^<]*/g).map((x) => x.replace(/<[^>]*>/g, '').trim());
-  assert.deepStrictEqual(zwijane, ['Rysowanie', 'Napis i odliczanie', 'Plan doby', 'Maszyna czasu', 'Notowania: kraj i pasek', 'Pobór prądu i koszt', 'Ustawienia ekranów', 'Dane', 'Diagnostyka']);
+  assert.deepStrictEqual(zwijane, ['Rysowanie', 'Alarmy cen', 'Napis i odliczanie', 'Plan doby', 'Maszyna czasu', 'Notowania: kraj i pasek', 'Pobór prądu i koszt', 'Ustawienia ekranów', 'Dane', 'Diagnostyka']);
   assert.ok(!/<details[^>]*\sopen/.test(html), 'żadna sekcja nie jest domyślnie rozwinięta');
   const kolejnosc = ['id="podglad"', '<h2>Ekrany</h2>', '<summary>Rysowanie', '<summary>Plan doby', '<h2>Jasność</h2>', '<summary>Maszyna czasu', '<summary>Notowania: kraj i pasek', '<summary>Pobór prądu i koszt',
     '<summary>Ustawienia ekranów', '<summary>Dane', '<summary>Diagnostyka'];

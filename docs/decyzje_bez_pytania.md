@@ -62,6 +62,16 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | C5 kod | Ikona braku WiFi na ekranie napisu | kolumna 40, wiersz 1 (miedzy zegarem a "WRACA ZA") | tam nic nie jest rysowane |
 | C5 kod | Symulator | napis i odliczania tylko w pamieci strony, znikaja po odswiezeniu | symulator nie ma NVS |
 | Poprawka przy C5 | Serwer pilota mial 24 miejsca na trasy, a tabela miala ich 26 od rysowania | liczba miejsc liczona z tabeli tras | ostatnie trasy (/api/paruj, /api/wyloguj) nie rejestrowaly sie, wiec parowanie na tablicy by nie dzialalo |
+| C6 kod | Co wygrywa na pasku: alarm czy wlasny napis | baner alarmu | alarm jest pilniejszy, napis wraca po banerze |
+| C6 kod | Kiedy tablica ocenia progi | przejscia tylko przy nowym pliku (wygenerowano_utc) i raz dla swiezo ustawionego progu; co sekunde tylko 6 godzin i oznaczenie starej ceny | zgodnie z docs/21, bez czekania do nastepnego pliku na stan nowego progu |
+| C6 kod | Dane przykladowe (mock) | nie starzeja sie i nie podlegaja regule sesji | tak samo traktuje je reszta rdzenia; symulator moze pokazac alarm |
+| C6 kod | Dodatkowy powod "cena niewiarygodna" | takze ostrzezenie PASEK_ tej pozycji (zolta cena na pasku) i brak pozycji w pliku | baner i pasek mowia to samo |
+| C6 kod | Cena i prog za szerokie na banerze | slowo PROG znika, a gdy nadal sie nie miesci (waluty z 4 miejscami z licznikiem), prog nie jest rysowany; cena zawsze | nic nie wychodzi poza ekran ani nie nachodzi na licznik |
+| C6 kod | Zapis progow | strona wysyla zmienione pozycje, zap=1 tylko przy ostatniej; usuniecie pozycji zapisuje od razu | jeden zapis flash na "Zapisz progi" |
+| C6 kod | Porownanie ceny z progiem | w precyzji float (tak jak zapisany prog) | cena rowna progowi 4,2 ma go osiagac |
+| C6 kod | Bufor /api/alarmy | 4096 B, raz zarezerwowany w PSRAM (docs/21 szacowal ok. 800 B samych progow) | odpowiedz niesie tez 20 cen |
+| C6 kod | Wzorce golden baneru (docs/21, punkt 2) | nie dodane; sa testy diod (pasmo, trojkat, rotacja, ekran bez alarmu bez zmian) | wzorce golden pochodza z makiet w design/, ktorych nie ruszamy |
+| C6 kod | Symulator | progi tylko w pamieci strony; alarm zapala dopiero nowy plik danych (z tokenem), na samym mocku widac progi i stany | symulator liczy jak tablica |
 
 ## Blokady
 

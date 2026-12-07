@@ -176,6 +176,12 @@ export async function wczytajRdzen(bajty) {
       return x.tl_content_command(bajty.length, teraz);
     },
 
+    // Alarmy cen: odpowiedź GET /api/alarmy tym samym kodem co w tablicy.
+    alarmy() {
+      const dl = x.tl_alarms_json();
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_alarms_json_ptr(), dl));
+    },
+
     // Rysowanie z telefonu (usługa z firmware/logika/rysunki.cpp). op jak w tl_draw (sim/api.cpp): 0 start, 1 koniec, 2 paczka,
     // 3 zapis (bajty to nazwa), 4 otwarcie, 5 usunięcie, 6 rysunek na stałe, 7 zwolnienie, 8 dotknięcie. status: DrawStatus.
     rysunekOp(op, wlasciciel, slot = 0, bajty = new Uint8Array(0), teraz = Date.now()) {

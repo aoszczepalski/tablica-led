@@ -11,6 +11,7 @@
 #include <new>
 #include <string>
 
+#include "alarmy_zapis.h"
 #include "civil_time.h"
 #include "data_model.h"
 #include "framebuffer.h"
@@ -27,6 +28,7 @@
 #include "rys_pomoc.h"
 #include "rysunki.h"
 #include "scheduler.h"
+#include "screens/alarm_banner.h"
 #include "screens/text_screen.h"
 #include "settings.h"
 #include "tekst_pierscien.h"
@@ -1052,4 +1054,104 @@ TEST(wiersze_stanu_po_rezerwacji_nie_rosna_i_skracaja_dlugie) {
   CHECK(totalAllocs == allocs);
   CHECK(status.memHistory.reservedBytes() + status.fetchHistory.reservedBytes() == reserved);
   CHECK(status.memHistory[0].size() <= 200);
+}
+
+// ---------- C5: 500 polecen napisu i odliczan bez wzrostu pamieci ----------
+// Ta sama sciezka co w pilot_serwer.cpp: polecenie czytane z adresu do struktur o stalym rozmiarze, blob do NVS na
+// stosie, napis na pasku przez core/remote, rysowanie ekranu bez sterty. Nie da sie tu sprawdzic: NVS i serwera HTTP.
+TEST(napis_500_polecen_netto_zero_bez_alokacji) {
+  const int64_t now = 1796641200000LL;  // 7.12.2026 przed poludniem
+  CustomContent content;
+  Settings settings;
+  Remote remote;
+  static FrameBuffer frame;
+  std::string json;
+  json.reserve(1024);
+  const char* queries[] = {"c=napis&kol=1&t=OBIAD%20NA%20STOLE%2C%20ZAPRASZAM%20WSZYSTKICH",
+                           "c=odlicz&n=0&t=SWIETA&d=20261224&kol=0&pasek=1", "c=odlicz&n=1&t=URLOP%20W%20GORACH&d=20270215&kol=2",
+                           "c=odlicz&n=2&t=ZLE&d=20200101", "c=odliczkasuj&n=1", "c=napis&t=zle", "c=napiskasuj", "c=jasniej"};
+  int changes = 0;
+  const auto once = [&](int i) {
+    const char* error = "";
+    const fw::ContentChange change = fw::applyContentCommand(queries[i % 8], now, content, error);
+    uint8_t text[fw::kTextBlobMax] = {};
+    uint8_t list[fw::kCountdownBlobMax] = {};
+    if (change == fw::ContentChange::kText) changes += fw::encodeTextBlob(content.text, text, sizeof text) > 0 ? 1 : 0;
+    if (change == fw::ContentChange::kCountdowns) changes += fw::encodeCountdownBlob(content, list, sizeof list) > 0 ? 1 : 0;
+    settings.custom = content;
+    Command strip;
+    strip.kind = CommandKind::kTextStrip;
+    strip.minutes = i % 2 == 0 ? 60 : 0;
+    applyCommand(remote, strip, now, settings);
+    json.clear();
+    fw::appendContentStatus(json, content, remote.textStripUntilMs, now);
+    drawTextScreen(frame, now, static_cast<int64_t>(i) * 1000, settings.custom, now + 60000);
+    drawStripText(frame, static_cast<int64_t>(i) * 100, settings.custom.text, 28);
+    drawStripCountdowns(frame, 0, 55, now, settings.custom);
+  };
+  for (int i = 0; i < 16; ++i) once(i);  // rozgrzewka
+  const std::size_t baseBytes = liveBytes, baseBlocks = liveBlocks, allocsBefore = totalAllocs, internal0 = liveInternal;
+  for (int i = 16; i < 516; ++i) once(i);
+  std::printf("  napis i odliczania, 500 polecen: netto %lld B, wewnetrzna %+lld B, alokacji razem %zu\n",
+              static_cast<long long>(liveBytes) - static_cast<long long>(baseBytes),
+              static_cast<long long>(liveInternal) - static_cast<long long>(internal0), totalAllocs - allocsBefore);
+  CHECK(liveBytes <= baseBytes && liveBlocks <= baseBlocks && liveInternal <= internal0);
+  CHECK(totalAllocs == allocsBefore);
+  CHECK(changes > 0);
+}
+
+// ---------- C6: 500 polecen alarmow i 100 kolejnych plikow bez wzrostu pamieci ----------
+// Ta sama sciezka co na tablicy: polecenie z adresu, ocena progow z modelu danych, banery, pola stanu, odpowiedz
+// /api/alarmy w zarezerwowanym buforze, blob do NVS na stosie, rysowanie banera. Nie da sie tu sprawdzic: NVS i HTTP.
+TEST(alarmy_500_polecen_i_100_plikow_netto_zero_bez_alokacji) {
+  BoardData data;
+  data.mock = true;
+  for (int i = 0; i < kAlarmItems; ++i) {
+    TickerItem item;
+    item.name = kAlarmNames[i];
+    item.value = 100.0 + i;
+    data.ticker.push_back(item);
+  }
+  AlarmConfig config;
+  AlarmState state;
+  static AlarmBanners banners;
+  fw::AlarmStatus status;
+  static FrameBuffer frame;
+  std::string json, fields;
+  json.reserve(fw::kAlarmJsonCapacity);
+  fields.reserve(2048);
+  const char* firstData = json.data();
+  const char* queries[] = {"c=alarm&n=0&g=101&d=99&zap=1", "c=alarm&n=11&g=112.5&d=&zap=0", "c=alarm&n=19&g=&d=118",
+                           "c=alarm&n=5&g=1&d=2", "c=alarmkasuj&n=0", "c=alarmusun&n=11", "c=alarm&n=99&g=1", "c=jasniej"};
+  int64_t now = 1796641200000LL;
+  int shown = 0;
+  const auto once = [&](int i) {
+    if (i % 5 == 0) {  // nowy plik: ceny chodza w gore i w dol przez progi
+      now += 15 * 60000LL;
+      data.generatedMs = now;
+      for (int k = 0; k < kAlarmItems; ++k) data.ticker[static_cast<size_t>(k)].value = 100.0 + k + ((i / 5) % 4 < 2 ? 3.0 : -3.0);
+    }
+    const char* error = "";
+    if (fw::applyAlarmCommand(queries[i % 8], config, state, error) == fw::AlarmCommand::kSave) {
+      uint8_t blob[fw::kAlarmBlobMax] = {};
+      fw::encodeAlarmBlob(config, blob, sizeof blob);
+    }
+    evaluateAlarms(data, config, state, now);
+    alarmBanners(config, state, banners);
+    shown += banners.count;
+    fw::fillAlarmStatus(config, state, status);
+    fields.clear();
+    fw::appendAlarmStatus(fields, status);
+    fw::alarmsJsonInto(json, config, state);
+    drawAlarmBanner(frame, static_cast<int64_t>(i) * 700, banners);
+  };
+  for (int i = 0; i < 40; ++i) once(i);  // rozgrzewka
+  const std::size_t baseBytes = liveBytes, baseBlocks = liveBlocks, allocsBefore = totalAllocs, internal0 = liveInternal;
+  for (int i = 40; i < 540; ++i) once(i);
+  std::printf("  alarmy, 500 polecen i 100 plikow: netto %lld B, wewnetrzna %+lld B, alokacji razem %zu, banerow razem %d\n",
+              static_cast<long long>(liveBytes) - static_cast<long long>(baseBytes),
+              static_cast<long long>(liveInternal) - static_cast<long long>(internal0), totalAllocs - allocsBefore, shown);
+  CHECK(liveBytes <= baseBytes && liveBlocks <= baseBlocks && liveInternal <= internal0);
+  CHECK(totalAllocs == allocsBefore);
+  CHECK(shown > 0 && json.data() == firstData);
 }

@@ -615,6 +615,18 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
                 json.size() + fields.size(), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size() - fields.size());
     CHECK(fields.size() < 360);
     CHECK(json.size() + fields.size() + 2048 <= fw::kStatusJsonCapacity);
+    // C6: wszystkie 20 pozycji z oboma progami wywołanymi naraz (więcej, niż da prawdziwy rynek).
+    fw::AlarmStatus alarms;
+    alarms.configured = alarms.paused = kAlarmItems;
+    alarms.count = kAlarmItems * 2;
+    for (int i = 0; i < kAlarmItems * 2; ++i) alarms.item[i] = {static_cast<uint8_t>(i / 2), i % 2 == 0, true, 1439};
+    std::string more;
+    fw::appendAlarmStatus(more, alarms);
+    const size_t empty = std::string(",\"alarmN\":0,\"alarmW\":0,\"alarmy\":[]").size();  // pusta lista jest już w json
+    const size_t total = json.size() + fields.size() + more.size() - empty;
+    std::printf("  pola alarmow w /api/stan: najwyzej %zu B; najwiekszy stan z napisem i alarmami %zu B (zapas %zu B)\n",
+                more.size(), total, static_cast<size_t>(fw::kStatusJsonCapacity) - total);
+    CHECK(total + 2048 <= fw::kStatusJsonCapacity);
   }
   {
     const size_t fragment = std::string(",\"rysS\":1,\"rysN\":16,\"rysP\":16,\"rysK\":50").size();  // nowe pola rysowania w najgorszym razie

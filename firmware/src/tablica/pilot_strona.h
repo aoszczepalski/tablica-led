@@ -5,6 +5,7 @@ extern const char kPilotCss[];
 extern const char kPilotJs[];
 extern const char kPilotPlanJs[];
 extern const char kPilotDrawJs[];
+extern const char kPilotAlarmsJs[];
 extern const char kPilotTextJs[];
 extern const char kPilotManifest[];
 extern const unsigned char kPilotIcon[];
