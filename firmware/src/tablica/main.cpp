@@ -14,6 +14,7 @@
 #include <new>
 #include <string>
 
+#include "aktualizacja_sprzet.h"
 #include "data_model.h"
 #include "ekrany_pomocnicze.h"
 #include "f8_siec.h"
@@ -166,6 +167,7 @@ constexpr int kStallLog = 5;
 fw::TextRing stallLog;  // pisane i czytane tylko w pętli rysowania
 volatile int frameMsMax = 0;  // najdluzsza klatka od ostatniego raportu stanu
 TaskHandle_t fetchHandle = nullptr;
+volatile bool refreshAsked = false;  // "odśwież dane" z pilota (to samo powiadomienie budzi też aktualizację)
 
 // ---------- ostatni dobry plik w pamięci nieulotnej ----------
 std::string readStored(const char* path = kDataFile) {
@@ -315,6 +317,7 @@ void fetchTask(void*) {
   int64_t extrasHoldMs = 0;    // UTC: do tej chwili nie próbujemy plików dodatkowych (brak WiFi, tokenu)
   bool refreshRequested = false;
   for (;;) {
+    updateRunPending(config);  // aktualizacja z pilota: to samo zadanie, więc nigdy równolegle z pobieraniem danych
     const int64_t wakeMs = utcNowMs();
     // dane.json ma swój termin; pliki dodatkowe (spolki.json, kalendarz.json) własne i pobierane są po nim, osobnymi połączeniami.
     const bool dataDue = firstCycle || refreshRequested || wakeMs < 0 || wakeMs >= dataDueMs;
@@ -491,12 +494,19 @@ void fetchTask(void*) {
       }
     }
     if (waitMs < 5000) waitMs = 5000;
-    refreshRequested = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(static_cast<uint32_t>(waitMs))) != 0;
+    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(static_cast<uint32_t>(waitMs)));
+    refreshRequested = refreshAsked;
+    refreshAsked = false;
   }
 }
 
-void refreshNow() {
+void wakeFetchTask() {
   if (fetchHandle != nullptr) xTaskNotifyGive(fetchHandle);
+}
+
+void refreshNow() {
+  refreshAsked = true;
+  wakeFetchTask();
 }
 
 // Zasoby ekranu F8 tworzone przy pierwszej potrzebie. false: nie ma pamięci, tablica zostaje przy planie.
@@ -640,6 +650,7 @@ void setup() {
     remoteInitAlarms(alarms);
   }
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
+  updateBegin(wakeFetchTask);
   memMark("po lacznosci i pilocie (stan)");
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", fw::kStackFetch, nullptr, 1, &fetchHandle, 0);
   // Pilot z telefonu (próba, domyślnie wyłączona): serwer w sieci domowej i stałe WiFi.
@@ -735,7 +746,8 @@ void loop() {
   applyPlanView(drawing, shown);  // plansza heat i widok kalendarza z planu własnego
   Screen screen = shown.screen;
   if (screen == Screen::kWarsaw && !ensureF8()) screen = shown.planned;  // bez pamięci F8 nie ruszamy
-  const bool showPlanes = screen == Screen::kWarsaw;
+  const bool blanking = updateBlanking();  // aktualizacja z pilota pisze do pamięci programu: panele czarne
+  const bool showPlanes = screen == Screen::kWarsaw && !blanking;
   static bool planesAsked = false;
   if (planesAsked != (showPlanes && planesOk)) {
     planesAsked = showPlanes && planesOk;
@@ -755,6 +767,8 @@ void loop() {
     screenStarted = millis();
   }
   const std::string pin = pilotPin();
+  char updateDigits[5] = {};
+  const bool showUpdateCode = !blanking && pin.empty() && updateCode(updateDigits);
   double brightness = shown.brightness;
   const uint32_t phaseLockUs = micros();
   xSemaphoreTake(boardLock, portMAX_DELAY);
@@ -763,7 +777,15 @@ void loop() {
     remoteUpdateAlarms(board, now, frameAlarms->banners, frameAlarms->status);
     board.alarms = &frameAlarms->banners;
   }
-  if (!pin.empty()) {  // parowanie telefonu: PIN zamiast ekranu
+  if (blanking) {
+    frame.clear();
+    brightness = 0;
+  } else if (showUpdateCode) {  // potwierdzenie aktualizacji: kod widzi tylko ktoś przy tablicy
+    char line[16];
+    snprintf(line, sizeof line, "KOD %s", updateDigits);
+    fw::drawMessage(frame, "AKTUALIZACJA", line, "WPISZ GO W TELEFONIE", "WAZNY 1 MINUTE");
+    if (brightness < 40) brightness = 40;
+  } else if (!pin.empty()) {  // parowanie telefonu: PIN zamiast ekranu
     fw::drawMessage(frame, "PILOT", "PIN " + pin, "WPISZ GO W TELEFONIE", "WAZNY 2 MINUTY");
     if (brightness < 40) brightness = 40;
   } else if (screen == Screen::kDrawing) {
@@ -777,7 +799,7 @@ void loop() {
   } else {
     renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
   }
-  drawingSetShown(screen == Screen::kDrawing && shown.timed && pin.empty());
+  drawingSetShown(screen == Screen::kDrawing && shown.timed && pin.empty() && !blanking && !showUpdateCode);
   board.alarms = nullptr;
   xSemaphoreGive(boardLock);
   const uint32_t phaseRenderEndUs = micros();
@@ -785,7 +807,7 @@ void loop() {
   // stałe WiFi, więc jego zerwanie liczy się od razu; bez pilota liczy się nieudane połączenie przy ostatnim pobraniu.
   static NoWifiTimer noWifiTimer;
   const bool wifiLost = fetchNoWifi || (settings.remoteEnabled && !wifiConnected());
-  if (noWifiTimer.update(wifiLost, millis()) && pin.empty()) {
+  if (noWifiTimer.update(wifiLost, millis()) && pin.empty() && !blanking && !showUpdateCode) {
     xSemaphoreTake(boardLock, portMAX_DELAY);  // ikona na ekranie Dzień zależy od danych pogody
     drawNoWifiIcon(frame, screen, millis(), &board);
     xSemaphoreGive(boardLock);

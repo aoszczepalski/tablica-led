@@ -58,3 +58,6 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - W kodzie rdzenia, firmware, strony pilota i symulatora; testy komputerowe zielone. Kompilacja g++ (CI), panel, NVS, zachowanie na żywych danych i iPhone niesprawdzone. Histereza 0,5% i 6 godzin to propozycje bez danych o zmienności.
 
 - CI: pilne poprawki pamieci, rdzen zielony na 74b3bd7, kompilacja zielona (RAM 85 460 B 26,1%, flash 1 953 957 B 58,5%). C5 (7850304): rdzen i kompilacja zielone, RAM 85 940 B (26,2%), flash 1 978 257 B (59,2%).
+
+## Aktualizacja programu z pilota (C2, 7.12.2026)
+- W kodzie (logika, firmware, strona pilota, opis wydania); testy komputerowe zielone. Pełna kompilacja firmware (CI), zapis do partycji, panel, stos zadania pobierania, próg 21 KB i iPhone niesprawdzone. Pierwsze wydanie z C2 trzeba wgrać portalem albo kablem. Szczegóły: `docs/wydanie_lista_zmian_2026-12-06.md`.

@@ -11,6 +11,8 @@
 #include <new>
 #include <string>
 
+#include "akt_pomoc.h"
+#include "aktualizacja.h"
 #include "alarmy_zapis.h"
 #include "civil_time.h"
 #include "data_model.h"
@@ -1154,4 +1156,64 @@ TEST(alarmy_500_polecen_i_100_plikow_netto_zero_bez_alokacji) {
   CHECK(liveBytes <= baseBytes && liveBlocks <= baseBlocks && liveInternal <= internal0);
   CHECK(totalAllocs == allocsBefore);
   CHECK(shown > 0 && json.data() == firstData);
+}
+
+// ---------- C2: 500 polecen aktualizacji z pelnymi przebiegami bez wzrostu pamieci ----------
+// Ta sama sciezka co na tablicy: polecenie z adresu, stan, przebieg (sprawdzenie, instalacje udane, zle sumy, zerwana siec,
+// za malo pamieci, przerwania) i odpowiedz /api/akt w zarezerwowanym buforze. Parser wersja.json alokuje chwilowo, wiec
+// warunkiem jest netto zero. Nie da sie tu sprawdzic: esp_http_client, TLS i esp_ota_* (pamiec tylko na sprzecie).
+TEST(aktualizacja_500_polecen_netto_zero_bez_wzrostu_pamieci) {
+  static akt_test::FakePort port;
+  port.imageSize = 12000;
+  fw::UpdateController controller;
+  std::string json;
+  json.reserve(fw::kOtaJsonCapacity);
+  const char* firstData = json.data();
+  int installs = 0, restarts = 0, failures = 0;
+  int64_t number = 100;
+  const auto once = [&](int i) {
+    port.now += 11 * 60000LL;  // za wszystkimi przerwami miedzy probami
+    const int scenario = i % 5;
+    port.corruptAt = scenario == 1 ? 6000u : 0xffffffffu;
+    port.dropAt = scenario == 2 ? 5000u : 0xffffffffu;
+    port.block = scenario == 3 ? 1000u : 40000u;
+    ++number;
+    port.publish("def5678", number);
+    fw::UpdateController& c = controller;
+    c = fw::UpdateController();  // po udanej instalacji tablica sie restartuje
+    fw::UpdateReply reply = fw::UpdateReply::kOk;
+    fw::UpdateRun run(c, port, 10, "abc1234");
+    fw::applyUpdateCommand("c=aktsprawdz", c, port.now, 1, false, reply);
+    while (run.step()) {
+    }
+    char query[80] = {};
+    std::snprintf(query, sizeof query, "c=aktkod&v=%lld", static_cast<long long>(number));
+    fw::applyUpdateCommand(query, c, port.now, 4821, false, reply);
+    std::snprintf(query, sizeof query, "c=aktinstaluj&v=%lld&kod=0000", static_cast<long long>(number));
+    fw::applyUpdateCommand(query, c, port.now, 1, false, reply);
+    std::snprintf(query, sizeof query, "c=aktinstaluj&v=%lld&kod=4821", static_cast<long long>(number));
+    fw::applyUpdateCommand(query, c, port.now, 1, false, reply);
+    ++installs;
+    int steps = 0;
+    while (run.step()) {
+      c.jsonInto(json, port.now);
+      if (scenario == 4 && ++steps == 2) fw::applyUpdateCommand("c=aktprzerwij", c, port.now, 1, false, reply);
+    }
+    c.jsonInto(json, port.now);
+    if (run.restartWanted()) ++restarts;
+    else if (c.stage() == fw::UpdateStage::kFailed) ++failures;
+  };
+  for (int i = 0; i < 5; ++i) once(i);  // rozgrzewka
+  const std::size_t baseBytes = liveBytes, baseBlocks = liveBlocks, internal0 = liveInternal;
+  const int commands = 5;  // polecen z telefonu na obieg
+  for (int i = 5; i < 105; ++i) once(i);
+  std::printf("  aktualizacja, %d polecen i %d prob instalacji: netto %lld B, wewnetrzna %+lld B, restarty %d, nieudane %d, "
+              "bufor w pamieci wewnetrznej najwiecej %zu B\n",
+              commands * 100, installs, static_cast<long long>(liveBytes) - static_cast<long long>(baseBytes),
+              static_cast<long long>(liveInternal) - static_cast<long long>(internal0), restarts, failures,
+              port.peakInternalBytes);
+  CHECK(liveBytes <= baseBytes && liveBlocks <= baseBlocks && liveInternal <= internal0);
+  CHECK(port.liveBuffers == 0 && port.liveInternalBytes == 0 && port.peakInternalBytes == fw::kOtaBufferBytes);
+  CHECK(restarts == 21 && failures == 84);  // co piaty obieg udany
+  CHECK(json.data() == firstData);
 }
