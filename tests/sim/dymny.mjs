@@ -107,7 +107,7 @@ for (const [g, m, ekran] of plan) {
 {
   const { ETYKIETY_WYBORU } = await import(pathToFileURL(path.join(katalog, 'rdzen.js')));
   const tabela = r.tabelaWyboru();
-  assert.equal(tabela.length, 17);
+  assert.equal(tabela.length, 18);
   for (const w of tabela) assert.ok(ETYKIETY_WYBORU[w.id], 'brak napisu dla wiersza ' + w.id);
   assert.equal(Object.keys(ETYKIETY_WYBORU).length, tabela.length, 'napis bez wiersza w tabeli rdzenia');
   assert.deepEqual(tabela.filter((w) => w.tylkoNaCzas).map((w) => w.id), ['inne.f8']);
@@ -118,7 +118,7 @@ for (const [g, m, ekran] of plan) {
   r.rysuj({ teraz: t0 });
   const stan = () => JSON.parse(r.stanPilota(t0));
   let st = stan();
-  assert.equal(st.wyborDost.length, 17);
+  assert.equal(st.wyborDost.length, 18);
   assert.equal(st.teraz, t0);
   // Wszystkie nowe ekrany mają dane z mocka (heat, WIG20, MAG 7, kalendarz) i rysują coś na tablicy.
   const ekrany = { 'heat.sp500': 8, 'heat.wig': 8, 'heat.stoxx600': 8, 'heat.krypto': 8, 'omowienia.wig20': 9,
@@ -171,6 +171,29 @@ for (const [g, m, ekran] of plan) {
     assert.equal(r.rysunekOp(1, ja, 0, undefined, t0).status, 0, 'koniec sesji');
     r.wybierzEkran(0, t0);
     r.rysunekOp(7, ja, 0, undefined, t0);
+  }
+  // Napis i odliczanie (C5): te same polecenia co na tablicy (logika/napis_zapis), pełny ekran i pasek.
+  {
+    const w = wiersz('inne.napis');
+    assert.equal(st.wyborDost[w], 3, 'bez napisu wiersz jest "brak danych"');
+    assert.equal(r.polecenieTresci('c=wybor&v=1', t0), 0, 'zwykłe polecenie idzie dalej');
+    assert.equal(r.polecenieTresci('c=napis&t=ma%C5%82e', t0), -1, 'tablica odrzuca tekst bez normalizacji');
+    assert.equal(r.polecenieTresci('c=napis&kol=0&t=WITAJ%20W%20DOMU', t0), 1);
+    assert.equal(r.polecenieTresci('c=odlicz&n=0&d=20261224&kol=2&t=URLOP', t0), 1);
+    assert.equal(stan().napis, 'WITAJ W DOMU');
+    assert.equal(stan().odl[0].t, 'URLOP');
+    assert.equal(r.wybierzEkranNaCzas(w, 15, t0), true);
+    assert.equal(r.rysuj({ teraz: t0 }).pokazany, 13);
+    const napis = Buffer.from(r.klatka());
+    r.rysuj({ teraz: t0, naEkranie: 9000 });
+    assert.ok(!napis.equals(Buffer.from(r.klatka())), 'druga strona to odliczanie');
+    r.wybierzEkran(0, t0);
+    assert.equal(r.poleceniePilota('napispasek', '0', '15', t0), true);
+    assert.equal(stan().napisPasek, t0 + 15 * 60000);
+    r.polecenieTresci('c=napiskasuj', t0);
+    r.polecenieTresci('c=odliczkasuj&n=0', t0);
+    assert.equal(stan().napisPasek, 0);
+    r.polecenie('plan', 0, 0, t0);
   }
   assert.equal(st.wyborDost[wiersz('inne.f8')], 0, 'F8 jest w symulatorze włączone');
   assert.equal(r.wybierzEkran(wiersz('inne.f8'), t0), false, 'F8 na stałe rdzeń odrzuca');

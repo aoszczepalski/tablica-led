@@ -131,6 +131,62 @@
       </div>
     </details>
 
+    <details class="sekcja" id="napis-sek">
+      <summary>Napis i odliczanie</summary>
+      <div>
+        <p id="napis-stan" class="opis" role="status"></p>
+        <label>Napis (do 40 znaków)
+          <input id="napis-tekst" maxlength="120" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="np. Obiad o 18:00">
+        </label>
+        <p id="napis-podglad" class="opis" role="status"></p>
+        <div class="wiersz kolory-napisu" role="group" aria-label="Kolor napisu">
+          <button type="button" data-nk="0" class="nk0" aria-pressed="true">Bursztyn</button>
+          <button type="button" data-nk="1" class="nk1" aria-pressed="false">Biały</button>
+          <button type="button" data-nk="2" class="nk2" aria-pressed="false">Błękit</button>
+          <button type="button" data-nk="3" class="nk3" aria-pressed="false">Żółty</button>
+        </div>
+        <div class="wiersz">
+          <button type="button" id="napis-zapisz" class="glowny">Zapisz napis</button>
+          <button type="button" id="napis-usun" class="ostrozny">Usuń napis</button>
+        </div>
+        <h3>Na pasku Notowań (zamiast cen)</h3>
+        <div class="wiersz">
+          <button type="button" data-npas="15">15 min</button>
+          <button type="button" data-npas="60">1 h</button>
+          <button type="button" data-npas="180">3 h</button>
+          <button type="button" data-npas="1440">24 h</button>
+        </div>
+        <button type="button" id="napis-zdejmij" hidden>Zdejmij napis z paska</button>
+        <h3>Pełny ekran (napis i odliczania na zmianę co 8 s)</h3>
+        <div class="wiersz">
+          <button type="button" data-nekran="0">Na stałe</button>
+          <button type="button" data-nekran="15">15 min</button>
+          <button type="button" data-nekran="60">1 h</button>
+          <button type="button" data-nekran="180">3 h</button>
+        </div>
+        <h3>Odliczanie do daty (do trzech)</h3>
+        <ul id="odl-lista" class="karty"></ul>
+        <p id="odl-opis" class="opis"></p>
+        <label>Nazwa (do 16 znaków)
+          <input id="odl-nazwa" maxlength="48" autocomplete="off" autocapitalize="characters" placeholder="np. Urlop">
+        </label>
+        <p id="odl-podglad" class="opis"></p>
+        <label>Data <input type="date" id="odl-data" min="2026-01-01" max="2053-12-31"></label>
+        <label>Kolor
+          <select id="odl-kolor">
+            <option value="0">bursztyn</option>
+            <option value="1">biały</option>
+            <option value="2">błękit</option>
+            <option value="3">żółty</option>
+          </select>
+        </label>
+        <label class="cb"><input type="checkbox" id="odl-pasek" checked> Pokazuj także w pasku Notowań</label>
+        <button type="button" id="odl-dodaj" class="glowny">Dodaj odliczanie</button>
+        <div id="napis-wynik" class="dobry" role="status" hidden></div>
+        <p class="opis">W dniu docelowym tablica pokazuje DZIS, dzień później odliczanie znika samo. Polskie litery tablica pokazuje bez ogonków. Pasek i wybór na czas znikają po restarcie, napis i odliczania zostają.</p>
+      </div>
+    </details>
+
     <details class="sekcja" id="plan-sek">
       <summary>Plan doby</summary>
       <div>
@@ -356,5 +412,6 @@
   <script src="/pilot.js"></script>
   <script src="/plan.js"></script>
   <script src="/rysuj.js"></script>
+  <script src="/napis.js"></script>
 </body>
 </html>

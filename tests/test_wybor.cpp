@@ -7,6 +7,7 @@
 
 #include "civil_time.h"
 #include "heat_data.h"
+#include "napis_zapis.h"
 #include "pilot.h"
 #include "remote.h"
 #include "screen_choice.h"
@@ -41,9 +42,9 @@ std::string readFile(const char* path) {
 }  // namespace
 
 TEST(wybor_tabela_grupy_widoki_i_kolejnosc_plansz_heat) {
-  CHECK(kChoiceEntries == 17 && kChoiceGroups == 6);
-  // Grupy po kolei: NOTOWANIA 1, HEAT MAPY 4, OMOWIENIA 2, KALENDARZ 3, ŚWIAT 4, INNE 3 widoki, widoki numerowane od zera bez luk.
-  const int expected[kChoiceGroups] = {1, 4, 2, 3, 4, 3};
+  CHECK(kChoiceEntries == 18 && kChoiceGroups == 6);
+  // Grupy po kolei: NOTOWANIA 1, HEAT MAPY 4, OMOWIENIA 2, KALENDARZ 3, ŚWIAT 4, INNE 4 widoki, widoki numerowane od zera bez luk.
+  const int expected[kChoiceGroups] = {1, 4, 2, 3, 4, 4};
   for (int g = 0; g < kChoiceGroups; ++g) {
     for (int v = 0; v < expected[g]; ++v) CHECK(choiceIndex(g, v) >= 0);
     CHECK(choiceIndex(g, expected[g]) == -1);
@@ -57,9 +58,10 @@ TEST(wybor_tabela_grupy_widoki_i_kolejnosc_plansz_heat) {
   // nowe są na końcu tabeli.
   const char* oldIds[10] = {"notowania", "heat.sp500", "heat.wig", "heat.stoxx600", "heat.krypto",
                             "omowienia.wig20", "omowienia.mag7", "kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac"};
-  const char* newIds[7] = {"swiat.mapa", "swiat.niebo", "swiat.uklad", "swiat.swieta", "inne.f8", "inne.mandelbrot", "inne.rysowanie"};
+  const char* newIds[8] = {"swiat.mapa", "swiat.niebo", "swiat.uklad", "swiat.swieta", "inne.f8", "inne.mandelbrot", "inne.rysowanie",
+                           "inne.napis"};
   for (int i = 0; i < 10; ++i) CHECK(std::string(choiceEntry(i).id) == oldIds[i]);
-  for (int i = 0; i < 7; ++i) CHECK(std::string(choiceEntry(10 + i).id) == newIds[i]);
+  for (int i = 0; i < 8; ++i) CHECK(std::string(choiceEntry(10 + i).id) == newIds[i]);
   CHECK(choiceEntry(entry("swiat.mapa")).screen == Screen::kMap && choiceEntry(entry("swiat.niebo")).screen == Screen::kSky);
   CHECK(choiceEntry(entry("swiat.uklad")).screen == Screen::kSolar && choiceEntry(entry("swiat.swieta")).screen == Screen::kXmas);
   CHECK(choiceEntry(entry("inne.f8")).screen == Screen::kWarsaw && choiceEntry(entry("inne.mandelbrot")).screen == Screen::kMandelbrot);
@@ -374,8 +376,8 @@ TEST(wybor_polecenie_z_adresu_i_stan_dla_strony_pilota) {
   CHECK(json.find("\"wybor\":2,") != std::string::npos);
   CHECK(json.find("\"wyborBrak\":3,\"wyborBrakWiersz\":4,") != std::string::npos);
   // notowania dostępne, S&P i WIG dostępne, STOXX i KRYPTO, WIG20, MAG 7 i trzy widoki kalendarza bez danych.
-  // Dalej: mapa, niebo, układ, F5 i Mandelbrot dostępne, F8 wyłączony w ustawieniach (2), Rysowanie bez pamięci na płótno w tym teście (3).
-  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,3,3,3,3,3,0,0,0,0,2,0,3]") != std::string::npos);
+  // Dalej: mapa, niebo, układ, F5 i Mandelbrot dostępne, F8 wyłączony w ustawieniach (2), Rysowanie bez pamięci na płótno w tym teście (3), napis bez treści (3).
+  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,3,3,3,3,3,0,0,0,0,2,0,3,3]") != std::string::npos);
   // Wybór na czas: wiersz i koniec w stanie.
   status.timedChoice = entry("swiat.mapa");
   status.timedChoiceUntilMs = 1234567890123;
@@ -595,6 +597,25 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
               static_cast<size_t>(fw::kStatusJsonCapacity), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size());
   CHECK(json.size() + 1024 <= fw::kStatusJsonCapacity);
   CHECK(json.size() + 2048 <= fw::kStatusJsonCapacity);  // C11: zapas co najmniej 2 KB wobec 20 KB
+  {
+    // C5: najdłuższy napis i trzy najdłuższe odliczania. Stan wyżej ma zegar w dalekiej przyszłości (odliczania są wtedy
+    // po terminie i znikają), więc pola liczymy osobno z dzisiejszą datą i dodajemy do największego stanu.
+    CustomContent content;
+    for (int i = 0; i < kCustomTextMax; ++i) content.text.text[i] = 'W';
+    content.text.color = 3;
+    const int64_t today = fromWarsaw(2026, 12, 7, 12, 0);
+    for (int k = 0; k < kCountdownSlots; ++k) {
+      for (int i = 0; i < kCountdownNameMax; ++i) content.countdowns[k].name[i] = 'W';
+      content.countdowns[k].day = warsawDay(today) + kCountdownMaxDays;
+      content.countdowns[k].color = 3;
+    }
+    std::string fields;
+    fw::appendContentStatus(fields, content, 9999999999999LL, today);
+    std::printf("  pola napisu i odliczan w /api/stan: najwyzej %zu B; najwiekszy stan z nimi %zu B (zapas %zu B)\n", fields.size(),
+                json.size() + fields.size(), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size() - fields.size());
+    CHECK(fields.size() < 360);
+    CHECK(json.size() + fields.size() + 2048 <= fw::kStatusJsonCapacity);
+  }
   {
     const size_t fragment = std::string(",\"rysS\":1,\"rysN\":16,\"rysP\":16,\"rysK\":50").size();  // nowe pola rysowania w najgorszym razie
     std::printf("  pola rysowania w /api/stan: %zu B (4 pola)\n", fragment);

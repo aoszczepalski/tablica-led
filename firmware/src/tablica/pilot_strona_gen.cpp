@@ -134,6 +134,62 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
       </div>
     </details>
 
+    <details class="sekcja" id="napis-sek">
+      <summary>Napis i odliczanie</summary>
+      <div>
+        <p id="napis-stan" class="opis" role="status"></p>
+        <label>Napis (do 40 znaków)
+          <input id="napis-tekst" maxlength="120" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="np. Obiad o 18:00">
+        </label>
+        <p id="napis-podglad" class="opis" role="status"></p>
+        <div class="wiersz kolory-napisu" role="group" aria-label="Kolor napisu">
+          <button type="button" data-nk="0" class="nk0" aria-pressed="true">Bursztyn</button>
+          <button type="button" data-nk="1" class="nk1" aria-pressed="false">Biały</button>
+          <button type="button" data-nk="2" class="nk2" aria-pressed="false">Błękit</button>
+          <button type="button" data-nk="3" class="nk3" aria-pressed="false">Żółty</button>
+        </div>
+        <div class="wiersz">
+          <button type="button" id="napis-zapisz" class="glowny">Zapisz napis</button>
+          <button type="button" id="napis-usun" class="ostrozny">Usuń napis</button>
+        </div>
+        <h3>Na pasku Notowań (zamiast cen)</h3>
+        <div class="wiersz">
+          <button type="button" data-npas="15">15 min</button>
+          <button type="button" data-npas="60">1 h</button>
+          <button type="button" data-npas="180">3 h</button>
+          <button type="button" data-npas="1440">24 h</button>
+        </div>
+        <button type="button" id="napis-zdejmij" hidden>Zdejmij napis z paska</button>
+        <h3>Pełny ekran (napis i odliczania na zmianę co 8 s)</h3>
+        <div class="wiersz">
+          <button type="button" data-nekran="0">Na stałe</button>
+          <button type="button" data-nekran="15">15 min</button>
+          <button type="button" data-nekran="60">1 h</button>
+          <button type="button" data-nekran="180">3 h</button>
+        </div>
+        <h3>Odliczanie do daty (do trzech)</h3>
+        <ul id="odl-lista" class="karty"></ul>
+        <p id="odl-opis" class="opis"></p>
+        <label>Nazwa (do 16 znaków)
+          <input id="odl-nazwa" maxlength="48" autocomplete="off" autocapitalize="characters" placeholder="np. Urlop">
+        </label>
+        <p id="odl-podglad" class="opis"></p>
+        <label>Data <input type="date" id="odl-data" min="2026-01-01" max="2053-12-31"></label>
+        <label>Kolor
+          <select id="odl-kolor">
+            <option value="0">bursztyn</option>
+            <option value="1">biały</option>
+            <option value="2">błękit</option>
+            <option value="3">żółty</option>
+          </select>
+        </label>
+        <label class="cb"><input type="checkbox" id="odl-pasek" checked> Pokazuj także w pasku Notowań</label>
+        <button type="button" id="odl-dodaj" class="glowny">Dodaj odliczanie</button>
+        <div id="napis-wynik" class="dobry" role="status" hidden></div>
+        <p class="opis">W dniu docelowym tablica pokazuje DZIS, dzień później odliczanie znika samo. Polskie litery tablica pokazuje bez ogonków. Pasek i wybór na czas znikają po restarcie, napis i odliczania zostają.</p>
+      </div>
+    </details>
+
     <details class="sekcja" id="plan-sek">
       <summary>Plan doby</summary>
       <div>
@@ -359,6 +415,7 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
   <script src="/pilot.js"></script>
   <script src="/plan.js"></script>
   <script src="/rysuj.js"></script>
+  <script src="/napis.js"></script>
 </body>
 </html>
 )PILOT";
@@ -506,6 +563,15 @@ button.sw[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff; }
 .narz button { margin: 0; padding: 6px 4px; font-size: .9rem; line-height: 1.15; }
 .kropka { display: inline-block; background: currentColor; vertical-align: middle; margin-right: 4px; }
 .kropka.k1 { width: 5px; height: 5px; } .kropka.k2 { width: 9px; height: 9px; } .kropka.k3 { width: 13px; height: 13px; }
+/* Napis i odliczanie (C5): kolor przycisku jest też podpisany słowem. */
+.kolory-napisu button.nk0 { color: #ffb000; }
+.kolory-napisu button.nk1 { color: #e6e6e6; }
+.kolory-napisu button.nk2 { color: #5ab4ff; }
+.kolory-napisu button.nk3 { color: #ffc400; }
+.kolory-napisu button[aria-pressed="true"] { border-color: var(--akcent); border-width: 2px; font-weight: 700; }
+ul.karty { list-style: none; padding: 0; margin: 6px 0; }
+ul.karty li.karta { border: 1px solid var(--linia); border-radius: 10px; padding: 8px 12px 10px; margin-top: 8px; overflow-wrap: anywhere; }
+#napis-sek button[hidden], #napis-sek .dobry[hidden] { display: none; }
 button.ostrozny.potw { background: #3a1f1a; border-color: var(--zly); font-weight: 700; }
 #rys-studio.fs { position: fixed; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 100; background: var(--tlo); display: flex; flex-direction: column; margin: 0; }
 #rys-studio.fs #rys-fs-bar { display: flex; }
@@ -530,7 +596,7 @@ button.ostrozny.potw { background: #3a1f1a; border-color: var(--zly); font-weigh
 const char kPilotJs[] = R"PILOT(// Pilot tablicy. Strona nie liczy niczego sama: wysyła polecenia i pokazuje stan oraz klatkę z tablicy.
 'use strict';
 const $ = (id) => document.getElementById(id);
-const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy'];
+const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysunek', 'Napis i odliczanie'];
 const STANY_POBRANIA = ['błąd pobierania', 'nowe dane', 'bez zmian (dane aktualne)', 'token odrzucony: dane mogą być stare'];
 const godzina = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
 const dzien = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' });
@@ -568,10 +634,11 @@ const WYBOR = [
   ['inne.f8', 5, 'WARSZAWA, SAMOLOTY', 'F8, na żywo'],
   ['inne.mandelbrot', 5, 'MANDELBROT', 'F7, wzory'],
   ['inne.rysowanie', 5, 'RYSOWANIE', 'z telefonu'],
+  ['inne.napis', 5, 'NAPIS I ODLICZANIE', 'własny tekst i daty'],
 ];
 const SEKCJE = ['Rynki', 'Świat i niebo', 'Inne'];
 const SEKCJA_GRUPY = [0, 0, 0, 0, 1, 2];  // grupa rdzenia (ChoiceGroup) -> sekcja strony
-const KOLEJNOSC = [[0, 5, 6, 1, 2, 3, 4, 7, 8, 9], [10, 11, 12, 13], [14, 15, 16]];  // numery wierszy w kolejności kafli
+const KOLEJNOSC = [[0, 5, 6, 1, 2, 3, 4, 7, 8, 9], [10, 11, 12, 13], [14, 15, 16, 17]];  // numery wierszy w kolejności kafli
 const TYLKO_NA_CZAS = ['inne.f8'];  // rdzeń odrzuca je "na stałe" (F8: stałe odpytywanie adsb.fi)
 const POWODY_WYBORU = ['', 'w budowie', 'wyłączone w ustawieniach', 'brak danych', 'czekam na dane z sieci'];
 const NAZWY_TRYBU = { 15: '15 minut', 60: '1 godzinę', 180: '3 godziny' };
@@ -652,6 +719,7 @@ function tylkoNaCzas(indeks) {
 function powodWyboru(s, indeks) {
   const kod = kodWyboru(s, indeks);
   if (kod === 2 && tylkoNaCzas(indeks)) return 'próby F8 wyłączone w ustawieniach';
+  if (kod === 3 && WYBOR[indeks][0] === 'inne.napis') return 'brak napisu i odliczania';
   return POWODY_WYBORU[kod] ?? 'niedostępny';
 }
 
@@ -666,7 +734,7 @@ function wyborCzasowy(s) {
 
 // Jedno źródło prawdy o tym, co jest na tablicy: kafel "Ekran", aktywny kafel, baner i napis pod "Wróć do planu doby"
 // biorą wszystko stąd (wyborCzas, wybor, ekran ze stanu tablicy). Numer wiersza kafla dla ekranu pokazywanego z planu doby.
-const WIERSZ_EKRANU = { 0: 0, 1: 10, 2: 11, 3: 12, 5: 13, 6: 15, 7: 14 };  // EKRANY -> wiersz WYBOR (wzornik i heat bez kafla)
+const WIERSZ_EKRANU = { 0: 0, 1: 10, 2: 11, 3: 12, 5: 13, 6: 15, 7: 14, 13: 17 };  // EKRANY -> wiersz WYBOR (wzornik i heat bez kafla)
 function naTablicy(s) {
   const czasowy = wyborCzasowy(s);
   const staly = wyborStaly(s);
@@ -1318,8 +1386,8 @@ const PLAN = (() => {
   const czasTr = (min) => { const g = Math.floor(min / 60), m = min % 60; return (g ? g + ' h' : '') + (g && m ? ' ' : '') + (m ? m + ' min' : '') || '0 min'; };
 
   // Wiersze tabeli wyboru (numery jak w core/screen_choice.cpp) i ich wygląd na osi doby.
-  const KROTKO = ['NOTOWANIA', 'HEAT', 'HEAT', 'HEAT', 'HEAT', 'WIG20', 'MAG7', 'KAL', 'KAL', 'KAL', 'MAPA', 'NIEBO', 'UKŁAD', 'F5', 'F8', 'MAND', 'RYS'];
-  const KOLORY = ['#5ab4ff', '#d98e4a', '#d98e4a', '#d98e4a', '#d98e4a', '#8fa0b3', '#8fa0b3', '#6cc6c6', '#6cc6c6', '#6cc6c6', '#3fb97a', '#9b7bff', '#ffb000', '#ff6b6b', '#c7d46a', '#e05cc0', '#aaaaaa'];
+  const KROTKO = ['NOTOWANIA', 'HEAT', 'HEAT', 'HEAT', 'HEAT', 'WIG20', 'MAG7', 'KAL', 'KAL', 'KAL', 'MAPA', 'NIEBO', 'UKŁAD', 'F5', 'F8', 'MAND', 'RYS', 'NAPIS'];
+  const KOLORY = ['#5ab4ff', '#d98e4a', '#d98e4a', '#d98e4a', '#d98e4a', '#8fa0b3', '#8fa0b3', '#6cc6c6', '#6cc6c6', '#6cc6c6', '#3fb97a', '#9b7bff', '#ffb000', '#ff6b6b', '#c7d46a', '#e05cc0', '#aaaaaa', '#ffd27a'];
   const KOLOR_NOCY = '#5563d6';
   const WIERSZ_F8 = 14;
   const nazwa = (kod) => (kod === NOC ? 'CYKL NOCNY' : (WYBOR[kod] ? WYBOR[kod][2] : 'NIEZNANY EKRAN'));
@@ -2462,6 +2530,225 @@ const RYS_MODEL = (() => {
   uklad();
   narysuj();
   pokazStan();
+})();
+)PILOT";
+
+const char kPilotTextJs[] = R"PILOT('use strict';
+// Własny napis i odliczania (sekcja "Napis i odliczanie" strony pilota, C5). Układ: docs/makiety/pilot_napis_odliczanie.html,
+// opis: docs/20_c5_napis_odliczanie.md. Strona nie rysuje ekranów: podgląd na górze strony idzie z tablicy. Tu jest ta
+// sama normalizacja co w rdzeniu (core/text_input.cpp, wspólne wektory tests/vectors/napis_translit.tsv), tylko po to,
+// żeby pokazać "Na tablicy: ..." przed zapisem. Tablica i tak sprawdza tekst jeszcze raz.
+// Wymaga pilot.js (globalne: $, wyslij, stan, zaplanujStan, godzina, sparowany).
+const NAPIS_MODEL = (() => {
+  const MAX_NAPIS = 40, MAX_NAZWA = 16, MAX_DNI = 9999, ILE_ODLICZAN = 3;
+  const WIERSZ_NAPIS = 17;  // wiersz tabeli wyboru (core/screen_choice.cpp): inne.napis
+  const GRUPY = [
+    ['A', 'ĄąÀÁÂÃÄÅàáâãäå'],
+    ['C', 'ĆćÇçČč'],
+    ['D', 'ĐđÐð'],
+    ['E', 'ĘęÈÉÊËèéêëĚě'],
+    ['L', 'Łł'],
+    ['N', 'ŃńÑñŇň'],
+    ['O', 'ÒÓÔÕÖØòóôõöø'],
+    ['R', 'Řř'],
+    ['S', 'ŚśŠš'],
+    ['Z', 'ŹźŻżŽž'],
+    ['I', 'ÌÍÎÏìíîï'],
+    ['U', 'ÙÚÛÜùúûüŮů'],
+    ['Y', 'Ýýÿ'],
+    ['SS', 'ß'],
+    ['AE', 'Ææ'],
+    ["'", '‘’“”„'],
+    ['-', '–—−'],
+    ['...', '…'],
+    [' ', ' \t\n\r'],
+  ];
+  const MAPA = new Map();
+  for (const [na, z] of GRUPY) for (const znak of z) MAPA.set(znak, na);
+  const DOZWOLONE = /^[A-Z0-9 !$%&'()+,\-./:]$/;
+
+  function normalizuj(wejscie, limit) {
+    let wynik = '';
+    const pominiete = [];
+    let uciety = false;
+    const dopisz = (c) => {
+      if (uciety) return;
+      if (c === ' ') {
+        if (wynik === '' || wynik.endsWith(' ') || wynik.length >= limit) return;
+      } else if (wynik.length >= limit) {
+        uciety = true;
+        return;
+      }
+      wynik += c;
+    };
+    for (const znak of wejscie) {
+      if (uciety) break;
+      const na = MAPA.get(znak);
+      if (na !== undefined) {
+        for (const c of na) dopisz(c);
+        continue;
+      }
+      const duzy = znak >= 'a' && znak <= 'z' ? znak.toUpperCase() : znak;
+      if (DOZWOLONE.test(duzy)) dopisz(duzy);
+      else if (!pominiete.includes(znak)) pominiete.push(znak);
+    }
+    return { tekst: wynik.replace(/ +$/, ''), pominiete, uciety };
+  }
+
+  // Data dzisiejsza w Warszawie jako liczba dni (do porównania z polem daty "RRRR-MM-DD").
+  const formatDaty = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const dniZTekstu = (t) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t || '');
+    if (!m) return null;
+    const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const d = new Date(ms);
+    return d.getUTCDate() === Number(m[3]) && d.getUTCMonth() === Number(m[2]) - 1 ? ms / 86400000 : null;
+  };
+  const dzisDni = (ms) => dniZTekstu(formatDaty.format(ms));
+
+  // Błąd formularza odliczania ('' gdy dobrze).
+  function bladOdliczania(nazwa, data, teraz) {
+    if (!normalizuj(nazwa, MAX_NAZWA).tekst) return 'Podaj nazwę (litery i cyfry).';
+    const cel = dniZTekstu(data);
+    if (cel === null) return 'Wybierz datę.';
+    const zostalo = cel - dzisDni(teraz);
+    if (zostalo < 0) return 'Ta data już minęła.';
+    if (zostalo > MAX_DNI) return 'Data jest dalej niż 9999 dni.';
+    return '';
+  }
+
+  const adresNapisu = (tekst, kolor) => `/api/polecenie?c=napis&kol=${kolor}&t=${encodeURIComponent(tekst)}`;
+  const adresOdliczania = (n, nazwa, data, kolor, pasek) =>
+    `/api/polecenie?c=odlicz&n=${n}&d=${data.replaceAll('-', '')}&kol=${kolor}&pasek=${pasek ? 1 : 0}&t=${encodeURIComponent(nazwa)}`;
+  // Pierwsze wolne miejsce na odliczanie (-1: wszystkie zajęte).
+  const wolneMiejsce = (odl) => [0, 1, 2].find((n) => !(odl || []).some((o) => o.n === n)) ?? -1;
+
+  return { MAX_NAPIS, MAX_NAZWA, ILE_ODLICZAN, WIERSZ_NAPIS, normalizuj, bladOdliczania, adresNapisu, adresOdliczania, wolneMiejsce };
+})();
+
+(() => {
+  if (!document.getElementById('napis-sek')) return;
+  const M = NAPIS_MODEL;
+  let kolor = 0;
+  let polaWypelnione = false;
+  let slad = '';
+
+  const kolorNazwy = ['bursztyn', 'biały', 'błękit', 'żółty'];
+  const element = (znacznik, klasa, tekst) => {
+    const e = document.createElement(znacznik);
+    if (klasa) e.className = klasa;
+    if (tekst !== undefined) e.textContent = tekst;
+    return e;
+  };
+
+  function wynik(tekst, blad) {
+    const e = $('napis-wynik');
+    e.textContent = tekst;
+    e.className = blad ? 'komunikat' : 'dobry';
+    e.hidden = !tekst;
+  }
+
+  async function wyslijPolecenie(adres, udalo) {
+    try {
+      const odpowiedz = await wyslij(adres, 'POST');
+      if (!odpowiedz.ok) {
+        let powod = '';
+        try { powod = (await odpowiedz.json()).powod || ''; } catch { /* odpowiedź bez treści */ }
+        wynik('Tablica odrzuciła polecenie' + (powod ? ': ' + powod : '') + '.', true);
+        return false;
+      }
+      wynik(udalo, false);
+      zaplanujStan();
+      return true;
+    } catch {
+      wynik('Brak połączenia z tablicą.', true);
+      return false;
+    }
+  }
+
+  function podgladNapisu() {
+    const r = M.normalizuj($('napis-tekst').value, M.MAX_NAPIS);
+    const czesci = [r.tekst ? 'Na tablicy: ' + r.tekst : 'Na tablicy: (pusto)', `${r.tekst.length} z ${M.MAX_NAPIS} znaków.`];
+    if (r.pominiete.length) czesci.push('Tych znaków tablica nie ma i je pomijam: ' + r.pominiete.join(' '));
+    if (r.uciety) czesci.push('Za długo: tablica pokaże pierwsze 40 znaków.');
+    $('napis-podglad').textContent = czesci.join(' ');
+    return r.tekst;
+  }
+
+  function ustawKolor(n) {
+    kolor = n;
+    for (const b of document.querySelectorAll('[data-nk]')) b.setAttribute('aria-pressed', String(Number(b.dataset.nk) === n));
+  }
+
+  function pokazStan() {
+    if (!stan || stan.napis === undefined) return;
+    if (!polaWypelnione) {  // pierwszy stan: pole pokazuje to, co jest zapisane na tablicy
+      polaWypelnione = true;
+      if (!$('napis-tekst').value) $('napis-tekst').value = stan.napis;
+      ustawKolor(stan.napisKol || 0);
+      podgladNapisu();
+    }
+    const nowy = JSON.stringify([stan.napis, stan.napisKol, stan.napisPasek, stan.odl]);
+    if (nowy === slad) return;
+    slad = nowy;
+    $('napis-stan').textContent = !stan.napis ? 'Na tablicy nie ma zapisanego napisu.'
+      : `Zapisany napis: ${stan.napis} (${kolorNazwy[stan.napisKol] || kolorNazwy[0]}).`
+        + (stan.napisPasek > 0 ? ` Jest na pasku do ${godzina.format(stan.napisPasek)}.` : '');
+    for (const b of document.querySelectorAll('[data-npas]')) b.disabled = !stan.napis;
+    $('napis-zdejmij').hidden = !(stan.napisPasek > 0);
+    const odl = stan.odl || [];
+    $('odl-lista').replaceChildren(...odl.map((o) => {
+      const li = element('li', 'karta');
+      const d = String(o.d);
+      const kiedy = o.dni === 0 ? 'DZIŚ' : o.dni === 1 ? '1 dzień' : `${o.dni} dni`;
+      li.append(element('b', '', o.t), element('div', 'opis',
+        `${kiedy}, ${d.slice(6)}.${d.slice(4, 6)}.${d.slice(0, 4)}, ${kolorNazwy[o.k] || ''}${o.p ? ', także w pasku' : ''}`));
+      const usun = element('button', 'ostrozny', 'Usuń');
+      usun.type = 'button';
+      usun.addEventListener('click', () => { wyslijPolecenie(`/api/polecenie?c=odliczkasuj&n=${o.n}`, 'Usunięto odliczanie.'); });
+      li.append(usun);
+      return li;
+    }));
+    $('odl-dodaj').disabled = M.wolneMiejsce(odl) < 0;
+    $('odl-opis').textContent = M.wolneMiejsce(odl) < 0 ? 'Wszystkie trzy miejsca zajęte: usuń jedno.' : `Zajęte: ${odl.length} z ${M.ILE_ODLICZAN}.`;
+  }
+
+  $('napis-tekst').addEventListener('input', podgladNapisu);
+  for (const b of document.querySelectorAll('[data-nk]')) b.addEventListener('click', () => ustawKolor(Number(b.dataset.nk)));
+  $('napis-zapisz').addEventListener('click', () => {
+    const tekst = podgladNapisu();
+    if (!tekst) { wynik('Wpisz napis (litery i cyfry).', true); return; }
+    wyslijPolecenie(M.adresNapisu(tekst, kolor), 'Zapisano napis na tablicy.');
+  });
+  $('napis-usun').addEventListener('click', () => {
+    wyslijPolecenie('/api/polecenie?c=napiskasuj', 'Usunięto napis.').then((ok) => {
+      if (ok) { $('napis-tekst').value = ''; podgladNapisu(); }
+    });
+  });
+  for (const b of document.querySelectorAll('[data-npas]')) {
+    b.addEventListener('click', () => { wyslijPolecenie(`/api/polecenie?c=napispasek&min=${b.dataset.npas}`, 'Napis jest na pasku Notowań.'); });
+  }
+  $('napis-zdejmij').addEventListener('click', () => { wyslijPolecenie('/api/polecenie?c=napispasek&min=0', 'Pasek Notowań wrócił.'); });
+  for (const b of document.querySelectorAll('[data-nekran]')) {
+    b.addEventListener('click', () => {
+      wyslijPolecenie(`/api/polecenie?c=wybor&v=${M.WIERSZ_NAPIS}&min=${b.dataset.nekran}`, 'Pełny ekran napisu i odliczań jest na tablicy.');
+    });
+  }
+  $('odl-dodaj').addEventListener('click', () => {
+    const nazwa = $('odl-nazwa').value, data = $('odl-data').value;
+    const blad = M.bladOdliczania(nazwa, data, stan && stan.teraz > 0 ? stan.teraz : Date.now());
+    if (blad) { wynik(blad, true); return; }
+    const miejsce = M.wolneMiejsce(stan && stan.odl);
+    if (miejsce < 0) { wynik('Wszystkie trzy miejsca zajęte.', true); return; }
+    const adres = M.adresOdliczania(miejsce, M.normalizuj(nazwa, M.MAX_NAZWA).tekst, data, Number($('odl-kolor').value), $('odl-pasek').checked);
+    wyslijPolecenie(adres, 'Zapisano odliczanie na tablicy.').then((ok) => { if (ok) $('odl-nazwa').value = ''; });
+  });
+  $('odl-nazwa').addEventListener('input', () => {
+    const r = M.normalizuj($('odl-nazwa').value, M.MAX_NAZWA);
+    $('odl-podglad').textContent = r.tekst ? 'Na tablicy: ' + r.tekst : '';
+  });
+  ustawKolor(0);
+  setInterval(() => { if (typeof sparowany !== 'undefined' && sparowany) pokazStan(); }, 1000);
 })();
 )PILOT";
 

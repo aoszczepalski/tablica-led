@@ -138,7 +138,9 @@
         return new Response(new Uint8Array(rdzen.klatka()), { headers: { 'Content-Type': 'application/octet-stream' } });
       case '/api/polecenie': {
         const p = url.searchParams;
-        if (!rdzen.poleceniePilota(p.get('c') ?? '', p.get('v') ?? '0', p.get('min') ?? '0', teraz)) return json({ blad: 'zle polecenie' }, 400);
+        const tresc = rdzen.polecenieTresci(url.search.slice(1), teraz);
+        if (tresc === -1) return json({ blad: 'zle polecenie' }, 400);
+        if (tresc === 0 && !rdzen.poleceniePilota(p.get('c') ?? '', p.get('v') ?? '0', p.get('min') ?? '0', teraz)) return json({ blad: 'zle polecenie' }, 400);
         rysuj(teraz);
         return json({ ok: true });
       }

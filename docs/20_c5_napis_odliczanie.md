@@ -1,6 +1,6 @@
 # 20. Pilot 2.0, C5: własny napis i własne odliczanie do daty (makieta do akceptacji)
 
-Stan 6.12.2026: **tylko makieta i opis, kodu rdzenia ani firmware nie ma.** Kod dopiero po akceptacji i na osobne polecenie. Rekomendacje z końca dokumentu są wpisane do `docs/decyzje_bez_pytania.md` jako przyjęte (właściciel przegląda hurtem).
+Stan 7.12.2026: **zaprogramowane** (rdzeń, firmware, strona pilota, symulator), na sprzęcie nieuruchomione. Poniższy opis powstał przed kodem; decyzje z wdrożenia są w `docs/decyzje_bez_pytania.md` (wiersze "C5 kod").
 
 - Makieta strony: `docs/makiety/pilot_napis_odliczanie.html` (jeden plik, bez zewnętrznych zasobów, nic nie łączy się z tablicą, układ i kolory jak `docs/makiety/pilot_uklad.html`). Stan początkowy z adresu: `#s=pusto|napis-pasek|napis-ekran|translit|odl`.
 - Zrzuty strony 390 px (skala 2): `docs/img/pilot_napis_pusto.png`, `pilot_napis_pasek.png`, `pilot_napis_ekran.png`, `pilot_napis_translit.png` (ogonki i znaki spoza czcionki), `pilot_napis_odliczania.png`.

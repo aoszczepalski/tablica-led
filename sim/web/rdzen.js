@@ -1,7 +1,7 @@
 // Ładuje rdzeń C++ (WebAssembly) i daje stronie wygodne funkcje. Używa go też test w Node.
 // Układ tablicy wyników musi zgadzać się z sim/api.cpp.
 
-export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysowanie'];
+export const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysowanie', 'Napis i odliczanie'];
 // Napisy do identyfikatorów z tabeli wyboru rdzenia (core/screen_choice.cpp). Które wiersze są i czy działają, mówi rdzeń;
 // test (tests/sim/dymny.mjs) pilnuje, że każdy wiersz ma tu napis.
 export const ETYKIETY_WYBORU = {
@@ -10,6 +10,7 @@ export const ETYKIETY_WYBORU = {
   'kalendarz.tydzien': 'KALENDARZ TYDZIEŃ', 'kalendarz.miesiac': 'KALENDARZ MIESIĄC', 'swiat.mapa': 'MAPA ŚWIATA',
   'swiat.niebo': 'KSIĘŻYC I NIEBO', 'swiat.uklad': 'UKŁAD SŁONECZNY', 'swiat.swieta': 'ŚWIĄTECZNY F5',
   'inne.f8': 'WARSZAWA, SAMOLOTY (F8, tylko na czas)', 'inne.mandelbrot': 'MANDELBROT (F7)', 'inne.rysowanie': 'RYSOWANIE',
+  'inne.napis': 'NAPIS I ODLICZANIE',
 };
 const PIKSELE = 128 * 64;
 // Kolejność jak CommandKind w core/remote.h.
@@ -164,6 +165,15 @@ export async function wczytajRdzen(bajty) {
       new Uint8Array(x.memory.buffer, x.tl_data_ptr(), bajty.length).set(bajty);
       const n = (t) => new TextEncoder().encode(t).length;
       return x.tl_pilot_command(n(nazwa), n(wartosc), n(minuty), teraz) === 1;
+    },
+
+    // Polecenia z treścią (napis, odliczanie): cały napis zapytania, rozbierany tym samym kodem co w tablicy.
+    // 0: to nie takie polecenie, 1: wykonane, -1: odrzucone.
+    polecenieTresci(zapytanie, teraz = Date.now()) {
+      const bajty = new TextEncoder().encode(zapytanie);
+      if (bajty.length > 400) return -1;
+      new Uint8Array(x.memory.buffer, x.tl_data_ptr(), bajty.length).set(bajty);
+      return x.tl_content_command(bajty.length, teraz);
     },
 
     // Rysowanie z telefonu (usługa z firmware/logika/rysunki.cpp). op jak w tl_draw (sim/api.cpp): 0 start, 1 koniec, 2 paczka,

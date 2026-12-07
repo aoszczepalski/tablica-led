@@ -68,7 +68,7 @@ const DOMYSLNY = [[0, 0, 0]];
   // 1. Model w kwadransach: przedziały, północ, zbijanie sąsiednich o tym samym ekranie.
   const p = page(() => null);
   const P = (kod) => p.run(kod);
-  p.context.stan = { wyborDost: Array(17).fill(0), teraz: 1000000 };
+  p.context.stan = { wyborDost: Array(18).fill(0), teraz: 1000000 };
   p.run('stan = this.stan');
   assert.strictEqual(P('PLAN.przedzialy(PLAN.wszystkie(0, 0)).length'), 1);
   assert.strictEqual(P('PLAN.przedzialy(PLAN.maluj(PLAN.wszystkie(0, 0), 68, 88, PLAN.komorka(10, 0))).length'), 2);
@@ -135,7 +135,7 @@ const DOMYSLNY = [[0, 0, 0]];
     if (adres === '/api/plan') return { json: odpowiedzPlanu(DOMYSLNY, DOMYSLNY, false, 0) };
     return null;  // /api/stan i klatka nie wracają
   });
-  q.context.stan = { wyborDost: Array(17).fill(0), teraz: 1000000 };
+  q.context.stan = { wyborDost: Array(18).fill(0), teraz: 1000000 };
   q.run('stan = this.stan; sparowany = true');
   const E = q.elements;
   E['plan-dodaj'].click();
@@ -168,7 +168,7 @@ const DOMYSLNY = [[0, 0, 0]];
 
   // 6. Tablica odrzuciła plan (400): komunikat z powodem, szkic zostaje.
   const r = page((adres, opcje) => (adres === '/api/plan' && opcje.method === 'POST' ? { status: 400, json: { blad: 'zly plan', powod: 'zla tresc polecenia' } } : null));
-  r.context.stan = { wyborDost: Array(17).fill(0), teraz: 1000000 };
+  r.context.stan = { wyborDost: Array(18).fill(0), teraz: 1000000 };
   r.run('stan = this.stan');
   r.elements['plan-dodaj'].click();
   r.elements['plan-f-ok'].click();

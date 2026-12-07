@@ -68,3 +68,21 @@ Ten plik ma w gałęzi `firmware` inne sekcje (Pilot 2.0 i poprawki). Przy scala
 3. Pilot: seria zapytań (np. 90 odświeżeń), potem 130 s ciszy bez dotykania pilota: "po 130 s ciszy" bliskie 0 (do ok. 1 KB). Jeśli nadal wyraźnie ujemne, nowy wiersz "zamknięcia połączeń pilota" mówi, czy zamykał serwer (wtedy TIME_WAIT u nas, trzeba ograniczyć zamykanie przez serwer) czy klient (wtedy to nie TIME_WAIT, szukać w httpd i lwIP).
 4. Kalendarz: wiersz pobierania kalendarza ma nie pokazywać kolejnych odłożeń przy wolnych 31 KB i bloku 21-22 KB. Jeśli koszt połączenia przy 26 KB wolnych zepchnie "najmniej od startu" poniżej 12 KB, podnieść próg do 30 KB.
 5. Pasek Notowań: po pobraniu nowych danych (zmiana "DANE Z", nowa cena) pasek nie cofa się na początek. Pogoda: kafel temperatury zostaje przy chwilowym braku Open-Meteo; w uwagach automatu "pogoda teraz z prognozy sprzed N h".
+
+## Własny napis i odliczania (C5, 7.12.2026, na sprzęcie nieuruchomione)
+
+**Zmiany:**
+- Strona pilota ma sekcję **Napis i odliczanie**: napis do 40 znaków w 4 kolorach (bursztyn, biały, błękit, żółty) oraz do 3 odliczań do daty (nazwa do 16 znaków). Polskie znaki zamieniane na litery bez ogonków, tablica sprawdza tekst jeszcze raz.
+- Napis można dać na pasek Notowań (15 min, 1 h, 3 h, 24 h) albo na pełny ekran (kafel **NAPIS I ODLICZANIE** w grupie Inne, także w planie doby). Odliczania mogą też jechać w pasku notowań; dzień po dacie znikają.
+- Zapis w pamięci nieulotnej: klucze `napis` (do 45 B) i `odlicz` (do 76 B), każdy z sumą kontrolną.
+- Poprawka znaleziona przy okazji: serwer pilota miał miejsce na 24 trasy, a tras było 26 od czasu rysowania, więc `/api/paruj` i `/api/wyloguj` by się nie zarejestrowały (parowanie z telefonem by nie działało). Teraz liczba wynika z tabeli.
+
+**Co odczytać w Diagnostyce:** wiersze pamięci (wewnętrzna wolna i największy blok) przed i po kilku zapisach napisu; oczekiwana różnica ok. 0. Wiersz czasu rysowania ekranu 13 (napis) i, jak zwykle, powód ostatniego restartu.
+
+**Co przetestować na iPhonie (Safari):**
+1. Sparuj telefon od nowa (sprawdzenie poprawki tras).
+2. Wpisz napis z polskimi znakami i emoji: podgląd "Na tablicy: ..." ma zgadzać się z tablicą.
+3. Zapisz, daj na pasek na 15 min, potem **Zdejmij z paska**; daj na pełny ekran na 15 min i na stałe.
+4. Dodaj 3 odliczania (jedno na dziś), usuń jedno; sprawdź wybór daty w polu iOS.
+5. Odłącz zasilanie i włącz: napis i odliczania zostają, napis na pasku nie wraca.
+6. Na panelu: czytelność małego układu (5 wierszy) i beżowej daty przy nocnej jasności.

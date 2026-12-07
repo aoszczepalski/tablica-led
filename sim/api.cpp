@@ -14,6 +14,7 @@
 #include "spolki_data.h"
 #include "framebuffer.h"
 #include "light.h"
+#include "napis_zapis.h"
 #include "panel_model.h"
 #include "pilot.h"
 #include "power_estimate.h"
@@ -113,9 +114,14 @@ bool drawingLiveShown = false;  // ostatnia klatka pokazywała bieżące płótn
 int drawingSlotOut = 0;
 std::string drawingJson;
 
+// Własny napis i odliczania (C5): jak pamięć nieulotna tablicy, ale giną po odświeżeniu strony.
+CustomContent simContent;
+int64_t simNowMs = 0;  // ostatni czas z rysowania albo polecenia (odliczania liczą się od niego)
+
 // Dostępność wyboru jak na tablicy: rysowanie ma pamięć, a "na stałe" wymaga zapisanego rysunku w buforze do pokazania.
 ChoiceAvailability simAvailability() {
   ChoiceAvailability avail = choiceAvailability(board, true);
+  avail.customPages = customPages(simContent, simNowMs);
   avail.drawingReady = true;
   avail.drawingPinned = drawingService.pinnedSlot() >= 0 ? 1 : 0;
   return avail;
@@ -144,6 +150,7 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.changePalette = changePaletteSel;
   s.pinnedGroup = pinnedGroupSel;
   s.pinnedView = pinnedViewSel;
+  s.custom = simContent;
   s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
   s.heatEnabled = true;
   s.heatBoard = heatBoardSelected;
@@ -370,6 +377,21 @@ int tl_pilot_command(int nameLen, int valueLen, int minLen, double nowMs) {
   return applyCommand(remote, command, now, settings, simAvailability()) ? 1 : 0;
 }
 
+// Polecenie z treścią (napis zapytania pod tl_data_ptr): 0 to nie takie polecenie, 1 wykonane, -1 odrzucone.
+TL_EXPORT(tl_content_command)
+int tl_content_command(int length, double nowMs) {
+  if (length < 0 || length > kDataCapacity) return -1;
+  simNowMs = static_cast<int64_t>(nowMs);
+  const char* error = "";
+  const fw::ContentChange change = fw::applyContentCommand(std::string_view(dataText, static_cast<std::size_t>(length)), simNowMs,
+                                                           simContent, error);
+  if (change == fw::ContentChange::kNotMine) return 0;
+  if (change == fw::ContentChange::kError) return -1;
+  settings.custom = simContent;
+  if (simContent.text.text[0] == '\0') remote.textStripUntilMs = 0;
+  return 1;
+}
+
 // Stan jako /api/stan tablicy: ten sam kod (fw::statusJsonInto), pola z rdzenia. Diagnostyka sprzętu zostaje pusta.
 // Wołać po tl_render z tym samym czasem. Zwraca długość tekstu; wskaźnik: tl_pilot_json_ptr.
 TL_EXPORT(tl_pilot_status)
@@ -429,6 +451,8 @@ int tl_pilot_status(double nowMs) {
   st.drawSaved = drawingService.savedCount();
   st.drawPinned = drawingService.pinnedSlot();
   st.drawUndo = drawingService.undoCount();
+  st.custom = settings.custom;
+  st.textStripUntilMs = remote.textStripUntilMs;
   st.lux = -1;
   st.autoPercent = autoLight.valid ? autoLight.percent : -1;
   fw::statusJsonInto(st, pilotJson);
@@ -442,6 +466,7 @@ TL_EXPORT(tl_pilot_json_ptr) const char* tl_pilot_json_ptr() { return pilotJson.
 TL_EXPORT(tl_render)
 void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, int panelLook) {
   const auto now = static_cast<int64_t>(nowMs);
+  simNowMs = now;
   expireRemote(remote, now);
   validateChoice(remote, settings, simAvailability());  // jak tablica: wybór bez danych wraca do NOTOWAN
   const Segment segment = segmentAt(now, settings.schedule);

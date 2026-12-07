@@ -24,6 +24,7 @@
 #include "nadzor_lacza.h"
 #include "pamiec_modelu.h"
 #include "pilot_odpowiedz.h"
+#include "napis_zapis.h"
 #include "plan_zapis.h"
 #include "rysowanie.h"
 #include "stosy.h"
@@ -69,6 +70,7 @@ uint32_t planVersion = 0;
 std::string drawJson;  // stały bufor odpowiedzi /api/rysunki (kDrawListJsonCapacity, jeden blok w PSRAM)
 std::string planJson;  // stały bufor odpowiedzi /api/plan (kPlanJsonCapacity, jeden blok w PSRAM)
 UserPlan planDraft;
+CustomContent liveContent;  // napis i odliczania (C5), pod Guard; zapis w pamięci nieulotnej robi handler
 Settings planScratch;
 int64_t lastPlanSaveMs = -1000000;
 
@@ -395,18 +397,59 @@ void handleStatus() {
   sendJson(200, *json);  // tekst w buforze czyta tylko zadanie serwera (jedno); pilotReport dotyka stanu, nie tekstu
 }
 
+// Ustawienia z planem i treściami zapisanymi na tablicy (scratch: bez kopii na stosie zadania serwera).
+const Settings& liveSettingsCopy() {
+  planScratch = config->settings;
+  Guard guard;
+  planScratch.schedule.plan = livePlan;
+  planScratch.custom = liveContent;
+  return planScratch;
+}
+
+// Napis i odliczania (C5): polecenie w całości w adresie (logika/napis_zapis). false: to inne polecenie.
+bool handleContentCommand(const char* query) {
+  CustomContent next;
+  {
+    Guard guard;
+    next = liveContent;
+  }
+  const int64_t now = utcNowMs();
+  const char* reason = "";
+  const fw::ContentChange change = fw::applyContentCommand(query, now, next, reason);
+  if (change == fw::ContentChange::kNotMine) return false;
+  if (change == fw::ContentChange::kError || now < 0) {
+    char text[160];
+    snprintf(text, sizeof text, "{\"blad\":\"zle polecenie\",\"powod\":\"%s\"}", now < 0 ? "brak czasu" : reason);
+    sendJson(400, text);
+    return true;
+  }
+  const bool saved = change == fw::ContentChange::kText ? saveCustomText(next.text) : saveCountdowns(next);
+  if (!saved) {
+    sendJson(500, "{\"blad\":\"zapis sie nie udal\"}");
+    return true;
+  }
+  {
+    Guard guard;
+    liveContent = next;
+    if (next.text.text[0] == '\0') remote.textStripUntilMs = 0;
+  }
+  sendJson(200, "{\"ok\":true}");
+  return true;
+}
+
 void handleCommand() {
   if (!admit(true, true)) return;
   Command command;
   char query[200], nameBuf[80], valueBuf[80], minBuf[80];
   if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) query[0] = '\0';
+  if (handleContentCommand(query)) return;
   if (!fw::commandFromArgs(queryArg(query, "c", nameBuf, sizeof nameBuf), queryArg(query, "v", valueBuf, sizeof valueBuf),
                            queryArg(query, "min", minBuf, sizeof minBuf), command)) {
     sendJson(400, "{\"blad\":\"zle polecenie\"}");
     return;
   }
   const int64_t now = utcNowMs();
-  if (now < 0 || !remoteApply(command, now, config->settings)) {
+  if (now < 0 || !remoteApply(command, now, liveSettingsCopy())) {
     sendJson(400, "{\"blad\":\"zle polecenie\"}");
     return;
   }
@@ -450,13 +493,6 @@ void sendPlan(const Settings& settings, bool preview) {
   sendJson(200, planJson);
 }
 
-// Ustawienia z planem zapisanym na tablicy (scratch: bez kopii na stosie zadania serwera).
-const Settings& settingsWithLivePlan() {
-  planScratch = config->settings;
-  Guard guard;
-  planScratch.schedule.plan = livePlan;
-  return planScratch;
-}
 
 void sendPlanError(const char* reason) {
   char text[200];
@@ -466,7 +502,7 @@ void sendPlanError(const char* reason) {
 
 void handlePlanGet() {
   if (!admit(false, true)) return;
-  sendPlan(settingsWithLivePlan(), false);
+  sendPlan(liveSettingsCopy(), false);
 }
 
 // Zapis planu z pilota. Walidacja w rdzeniu (planValid): niedozwolony ekran, granice, liczba przedziałów. Zapis do flash
@@ -498,7 +534,7 @@ void handlePlanSave() {
     livePlan = planDraft;
     planVersion = planVersion + 1;
   }
-  sendPlan(settingsWithLivePlan(), false);
+  sendPlan(liveSettingsCopy(), false);
 }
 
 // Podgląd szkicu bez zapisu: to samo co GET, ale dla planu z treści polecenia.
@@ -528,7 +564,7 @@ void handlePlanDefault() {
     livePlan = UserPlan();
     planVersion = planVersion + 1;
   }
-  sendPlan(settingsWithLivePlan(), false);
+  sendPlan(liveSettingsCopy(), false);
 }
 
 // Rysowanie z telefonu (C11, docs/18_rysowanie.md)
@@ -884,6 +920,7 @@ void servePage(const char* type, const char* body, bool page) {
 
 void handleDrawJs() { servePage("text/javascript; charset=utf-8", kPilotDrawJs, false); }
 void handlePlanJs() { servePage("text/javascript; charset=utf-8", kPilotPlanJs, false); }
+void handleTextJs() { servePage("text/javascript; charset=utf-8", kPilotTextJs, false); }
 void handlePage() { servePage("text/html; charset=utf-8", kPilotIndex, true); }
 void handleCss() { servePage("text/css; charset=utf-8", kPilotCss, false); }
 void handleJs() { servePage("text/javascript; charset=utf-8", kPilotJs, false); }
@@ -915,21 +952,6 @@ esp_err_t notFound(httpd_req_t* request, httpd_err_code_t) {
 }
 
 bool startHttpServer() {
-  httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-  cfg.server_port = 80;
-  cfg.stack_size = fw::kStackHttpd;
-  cfg.task_priority = 1;
-  cfg.core_id = 0;
-  cfg.max_open_sockets = kMaxSockets;      // zapas na gniazda pobierania danych i samolotów (LWIP_MAX_SOCKETS 10)
-  cfg.max_uri_handlers = 24;
-  cfg.lru_purge_enable = true;   // pełna tablica gniazd: zamyka najdawniej używane zamiast odrzucać nowe
-  cfg.recv_wait_timeout = 4;
-  cfg.send_wait_timeout = 4;
-  cfg.close_fn = closeSession;  // jak domyślne close(), plus liczenie, kto zamknął pierwszy (Diagnostyka)
-  if (httpd_start(&httpServer, &cfg) != ESP_OK) {
-    httpServer = nullptr;
-    return false;
-  }
   struct Route {
     const char* uri;
     httpd_method_t method;
@@ -943,6 +965,7 @@ bool startHttpServer() {
       {"/ikona.png", HTTP_GET, handleIcon},
       {"/plan.js", HTTP_GET, handlePlanJs},
       {"/rysuj.js", HTTP_GET, handleDrawJs},
+      {"/napis.js", HTTP_GET, handleTextJs},
       {"/api/rysuj", HTTP_POST, handleDrawPacket},
       {"/api/rysuj/sesja", HTTP_POST, handleDrawSession},
       {"/api/plotno", HTTP_GET, handleCanvas},
@@ -963,6 +986,22 @@ bool startHttpServer() {
       {"/api/paruj", HTTP_POST, handlePair},
       {"/api/wyloguj", HTTP_POST, handleLogoutAll},
   };
+  httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+  cfg.server_port = 80;
+  cfg.stack_size = fw::kStackHttpd;
+  cfg.task_priority = 1;
+  cfg.core_id = 0;
+  cfg.max_open_sockets = kMaxSockets;      // zapas na gniazda pobierania danych i samolotów (LWIP_MAX_SOCKETS 10)
+  // Liczone z tabeli tras: stala liczba mniejsza od tabeli po cichu gubila ostatnie trasy (parowanie).
+  cfg.max_uri_handlers = static_cast<uint16_t>(sizeof kRoutes / sizeof kRoutes[0]);
+  cfg.lru_purge_enable = true;   // pełna tablica gniazd: zamyka najdawniej używane zamiast odrzucać nowe
+  cfg.recv_wait_timeout = 4;
+  cfg.send_wait_timeout = 4;
+  cfg.close_fn = closeSession;  // jak domyślne close(), plus liczenie, kto zamknął pierwszy (Diagnostyka)
+  if (httpd_start(&httpServer, &cfg) != ESP_OK) {
+    httpServer = nullptr;
+    return false;
+  }
   for (const Route& route : kRoutes) {
     httpd_uri_t uri = {};
     uri.uri = route.uri;
@@ -1096,6 +1135,18 @@ void remoteGetPlan(UserPlan& out, uint32_t* version) {
   Guard guard;
   out = livePlan;
   if (version != nullptr) *version = planVersion;
+}
+
+void remoteInitContent(const CustomContent& content) {
+  if (lock == nullptr) return;
+  Guard guard;
+  liveContent = content;
+}
+
+void remoteGetContent(CustomContent& out) {
+  if (lock == nullptr) return;  // przed beginRemote: zostają treści z ustawień
+  Guard guard;
+  out = liveContent;
 }
 
 void remoteSetAvailability(const ChoiceAvailability& avail) {

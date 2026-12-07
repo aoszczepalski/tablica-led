@@ -21,6 +21,10 @@ void savePinnedChoice(const std::string& text);
 // którego saveConfig nie rusza. loadConfig wczytuje go do config.settings.schedule.plan. saveUserPlan: false, gdy plan
 // niepoprawny albo zapis się nie udał. clearUserPlan: plan domyślny (brak klucza).
 bool saveUserPlan(const tablica::UserPlan& plan);
+// Własny napis i odliczania (C5): klucze "napis" i "odlicz" (logika/napis_zapis, z CRC16). loadConfig wczytuje je do
+// config.settings.custom, saveConfig ich nie rusza. Pusta treść kasuje klucz. false: zapis się nie udał.
+bool saveCustomText(const tablica::CustomText& text);
+bool saveCountdowns(const tablica::CustomContent& content);
 void clearUserPlan();
 
 // Numer rysunku pokazywanego na stałe (C11 Rysowanie): 0 Szkic, 1-16 rysunki, -1 brak. Osobny klucz "rysnr", którego saveConfig

@@ -147,7 +147,8 @@ def main():
     krok("strona pilota: sekcja Ekrany (wybór grup i widoków)", ["node", "tests/pilot_js/wybor.test.js"])
     krok("strona pilota: edytor planu doby (model, ładunek, zapis)", ["node", "tests/pilot_js/plan.test.js"])
     krok("strona pilota: rysowanie (paczki, kolejka, prąd, współrzędne)", ["node", "tests/pilot_js/rysuj.test.js"])
-    krok("mock/dane.json zgodny z makietami", ["node", "tools/mock/generuj.js", "--sprawdz"])
+    krok("strona pilota: napis i odliczania (normalizacja, polecenia)", ["node", "tests/pilot_js/napis.test.js"])
+    krok("mock/dane.json zgodny z makietami",["node", "tools/mock/generuj.js", "--sprawdz"])
     krok("mock/spolki.json zgodny z danymi przykładowymi makiet", ["node", "tools/mock/spolki.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne",

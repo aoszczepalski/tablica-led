@@ -33,6 +33,8 @@ constexpr ChoiceEntry kEntries[kChoiceEntries] = {
     {ChoiceGroup::kOther, 0, "inne.f8", true, Screen::kWarsaw, -1, ChoiceNeed::kF8Enabled, true},
     {ChoiceGroup::kOther, 1, "inne.mandelbrot", true, Screen::kMandelbrot, -1, ChoiceNeed::kNothing, false},
     {ChoiceGroup::kOther, 2, "inne.rysowanie", true, Screen::kDrawing, -1, ChoiceNeed::kDrawing, false},
+    // Własny napis i odliczania (C5, docs/20_c5_napis_odliczanie.md).
+    {ChoiceGroup::kOther, 3, "inne.napis", true, Screen::kText, -1, ChoiceNeed::kCustomText, false},
 };
 
 constexpr std::string_view kVersionPrefix = "1:";
@@ -61,6 +63,7 @@ ChoiceStatus choiceStatus(int index, const Settings& settings, const ChoiceAvail
   if (!e.programmed) return ChoiceStatus::kNotProgrammed;
   if (e.need == ChoiceNeed::kF8Enabled && !settings.f8Enabled) return ChoiceStatus::kDisabled;
   if (e.need == ChoiceNeed::kDrawing && !avail.drawingReady) return ChoiceStatus::kNoData;
+  if (e.need == ChoiceNeed::kCustomText && avail.customPages <= 0) return ChoiceStatus::kNoData;
   if (e.need == ChoiceNeed::kHeatBoard) {
     if (!settings.heatEnabled) return ChoiceStatus::kDisabled;
     if (avail.heatBoards == kBoardsUnknown) return ChoiceStatus::kWaiting;

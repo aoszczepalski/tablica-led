@@ -52,6 +52,16 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | Ekran | Pasek Notowan po zmianie dlugosci paska | Polozenie jako calka z przyrostow, trzymana w zakresie biezacej dlugosci; przy stalej dlugosci identyczne ze wzorem | wzor "czas ekranu modulo dlugosc" po zmianie dlugosci przesuwa pasek o (liczba okrazen x roznica dlugosci); wzorce golden bez zmian |
 | Ekran | Skok zegara ekranu (nowy pokaz tego samego ekranu) | zostaje jak dawniej: pasek zaczyna od poczatku | to decyzja o animacji (zegar rusza od zera przy nowym pokazie), nie objaw ze zgloszenia |
 | Pogoda | Co robic, gdy Open-Meteo milczy ponad 3 h | Pipeline bierze "teraz" z zapisanej prognozy godzinowej (do 24 h; ostrzezenie dopiero po 12 h); tablica zatrzymuje poprzednia pogode do 6 h, gdy plik jej nie ma | temperatura z prognozy mylila sie o 1-2 stopnie, a brak kafla jest gorszy; ikona dnia/nocy z przyblizenia dlugosci dnia |
+| C5 kod | Ekran napisu w "Nastepny", pokazie i poleceniu ekran | nie wchodzi; mozna go wybrac kaflem i uzyc w planie wlasnym | bez zapisanej tresci bylby pusty |
+| C5 kod | Plan wlasny wskazuje napis, a tresci brak | NOTOWANIA; pelny ekran wywolany bez tresci pokazuje BRAK NAPISU | nigdy pusty ekran z planu |
+| C5 kod | Odliczanie po terminie | znika z tablicy i strony, miejsce wolne (zapis w NVS zostaje do nadpisania) | bez zapisu flash o polnocy |
+| C5 kod | Co konczy napis na pasku | koniec czasu (15 min, 1 h, 3 h, 24 h), "Wroc do planu", usuniecie napisu, restart | jak inne nadpisania pilota |
+| C5 kod | Dlugi napis na pasku | przewija sie od prawej, okres szerokosc napisu + 128 kolumn, predkosc paska (28 diod/s przy 1x) | napis wchodzi caly i wychodzi caly |
+| C5 kod | Odliczania w pasku | po ostrzezeniach, przed pierwsza pozycja notowan | ostrzezenia sa wazniejsze |
+| C5 kod | Dodatkowe zamiany znakow | takze Y, R, D, N, O, I, U ze znakami czeskimi i zachodnimi; plus w adresie zostaje plusem | strona koduje encodeURIComponent |
+| C5 kod | Ikona braku WiFi na ekranie napisu | kolumna 40, wiersz 1 (miedzy zegarem a "WRACA ZA") | tam nic nie jest rysowane |
+| C5 kod | Symulator | napis i odliczania tylko w pamieci strony, znikaja po odswiezeniu | symulator nie ma NVS |
+| Poprawka przy C5 | Serwer pilota mial 24 miejsca na trasy, a tabela miala ich 26 od rysowania | liczba miejsc liczona z tabeli tras | ostatnie trasy (/api/paruj, /api/wyloguj) nie rejestrowaly sie, wiec parowanie na tablicy by nie dzialalo |
 
 ## Blokady
 

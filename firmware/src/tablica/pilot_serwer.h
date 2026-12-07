@@ -26,6 +26,9 @@ void remoteSaveChoice();
 // zapisu (rośnie z każdą zmianą; nullptr: bez numeru).
 void remoteInitPlan(const tablica::UserPlan& plan);
 void remoteGetPlan(tablica::UserPlan& out, uint32_t* version);
+// Własny napis i odliczania (C5): raz po wczytaniu ustawień, potem zmienia je pilot. Pętla rysowania kopiuje je co obieg.
+void remoteInitContent(const tablica::CustomContent& content);
+void remoteGetContent(tablica::CustomContent& out);
 // Aktualny stan; nadpisanie, którego czas minął, jest już zakończone.
 tablica::Remote remoteGet(int64_t nowMs);
 

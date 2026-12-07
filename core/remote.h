@@ -68,6 +68,7 @@ struct Remote {
   int64_t timedSinceMs = 0;   // od kiedy (zegar animacji ekranu)
   int64_t timedUntilMs = 0;   // do kiedy (UTC), 0 gdy brak
   int changeColors = -1;      // kolory zmian: -1 według ustawień, 0 zielony/czerwony, 1 cyjan/pomarańcz (trwałe, nie wraca z planem)
+  int64_t textStripUntilMs = 0;  // do kiedy własny napis zastępuje pasek Notowań, 0: nie; tylko w pamięci
 };
 
 enum class CommandKind : uint8_t {
@@ -100,6 +101,7 @@ enum class CommandKind : uint8_t {
   kPinScreen,      // value: wiersz tabeli wyboru (screen_choice); minutes: 0 i mniej na stałe (0 NOTOWANIA czyści wybór),
                    // więcej: na tyle minut, potem wraca wybór na stałe albo plan. Nieaktywny wiersz, a także wiersz
                    // tylko na czas (F8) bez czasu: false
+  kTextStrip,      // własny napis zamiast paska: minutes 15, 60, 180 albo 1440; 0 kończy. Bez zapisanego napisu: false
 };
 
 struct Command {
@@ -176,7 +178,8 @@ Settings withRemote(const Settings& settings, const Remote& remote);
 // Dopisuje do ustawień rysowania widok ekranu z planu własnego (heat, kalendarz) z Shown. Wołać po withRemote.
 void applyPlanView(Settings& settings, const Shown& shown);
 
-// Polecenie z nazwy (adres pilota): ekran, plan, nastepny, poprzedni, jasniej, ciemniej, wygas, wlacz, paleta, f8, wybor.
+// Polecenie z nazwy (adres pilota): ekran, plan, nastepny, poprzedni, jasniej, ciemniej, wygas, wlacz, paleta, f8, wybor,
+// napispasek.
 bool parseCommand(std::string_view name, int value, int minutes, Command& out);
 
 }  // namespace tablica

@@ -18,8 +18,8 @@ const PLAN = (() => {
   const czasTr = (min) => { const g = Math.floor(min / 60), m = min % 60; return (g ? g + ' h' : '') + (g && m ? ' ' : '') + (m ? m + ' min' : '') || '0 min'; };
 
   // Wiersze tabeli wyboru (numery jak w core/screen_choice.cpp) i ich wygląd na osi doby.
-  const KROTKO = ['NOTOWANIA', 'HEAT', 'HEAT', 'HEAT', 'HEAT', 'WIG20', 'MAG7', 'KAL', 'KAL', 'KAL', 'MAPA', 'NIEBO', 'UKŁAD', 'F5', 'F8', 'MAND', 'RYS'];
-  const KOLORY = ['#5ab4ff', '#d98e4a', '#d98e4a', '#d98e4a', '#d98e4a', '#8fa0b3', '#8fa0b3', '#6cc6c6', '#6cc6c6', '#6cc6c6', '#3fb97a', '#9b7bff', '#ffb000', '#ff6b6b', '#c7d46a', '#e05cc0', '#aaaaaa'];
+  const KROTKO = ['NOTOWANIA', 'HEAT', 'HEAT', 'HEAT', 'HEAT', 'WIG20', 'MAG7', 'KAL', 'KAL', 'KAL', 'MAPA', 'NIEBO', 'UKŁAD', 'F5', 'F8', 'MAND', 'RYS', 'NAPIS'];
+  const KOLORY = ['#5ab4ff', '#d98e4a', '#d98e4a', '#d98e4a', '#d98e4a', '#8fa0b3', '#8fa0b3', '#6cc6c6', '#6cc6c6', '#6cc6c6', '#3fb97a', '#9b7bff', '#ffb000', '#ff6b6b', '#c7d46a', '#e05cc0', '#aaaaaa', '#ffd27a'];
   const KOLOR_NOCY = '#5563d6';
   const WIERSZ_F8 = 14;
   const nazwa = (kod) => (kod === NOC ? 'CYKL NOCNY' : (WYBOR[kod] ? WYBOR[kod][2] : 'NIEZNANY EKRAN'));

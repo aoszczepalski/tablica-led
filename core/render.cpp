@@ -11,6 +11,7 @@
 #include "screens/solar_screen.h"
 #include "screens/spolki_screen.h"
 #include "screens/test_card.h"
+#include "screens/text_screen.h"
 #include "screens/xmas_screen.h"
 
 namespace tablica {
@@ -25,6 +26,8 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
       options.pinnedCountry = settings.pinnedCountry;
       options.tickerPaused = settings.tickerPaused;
       options.tickerSpeed = settings.tickerSpeed;
+      options.custom = &settings.custom;
+      options.textOnStrip = settings.textOnStrip;
       drawDayScreen(frame, nowMs, screenMs, data, options);
       break;
     }
@@ -66,6 +69,7 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
         frame.copy(view);
       }
       break;
+    case Screen::kText: drawTextScreen(frame, nowMs, screenMs, settings.custom, settings.viewEndMs); break;
     case Screen::kMandelbrot: {
       MandelbrotLayers* layers = cache != nullptr ? cache->mandelbrot : nullptr;
       if (layers == nullptr) {

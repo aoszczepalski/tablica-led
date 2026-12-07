@@ -1,4 +1,6 @@
 #include "pilot.h"
+
+#include "napis_zapis.h"
 #include "calendar_data.h"
 #include "pliki_dodatkowe.h"
 #include "spolki_data.h"
@@ -333,6 +335,7 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.drawPinned);
   putKey(out, "rysK");
   put(out, s.drawUndo);
+  appendContentStatus(out, s.custom, s.textStripUntilMs, s.nowMs);
   putKey(out, "teraz");
   put(out, s.nowMs);
   putKey(out, "daneZ");

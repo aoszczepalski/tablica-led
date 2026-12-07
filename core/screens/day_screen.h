@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "../custom_content.h"
 #include "../data_model.h"
 #include "../framebuffer.h"
 
@@ -69,6 +70,8 @@ struct DayOptions {
   int pinnedCountry = -1;   // indeks kraju z rotacji pokazywany stale w pierwszym wierszu rotacji, -1 brak
   bool tickerPaused = false;
   int tickerSpeed = 1;      // 0 = 0,5x, 1 = 1x, 2 = 2x
+  const CustomContent* custom = nullptr;  // napis i odliczania z pilota (C5), nullptr: brak
+  bool textOnStrip = false;               // napis zamiast paska
 };
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, const DayOptions& options);
 

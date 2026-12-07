@@ -8,7 +8,11 @@ namespace {
 
 int clampInt(int v, int low, int high) { return v < low ? low : (v > high ? high : v); }
 
-bool selectable(int screen) { return screen >= 0 && screen < kScreenCount && screen != static_cast<int>(Screen::kDrawing); }
+bool selectable(int screen) {
+  // Rysunek i własny napis tylko przez wybór ekranu (sprawdza, czy jest co pokazać).
+  return screen >= 0 && screen < kScreenCount && screen != static_cast<int>(Screen::kDrawing) &&
+         screen != static_cast<int>(Screen::kText);
+}
 
 // Lista dla "następny" i "poprzedni", w kolejności numerów ekranów.
 int indexIn(const Screen* list, int count, Screen screen) {
@@ -53,6 +57,7 @@ int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
     if (screen == Screen::kWig20 || screen == Screen::kMag7) continue;  // tylko z wyboru w pilocie (wymagają spolki.json)
     if (screen == Screen::kDrawing) continue;  // rysunek: poza pokazem i poza "następny" (tylko wybór ekranu w pilocie)
     if (screen == Screen::kCalendar) continue;  // kalendarz tylko z wyboru ekranu w pilocie (widok dnia, tygodnia albo miesiąca)
+    if (screen == Screen::kText) continue;      // własny napis: poza pokazem i poza "następny"
     out[count++] = screen;
   }
   return count;
@@ -112,6 +117,16 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.choiceSinceMs = 0;
       remote.choiceLost = 0;
       remote.choiceLostEntry = -1;
+      remote.textStripUntilMs = 0;
+      return true;
+    case CommandKind::kTextStrip:
+      if (command.minutes == 0) {
+        remote.textStripUntilMs = 0;
+        return true;
+      }
+      if (command.minutes != 15 && command.minutes != 60 && command.minutes != 180 && command.minutes != 1440) return false;
+      if (settings.custom.text.text[0] == '\0') return false;
+      remote.textStripUntilMs = nowMs + static_cast<int64_t>(command.minutes) * kMinuteMs;
       return true;
     case CommandKind::kNext:
     case CommandKind::kPrevious: {
@@ -345,6 +360,7 @@ void expireRemote(Remote& remote, int64_t nowMs) {
     remote.blankUntilMs = 0;
   }
   if (remote.cinemaUntilMs != 0 && nowMs >= remote.cinemaUntilMs) remote.cinemaUntilMs = 0;
+  if (remote.textStripUntilMs != 0 && nowMs >= remote.textStripUntilMs) remote.textStripUntilMs = 0;
   if (remote.brightnessSet >= 0 && nowMs >= remote.brightnessUntilMs) {
     remote.brightnessSet = -1;
     remote.brightnessUntilMs = 0;
@@ -473,10 +489,12 @@ Settings withRemote(const Settings& settings, const Remote& remote) {
   s.pinnedCountry = remote.pinCountry;
   s.tickerPaused = remote.tickerPaused;
   s.tickerSpeed = remote.tickerSpeed;
+  s.textOnStrip = remote.textStripUntilMs != 0 && s.custom.text.text[0] != '\0';  // wygasłe czyści expireRemote
   return s;
 }
 
 void applyPlanView(Settings& settings, const Shown& shown) {
+  settings.viewEndMs = shown.timed ? shown.endMs : 0;  // "WRACA ZA N MIN" na ekranie napisu
   if (shown.planBoard >= 0) settings.heatBoard = clampInt(shown.planBoard, -1, 3);
   if (shown.planCalendarView >= 0) settings.calendarView = clampInt(shown.planCalendarView, 0, 2);
 }
@@ -497,7 +515,7 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
       {"bieg", CommandKind::kTimeRun},       {"tempo", CommandKind::kTimeRate},
       {"pokaz", CommandKind::kShow},       {"kraj", CommandKind::kPinCountry},
       {"tasma", CommandKind::kTickerPause}, {"tasmatempo", CommandKind::kTickerSpeed},
-      {"wybor", CommandKind::kPinScreen},
+      {"wybor", CommandKind::kPinScreen},     {"napispasek", CommandKind::kTextStrip},
   };
   for (const Entry& e : kEntries) {
     if (e.name == name) {

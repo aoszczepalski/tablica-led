@@ -625,6 +625,7 @@ void setup() {
   if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
   remoteRestoreChoice(config.settings);  // wybór ekranu z pilota przeżywa restart
   remoteInitPlan(config.settings.schedule.plan);  // plan własny z pamięci nieulotnej (blob "planu")
+  remoteInitContent(config.settings.custom);      // własny napis i odliczania (klucze "napis", "odlicz")
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
   memMark("po lacznosci i pilocie (stan)");
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", fw::kStackFetch, nullptr, 1, &fetchHandle, 0);
@@ -667,6 +668,7 @@ void loop() {
   Settings liveSettings = config.settings;
   uint32_t planVersion = 0;
   remoteGetPlan(liveSettings.schedule.plan, &planVersion);
+  remoteGetContent(liveSettings.custom);
   const Settings& settings = liveSettings;
   // Raz po starcie, gdy pilot jest włączony: adres, pod którym wejdzie telefon (gdy tablica.local nie działa).
   static bool addressShown = false;
@@ -700,6 +702,7 @@ void loop() {
     choiceAvail.drawingReady = drawStats.ready;
     choiceAvail.drawingPinned = drawStats.pinned >= 0 ? 1 : 0;
   }
+  choiceAvail.customPages = customPages(settings.custom, now);  // napis i trwające odliczania (C5)
   remoteSetAvailability(choiceAvail);
   if (remoteValidateChoice(settings)) remoteSaveChoice();
   const Remote remote = remoteGet(now);
@@ -849,6 +852,8 @@ void loop() {
     status.heatBoard = shown.heatBoard;
     status.planOwn = settings.schedule.plan.enabled;
     status.planVersion = planVersion;
+    status.custom = settings.custom;
+    status.textStripUntilMs = remote.textStripUntilMs;
     status.choice = remote.choice;
     status.choiceLost = remote.choiceLost;
     status.choiceLostEntry = remote.choiceLostEntry;

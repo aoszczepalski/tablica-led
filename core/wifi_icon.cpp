@@ -34,6 +34,7 @@ WifiIconSpot wifiIconSpot(Screen screen, const BoardData* data) {
     case Screen::kMag7: return {kSpolkiWifiX, kSpolkiWifiY};  // wolny odcinek nagłówka przed zegarem
     case Screen::kCalendar: return {84, 1};   // między widokiem a zegarem
     case Screen::kDrawing: return {1, 1};     // rysunek: lewy górny róg (ikona i tak pojawia się dopiero po 60 s bez WiFi)
+    case Screen::kText: return {40, 1};       // między zegarem a napisem WRACA ZA
     default: return {1, 1};
   }
 }

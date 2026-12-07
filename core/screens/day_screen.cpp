@@ -10,6 +10,7 @@
 #include "../market_clock.h"
 #include "../symbols.h"
 #include "../text.h"
+#include "text_screen.h"
 
 namespace tablica {
 namespace {
@@ -337,6 +338,8 @@ struct ChangeColumn {
   int decimals;  // M i W z jednym miejscem (krótszy pasek), D z dwoma
 };
 
+const CustomContent* gCustom = nullptr;  // z DayOptions na czas rysowania klatki
+
 // Rysuje cały pasek od kolumny `origin` (może być poza ekranem). Zwraca jego długość.
 int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, const BoardData& data,
               int64_t screenMs, int64_t nowMs) {
@@ -344,6 +347,8 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
   for (const Warning& w : warnings) {
     x += drawText(frame, x, kTickerY, "! " + w.text, kF5, w.failure ? color::kRed : color::kYellow) + 10;
   }
+  // Odliczania z pilota idą przed pierwszą pozycją obiegu (docs/20_c5_napis_odliczanie.md).
+  if (gCustom != nullptr) x = drawStripCountdowns(frame, x, kTickerY, nowMs, *gCustom);
   uint32_t index = 0;
   for (const TickerItem& item : data.ticker) {
     ++index;
@@ -642,7 +647,13 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   for (int i = 0; i < 4; ++i) drawRow(frame, 17 + i * 9, rows[i], nowMs, data);
 
   frame.rect(0, 52, 128, 1, color::kSep);
-  drawTicker(frame, screenMs, nowMs, warnings, data);
+  if (options.textOnStrip && options.custom != nullptr && options.custom->text.text[0] != '\0') {
+    drawStripText(frame, screenMs, options.custom->text, kTickerSpeed);
+  } else {
+    gCustom = options.custom;
+    drawTicker(frame, screenMs, nowMs, warnings, data);
+    gCustom = nullptr;
+  }
 }
 
 // Tylko do podgladu wariantow (docs/01_ekrany.md): jasnosc sekundnika i paska poza notowaniami.

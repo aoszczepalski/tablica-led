@@ -62,9 +62,9 @@ const wszystkieKafle = (p) => sekcje(p).flatMap((s) => s.kafle);
 const kafelNazwany = (p, n) => wszystkieKafle(p).find((k) => nazwa(k) === n);
 const czekaj = () => new Promise((r) => setTimeout(r, 30));
 
-// Stan tablicy: wszystko dostępne poza podanymi kodami (numer wiersza -> ChoiceStatus). 17 wierszy jak w rdzeniu.
+// Stan tablicy: wszystko dostępne poza podanymi kodami (numer wiersza -> ChoiceStatus). 18 wierszy jak w rdzeniu.
 function stanZ(kody = {}, reszta = {}) {
-  const dost = Array(17).fill(0);
+  const dost = Array(18).fill(0);
   for (const [i, k] of Object.entries(kody)) dost[Number(i)] = k;
   return { wybor: -1, wyborBrak: 0, wyborBrakWiersz: -1, wyborCzas: -1, wyborCzasDo: 0, wyborDost: dost, reczny: false, pokazDo: 0, teraz: 1000000, ...reszta };
 }
@@ -73,7 +73,7 @@ function ustaw(p, stan) {
   p.run('stan = this.stan; pokazWybor()');
 }
 // Stan jak dziś: heat i F8 wyłączone (2), Rysowanie w budowie (1), WIG20, MAG 7 i kalendarz czekają na dane (4).
-const JAK_DZIS = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 14: 2, 16: 1 };
+const JAK_DZIS = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 14: 2, 16: 1, 17: 3 };
 
 (async () => {
   const q = page();
@@ -90,8 +90,8 @@ const JAK_DZIS = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 14: 2, 
   ustaw(pelny, stanZ({}));
   assert.deepStrictEqual(sekcje(pelny)[0].kafle.map(nazwa), ['NOTOWANIA', 'WIG20', 'MAG 7', 'HEAT S&P 500', 'HEAT WIG', 'HEAT STOXX 600', 'HEAT KRYPTO',
     'KALENDARZ DZIEŃ', 'KALENDARZ TYDZIEŃ', 'KALENDARZ MIESIĄC']);
-  assert.deepStrictEqual(sekcje(pelny)[2].kafle.map(nazwa), ['WARSZAWA, SAMOLOTY', 'MANDELBROT', 'RYSOWANIE']);
-  assert.strictEqual(wszystkieKafle(pelny).length, 17, 'każdy wiersz tabeli ma kafel dokładnie raz, bez zdublowanego NOTOWANIA');
+  assert.deepStrictEqual(sekcje(pelny)[2].kafle.map(nazwa), ['WARSZAWA, SAMOLOTY', 'MANDELBROT', 'RYSOWANIE', 'NAPIS I ODLICZANIE']);
+  assert.strictEqual(wszystkieKafle(pelny).length, 18, 'każdy wiersz tabeli ma kafel dokładnie raz, bez zdublowanego NOTOWANIA');
   assert.ok(!wszystkieKafle(pelny).some((k) => nazwa(k) === 'WZORNIK DIOD'), 'wzornika nie ma na liście ekranów');
 
   // 2. Aktywny kafel raz: bez wyboru aktywne jest NOTOWANIA (plan doby), napis AKTYWNY.
@@ -128,14 +128,14 @@ const JAK_DZIS = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 14: 2, 
 
   // 3. Niedostępne zwinięte, z powodem w wierszu (F8 ma własny powód), nie są przyciskami.
   assert.strictEqual(q.elements.nied.hidden, false);
-  assert.strictEqual(q.elements['nied-sum'].textContent, 'Niedostępne (11)');
+  assert.strictEqual(q.elements['nied-sum'].textContent, 'Niedostępne (12)');
   const wiersz = (li) => [li.children[0].textContent, li.children[1].textContent];
   assert.deepStrictEqual(q.elements['nied-lista'].children.map(wiersz), [
     ['HEAT S&P 500', 'wyłączone w ustawieniach'], ['HEAT WIG', 'wyłączone w ustawieniach'],
     ['HEAT STOXX 600', 'wyłączone w ustawieniach'], ['HEAT KRYPTO', 'wyłączone w ustawieniach'],
     ['WIG20', 'czekam na dane z sieci'], ['MAG 7', 'czekam na dane z sieci'],
     ['KALENDARZ DZIEŃ', 'czekam na dane z sieci'], ['KALENDARZ TYDZIEŃ', 'czekam na dane z sieci'], ['KALENDARZ MIESIĄC', 'czekam na dane z sieci'],
-    ['WARSZAWA, SAMOLOTY', 'próby F8 wyłączone w ustawieniach'], ['RYSOWANIE', 'w budowie'],
+    ['WARSZAWA, SAMOLOTY', 'próby F8 wyłączone w ustawieniach'], ['RYSOWANIE', 'w budowie'], ['NAPIS I ODLICZANIE', 'brak napisu i odliczania'],
   ]);
   assert.ok(q.elements['nied-lista'].children.every((li) => li.tag === 'li' && !li.handlers.click), 'wiersze niedostępnych nie są przyciskami');
   assert.ok(/<details id="nied" class="nied" hidden>/.test(html) && !/<details id="nied"[^>]*open/.test(html), 'blok Niedostępne jest domyślnie zwinięty');
@@ -224,7 +224,7 @@ const JAK_DZIS = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 14: 2, 
   assert.strictEqual((html.match(/Wróć do planu/g) || []).length, 1, 'jedno miejsce "Wróć do planu doby"');
   assert.strictEqual((html.match(/data-pilot="plan"/g) || []).length, 1);
   const zwijane = html.match(/<details class="sekcja"[^>]*>\s*<summary>[^<]*/g).map((x) => x.replace(/<[^>]*>/g, '').trim());
-  assert.deepStrictEqual(zwijane, ['Rysowanie', 'Plan doby', 'Maszyna czasu', 'Notowania: kraj i pasek', 'Pobór prądu i koszt', 'Ustawienia ekranów', 'Dane', 'Diagnostyka']);
+  assert.deepStrictEqual(zwijane, ['Rysowanie', 'Napis i odliczanie', 'Plan doby', 'Maszyna czasu', 'Notowania: kraj i pasek', 'Pobór prądu i koszt', 'Ustawienia ekranów', 'Dane', 'Diagnostyka']);
   assert.ok(!/<details[^>]*\sopen/.test(html), 'żadna sekcja nie jest domyślnie rozwinięta');
   const kolejnosc = ['id="podglad"', '<h2>Ekrany</h2>', '<summary>Rysowanie', '<summary>Plan doby', '<h2>Jasność</h2>', '<summary>Maszyna czasu', '<summary>Notowania: kraj i pasek', '<summary>Pobór prądu i koszt',
     '<summary>Ustawienia ekranów', '<summary>Dane', '<summary>Diagnostyka'];
@@ -265,8 +265,8 @@ const JAK_DZIS = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 14: 2, 
 
   // 11. Tablica pozycji: KOLEJNOSC obejmuje każdy wiersz raz, a sekcje grup zgadzają się z grupami rdzenia.
   const pokrycie = q.run('KOLEJNOSC.flat().slice().sort((a, b) => a - b).join(",")');
-  assert.strictEqual(pokrycie, Array.from({ length: 17 }, (_, i) => i).join(','));
-  assert.strictEqual(q.run('WYBOR.length'), 17);
+  assert.strictEqual(pokrycie, Array.from({ length: 18 }, (_, i) => i).join(','));
+  assert.strictEqual(q.run('WYBOR.length'), 18);
   assert.strictEqual(q.run('KOLEJNOSC.every((lista, nr) => lista.every((i) => SEKCJA_GRUPY[WYBOR[i][1]] === nr))'), true);
 
   console.log('pilot, sekcja Ekrany: tryb, kafle w sekcjach, aktywny raz, WRÓCI TU, niedostępne z powodem, F8 tylko na czas, sekcje zwinięte, brak starych przycisków');

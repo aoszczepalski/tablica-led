@@ -20,8 +20,9 @@ enum class Screen : uint8_t {
   kMag7 = 10,       // MAG 7 (siedem spolek), poza planem, tylko z wyboru w pilocie
   kCalendar = 11,   // kalendarz (dzień, tydzień, miesiąc wg Settings::calendarView), poza planem
   kDrawing = 12,    // rysunek z telefonu (C11), poza planem i pokazem, tylko z wyboru w pilocie
+  kText = 13,       // własny napis i odliczania (C5), poza planem domyślnym i pokazem, z wyboru w pilocie i z planu własnego
 };
-constexpr int kScreenCount = 13;
+constexpr int kScreenCount = 14;
 
 // Nieprzerwany pokaz jednego ekranu: startMs <= t < endMs (UTC).
 struct Segment {

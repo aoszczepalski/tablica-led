@@ -6,6 +6,7 @@
 #include <vector>
 #include <string_view>
 
+#include "custom_content.h"
 #include "data_model.h"
 #include "remote.h"
 #include "licznik_pobran.h"
@@ -166,6 +167,9 @@ struct PilotStatus {
   int drawSaved = 0;
   int drawPinned = -1;
   int drawUndo = 0;
+  // Własny napis i odliczania (C5): w stanie jako pola napis, napisKol, napisPasek, odl.
+  CustomContent custom;
+  int64_t textStripUntilMs = 0;  // do kiedy napis zastępuje pasek (UTC), 0: nie
   uint32_t planVersion = 0;      // numer zapisu planu: zmiana mówi stronie, że ma pobrać /api/plan jeszcze raz
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)

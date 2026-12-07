@@ -1,7 +1,7 @@
 // Pilot tablicy. Strona nie liczy niczego sama: wysyła polecenia i pokazuje stan oraz klatkę z tablicy.
 'use strict';
 const $ = (id) => document.getElementById(id);
-const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy'];
+const EKRANY = ['Notowania', 'Mapa świata', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik diod', 'Świąteczny', 'Mandelbrot', 'Warszawa z samolotami', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysunek', 'Napis i odliczanie'];
 const STANY_POBRANIA = ['błąd pobierania', 'nowe dane', 'bez zmian (dane aktualne)', 'token odrzucony: dane mogą być stare'];
 const godzina = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
 const dzien = new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit' });
@@ -39,10 +39,11 @@ const WYBOR = [
   ['inne.f8', 5, 'WARSZAWA, SAMOLOTY', 'F8, na żywo'],
   ['inne.mandelbrot', 5, 'MANDELBROT', 'F7, wzory'],
   ['inne.rysowanie', 5, 'RYSOWANIE', 'z telefonu'],
+  ['inne.napis', 5, 'NAPIS I ODLICZANIE', 'własny tekst i daty'],
 ];
 const SEKCJE = ['Rynki', 'Świat i niebo', 'Inne'];
 const SEKCJA_GRUPY = [0, 0, 0, 0, 1, 2];  // grupa rdzenia (ChoiceGroup) -> sekcja strony
-const KOLEJNOSC = [[0, 5, 6, 1, 2, 3, 4, 7, 8, 9], [10, 11, 12, 13], [14, 15, 16]];  // numery wierszy w kolejności kafli
+const KOLEJNOSC = [[0, 5, 6, 1, 2, 3, 4, 7, 8, 9], [10, 11, 12, 13], [14, 15, 16, 17]];  // numery wierszy w kolejności kafli
 const TYLKO_NA_CZAS = ['inne.f8'];  // rdzeń odrzuca je "na stałe" (F8: stałe odpytywanie adsb.fi)
 const POWODY_WYBORU = ['', 'w budowie', 'wyłączone w ustawieniach', 'brak danych', 'czekam na dane z sieci'];
 const NAZWY_TRYBU = { 15: '15 minut', 60: '1 godzinę', 180: '3 godziny' };
@@ -123,6 +124,7 @@ function tylkoNaCzas(indeks) {
 function powodWyboru(s, indeks) {
   const kod = kodWyboru(s, indeks);
   if (kod === 2 && tylkoNaCzas(indeks)) return 'próby F8 wyłączone w ustawieniach';
+  if (kod === 3 && WYBOR[indeks][0] === 'inne.napis') return 'brak napisu i odliczania';
   return POWODY_WYBORU[kod] ?? 'niedostępny';
 }
 
@@ -137,7 +139,7 @@ function wyborCzasowy(s) {
 
 // Jedno źródło prawdy o tym, co jest na tablicy: kafel "Ekran", aktywny kafel, baner i napis pod "Wróć do planu doby"
 // biorą wszystko stąd (wyborCzas, wybor, ekran ze stanu tablicy). Numer wiersza kafla dla ekranu pokazywanego z planu doby.
-const WIERSZ_EKRANU = { 0: 0, 1: 10, 2: 11, 3: 12, 5: 13, 6: 15, 7: 14 };  // EKRANY -> wiersz WYBOR (wzornik i heat bez kafla)
+const WIERSZ_EKRANU = { 0: 0, 1: 10, 2: 11, 3: 12, 5: 13, 6: 15, 7: 14, 13: 17 };  // EKRANY -> wiersz WYBOR (wzornik i heat bez kafla)
 function naTablicy(s) {
   const czasowy = wyborCzasowy(s);
   const staly = wyborStaly(s);

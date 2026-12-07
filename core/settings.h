@@ -1,5 +1,8 @@
 #pragma once
 // Ustawienia tablicy (później edytowane w panelu na telefonie). Wartości domyślne: docs/01_ekrany.md.
+#include <cstdint>
+
+#include "custom_content.h"
 
 namespace tablica {
 
@@ -59,6 +62,11 @@ struct Settings {
   // Kolory zmian na ekranie Dzień (strzałki, zmiany w %): 0 zielony i czerwony, 1 cyjan i pomarańcz (dla osób słabo
   // odróżniających czerwień i zieleń). Stan i otwarcie rynku zostają zielone i czerwone.
   int changePalette = 0;
+  // Własny napis i odliczania z pilota (C5, docs/20_c5_napis_odliczanie.md): trwałe, tablica wczytuje je z pamięci.
+  CustomContent custom;
+  // Poniższe dwa ustawia pilot przy rysowaniu (withRemote, applyPlanView), nie są zapisywane.
+  bool textOnStrip = false;  // napis zamiast paska Notowań
+  int64_t viewEndMs = 0;     // koniec wyboru ekranu na czas (UTC), 0: nie dotyczy
   // Maszyna czasu pilota: ekrany pokazują czas inny niż bieżący, więc zamiast zegara jest data (ustawia withRemote, nie zapisuje się).
   int pinnedCountry = -1;     // pilot: kraj przypięty w pierwszym wierszu rotacji (indeks kRotation), -1 brak
   bool tickerPaused = false;  // pilot: pasek notowań stoi

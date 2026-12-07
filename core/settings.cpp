@@ -26,6 +26,11 @@ Settings sanitized(const Settings& in) {
   p.mapNightMin = clampInt(p.mapNightMin, 0, 240);
   p.skyMin = clampInt(p.skyMin, 0, 240);
   if (!planValid(p.plan)) p.plan = UserPlan();  // plan własny z niedozwolonym ekranem albo złymi granicami: plan domyślny
+  // Napis i odliczania niepoprawne (znaki, długość, kolor, data): jak brak.
+  if (!customTextValid(s.custom.text)) s.custom.text = CustomText();
+  for (Countdown& countdown : s.custom.countdowns) {
+    if (!countdownValid(countdown)) countdown = Countdown();
+  }
   s.brightnessDay = clampInt(s.brightnessDay, 0, 100);
   s.brightnessNight = clampInt(s.brightnessNight, 0, 100);
   s.colorBits = clampInt(s.colorBits, 1, 8);

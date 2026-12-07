@@ -299,7 +299,8 @@ TEST(user_plan_walidacja_i_sanitized) {
   CHECK(planValid(ok));
   CHECK(planValid(UserPlan()));  // wyłączony
   // niedozwolone ekrany: F8 (tylko na czas), Rysowanie (niezaprogramowane), poza tabelą, nieznany kod
-  for (const int bad : {kRowF8, kRowDrawing, 17, 99, 199, 201, 255}) {
+  CHECK(planCodeAllowed(17));  // NAPIS I ODLICZANIE (C5)
+  for (const int bad : {kRowF8, kRowDrawing, 18, 99, 199, 201, 255}) {
     UserPlan p = makePlan(kWork, 5, kWeekend, 2);
     p.entries[0][1].code = static_cast<unsigned char>(bad);
     CHECK(!planValid(p));

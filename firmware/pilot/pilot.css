@@ -141,6 +141,15 @@ button.sw[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff; }
 .narz button { margin: 0; padding: 6px 4px; font-size: .9rem; line-height: 1.15; }
 .kropka { display: inline-block; background: currentColor; vertical-align: middle; margin-right: 4px; }
 .kropka.k1 { width: 5px; height: 5px; } .kropka.k2 { width: 9px; height: 9px; } .kropka.k3 { width: 13px; height: 13px; }
+/* Napis i odliczanie (C5): kolor przycisku jest też podpisany słowem. */
+.kolory-napisu button.nk0 { color: #ffb000; }
+.kolory-napisu button.nk1 { color: #e6e6e6; }
+.kolory-napisu button.nk2 { color: #5ab4ff; }
+.kolory-napisu button.nk3 { color: #ffc400; }
+.kolory-napisu button[aria-pressed="true"] { border-color: var(--akcent); border-width: 2px; font-weight: 700; }
+ul.karty { list-style: none; padding: 0; margin: 6px 0; }
+ul.karty li.karta { border: 1px solid var(--linia); border-radius: 10px; padding: 8px 12px 10px; margin-top: 8px; overflow-wrap: anywhere; }
+#napis-sek button[hidden], #napis-sek .dobry[hidden] { display: none; }
 button.ostrozny.potw { background: #3a1f1a; border-color: var(--zly); font-weight: 700; }
 #rys-studio.fs { position: fixed; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 100; background: var(--tlo); display: flex; flex-direction: column; margin: 0; }
 #rys-studio.fs #rys-fs-bar { display: flex; }

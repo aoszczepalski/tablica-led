@@ -3,6 +3,7 @@
 #include <Preferences.h>
 
 #include "dziennik_awarii.h"
+#include "napis_zapis.h"
 #include "plan_zapis.h"
 
 #include "power_estimate.h"
@@ -76,6 +77,22 @@ void loadConfig(DeviceConfig& config) {
     if (length >= 1 && length <= sizeof blob && p.getBytes("planu", blob, sizeof blob) == length) {
       tablica::UserPlan decoded;
       if (tablica::fw::decodePlanBlob(blob, length, decoded) == tablica::fw::PlanDecode::kOk) s.schedule.plan = decoded;
+    }
+  }
+  // Własny napis i odliczania: brak klucza albo uszkodzony zapis to brak treści.
+  s.custom = tablica::CustomContent();
+  if (p.isKey("napis")) {
+    uint8_t blob[tablica::fw::kTextBlobMax] = {};
+    const size_t length = p.getBytesLength("napis");
+    if (length >= 1 && length <= sizeof blob && p.getBytes("napis", blob, sizeof blob) == length) {
+      tablica::fw::decodeTextBlob(blob, length, s.custom.text);
+    }
+  }
+  if (p.isKey("odlicz")) {
+    uint8_t blob[tablica::fw::kCountdownBlobMax] = {};
+    const size_t length = p.getBytesLength("odlicz");
+    if (length >= 1 && length <= sizeof blob && p.getBytes("odlicz", blob, sizeof blob) == length) {
+      tablica::fw::decodeCountdownBlob(blob, length, s.custom);
     }
   }
   s.homeShown = p.getInt("dom", 0) != 0;
@@ -189,6 +206,32 @@ bool saveUserPlan(const tablica::UserPlan& plan) {
   const bool ok = p.putBytes("planu", blob, length) == length;
   p.end();
   return ok;
+}
+
+namespace {
+// Zapis bloba pod kluczem; długość 0 kasuje klucz.
+bool storeBlob(const char* key, const uint8_t* blob, size_t length) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return false;
+  bool ok = true;
+  if (length == 0) {
+    if (p.isKey(key)) ok = p.remove(key);
+  } else {
+    ok = p.putBytes(key, blob, length) == length;
+  }
+  p.end();
+  return ok;
+}
+}  // namespace
+
+bool saveCustomText(const tablica::CustomText& text) {
+  uint8_t blob[tablica::fw::kTextBlobMax] = {};
+  return storeBlob("napis", blob, tablica::fw::encodeTextBlob(text, blob, sizeof blob));
+}
+
+bool saveCountdowns(const tablica::CustomContent& content) {
+  uint8_t blob[tablica::fw::kCountdownBlobMax] = {};
+  return storeBlob("odlicz", blob, tablica::fw::encodeCountdownBlob(content, blob, sizeof blob));
 }
 
 int loadDrawingPin() {

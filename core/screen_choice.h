@@ -19,7 +19,7 @@ struct BoardData;
 // Strona pilota pokazuje trzy sekcje: Rynki (grupy 0 do 3), Świat i niebo (kWorld), Inne (kOther).
 enum class ChoiceGroup : uint8_t { kQuotes = 0, kHeat = 1, kDiscussions = 2, kCalendar = 3, kWorld = 4, kOther = 5 };
 constexpr int kChoiceGroups = 6;
-constexpr int kChoiceEntries = 17;  // liczba wierszy tabeli (strona pilota ma tę samą listę, pilnuje tego test)
+constexpr int kChoiceEntries = 18;  // liczba wierszy tabeli (strona pilota ma tę samą listę, pilnuje tego test)
 
 // Czego wpis potrzebuje, żeby jego przycisk działał (poza tym, że ekran jest zaprogramowany).
 enum class ChoiceNeed : uint8_t {
@@ -30,6 +30,7 @@ enum class ChoiceNeed : uint8_t {
   kCalendarData,  // wczytany kalendarz.json z co najmniej jednym wpisem
   kF8Enabled,     // próby F8 włączone w ustawieniach (Settings::f8Enabled)
   kDrawing,       // rysowanie: pamięć na płótno jest dostępna (ChoiceAvailability::drawingReady)
+  kCustomText,    // zapisany własny napis albo trwające odliczanie (ChoiceAvailability::customPages)
 };
 
 // Kody są częścią odpowiedzi /api/stan (wyborDost), strona pilota ma do nich teksty.
@@ -61,6 +62,7 @@ struct ChoiceAvailability {
   int calendarEvents = 0;  // liczba wpisów w wczytanym kalendarz.json, kBoardsUnknown: jeszcze nie wiadomo
   bool drawingReady = false;  // rysowanie: tablica ma pamięć (PSRAM) na płótno, wybór na czas możliwy
   int drawingPinned = 0;      // rysowanie: 1, gdy jest zapisany rysunek do pokazywania na stałe (wczytany do pamięci)
+  int customPages = 0;        // napis i trwające odliczania (core/custom_content), 0: nie ma czego pokazać
 };
 
 const ChoiceEntry& choiceEntry(int index);   // index 0..kChoiceEntries-1
