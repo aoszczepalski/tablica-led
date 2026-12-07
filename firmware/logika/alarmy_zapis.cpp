@@ -216,14 +216,17 @@ void fillAlarmStatus(const AlarmConfig& config, const AlarmState& state, AlarmSt
   out.paused = static_cast<uint8_t>(alarmPausedCount(config, state));
   out.count = 0;
   for (int id = 0; id < kAlarmItems; ++id) {
+    int newest = -1;
     for (int s = 0; s < 2; ++s) {
       if (state.side[id][s].phase != AlarmPhase::kTriggered || !(config.item[id].value[s] > 0)) continue;
-      AlarmStatus::Entry& e = out.item[out.count++];
-      e.id = static_cast<uint8_t>(id);
-      e.upper = s == kAlarmUpper;
-      e.stale = state.quote[id].stale;
-      e.minute = static_cast<uint16_t>(minuteOfDay(state.side[id][s].sinceMs));
+      if (newest < 0 || state.side[id][s].sinceMs > state.side[id][newest].sinceMs) newest = s;
     }
+    if (newest < 0) continue;
+    AlarmStatus::Entry& e = out.item[out.count++];
+    e.id = static_cast<uint8_t>(id);
+    e.upper = newest == kAlarmUpper;
+    e.stale = state.quote[id].stale;
+    e.minute = static_cast<uint16_t>(minuteOfDay(state.side[id][newest].sinceMs));
   }
 }
 
@@ -233,7 +236,7 @@ void appendAlarmStatus(std::string& out, const AlarmStatus& status) {
   out += ",\"alarmW\":";
   putInt(out, status.paused);
   out += ",\"alarmy\":[";
-  for (int i = 0; i < status.count && i < kAlarmItems * 2; ++i) {
+  for (int i = 0; i < status.count && i < kAlarmItems; ++i) {
     const AlarmStatus::Entry& e = status.item[i];
     if (i > 0) out += ',';
     out += "{\"n\":";

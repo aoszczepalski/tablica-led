@@ -410,6 +410,26 @@ TEST(wifi_odpowiedz_stanu_zapas_do_limitu_przy_najwiekszym_stanie) {
   }
   const std::string json = statusJson(status);
   const std::size_t added = json.size() - withoutNames.size();
+  {
+    // Ten sam największy stan z najdłuższym napisem, trzema odliczaniami (C5) i alarmem na każdej pozycji (C6):
+    // zapas co najmniej 2 KB.
+    using namespace tablica;
+    PilotStatus full = status;
+    full.nowMs = 1796641200000;
+    for (int i = 0; i < kCustomTextMax; ++i) full.custom.text.text[i] = 'W';
+    for (int k = 0; k < kCountdownSlots; ++k) {
+      for (int i = 0; i < kCountdownNameMax; ++i) full.custom.countdowns[k].name[i] = 'W';
+      full.custom.countdowns[k].day = warsawDay(full.nowMs) + kCountdownMaxDays;
+    }
+    full.textStripUntilMs = 9999999999999LL;
+    full.alarms.configured = full.alarms.paused = full.alarms.count = kAlarmItems;
+    for (int i = 0; i < kAlarmItems; ++i) full.alarms.item[i] = {static_cast<uint8_t>(i), true, true, 1439};
+    const std::string big = statusJson(full);
+    std::printf("  ten sam stan z napisem, odliczaniami i alarmami: %zu B, zapas %lld B\n", big.size(),
+                static_cast<long long>(kStatusJsonCapacity) - static_cast<long long>(big.size()));
+    CHECK(big.find("\"dni\":9999") != std::string::npos);
+    CHECK(big.size() + 2048 <= kStatusJsonCapacity);
+  }
   std::printf("  odpowiedz stanu, najwiekszy stan: %zu B (limit bufora %zu B, limit 20 KB = 20480 B); nowe pola sieci: +%zu B; "
               "zapas do bufora %lld B, do 20 KB %lld B\n",
               json.size(), kStatusJsonCapacity, added, static_cast<long long>(kStatusJsonCapacity) - static_cast<long long>(json.size()),

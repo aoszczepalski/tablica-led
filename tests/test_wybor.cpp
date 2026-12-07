@@ -615,11 +615,11 @@ TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
                 json.size() + fields.size(), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size() - fields.size());
     CHECK(fields.size() < 360);
     CHECK(json.size() + fields.size() + 2048 <= fw::kStatusJsonCapacity);
-    // C6: wszystkie 20 pozycji z oboma progami wywołanymi naraz (więcej, niż da prawdziwy rynek).
+    // C6: wszystkie 20 pozycji z wywołanym alarmem (w stanie najwyżej jeden wpis na pozycję).
     fw::AlarmStatus alarms;
     alarms.configured = alarms.paused = kAlarmItems;
-    alarms.count = kAlarmItems * 2;
-    for (int i = 0; i < kAlarmItems * 2; ++i) alarms.item[i] = {static_cast<uint8_t>(i / 2), i % 2 == 0, true, 1439};
+    alarms.count = kAlarmItems;
+    for (int i = 0; i < kAlarmItems; ++i) alarms.item[i] = {static_cast<uint8_t>(i), true, true, 1439};
     std::string more;
     fw::appendAlarmStatus(more, alarms);
     const size_t empty = std::string(",\"alarmN\":0,\"alarmW\":0,\"alarmy\":[]").size();  // pusta lista jest już w json

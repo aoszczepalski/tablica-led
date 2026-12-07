@@ -50,8 +50,10 @@ struct AlarmStatus {
     bool upper = true;
     bool stale = false;
     uint16_t minute = 0;  // godzina wywołania w Warszawie, minuty od północy
-  } item[kAlarmItems * 2];
+  } item[kAlarmItems];  // najwyżej jeden wpis na pozycję (limit rozmiaru stanu)
 };
+// Gdy oba progi pozycji są wywołane naraz (progi bliżej niż histereza), do stanu idzie później wywołany; kasowanie
+// i tak obejmuje oba.
 void fillAlarmStatus(const AlarmConfig& config, const AlarmState& state, AlarmStatus& out);
 // ,"alarmN":2,"alarmW":0,"alarmy":[{"n":11,"k":1,"od":"14:05","st":0}]   (k: 1 próg górny, 0 dolny)
 void appendAlarmStatus(std::string& out, const AlarmStatus& status);

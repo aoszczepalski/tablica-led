@@ -320,6 +320,9 @@ TEST(alarmy_polecenia_i_odpowiedzi) {
     for (AlarmSide& side : big.state.side[i]) side.phase = AlarmPhase::kTriggered;
     big.state.quote[i] = AlarmQuote{-123456789.125, true, true, 6, 31, 12};
   }
+  fw::AlarmStatus full;
+  fw::fillAlarmStatus(big.config, big.state, full);
+  CHECK(full.count == kAlarmItems);  // oba progi wywołane: jeden wpis na pozycję
   const char* data = json.data();
   fw::alarmsJsonInto(json, big.config, big.state);
   std::printf("  najdluzsza odpowiedz /api/alarmy: %zu B z %zu B bufora\n", json.size(), fw::kAlarmJsonCapacity);

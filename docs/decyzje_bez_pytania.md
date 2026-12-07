@@ -71,6 +71,7 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | C6 kod | Porownanie ceny z progiem | w precyzji float (tak jak zapisany prog) | cena rowna progowi 4,2 ma go osiagac |
 | C6 kod | Bufor /api/alarmy | 4096 B, raz zarezerwowany w PSRAM (docs/21 szacowal ok. 800 B samych progow) | odpowiedz niesie tez 20 cen |
 | C6 kod | Wzorce golden baneru (docs/21, punkt 2) | nie dodane; sa testy diod (pasmo, trojkat, rotacja, ekran bez alarmu bez zmian) | wzorce golden pochodza z makiet w design/, ktorych nie ruszamy |
+| C6 kod | Ile alarmow w /api/stan | najwyzej jeden wpis na pozycje (pozniej wywolany prog) | zapas co najmniej 2 KB w najwiekszym stanie; kasowanie i tak obejmuje oba progi |
 | C6 kod | Symulator | progi tylko w pamieci strony; alarm zapala dopiero nowy plik danych (z tokenem), na samym mocku widac progi i stany | symulator liczy jak tablica |
 
 ## Blokady
