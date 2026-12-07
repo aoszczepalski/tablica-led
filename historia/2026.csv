@@ -464,3 +464,5 @@ data,klucz,wartosc,zrodlo
 2026-12-07,pasek_EURUSD,1.0865,ebc_eurusd
 2026-12-04,stopa_CA,2.5,boc_stopa
 2026-12-07,10y_PL,6.11,bondspot
+2026-11-30,10y_MX,9.28,oecd_10y
+2026-11-30,10y_KR,3.902,oecd_10y
