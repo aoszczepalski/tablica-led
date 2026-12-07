@@ -11,9 +11,22 @@
 int64_t utcNowMs();
 
 // Włączanie i wyłączanie WiFi; w programie tablicy woła je tylko lacze.cpp i portal.
-bool connectWifi(const tablica::fw::DeviceConfig& config);
+// keepAccessPoint: tryb ustawień (portal) zostawia punkt dostępu tablicy włączony podczas łączenia.
+bool connectWifi(const tablica::fw::DeviceConfig& config, bool keepAccessPoint = false);
 void disconnectWifi();
 bool wifiConnected();
+
+// Dwie znane sieci (firmware/logika/wifi_sieci): która jest aktywna i kiedy ostatnio się przełączono.
+// Tylko liczby: nazwy sieci bierze wołający z ustawień, haseł tu nie ma.
+struct WifiNetInfo {
+  int count = 0;      // ile sieci zapisano (0, 1, 2)
+  int active = -1;    // 0 albo 1: sieć ostatniego udanego łączenia, -1: ostatnie łączenie się nie udało albo go nie było
+  uint32_t switches = 0;  // ile razy połączono się z inną siecią niż poprzednio (od startu)
+  bool hasSwitch = false;
+  uint32_t lastSwitchUptimeS = 0;  // czas pracy (s) ostatniego przełączenia
+  tablica::fw::WifiAttempts attempts;  // wynik ostatniej próby każdej sieci od startu (tylko RAM, bez haseł)
+};
+WifiNetInfo wifiNetInfo();
 bool syncClock();
 
 struct Download {

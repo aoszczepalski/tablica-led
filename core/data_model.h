@@ -83,7 +83,18 @@ struct Weather {
   // Teraz: zachmurzenie w trzech warstwach (%), opad (mm) i kod pogody; dla ekranu świątecznego.
   double low = kNoValue, mid = kNoValue, high = kNoValue, precipitation = kNoValue;
   std::vector<NightPoint> night;  // rosnąco według czasu
+  int64_t observedMs = kNoTime;   // chwila wygenerowania pliku, z którego pochodzi "teraz" (kNoTime: brak temperatury)
 };
+
+// Jak długo (od chwili pliku, z którego pochodzi) tablica zatrzymuje pogodę "teraz", gdy kolejny plik jej nie zawiera.
+// Źródło pogody (Open-Meteo) potrafi milczeć kilka godzin; kafel pogody znikający przy każdym takim braku był gorszy niż
+// temperatura sprzed kilku godzin. Dłużej niż to: brak temperatury (nie pokazujemy przeterminowanej).
+constexpr int64_t kWeatherCarryMaxMs = 6 * 60 * 60 * 1000;
+
+// Przenosi z `previous` do `fresh` to, czego nowy plik nie ma: pogodę "teraz" (gdy nie starsza niż kWeatherCarryMaxMs
+// względem chwili nowego pliku `freshGeneratedMs`) i prognozę nocy (gdy pusta; punkty mają własne czasy, więc ekran
+// sam je odrzuci, gdy się zestarzeją). true: coś przeniesiono.
+bool carryOverWeather(const Weather& previous, int64_t freshGeneratedMs, Weather& fresh);
 
 struct VoyagerFix {
   int64_t timeMs = kNoTime;
@@ -105,6 +116,15 @@ struct QuarantineItem {
   int64_t sinceMs = kNoTime;  // od kiedy odrzucana (UTC)
 };
 
+// Ostrzeżenie kontroli serii z automatu (pole "kontrola_serii"): pozycja, powód (ZAMROZONA albo COFNIETA) i data
+// (ostatnia prawdziwa zmiana albo odrzucona starsza data). Tylko do Diagnostyki pilota; to, że wartość jest stara,
+// tablica pokazuje zwykłą regułą świeżości (szara_od_utc, zolta_od_utc, opozniony), więc ekrany tego nie rysują.
+struct SeriesNote {
+  std::string name;    // np. "SPX", "10Y PL"
+  std::string reason;  // "ZAMROZONA" albo "COFNIETA"
+  std::string date;    // RRRR-MM-DD
+};
+
 struct BoardData {
   bool loaded = false;
   bool mock = false;  // dane przykładowe nie starzeją się
@@ -124,9 +144,15 @@ struct BoardData {
   const struct SpolkiData* spolki = nullptr;
   // Kalendarz (osobny plik kalendarz.json, core/calendar_data.h): jak heat, ustawia go tablica albo symulator.
   const struct CalendarData* calendar = nullptr;
+  // Rysunek z telefonu (ekran kDrawing, core/drawing.h): 8192 diody RGB w cudzej pamięci (PSRAM), ustawia tablica albo symulator;
+  // nullptr: nie ma płótna (ekran czarny).
+  const struct Rgb* drawingPixels = nullptr;
+  // Wywołane alarmy cen do narysowania (core/alarms); ustawia pętla rysowania, nullptr: brak.
+  const struct AlarmBanners* alarms = nullptr;
   VoyagerFix voyager;
   std::vector<Warning> warnings;
   std::vector<QuarantineItem> quarantine;  // pole "kwarantanna" (do 8 pozycji)
+  std::vector<SeriesNote> seriesNotes;     // pole "kontrola_serii" (do 8 pozycji)
 
   // nullptr, gdy kraju nie ma w danych.
   const CountryData* country(std::string_view code) const;

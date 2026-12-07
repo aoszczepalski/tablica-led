@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "tekst_pierscien.h"
+
 namespace tablica {
 namespace fw {
 
@@ -16,7 +18,7 @@ class LineList {
  public:
   LineList() = default;
   LineList(const LineList& other) { copyFrom(other); }
-  LineList(LineList&& other) noexcept : pool_(std::move(other.pool_)), used_(other.used_) { other.used_ = 0; }
+  LineList(LineList&& other) noexcept : pool_(std::move(other.pool_)), used_(other.used_), maxBytes_(other.maxBytes_) { other.used_ = 0; }
   LineList& operator=(const LineList& other) {
     if (this != &other) copyFrom(other);
     return *this;
@@ -25,6 +27,7 @@ class LineList {
     if (this != &other) {
       pool_ = std::move(other.pool_);
       used_ = other.used_;
+      maxBytes_ = other.maxBytes_;
       other.used_ = 0;
     }
     return *this;
@@ -41,7 +44,17 @@ class LineList {
   }
 
   void clear() { used_ = 0; }  // napisy zostają w rezerwie razem z pojemnością
+  // Rezerwuje od razu `lines` wierszy po `bytesPerLine` bajtów i od tej chwili skraca dłuższe wiersze do tej długości
+  // (bez przecinania znaku UTF-8). Wołać raz, na starcie, w zakresie ModelInPsram: wtedy wszystkie bufory są w PSRAM,
+  // a dopisywanie wierszy nigdy nie alokuje (inaczej lista rośnie wiersz po wierszu w pamięci wewnętrznej, przez godziny).
+  void reserve(size_t lines, size_t bytesPerLine) {
+    pool_.reserve(lines);
+    while (pool_.size() < lines) pool_.emplace_back();
+    for (std::string& line : pool_) line.reserve(bytesPerLine);
+    maxBytes_ = bytesPerLine;
+  }
   void push_back(std::string_view text) {
+    if (maxBytes_ != 0) text = truncateUtf8(text, maxBytes_);
     if (used_ == pool_.size()) pool_.emplace_back();
     pool_[used_].assign(text.data(), text.size());
     ++used_;
@@ -59,6 +72,7 @@ class LineList {
   void swap(LineList& other) noexcept {
     pool_.swap(other.pool_);
     std::swap(used_, other.used_);
+    std::swap(maxBytes_, other.maxBytes_);
   }
   // Pojemność napisów w rezerwie (bajty), do Diagnostyki.
   size_t reservedBytes() const {
@@ -74,6 +88,7 @@ class LineList {
   }
   std::vector<std::string> pool_;
   size_t used_ = 0;
+  size_t maxBytes_ = 0;  // 0: bez limitu długości wiersza
 };
 
 }  // namespace fw

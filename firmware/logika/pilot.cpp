@@ -1,4 +1,6 @@
 #include "pilot.h"
+
+#include "napis_zapis.h"
 #include "calendar_data.h"
 #include "pliki_dodatkowe.h"
 #include "spolki_data.h"
@@ -310,6 +312,10 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.choiceLost);
   putKey(out, "wyborBrakWiersz");
   put(out, s.choiceLostEntry);
+  putKey(out, "wyborCzas");
+  put(out, s.timedChoice);
+  putKey(out, "wyborCzasDo");
+  put(out, s.timedChoiceUntilMs);
   putKey(out, "wyborDost");
   out += "[";
   for (int i = 0; i < kChoiceEntries; ++i) {
@@ -317,6 +323,20 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     put(out, s.choiceState[i]);
   }
   out += "]";
+  putKey(out, "planWlasny");
+  out += s.planOwn ? "true" : "false";
+  putKey(out, "planZmiana");
+  put(out, s.planVersion);
+  putKey(out, "rysS");
+  put(out, s.drawSession ? 1 : 0);
+  putKey(out, "rysN");
+  put(out, s.drawSaved);
+  putKey(out, "rysP");
+  put(out, s.drawPinned);
+  putKey(out, "rysK");
+  put(out, s.drawUndo);
+  appendContentStatus(out, s.custom, s.textStripUntilMs, s.nowMs);
+  appendAlarmStatus(out, s.alarms);
   putKey(out, "teraz");
   put(out, s.nowMs);
   putKey(out, "daneZ");
@@ -419,6 +439,28 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.wifiLongestDownS);
   putKey(out, "wifiProby");
   put(out, s.wifiReconnectTries);
+  putKey(out, "wifiSiecNr");
+  put(out, s.wifiNetNumber);
+  putKey(out, "wifiSieci");
+  put(out, s.wifiNetCount);
+  putKey(out, "wifiSiecNazwa");
+  putString(out, s.wifiNetName);
+  putKey(out, "wifiSiec1");
+  putString(out, s.wifiNet1);
+  putKey(out, "wifiSiec2");
+  putString(out, s.wifiNet2);
+  putKey(out, "wifiPrzelaczenieMs");
+  put(out, s.wifiSwitchMs);
+  putKey(out, "wifiPrzelaczenia");
+  put(out, s.wifiSwitches);
+  putKey(out, "wifiSiec1Wynik");
+  put(out, s.wifiNetResult[0]);
+  putKey(out, "wifiSiec1Kod");
+  put(out, s.wifiNetCode[0]);
+  putKey(out, "wifiSiec2Wynik");
+  put(out, s.wifiNetResult[1]);
+  putKey(out, "wifiSiec2Kod");
+  put(out, s.wifiNetCode[1]);
   putKey(out, "serwerRestarty");
   put(out, s.serverRestarts);
   putKey(out, "serwerBledySprawdzenia");
@@ -444,6 +486,20 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     else out += "null";
     out += ",\"od\":";
     put(out, q.sinceMs);
+    out += '}';
+  }
+  out += ']';
+  putKey(out, "kontrolaSerii");
+  out += '[';
+  for (size_t i = 0; i < s.seriesNotes.size(); ++i) {
+    const SeriesNote& n = s.seriesNotes[i];
+    if (i > 0) out += ',';
+    out += "{\"poz\":";
+    putString(out, n.name);
+    out += ",\"powod\":";
+    putString(out, n.reason);
+    out += ",\"data\":";
+    putString(out, n.date);
     out += '}';
   }
   out += ']';
@@ -497,6 +553,11 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   };
   fileFetch("spolkiPobranie", s.spolkiFetch);
   fileFetch("kalendarzPobranie", s.calendarFetch);
+  fileFetch("heatPobranie", s.heatFetch);
+  putKey(out, "heatWczytane");
+  out += s.heatLoaded ? "true" : "false";
+  putKey(out, "heatWlaczone");
+  out += s.heatEnabled ? "true" : "false";
   putKey(out, "spolkiWczytane");
   out += s.spolkiLoaded ? "true" : "false";
   putKey(out, "spolkiDiag");
@@ -609,9 +670,13 @@ void PilotStatus::recycle() {
   fresh.fetchTrace.swap(fetchTrace);
   fresh.tlsAllocStats.swap(tlsAllocStats);
   fresh.ip.swap(ip);
+  fresh.wifiNetName.swap(wifiNetName);
+  fresh.wifiNet1.swap(wifiNet1);
+  fresh.wifiNet2.swap(wifiNet2);
   fresh.panelMode.swap(panelMode);
   fresh.screenTimings.swap(screenTimings);
   fresh.quarantine.swap(quarantine);
+  fresh.seriesNotes.swap(seriesNotes);
   fresh.calendarUndated.swap(calendarUndated);
   fresh.calendarLate.swap(calendarLate);
   fresh.spolkiDiag.swap(spolkiDiag);
@@ -630,6 +695,9 @@ void PilotStatus::recycle() {
   fetchTrace.clear();
   tlsAllocStats.clear();
   ip.clear();
+  wifiNetName.clear();
+  wifiNet1.clear();
+  wifiNet2.clear();
   panelMode.clear();
   screenTimings.clear();
   crashLog.clear();
@@ -639,6 +707,20 @@ void PilotStatus::recycle() {
   pilotMemory.clear();
   stalls.clear();
   fetchHistory.clear();
+}
+
+void PilotStatus::reserveDiagnostics() {
+  memStages.reserve(16, 200);
+  memHistory.reserve(18, 200);
+  taskStacks.reserve(10, 100);
+  pilotMemory.reserve(10, 512);
+  stalls.reserve(5, 256);
+  fetchHistory.reserve(5, 256);
+  crashLog.reserve(10, 300);
+  fetchFailure.reserve(500);
+  fetchTrace.reserve(400);
+  tlsAllocStats.reserve(120);
+  panelMode.reserve(240);
 }
 
 }  // namespace fw

@@ -21,6 +21,18 @@ void remoteRestoreChoice(const tablica::Settings& settings);
 bool remoteValidateChoice(const tablica::Settings& settings);
 // Zapisuje bieżący wybór ekranu w pamięci nieulotnej (po zmianie wyboru i po jego cofnięciu).
 void remoteSaveChoice();
+// Plan własny doby (edytor w pilocie, docs/19_plan_doby_edytor.md): raz po wczytaniu ustawień (z pamięci nieulotnej),
+// potem zmienia go pilot (POST /api/plan). Pętla rysowania pobiera aktualny plan co obieg (kopia, bez alokacji) i numer
+// zapisu (rośnie z każdą zmianą; nullptr: bez numeru).
+void remoteInitPlan(const tablica::UserPlan& plan);
+void remoteGetPlan(tablica::UserPlan& out, uint32_t* version);
+// Własny napis i odliczania (C5): raz po wczytaniu ustawień, potem zmienia je pilot. Pętla rysowania kopiuje je co obieg.
+void remoteInitContent(const tablica::CustomContent& content);
+// Alarmy cen (C6): progi po starcie, a potem w każdym obiegu pętli rysowania (z blokadą danych) ocena i banery.
+void remoteInitAlarms(const tablica::AlarmConfig& config);
+void remoteUpdateAlarms(const tablica::BoardData& data, int64_t nowMs, tablica::AlarmBanners& banners,
+                        tablica::fw::AlarmStatus& status);
+void remoteGetContent(tablica::CustomContent& out);
 // Aktualny stan; nadpisanie, którego czas minął, jest już zakończone.
 tablica::Remote remoteGet(int64_t nowMs);
 

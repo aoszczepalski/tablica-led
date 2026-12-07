@@ -2,7 +2,10 @@
 
 #include <Preferences.h>
 
+#include "alarmy_zapis.h"
 #include "dziennik_awarii.h"
+#include "napis_zapis.h"
+#include "plan_zapis.h"
 
 #include "power_estimate.h"
 #include "screen_choice.h"
@@ -29,6 +32,17 @@ void loadConfig(DeviceConfig& config) {
     config.wifiPassword = read(p, "haslo", config.wifiPassword).c_str();
     config.token = read(p, "token", config.token).c_str();
   }
+  // Druga sieć (z wyprzedzeniem): osobny klucz; brak klucza (stary zapis) albo uszkodzony wpis to brak drugiej sieci.
+  {
+    const std::string packed2 = p.isKey("siec2") ? p.getString("siec2").c_str() : "";
+    std::string unusedToken;
+    if (!tablica::fw::unpackCredentials(packed2, config.wifi2Name, config.wifi2Password, unusedToken)) {
+      config.wifi2Name.clear();
+      config.wifi2Password.clear();
+    }
+    config.wifiPreferred = p.isKey("siecost") ? p.getInt("siecost", 0) : 0;
+    if (config.wifiPreferred < 0 || config.wifiPreferred >= config.wifiCount()) config.wifiPreferred = 0;
+  }
   tablica::Settings& s = config.settings;
   s.brightnessDay = p.getInt("jd", s.brightnessDay);
   s.brightnessNight = p.getInt("jn", s.brightnessNight);
@@ -42,6 +56,7 @@ void loadConfig(DeviceConfig& config) {
   s.schedule.onlyQuotes = p.getInt("tylkonot", 1) != 0;  // domyślnie sam ekran Notowania
   s.mandelbrotPalette = p.getInt("paleta", 0);
   s.f8Enabled = p.getInt("f8on", 0) != 0;
+  s.heatEnabled = p.getInt("heaton", 0) != 0;
   s.remoteEnabled = p.getInt("pilot", 0) != 0;
   s.autoBrightness = p.getInt("autoj", 0) != 0;
   s.sunBrightness = p.getInt("sunj", 1) != 0;
@@ -53,6 +68,33 @@ void loadConfig(DeviceConfig& config) {
     const int choice = tablica::pinnedChoiceFromText(p.isKey("wybor") ? p.getString("wybor").c_str() : "");
     s.pinnedGroup = choice >= 0 ? static_cast<int>(tablica::choiceEntry(choice).group) : -1;
     s.pinnedView = choice >= 0 ? tablica::choiceEntry(choice).view : -1;
+  }
+  // Plan własny doby (edytor w pilocie): blob "planu" z sumą CRC16. Brak klucza, uszkodzony albo niepoprawny zapis daje plan
+  // domyślny (jak dziś), nigdy pusty ekran. Klucza nie rusza saveConfig (portal nie kasuje planu).
+  s.schedule.plan = tablica::UserPlan();
+  if (p.isKey("planu")) {
+    uint8_t blob[tablica::fw::kPlanBlobMax + 8];
+    const size_t length = p.getBytesLength("planu");
+    if (length >= 1 && length <= sizeof blob && p.getBytes("planu", blob, sizeof blob) == length) {
+      tablica::UserPlan decoded;
+      if (tablica::fw::decodePlanBlob(blob, length, decoded) == tablica::fw::PlanDecode::kOk) s.schedule.plan = decoded;
+    }
+  }
+  // Własny napis i odliczania: brak klucza albo uszkodzony zapis to brak treści.
+  s.custom = tablica::CustomContent();
+  if (p.isKey("napis")) {
+    uint8_t blob[tablica::fw::kTextBlobMax] = {};
+    const size_t length = p.getBytesLength("napis");
+    if (length >= 1 && length <= sizeof blob && p.getBytes("napis", blob, sizeof blob) == length) {
+      tablica::fw::decodeTextBlob(blob, length, s.custom.text);
+    }
+  }
+  if (p.isKey("odlicz")) {
+    uint8_t blob[tablica::fw::kCountdownBlobMax] = {};
+    const size_t length = p.getBytesLength("odlicz");
+    if (length >= 1 && length <= sizeof blob && p.getBytes("odlicz", blob, sizeof blob) == length) {
+      tablica::fw::decodeCountdownBlob(blob, length, s.custom);
+    }
   }
   s.homeShown = p.getInt("dom", 0) != 0;
   s.homeLatitude = p.getDouble("domsz", 0);
@@ -87,6 +129,13 @@ void saveConfig(const DeviceConfig& config) {
   Preferences p;
   if (!p.begin(kSpace, false)) return;
   p.putString("siec", tablica::fw::packCredentials(config.wifiName, config.wifiPassword, config.token).c_str());
+  // Druga sieć: ten sam format i ta sama suma kontrolna co "siec", osobny klucz (zapis jednej sieci się nie zmienia).
+  if (config.hasWifi2()) {
+    p.putString("siec2", tablica::fw::packCredentials(config.wifi2Name, config.wifi2Password, "").c_str());
+  } else if (p.isKey("siec2")) {
+    p.remove("siec2");
+  }
+  // "siecost" (ostatnia działająca sieć) zapisuje portal po zmianie sieci i łączenie (saveLastNetwork), nie ten zapis.
   const tablica::Settings& s = config.settings;
   p.putInt("jd", s.brightnessDay);
   p.putInt("jn", s.brightnessNight);
@@ -100,6 +149,7 @@ void saveConfig(const DeviceConfig& config) {
   p.putInt("tylkonot", s.schedule.onlyQuotes ? 1 : 0);
   p.putInt("paleta", s.mandelbrotPalette);
   p.putInt("f8on", s.f8Enabled ? 1 : 0);
+  p.putInt("heaton", s.heatEnabled ? 1 : 0);
   p.putInt("pilot", s.remoteEnabled ? 1 : 0);
   p.putInt("autoj", s.autoBrightness ? 1 : 0);
   p.putInt("sunj", s.sunBrightness ? 1 : 0);
@@ -123,6 +173,13 @@ void saveConfig(const DeviceConfig& config) {
   p.end();
 }
 
+void saveLastNetwork(int number) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (p.getInt("siecost", 0) != number) p.putInt("siecost", number);
+  p.end();
+}
+
 void saveChangePalette(int palette) {
   Preferences p;
   if (!p.begin(kSpace, false)) return;
@@ -138,6 +195,87 @@ void savePinnedChoice(const std::string& text) {
   } else {
     p.putString("wybor", text.c_str());
   }
+  p.end();
+}
+
+bool saveUserPlan(const tablica::UserPlan& plan) {
+  uint8_t blob[tablica::fw::kPlanBlobMax];
+  const size_t length = tablica::fw::encodePlanBlob(plan, blob, sizeof blob);
+  if (length == 0) return false;
+  Preferences p;
+  if (!p.begin(kSpace, false)) return false;
+  const bool ok = p.putBytes("planu", blob, length) == length;
+  p.end();
+  return ok;
+}
+
+namespace {
+// Zapis bloba pod kluczem; długość 0 kasuje klucz.
+bool storeBlob(const char* key, const uint8_t* blob, size_t length) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return false;
+  bool ok = true;
+  if (length == 0) {
+    if (p.isKey(key)) ok = p.remove(key);
+  } else {
+    ok = p.putBytes(key, blob, length) == length;
+  }
+  p.end();
+  return ok;
+}
+}  // namespace
+
+bool saveCustomText(const tablica::CustomText& text) {
+  uint8_t blob[tablica::fw::kTextBlobMax] = {};
+  return storeBlob("napis", blob, tablica::fw::encodeTextBlob(text, blob, sizeof blob));
+}
+
+bool saveCountdowns(const tablica::CustomContent& content) {
+  uint8_t blob[tablica::fw::kCountdownBlobMax] = {};
+  return storeBlob("odlicz", blob, tablica::fw::encodeCountdownBlob(content, blob, sizeof blob));
+}
+
+void loadAlarms(tablica::AlarmConfig& out) {
+  Preferences p;
+  if (!p.begin(kSpace, true)) return;
+  if (p.isKey("alarmy")) {
+    uint8_t blob[tablica::fw::kAlarmBlobMax] = {};
+    const size_t length = p.getBytesLength("alarmy");
+    if (length >= 1 && length <= sizeof blob && p.getBytes("alarmy", blob, sizeof blob) == length) {
+      tablica::fw::decodeAlarmBlob(blob, length, out);
+    }
+  }
+  p.end();
+}
+
+bool saveAlarms(const tablica::AlarmConfig& config) {
+  uint8_t blob[tablica::fw::kAlarmBlobMax] = {};
+  return storeBlob("alarmy", blob, tablica::fw::encodeAlarmBlob(config, blob, sizeof blob));
+}
+
+int loadDrawingPin() {
+  Preferences p;
+  if (!p.begin(kSpace, true)) return -1;
+  const int slot = p.isKey("rysnr") ? p.getInt("rysnr", -1) : -1;
+  p.end();
+  return slot >= 0 && slot <= 16 ? slot : -1;
+}
+
+void saveDrawingPin(int slot) {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (slot < 0) {
+    if (p.isKey("rysnr")) p.remove("rysnr");
+  } else if (p.getInt("rysnr", -1) != slot) {
+    p.putInt("rysnr", slot);
+  }
+  p.end();
+}
+
+void clearUserPlan() {
+  Preferences p;
+  if (!p.begin(kSpace, false)) return;
+  if (p.isKey("planu")) p.remove("planu");
   p.end();
 }
 
@@ -186,24 +324,6 @@ bool networkTrialPending() {
   const bool pending = p.isKey("siecprob") && p.getInt("siecprob", 0) != 0;
   p.end();
   return pending;
-}
-
-bool loadPreviousNetwork(std::string& name, std::string& password) {
-  Preferences p;
-  if (!p.begin(kSpace, true)) return false;
-  const std::string packed = p.isKey("siecpop") ? p.getString("siecpop").c_str() : "";
-  p.end();
-  std::string token;  // pusty: tokenu tu nie trzymamy
-  return !packed.empty() && tablica::fw::unpackCredentials(packed, name, password, token) && !name.empty();
-}
-
-// keepOlder: próba już trwa, więc zostaje starsza, sprawdzona sieć (nie ta niepotwierdzona).
-void startNetworkTrial(const std::string& previousName, const std::string& previousPassword, bool keepOlder) {
-  Preferences p;
-  if (!p.begin(kSpace, false)) return;
-  if (!keepOlder) p.putString("siecpop", tablica::fw::packCredentials(previousName, previousPassword, "").c_str());
-  p.putInt("siecprob", 1);
-  p.end();
 }
 
 void endNetworkTrial() {

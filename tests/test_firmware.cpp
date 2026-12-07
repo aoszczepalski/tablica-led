@@ -175,6 +175,10 @@ TEST(strona_ustawien_nie_pokazuje_sekretow) {
   CHECK(contains(page, "&lt;sie&quot;c&gt;") && contains(page, "Zapisano &lt;ok&gt;") && !contains(page, "<sie"));
   CHECK(contains(page, "Token jest zapisany.") && contains(page, "abc1234"));
   CHECK(contains(page, "name=\"uklad\"") && contains(page, "action=\"/wgraj\""));
+  // Aktualizacja: powrot do starszej i reczny plik tylko z odznaczalnym (domyslnie pustym) potwierdzeniem.
+  CHECK(contains(page, "name=\"starsza\" value=\"tak\" required") && contains(page, "Zainstaluj starszą wersję"));
+  CHECK(contains(page, "name=\"potwierdzam\" value=\"tak\" required"));
+  CHECK(!contains(page, "name=\"starsza\" value=\"tak\" checked"));
 }
 
 TEST(ekrany_pomocnicze_i_wzor_kalibracyjny) {

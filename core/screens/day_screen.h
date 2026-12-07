@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "../custom_content.h"
 #include "../data_model.h"
 #include "../framebuffer.h"
 
@@ -13,6 +14,10 @@ int dayWeatherIconX(const BoardData& data);
 
 // Prędkość paska w diodach na sekundę.
 constexpr int kTickerSpeed = 28;
+// Położenie i długość paska z ostatnio narysowanej klatki (diody od początku paska; do testów ciągłości: po nowych
+// danych pasek ma dalej płynąć od bieżącego miejsca, nie zaczynać od nowa).
+int tickerOffsetNow();
+int tickerLengthNow();
 
 // PRÓG ŚWIEŻOŚCI (do zmiany tutaj): rentowność jest bieżąca (biała), gdy ma najwyżej tyle dni
 // roboczych (poniedziałek-piątek, bez świąt), licząc dni po dacie wartości aż do dzisiaj włącznie.
@@ -59,12 +64,17 @@ RotationPair rotationPair(const BoardData& data, int64_t nowMs);
 // bez niego wg dnia notowania. Kryptowaluty: młodsze niż godzina.
 bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t nowMs);
 
+// Liczba miejsc po przecinku ceny na pasku (z pliku, a bez niej według nazwy).
+int tickerDecimals(const TickerItem& item);
+
 // Ustawienia ekranu Notowania z pilota (Settings): kolory zmian, kraj przypięty, pasek (pauza i tempo).
 struct DayOptions {
   int changePalette = 0;    // 0 zielony i czerwony, 1 cyjan i pomarańcz
   int pinnedCountry = -1;   // indeks kraju z rotacji pokazywany stale w pierwszym wierszu rotacji, -1 brak
   bool tickerPaused = false;
   int tickerSpeed = 1;      // 0 = 0,5x, 1 = 1x, 2 = 2x
+  const CustomContent* custom = nullptr;  // napis i odliczania z pilota (C5), nullptr: brak
+  bool textOnStrip = false;               // napis zamiast paska
 };
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, const DayOptions& options);
 

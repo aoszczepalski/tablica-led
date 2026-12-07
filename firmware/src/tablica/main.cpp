@@ -25,11 +25,13 @@
 #include "pliki_dodatkowe.h"
 #include "light.h"
 #include "portal.h"
+#include "pamiec_modelu.h"
 #include "pilot_serwer.h"
 #include "potwierdzenie.h"
 #include "power_estimate.h"
 #include "rdzenie.h"
 #include "remote.h"
+#include "rysowanie.h"
 #include "render.h"
 #include "samoloty.h"
 #include "scheduler.h"
@@ -37,8 +39,8 @@
 #include "screens/mandelbrot_screen.h"
 #include "screens/xmas_screen.h"
 #include "siec.h"
-#include "siec_probna.h"
 #include "stosy.h"
+#include "tekst_pierscien.h"
 #include "swiatlo.h"
 #include "wifi_icon.h"
 #include "text.h"
@@ -64,6 +66,7 @@ namespace {
 constexpr const char* kDataFile = "/dane.json";
 constexpr const char* kSpolkiFile = "/spolki.json";
 constexpr const char* kCalendarFile = "/kalendarz.json";
+constexpr const char* kHeatFile = "/heatmapy.json";
 
 fw::DeviceConfig config;
 Panels panels;
@@ -72,6 +75,12 @@ FrameBuffer frame;
 RenderCache* cache = nullptr;
 BoardData board;
 SemaphoreHandle_t boardLock = nullptr;
+// Alarmy cen (C6): kopia banerów dla klatki i pól stanu pilota, jeden blok w PSRAM (setup).
+struct FrameAlarms {
+  AlarmBanners banners;
+  fw::AlarmStatus status;
+};
+FrameAlarms* frameAlarms = nullptr;
 volatile const char* netStatus = "CZEKAM NA WIFI";
 volatile bool fetchNoWifi = false;  // ostatnia próba pobrania nie połączyła się z WiFi
 // Próba F8 z portalu (przycisk po restarcie): zastosowana jako polecenie pilota, gdy zegar jest ustawiony.
@@ -89,17 +98,17 @@ volatile int64_t lastFetchErrorMs = 0;
 // Obie struktury i kolejka są chronione przez boardLock; board.spolki i board.calendar wskazują na te obiekty.
 std::unique_ptr<SpolkiData> spolkiHeld;
 std::unique_ptr<CalendarData> calendarHeld;
+// Heat mapy (heatmapy.json): plansze i bufory parsowania w PSRAM (ModelInPsram), pamięć wewnętrzna prawie nietknięta.
+std::unique_ptr<HeatBoards> heatHeld;
 fw::FetchQueue fetchQueue;
+volatile bool heatEnabledNow = false;  // Settings::heatEnabled (domyślnie wyłączone): bez tego heat mapy się nie pobierają
 std::string extraEtag[fw::kExtraFiles];  // tylko zadanie pobierania
 fw::FetchCounter fetchCounter;  // pobrania na dobę (chroniony przez boardLock), tylko w RAM
-// Próbna zmiana sieci z portalu (firmware/logika/siec_probna): po 2 minutach bez połączenia wracamy do starej.
 bool tlsExternal = false;      // bufory mbedTLS w PSRAM (tls_pamiec.cpp)
-std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock)
-std::vector<std::string> fetchHistory;  // 5 ostatnich pobrań: czasy etapów i pamięć (chroniona przez boardLock)
-std::string fetchFailureText;  // przyczyna ostatniego nieudanego pobrania (chroniona przez boardLock)
-bool networkTrial = false;
-bool networkHasOld = false;
-bool networkReverted = false;          // w tym uruchomieniu wrócono do poprzedniej sieci
+std::string fetchTraceText;    // describeHeapTrace ostatniego pobrania (chroniona przez boardLock; pojemność zarezerwowana w setup)
+fw::TextRing fetchHistory;  // 5 ostatnich pobrań: czasy etapów i pamięć (chroniona przez boardLock; stałe sloty w PSRAM)
+std::string fetchFailureText;  // przyczyna ostatniego nieudanego pobrania (chroniona przez boardLock; pojemność zarezerwowana w setup)
+bool networkReverted = false;          // zawsze false: powrót do poprzedniej sieci usunięty 6.12.2026 (pole stanu zostaje)
 volatile bool wifiOnlineOnce = false;  // od startu połączono z siecią WiFi
 volatile uint32_t fetchStackFree = 0;  // najmniejszy wolny stos zadania pobierania (bajty)
 volatile bool fetchAnswered = false;  // od startu serwer danych odpowiedzial (WiFi dziala)
@@ -129,38 +138,32 @@ struct ScreenStats {
 };
 ScreenStats screenStats[kScreenCount];  // czas klatek per ekran od startu (do Diagnostyki)
 // Pamięć wewnętrzna w punktach startu i co 10 minut (Diagnostyka): wolne KB, największy blok KB, bloki zajęte i wolne.
-std::string memStage[16];
-int memStageCount = 0;
+// Wszystkie te listy mają stałe sloty zarezerwowane raz, na starcie, w PSRAM (initDiagnosticsStorage): wpis nie alokuje,
+// więc Diagnostyka nie zjada pamięci wewnętrznej w miarę upływu czasu (wcześniej każdy nowy wpis to był osobny blok
+// w pamięci wewnętrznej, a lista rosła przez 3 godziny, w trzech kopiach: tu, w stanie pętli i w buforze pilota).
+fw::TextRing memStages;
 constexpr int kMemHistory = 18;
-std::string memHistoryLog[kMemHistory];
-uint32_t memHistoryCount = 0;
+fw::TextRing memHistoryRing;
 
-std::string memText() {
+// Tekst pamięci wewnętrznej do podanego bufora (bez tymczasowego napisu).
+void memTextInto(char* text, size_t capacity) {
   multi_heap_info_t info;
   heap_caps_get_info(&info, MALLOC_CAP_INTERNAL);
-  char text[96];
-  snprintf(text, sizeof text, "%u KB / %u KB / %u / %u (najmniej %u KB)", static_cast<unsigned>(info.total_free_bytes / 1024),
+  snprintf(text, capacity, "%u KB / %u KB / %u / %u (najmniej %u KB)", static_cast<unsigned>(info.total_free_bytes / 1024),
            static_cast<unsigned>(info.largest_free_block / 1024), static_cast<unsigned>(info.allocated_blocks),
            static_cast<unsigned>(info.free_blocks), static_cast<unsigned>(info.minimum_free_bytes / 1024));
-  return text;
 }
 
-// Na czas wczytywania danych wszystkie alokacje (także małe) idą do PSRAM: model danych (kraje, notowania, pogoda,
-// sesje) to wiele małych bloków, które inaczej zostają w pamięci wewnętrznej na stałe.
-struct ModelInPsram {
-  ModelInPsram() { heap_caps_malloc_extmem_enable(16); }
-  ~ModelInPsram() { heap_caps_malloc_extmem_enable(2048); }
-};
-
 void memMark(const char* name) {  // wołane z setup() i z zadania pobierania, nie z kilku wątków naraz
-  if (memStageCount >= 16) return;
-  memStage[memStageCount++] = std::string(name) + ": " + memText();
+  char text[160];
+  const int head = snprintf(text, sizeof text, "%s: ", name);
+  if (head > 0 && static_cast<size_t>(head) < sizeof text) memTextInto(text + head, sizeof text - static_cast<size_t>(head));
+  memStages.push(text);
 }
 
 uint32_t lastSleepLateMs = 0;  // o ile ostatnie uśpienie pętli trwało dłużej niż trzeba
 constexpr int kStallLog = 5;
-std::string stallLog[kStallLog];  // pisane i czytane tylko w pętli rysowania
-uint32_t stallCount = 0;
+fw::TextRing stallLog;  // pisane i czytane tylko w pętli rysowania
 volatile int frameMsMax = 0;  // najdluzsza klatka od ostatniego raportu stanu
 TaskHandle_t fetchHandle = nullptr;
 
@@ -220,8 +223,9 @@ fw::FileResult adoptExtra(const std::string& body, std::unique_ptr<T>& held, con
 // połączenie wg bieżącej pamięci jak dla F8; brak pamięci to odłożenie (ponowienie później), nigdy restart.
 void fetchExtra(fw::ExtraFile which) {
   const bool isSpolki = which == fw::ExtraFile::kSpolki;
-  const fw::FetchSource source = isSpolki ? fw::FetchSource::kSpolki : fw::FetchSource::kCalendar;
-  const char* name = isSpolki ? "spolki.json" : "kalendarz.json";
+  const bool isHeat = which == fw::ExtraFile::kHeat;
+  const fw::FetchSource source = isSpolki ? fw::FetchSource::kSpolki : isHeat ? fw::FetchSource::kHeat : fw::FetchSource::kCalendar;
+  const char* name = isSpolki ? "spolki.json" : isHeat ? "heatmapy.json" : "kalendarz.json";
   std::string& etag = extraEtag[static_cast<int>(which)];
   xSemaphoreTake(boardLock, portMAX_DELAY);
   const bool begun = fetchQueue.begin(source);
@@ -240,7 +244,7 @@ void fetchExtra(fw::ExtraFile which) {
                   static_cast<unsigned>(freeNow), static_cast<unsigned>(blockNow));
     return;
   }
-  ExtraDownload got = downloadExtra(isSpolki ? fw::kSpolkiUrl : fw::kCalendarUrl, config.token, etag);
+  ExtraDownload got = downloadExtra(isSpolki ? fw::kSpolkiUrl : isHeat ? fw::kHeatUrl : fw::kCalendarUrl, config.token, etag);
   tlsUnlock();
   fw::FileResult result = got.result;
   const uint32_t bytes = static_cast<uint32_t>(got.body.size());
@@ -250,6 +254,10 @@ void fetchExtra(fw::ExtraFile which) {
       result = adoptExtra<SpolkiData>(got.body, spolkiHeld, board.spolki,
                                       [](std::string_view text, int64_t heldMs, SpolkiData& fresh) { return fw::judgeSpolki(text, heldMs, fresh); },
                                       kSpolkiFile, "/spolki.tmp", generatedMs);
+    } else if (isHeat) {
+      result = adoptExtra<HeatBoards>(got.body, heatHeld, board.heat,
+                                      [](std::string_view text, int64_t heldMs, HeatBoards& fresh) { return fw::judgeHeat(text, heldMs, fresh); },
+                                      kHeatFile, "/heatmapy.tmp", generatedMs);
     } else {
       result = adoptExtra<CalendarData>(got.body, calendarHeld, board.calendar,
                                         [](std::string_view text, int64_t heldMs, CalendarData& fresh) { return fw::judgeCalendar(text, heldMs, fresh); },
@@ -276,10 +284,12 @@ void runExtras() {
   for (int n = 0; n < fw::kExtraFiles; ++n) {
     fw::FetchSource source = fw::FetchSource::kSpolki;
     xSemaphoreTake(boardLock, portMAX_DELAY);
+    fetchQueue.extras().setEnabled(fw::ExtraFile::kHeat, heatEnabledNow);
     const bool due = fetchQueue.next(utcNowMs(), false, source);
     xSemaphoreGive(boardLock);
     if (!due) return;
-    fetchExtra(source == fw::FetchSource::kSpolki ? fw::ExtraFile::kSpolki : fw::ExtraFile::kCalendar);
+    fetchExtra(source == fw::FetchSource::kSpolki ? fw::ExtraFile::kSpolki
+               : source == fw::FetchSource::kHeat ? fw::ExtraFile::kHeat : fw::ExtraFile::kCalendar);
   }
 }
 
@@ -311,6 +321,7 @@ void fetchTask(void*) {
     bool extrasRan = false;
     if (!dataDue) {
       xSemaphoreTake(boardLock, portMAX_DELAY);
+      fetchQueue.extras().setEnabled(fw::ExtraFile::kHeat, heatEnabledNow);
       const int64_t extraDue = fetchQueue.extras().nextDueMs();
       xSemaphoreGive(boardLock);
       if (!config.token.empty() && extraDue != kNoTime && extraDue <= wakeMs && wakeMs >= extrasHoldMs) {
@@ -361,7 +372,7 @@ void fetchTask(void*) {
             failure = got.failure;
             if (got.trace.valid) {
               xSemaphoreTake(boardLock, portMAX_DELAY);
-              fetchTraceText = fw::describeHeapTrace(got.trace);
+              fetchTraceText.assign(fw::describeHeapTrace(got.trace));  // w zarezerwowaną pojemność, bez wymiany bufora
               xSemaphoreGive(boardLock);
             }
             Serial.printf("pobieranie: HTTP %d\n", got.status);
@@ -378,6 +389,12 @@ void fetchTask(void*) {
               mark("pobieranie 4: po parsowaniu");
               if (parsed) {
                 xSemaphoreTake(boardLock, portMAX_DELAY);
+                {
+                  // Plik bez pogody "teraz" (Open-Meteo milczało) nie zabiera kafla pogody: do kWeatherCarryMaxMs zostaje
+                  // poprzednia. Kopia prognozy nocy w PSRAM, nie w pamięci wewnętrznej.
+                  ModelInPsram carryInPsram;
+                  carryOverWeather(board.weather, fresh->generatedMs, fresh->weather);
+                }
                 fresh->heat = board.heat;  // pliki dodatkowe nie znikają po wczytaniu nowego dane.json
                 fresh->spolki = board.spolki;
                 fresh->calendar = board.calendar;
@@ -428,8 +445,7 @@ void fetchTask(void*) {
                  static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
                  static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
         xSemaphoreTake(boardLock, portMAX_DELAY);
-        fetchHistory.push_back(text);
-        if (fetchHistory.size() > 5) fetchHistory.erase(fetchHistory.begin());
+        fetchHistory.push(text);
         xSemaphoreGive(boardLock);
       }
       xSemaphoreTake(boardLock, portMAX_DELAY);
@@ -443,7 +459,7 @@ void fetchTask(void*) {
       if (outcome == fw::FetchOutcome::kNewData || outcome == fw::FetchOutcome::kNotModified) failure.clear();
       if (!failure.empty()) Serial.printf("pobieranie: przyczyna: %s\n", failure.c_str());
       xSemaphoreTake(boardLock, portMAX_DELAY);
-      fetchFailureText = failure;
+      fetchFailureText.assign(failure);
       xSemaphoreGive(boardLock);
       fetchStackFree = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
       if (lastFetchState == 0 || lastFetchState == 3) lastFetchErrorMs = lastFetchMs;
@@ -523,6 +539,16 @@ void setup() {
   // Alokacje od 2 KB (bufory tekstu, wektory danych, JSON pilota) idą do PSRAM zamiast do rzadkiej pamięci wewnętrznej;
   // bufory DMA paneli, stosy zadań i małe obiekty zostają w pamięci wewnętrznej.
   heap_caps_malloc_extmem_enable(2048);
+  {
+    // Sloty list Diagnostyki i pojemność napisów o stałej długości: raz, w PSRAM, zanim cokolwiek zacznie je zapełniać.
+    ModelInPsram inPsram;
+    memStages.init(16, 200);
+    memHistoryRing.init(kMemHistory, 200);
+    fetchHistory.init(5, 256);
+    stallLog.init(kStallLog, 256);
+    fetchTraceText.reserve(400);
+    fetchFailureText.reserve(500);
+  }
   memMark("start");
   Serial.begin(115200);
   pilotLogEvent("start");  // dziennik awarii: powod ostatniego restartu, pamiec i czas pracy
@@ -536,19 +562,9 @@ void setup() {
   loadConfig(config);
   const bool wantsSettings = takeBootNote("portal") != 0;
   panelsStarted = panels.begin(config.driver, config.panelMemory);
-  networkReverted = takeBootNote("wifiwrot") != 0;
-  if (networkReverted && panelsStarted) {
-    // Poprzednie uruchomienie nie połączyło się z nową siecią i przywróciło starą.
-    fw::drawMessage(frame, "WIFI", "NOWA SIEC NIE DZIALALA", "WROCILEM DO POPRZEDNIEJ", "SPRAWDZ DANE W USTAWIENIACH");
-    panels.show(frame, config.layout, config.colorOrder, config.settings.brightnessDay > 20 ? 20 : config.settings.brightnessDay);
-    delay(8000);
-  }
-  {
-    std::string oldName, oldPassword;
-    networkTrial = networkTrialPending();
-    networkHasOld = networkTrial && loadPreviousNetwork(oldName, oldPassword);
-    if (networkTrial) Serial.println("WiFi: nowa siec jest probna (2 minuty na polaczenie)");
-  }
+  // Zmiana sieci nie jest już cofana samoczynnie (6.12.2026): zostaje po starszej wersji tylko znacznik do skasowania.
+  takeBootNote("wifiwrot");
+  if (networkTrialPending()) endNetworkTrial();
   memMark("po panelach");
   if (!panelsStarted) Serial.println("BLAD: brak pamieci na bufory paneli");
   {
@@ -566,6 +582,7 @@ void setup() {
   if (wantsSettings || !config.hasWifi()) runPortal(config, panels, button);
 
   if (!LittleFS.begin(true)) Serial.println("BLAD: pamiec plikow");
+  if (!drawingBegin()) Serial.println("BLAD: rysowanie (blokada)");
   {
     ModelInPsram inPsram;
     parseBoardData(readStored(), board);  // po zaniku prądu ostatnie dane od razu
@@ -577,6 +594,15 @@ void setup() {
         fetchQueue.extras().restored(fw::ExtraFile::kSpolki, held->generatedMs, static_cast<uint32_t>(storedSpolki.size()));
         board.spolki = held.get();
         spolkiHeld = std::move(held);
+      }
+    }
+    const std::string storedHeat = readStored(kHeatFile);
+    if (!storedHeat.empty()) {
+      std::unique_ptr<HeatBoards> held(new (std::nothrow) HeatBoards());
+      if (held && fw::judgeHeat(storedHeat, kNoTime, *held) == fw::LoadVerdict::kAccepted) {
+        fetchQueue.extras().restored(fw::ExtraFile::kHeat, held->generatedMs, static_cast<uint32_t>(storedHeat.size()));
+        board.heat = held.get();
+        heatHeld = std::move(held);
       }
     }
     const std::string storedCalendar = readStored(kCalendarFile);
@@ -604,6 +630,15 @@ void setup() {
   if (!beginLink()) Serial.println("BLAD: brak pamieci na blokady sieci");
   if (!beginRemote()) Serial.println("BLAD: brak pamieci na stan pilota");
   remoteRestoreChoice(config.settings);  // wybór ekranu z pilota przeżywa restart
+  remoteInitPlan(config.settings.schedule.plan);  // plan własny z pamięci nieulotnej (blob "planu")
+  remoteInitContent(config.settings.custom);      // własny napis i odliczania (klucze "napis", "odlicz")
+  {
+    ModelInPsram inPsram;
+    frameAlarms = new FrameAlarms();
+    AlarmConfig alarms;
+    loadAlarms(alarms);  // progi alarmów cen (klucz "alarmy")
+    remoteInitAlarms(alarms);
+  }
   f8TrialPending = takeBootNote("f8") != 0 && config.settings.f8Enabled;
   memMark("po lacznosci i pilocie (stan)");
   xTaskCreatePinnedToCore(fetchTask, "pobieranie", fw::kStackFetch, nullptr, 1, &fetchHandle, 0);
@@ -642,7 +677,12 @@ void loop() {
     return;
   }
 
-  const Settings& settings = config.settings;
+  // Ustawienia z planem własnym z pilota (zmienia się w czasie pracy, zapis w pamięci nieulotnej): kopia co obieg, bez alokacji.
+  Settings liveSettings = config.settings;
+  uint32_t planVersion = 0;
+  remoteGetPlan(liveSettings.schedule.plan, &planVersion);
+  remoteGetContent(liveSettings.custom);
+  const Settings& settings = liveSettings;
   // Raz po starcie, gdy pilot jest włączony: adres, pod którym wejdzie telefon (gdy tablica.local nie działa).
   static bool addressShown = false;
   if (!addressShown && settings.remoteEnabled) {
@@ -662,18 +702,24 @@ void loop() {
   }
   // Wybór ekranu z pilota zależy od danych (heat mapy): stan danych co obieg, a wybór bez danych wraca do NOTOWAN.
   ChoiceAvailability choiceAvail;
+  heatEnabledNow = settings.heatEnabled;
   {
     xSemaphoreTake(boardLock, portMAX_DELAY);
-    const bool dataSettled = lastFetchState == 1 || lastFetchState == 2;
     // Pliki dodatkowe są pobierane osobno: "nie wiadomo" trwa do pierwszej odpowiedzi o tym pliku (albo do odmowy dostępu).
-    choiceAvail = choiceAvailability(board, dataSettled, fetchQueue.extras().settled(fw::ExtraFile::kSpolki) || lastFetchState == 3,
+    choiceAvail = choiceAvailability(board, fetchQueue.extras().settled(fw::ExtraFile::kHeat) || lastFetchState == 3, fetchQueue.extras().settled(fw::ExtraFile::kSpolki) || lastFetchState == 3,
                                      fetchQueue.extras().settled(fw::ExtraFile::kCalendar) || lastFetchState == 3);
     xSemaphoreGive(boardLock);
   }
+  {
+    const DrawingStats drawStats = drawingStats();  // rysowanie: pamięć na płótno i rysunek zapisany do pokazania na stałe
+    choiceAvail.drawingReady = drawStats.ready;
+    choiceAvail.drawingPinned = drawStats.pinned >= 0 ? 1 : 0;
+  }
+  choiceAvail.customPages = customPages(settings.custom, now);  // napis i trwające odliczania (C5)
   remoteSetAvailability(choiceAvail);
   if (remoteValidateChoice(settings)) remoteSaveChoice();
   const Remote remote = remoteGet(now);
-  const Settings drawing = withRemote(settings, remote);
+  Settings drawing = withRemote(settings, remote);
   // Automatyczna jasność (domyślnie wyłączona): odczyt czujnika, wygładzanie i krzywa w rdzeniu.
   static LightController lightControl;
   static int64_t lightUpdatedMs = 0;
@@ -686,6 +732,7 @@ void loop() {
   }
   const AutoLight autoLight = lightControl.state(now, settings);
   const Shown shown = resolve(remote, now, settings, autoLight, choiceAvail);
+  applyPlanView(drawing, shown);  // plansza heat i widok kalendarza z planu własnego
   Screen screen = shown.screen;
   if (screen == Screen::kWarsaw && !ensureF8()) screen = shown.planned;  // bez pamięci F8 nie ruszamy
   const bool showPlanes = screen == Screen::kWarsaw;
@@ -712,12 +759,26 @@ void loop() {
   const uint32_t phaseLockUs = micros();
   xSemaphoreTake(boardLock, portMAX_DELAY);
   const uint32_t phaseRenderUs = micros();
+  if (frameAlarms != nullptr) {  // ocena progów i banery: pod blokadą danych (kolejność blokad: dane, potem pilot)
+    remoteUpdateAlarms(board, now, frameAlarms->banners, frameAlarms->status);
+    board.alarms = &frameAlarms->banners;
+  }
   if (!pin.empty()) {  // parowanie telefonu: PIN zamiast ekranu
     fw::drawMessage(frame, "PILOT", "PIN " + pin, "WPISZ GO W TELEFONIE", "WAZNY 2 MINUTY");
     if (brightness < 40) brightness = 40;
+  } else if (screen == Screen::kDrawing) {
+    // Rysowanie: piksele z usługi pod jej mutexem (krótko, bez czekania na zapis rysunku). Bez blokady zostaje poprzednia klatka.
+    if (drawingTryLock(5)) {
+      board.drawingPixels = drawingPixels(shown.timed);
+      renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
+      board.drawingPixels = nullptr;
+      drawingUnlock();
+    }
   } else {
     renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
   }
+  drawingSetShown(screen == Screen::kDrawing && shown.timed && pin.empty());
+  board.alarms = nullptr;
   xSemaphoreGive(boardLock);
   const uint32_t phaseRenderEndUs = micros();
   // Brak WiFi: mała pomarańczowa ikona w wolnym rogu każdego ekranu, dopiero po 60 s ciągłego braku. Pilot trzyma
@@ -752,36 +813,18 @@ void loop() {
     }
   }
 
-  if (networkTrial) {
-    const fw::NetworkTrial step = fw::networkTrialStep(true, networkHasOld, millis(), wifiOnlineOnce);
-    if (step == fw::NetworkTrial::kConfirmed) {
-      endNetworkTrial();
-      networkTrial = false;
-      Serial.println("WiFi: nowa siec potwierdzona");
-    } else if (step == fw::NetworkTrial::kRevert) {
-      std::string oldName, oldPassword;
-      if (loadPreviousNetwork(oldName, oldPassword)) {
-        config.wifiName = oldName;
-        config.wifiPassword = oldPassword;
-        saveConfig(config);
-        endNetworkTrial();
-        setBootNote("wifiwrot", 1);
-        showMessage("WRACAM DO STAREJ SIECI");
-        Serial.println("WiFi: nowa siec nie polaczyla sie, wracam do poprzedniej");
-        delay(3000);
-        ESP.restart();
-      }
-      networkTrial = false;  // brak zapisu poprzedniej sieci: zostajemy przy obecnej
-    }
-  }
-
   // Raz na sekundę stan dla strony pilota.
   static uint32_t statusSent = 0;
   if (settings.remoteEnabled && millis() - statusSent >= 1000) {
     statusSent = millis();
     // Jeden stały obiekt stanu: co sekundę wypełniany od nowa, bez zwalniania i alokowania napisów i list (wcześniej nowy
     // obiekt z kilkudziesięcioma małymi blokami przy każdym obiegu rozdrabniał pamięć wewnętrzną).
-    static fw::PilotStatus status;
+    static fw::PilotStatus& status = *[]() {
+      ModelInPsram inPsram;  // obiekt i wszystkie jego listy wierszy od razu w PSRAM, z zarezerwowaną pojemnością
+      auto* created = new fw::PilotStatus();
+      created->reserveDiagnostics();
+      return created;
+    }();
     status.recycle();
     status.version = WERSJA;
     status.screen = static_cast<int>(screen);
@@ -825,9 +868,16 @@ void loop() {
     status.blank = shown.blank;
     status.palette = shown.palette;
     status.heatBoard = shown.heatBoard;
+    status.planOwn = settings.schedule.plan.enabled;
+    status.planVersion = planVersion;
+    status.custom = settings.custom;
+    status.textStripUntilMs = remote.textStripUntilMs;
+    if (frameAlarms != nullptr) status.alarms = frameAlarms->status;
     status.choice = remote.choice;
     status.choiceLost = remote.choiceLost;
     status.choiceLostEntry = remote.choiceLostEntry;
+    status.timedChoice = remote.timedChoice;
+    status.timedChoiceUntilMs = remote.timedChoice >= 0 ? remote.timedUntilMs : 0;
     for (int i = 0; i < kChoiceEntries; ++i) status.choiceState[i] = static_cast<int>(choiceStatus(i, settings, choiceAvail));
     status.lastFetchMs = lastFetchMs;
     status.lastFetchState = lastFetchState;
@@ -867,24 +917,20 @@ void loop() {
       status.screenTimings.push_back(t);
     }
     frameMsMax = 0;
-    for (uint32_t i = stallCount > kStallLog ? stallCount - kStallLog : 0; i < stallCount; ++i) {
-      status.stalls.push_back(stallLog[i % kStallLog]);
-    }
-    status.stallCount = stallCount;
+    for (size_t i = 0; i < stallLog.size(); ++i) status.stalls.push_back(stallLog.at(i));
+    status.stallCount = stallLog.total();
     {
       xSemaphoreTake(boardLock, portMAX_DELAY);  // memStage pisze też zadanie pobierania
       static uint32_t lastMemMs = 0;
-      if (memHistoryCount == 0 || millis() - lastMemMs >= 600000) {
+      if (memHistoryRing.total() == 0 || millis() - lastMemMs >= 600000) {
         lastMemMs = millis();
-        char head[24];
-        snprintf(head, sizeof head, "%lu min od startu: ", static_cast<unsigned long>(millis() / 60000));
-        memHistoryLog[memHistoryCount % kMemHistory] = std::string(head) + memText();
-        ++memHistoryCount;
+        char line[200];
+        const int head = snprintf(line, sizeof line, "%lu min od startu: ", static_cast<unsigned long>(millis() / 60000));
+        if (head > 0 && static_cast<size_t>(head) < sizeof line) memTextInto(line + head, sizeof line - static_cast<size_t>(head));
+        memHistoryRing.push(line);
       }
-      for (uint32_t i = memHistoryCount > kMemHistory ? memHistoryCount - kMemHistory : 0; i < memHistoryCount; ++i) {
-        status.memHistory.push_back(memHistoryLog[i % kMemHistory]);
-      }
-      for (int i = 0; i < memStageCount; ++i) status.memStages.push_back(memStage[i]);
+      for (size_t i = 0; i < memHistoryRing.size(); ++i) status.memHistory.push_back(memHistoryRing.at(i));
+      for (size_t i = 0; i < memStages.size(); ++i) status.memStages.push_back(memStages.at(i));
       xSemaphoreGive(boardLock);
       // Rozmiary z tych samych stałych, co xTaskCreate (stosy.h); httpd to zadanie esp_http_server.
       static const struct {
@@ -923,15 +969,26 @@ void loop() {
     if (slowListsMs == 0 || millis() - slowListsMs >= 10000) {
       slowListsMs = millis() | 1;
       status.quarantine = fw::quarantineEntries(board);
+      status.seriesNotes = board.seriesNotes;
       fw::fillCalendarStatus(board, status, utcNowMs());
       fw::fillSpolkiStatus(board, status);
+    }
+    status.heatFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kHeat));
+    status.heatLoaded = board.heat != nullptr;
+    status.heatEnabled = settings.heatEnabled;
+    {
+      const DrawingStats drawStats = drawingStats();
+      status.drawSession = drawStats.session;
+      status.drawSaved = drawStats.saved;
+      status.drawPinned = drawStats.pinned;
+      status.drawUndo = drawStats.undo;
     }
     status.spolkiFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kSpolki));
     status.calendarFetch = fw::fileFetchStatus(fetchQueue.extras().info(fw::ExtraFile::kCalendar));
     status.accessDenied = board.accessDenied;
     status.fetchFailure = fetchFailureText;
     status.fetchTrace = fetchTraceText;
-    for (const std::string& h : fetchHistory) status.fetchHistory.push_back(h);
+    for (size_t i = 0; i < fetchHistory.size(); ++i) status.fetchHistory.push_back(fetchHistory.at(i));
     xSemaphoreGive(boardLock);
     pilotReport(status);
   }
@@ -957,8 +1014,7 @@ void loop() {
              static_cast<unsigned>((phaseRenderUs - phaseLockUs) / 1000), static_cast<unsigned>((phaseRenderEndUs - phaseRenderUs) / 1000),
              static_cast<unsigned>((phaseShowEndUs - showStartUs) / 1000),
              static_cast<unsigned>(spent - (phaseShowEndUs - startedUs) / 1000), static_cast<unsigned>(lastSleepLateMs));
-    stallLog[stallCount % kStallLog] = text;
-    ++stallCount;
+    stallLog.push(text);
   }
   static uint32_t reported = 0;
   if (millis() - reported > 60000) {

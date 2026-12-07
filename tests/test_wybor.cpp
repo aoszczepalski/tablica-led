@@ -7,6 +7,7 @@
 
 #include "civil_time.h"
 #include "heat_data.h"
+#include "napis_zapis.h"
 #include "pilot.h"
 #include "remote.h"
 #include "screen_choice.h"
@@ -41,9 +42,9 @@ std::string readFile(const char* path) {
 }  // namespace
 
 TEST(wybor_tabela_grupy_widoki_i_kolejnosc_plansz_heat) {
-  CHECK(kChoiceEntries == 10 && kChoiceGroups == 4);
-  // Grupy po kolei: NOTOWANIA 1, HEAT MAPY 4, OMOWIENIA 2, KALENDARZ 3 widoki, widoki numerowane od zera bez luk.
-  const int expected[kChoiceGroups] = {1, 4, 2, 3};
+  CHECK(kChoiceEntries == 18 && kChoiceGroups == 6);
+  // Grupy po kolei: NOTOWANIA 1, HEAT MAPY 4, OMOWIENIA 2, KALENDARZ 3, ŚWIAT 4, INNE 4 widoki, widoki numerowane od zera bez luk.
+  const int expected[kChoiceGroups] = {1, 4, 2, 3, 4, 4};
   for (int g = 0; g < kChoiceGroups; ++g) {
     for (int v = 0; v < expected[g]; ++v) CHECK(choiceIndex(g, v) >= 0);
     CHECK(choiceIndex(g, expected[g]) == -1);
@@ -53,6 +54,21 @@ TEST(wybor_tabela_grupy_widoki_i_kolejnosc_plansz_heat) {
     CHECK(choiceIndexFromId(choiceEntry(i).id) == i);
     CHECK(choiceIndex(static_cast<int>(choiceEntry(i).group), choiceEntry(i).view) == i);
   }
+  // Stare wiersze mają te same numery i identyfikatory co przed zmianą układu (zapisy `1:id` i numery z pilota działają dalej),
+  // nowe są na końcu tabeli.
+  const char* oldIds[10] = {"notowania", "heat.sp500", "heat.wig", "heat.stoxx600", "heat.krypto",
+                            "omowienia.wig20", "omowienia.mag7", "kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac"};
+  const char* newIds[8] = {"swiat.mapa", "swiat.niebo", "swiat.uklad", "swiat.swieta", "inne.f8", "inne.mandelbrot", "inne.rysowanie",
+                           "inne.napis"};
+  for (int i = 0; i < 10; ++i) CHECK(std::string(choiceEntry(i).id) == oldIds[i]);
+  for (int i = 0; i < 8; ++i) CHECK(std::string(choiceEntry(10 + i).id) == newIds[i]);
+  CHECK(choiceEntry(entry("swiat.mapa")).screen == Screen::kMap && choiceEntry(entry("swiat.niebo")).screen == Screen::kSky);
+  CHECK(choiceEntry(entry("swiat.uklad")).screen == Screen::kSolar && choiceEntry(entry("swiat.swieta")).screen == Screen::kXmas);
+  CHECK(choiceEntry(entry("inne.f8")).screen == Screen::kWarsaw && choiceEntry(entry("inne.mandelbrot")).screen == Screen::kMandelbrot);
+  // Rysowanie jest w rdzeniu (C11, ekran kDrawing), wzornika diod na liście nie ma (to przycisk w Diagnostyce).
+  CHECK(choiceEntry(entry("inne.rysowanie")).programmed && choiceEntry(entry("inne.rysowanie")).screen == Screen::kDrawing);
+  CHECK(entry("inne.wzornik") == -1);
+  for (int i = 0; i < kChoiceEntries; ++i) CHECK(choiceEntry(i).screen != Screen::kTest);
   // Heat mapy: numer planszy w tabeli to numer planszy w pliku (S&P 500, WIG, STOXX 600, KRYPTO).
   HeatBoards heat;
   CHECK(parseHeatBoards(readFile("mock/heatmapy.json"), heat) == ParseStatus::kOk);
@@ -80,7 +96,7 @@ TEST(wybor_strona_pilota_ma_ta_sama_tabele_co_rdzen) {
   const size_t end = js.find("];", at);
   size_t pos = at;
   int count = 0;
-  // Wiersz: ['identyfikator', numer grupy, 'napis'].
+  // Wiersz: ['identyfikator', numer grupy, 'napis', 'podpis'].
   while (true) {
     const size_t open = js.find("['", pos);
     if (open == std::string::npos || open > end) break;
@@ -93,6 +109,16 @@ TEST(wybor_strona_pilota_ma_ta_sama_tabele_co_rdzen) {
     ++count;
   }
   CHECK(count == kChoiceEntries);
+  // Wiersze tylko na czas (F8) są na stronie w liście TYLKO_NA_CZAS, i tylko one.
+  const size_t timedAt = js.find("const TYLKO_NA_CZAS = [");
+  CHECK(timedAt != std::string::npos);
+  const std::string timedList = js.substr(timedAt, js.find("];", timedAt) - timedAt);
+  for (int i = 0; i < kChoiceEntries; ++i) {
+    const bool onPage = timedList.find(std::string("'") + choiceEntry(i).id + "'") != std::string::npos;
+    CHECK(onPage == choiceEntry(i).timedOnly);
+  }
+  // Sekcje strony: grupy 0 do 3 to Rynki (0), kWorld Świat i niebo (1), kOther Inne (2).
+  CHECK(js.find("const SEKCJA_GRUPY = [0, 0, 0, 0, 1, 2];") != std::string::npos);
 }
 
 TEST(wybor_przyciski_nieaktywne_z_powodem_i_nie_przelaczaja) {
@@ -117,8 +143,17 @@ TEST(wybor_przyciski_nieaktywne_z_powodem_i_nie_przelaczaja) {
     CHECK(choiceStatus(entry("omowienia.mag7"), off, withSpolki) == ChoiceStatus::kWaiting);
   }
   CHECK(choiceStatus(entry("notowania"), off, boards(0)) == ChoiceStatus::kAvailable);
+  // Nowe ekrany: mapa, niebo, układ, F5 i Mandelbrot zawsze dostępne, F8 zależy od ustawienia, Rysowanie w budowie.
+  const char* always[] = {"swiat.mapa", "swiat.niebo", "swiat.uklad", "swiat.swieta", "inne.mandelbrot"};
+  for (const char* id : always) CHECK(choiceStatus(entry(id), off, boards(0)) == ChoiceStatus::kAvailable);
+  CHECK(choiceStatus(entry("inne.f8"), off, boards(0)) == ChoiceStatus::kDisabled);
+  Settings f8on = off;
+  f8on.f8Enabled = true;
+  CHECK(choiceStatus(entry("inne.f8"), f8on, boards(0)) == ChoiceStatus::kAvailable);
+  CHECK(choiceStatus(entry("inne.rysowanie"), f8on, boards(4)) == ChoiceStatus::kNoData);  // bez pamięci na płótno (drawingReady)
   // Polecenie nieaktywnego przycisku jest odrzucone i niczego nie zmienia.
-  const char* blocked[] = {"heat.sp500", "omowienia.mag7", "kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac"};
+  const char* blocked[] = {"heat.sp500", "omowienia.mag7", "kalendarz.dzien", "kalendarz.tydzien", "kalendarz.miesiac",
+                           "inne.rysowanie", "inne.f8"};
   Remote r;
   CHECK(applyCommand(r, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kMap), 15}, now, off));
   const Remote before = r;
@@ -291,7 +326,30 @@ TEST(wybor_trwalosc_po_restarcie_zapis_i_stare_ustawienia) {
   bad.pinnedView = 0;
   CHECK(sanitized(bad).pinnedGroup == -1);
   // Każdy wiersz tabeli przechodzi zapis i odczyt na ten sam wiersz.
-  for (int i = 1; i < kChoiceEntries; ++i) CHECK(pinnedChoiceFromText(pinnedChoiceText(i)) == i);
+  for (int i = 1; i < kChoiceEntries; ++i) {
+    if (choiceEntry(i).timedOnly) CHECK(pinnedChoiceText(i).empty() && pinnedChoiceFromText(std::string("1:") + choiceEntry(i).id) == -1);
+    else CHECK(pinnedChoiceFromText(pinnedChoiceText(i)) == i);
+  }
+  // Nowe wiersze przechodzą zapis i odczyt przez ustawienia (grupa i widok), F8 nie.
+  for (const char* id : {"swiat.mapa", "swiat.swieta", "inne.mandelbrot"}) {
+    Settings withNew = heatOn();
+    withNew.pinnedGroup = static_cast<int>(choiceEntry(entry(id)).group);
+    withNew.pinnedView = choiceEntry(entry(id)).view;
+    withNew = sanitized(withNew);
+    CHECK(withNew.pinnedGroup >= 0);
+    Remote restored;
+    restoreChoice(restored, withNew);
+    CHECK(restored.choice == entry(id));
+  }
+  {
+    Settings f8Pinned = heatOn();
+    f8Pinned.pinnedGroup = static_cast<int>(ChoiceGroup::kOther);
+    f8Pinned.pinnedView = 0;
+    CHECK(sanitized(f8Pinned).pinnedGroup == -1);  // F8 na stałe nie przeżywa restartu, nawet z ręcznie wpisanym zapisem
+    Remote restored;
+    restoreChoice(restored, f8Pinned);
+    CHECK(restored.choice == -1);
+  }
   // Zapisany wybór ekranu bez wczytanych danych (spolki.json) nie daje przełączenia na pusty ekran.
   Remote stale;
   Settings old = heatOn();
@@ -318,5 +376,274 @@ TEST(wybor_polecenie_z_adresu_i_stan_dla_strony_pilota) {
   CHECK(json.find("\"wybor\":2,") != std::string::npos);
   CHECK(json.find("\"wyborBrak\":3,\"wyborBrakWiersz\":4,") != std::string::npos);
   // notowania dostępne, S&P i WIG dostępne, STOXX i KRYPTO, WIG20, MAG 7 i trzy widoki kalendarza bez danych.
-  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,3,3,3,3,3]") != std::string::npos);
+  // Dalej: mapa, niebo, układ, F5 i Mandelbrot dostępne, F8 wyłączony w ustawieniach (2), Rysowanie bez pamięci na płótno w tym teście (3), napis bez treści (3).
+  CHECK(json.find("\"wyborDost\":[0,0,0,3,3,3,3,3,3,3,0,0,0,0,2,0,3,3]") != std::string::npos);
+  // Wybór na czas: wiersz i koniec w stanie.
+  status.timedChoice = entry("swiat.mapa");
+  status.timedChoiceUntilMs = 1234567890123;
+  const std::string timedJson = fw::statusJson(status);
+  CHECK(timedJson.find("\"wyborCzas\":10,\"wyborCzasDo\":1234567890123,") != std::string::npos);
+  CHECK(fw::commandFromArgs("wybor", "10", "60", parsed) && parsed.kind == CommandKind::kPinScreen && parsed.minutes == 60);
+}
+
+namespace {
+
+Settings withF8() {
+  Settings s = heatOn();
+  s.f8Enabled = true;
+  return sanitized(s);
+}
+
+Command pinFor(int entry, int minutes) { return Command{CommandKind::kPinScreen, entry, minutes}; }
+
+}  // namespace
+
+TEST(wybor_na_czas_wygasa_i_wraca_do_wyboru_na_stale_albo_planu) {
+  const Settings s = withF8();
+  const int64_t t0 = fromWarsaw(2026, 12, 5, 12, 0);
+  // Z wyborem na stałe (mapa): Mandelbrot na 15 min, potem znowu mapa.
+  Remote r;
+  CHECK(applyCommand(r, pin(entry("swiat.mapa")), t0, s));
+  CHECK(applyCommand(r, pinFor(entry("inne.mandelbrot"), 15), t0 + 1000, s));
+  Shown shown = resolve(r, t0 + 2000, s);
+  CHECK(shown.pinned && shown.timed && shown.screen == Screen::kMandelbrot);
+  CHECK(shown.startMs == t0 + 1000 && shown.endMs == t0 + 1000 + 15 * kMinuteMs);
+  CHECK(r.choice == entry("swiat.mapa"));  // wybór na stałe nietknięty
+  expireRemote(r, t0 + 1000 + 15 * kMinuteMs - 1);
+  CHECK(resolve(r, t0 + 1000 + 15 * kMinuteMs - 1, s).screen == Screen::kMandelbrot);
+  expireRemote(r, t0 + 1000 + 15 * kMinuteMs);
+  shown = resolve(r, t0 + 1000 + 15 * kMinuteMs, s);
+  CHECK(r.timedChoice == -1 && shown.pinned && !shown.timed && shown.screen == Screen::kMap && shown.endMs == kUntilCancelled);
+  // Bez wyboru na stałe po upływie czasu wraca plan doby.
+  Remote plan;
+  CHECK(applyCommand(plan, pinFor(entry("swiat.uklad"), 60), t0, s));
+  shown = resolve(plan, t0 + 10, s);
+  CHECK(shown.pinned && shown.timed && shown.screen == Screen::kSolar);
+  expireRemote(plan, t0 + 60 * kMinuteMs);
+  shown = resolve(plan, t0 + 60 * kMinuteMs, s);
+  CHECK(!shown.pinned && !shown.timed && shown.screen == segmentAt(t0 + 60 * kMinuteMs, s.schedule).screen);
+  // Nawet bez expireRemote resolve nie pokazuje wyboru po jego końcu (3 h).
+  CHECK(applyCommand(plan, pinFor(entry("swiat.niebo"), 180), t0, s));
+  CHECK(resolve(plan, t0 + 179 * kMinuteMs, s).screen == Screen::kSky);
+  CHECK(!resolve(plan, t0 + 180 * kMinuteMs, s).pinned);
+  // Nadpisanie z czasem (np. "Test paneli 1 min": ekran Wzornik) jest nad wyborem, po nim wraca wybór na czas.
+  CHECK(applyCommand(plan, pinFor(entry("swiat.mapa"), 60), t0, s));
+  CHECK(applyCommand(plan, Command{CommandKind::kShowScreen, static_cast<int>(Screen::kTest), 1}, t0 + 1000, s));
+  shown = resolve(plan, t0 + 2000, s);
+  CHECK(shown.manual && shown.screen == Screen::kTest && !shown.pinned);
+  expireRemote(plan, t0 + 1000 + kMinuteMs);
+  shown = resolve(plan, t0 + 1000 + kMinuteMs, s);
+  CHECK(!shown.manual && shown.pinned && shown.timed && shown.screen == Screen::kMap);
+  // Nowy wybór na stałe kończy wybór na czas, "plan" kończy oba.
+  CHECK(applyCommand(r, pinFor(entry("swiat.niebo"), 60), t0, s));
+  CHECK(applyCommand(r, pin(entry("swiat.uklad")), t0 + 10, s));
+  CHECK(r.timedChoice == -1 && r.choice == entry("swiat.uklad"));
+  CHECK(applyCommand(r, pinFor(entry("swiat.niebo"), 60), t0 + 20, s));
+  CHECK(applyCommand(r, Command{CommandKind::kResume, 0, 0}, t0 + 30, s));
+  CHECK(r.timedChoice == -1 && r.choice == -1 && !resolve(r, t0 + 40, s).pinned);
+  // NOTOWANIA na czas przy wyborze na stałe: pokazuje ekran Notowania i wraca.
+  CHECK(applyCommand(r, pin(entry("swiat.mapa")), t0 + 50, s));
+  CHECK(applyCommand(r, pinFor(entry("notowania"), 15), t0 + 60, s));
+  shown = resolve(r, t0 + 70, s);
+  CHECK(shown.pinned && shown.timed && shown.screen == Screen::kDay && r.choice == entry("swiat.mapa"));
+  // Za długi czas i nieaktywny wiersz: odrzucone, stan bez zmian.
+  const Remote before = r;
+  CHECK(!applyCommand(r, pinFor(entry("swiat.mapa"), kMaxManualMin + 1), t0 + 80, s));
+  CHECK(!applyCommand(r, pinFor(entry("heat.wig"), 15), t0 + 80, s, boards(0)));
+  CHECK(!applyCommand(r, pinFor(entry("inne.rysowanie"), 15), t0 + 80, s));
+  CHECK(r.timedChoice == before.timedChoice && r.timedUntilMs == before.timedUntilMs && r.choice == before.choice);
+}
+
+TEST(wybor_f8_tylko_na_czas_a_restart_usuwa_czas) {
+  const Settings s = withF8();
+  const int64_t t0 = fromWarsaw(2026, 12, 5, 12, 0);
+  const int f8 = entry("inne.f8");
+  Remote r;
+  // Na stałe: odrzucone (także polecenie z adresu bez minut), stan bez zmian.
+  CHECK(!applyCommand(r, pin(f8), t0, s));
+  CHECK(!applyCommand(r, pinFor(f8, 0), t0, s));
+  CHECK(r.choice == -1 && r.timedChoice == -1);
+  // Na czas 15 min, 1 h i 3 h: przyjęte, ekran F8.
+  const int times[3] = {15, 60, 180};
+  for (const int minutes : times) {
+    Remote t;
+    CHECK(applyCommand(t, pinFor(f8, minutes), t0, s));
+    const Shown shown = resolve(t, t0 + 1000, s);
+    CHECK(shown.pinned && shown.timed && shown.screen == Screen::kWarsaw && shown.endMs == t0 + minutes * kMinuteMs);
+    CHECK(t.choice == -1);
+  }
+  // Próby F8 wyłączone w ustawieniach: odrzucone nawet na czas.
+  Settings off = s;
+  off.f8Enabled = false;
+  Remote disabled;
+  CHECK(!applyCommand(disabled, pinFor(f8, 15), t0, off));
+  // F8 nigdy nie trafia do zapisu, a odczyt zapisu z identyfikatorem F8 daje brak wyboru.
+  CHECK(pinnedChoiceText(f8).empty() && pinnedChoiceFromText("1:inne.f8") == -1);
+  // Wyłączenie F8 w trakcie wyboru na czas: wybór cofnięty bez śladu (wybór na stałe nietknięty).
+  Remote live;
+  CHECK(applyCommand(live, pin(entry("swiat.mapa")), t0, s));
+  CHECK(applyCommand(live, pinFor(f8, 60), t0 + 10, s));
+  CHECK(!validateChoice(live, s, boards(4)) && live.timedChoice == f8);
+  CHECK(!validateChoice(live, off, boards(4)));  // nic do zapisu w pamięci nieulotnej
+  CHECK(live.timedChoice == -1 && live.choice == entry("swiat.mapa") && live.choiceLost == 0);
+  CHECK(!resolve(live, t0 + 20, off).timed && resolve(live, t0 + 20, off).screen == Screen::kMap);
+  // Restart: tryb czasowy znika, wybór na stałe wraca z zapisu (Remote to tylko pamięć, ustawienia trzymają wybór na stałe).
+  Remote before;
+  CHECK(applyCommand(before, pin(entry("swiat.niebo")), t0, s));
+  CHECK(applyCommand(before, pinFor(entry("inne.mandelbrot"), 180), t0 + 10, s));
+  const std::string saved = pinnedChoiceText(before.choice);
+  Settings loaded = s;
+  const int index = pinnedChoiceFromText(saved);
+  loaded.pinnedGroup = static_cast<int>(choiceEntry(index).group);
+  loaded.pinnedView = choiceEntry(index).view;
+  Remote after;
+  restoreChoice(after, sanitized(loaded));
+  CHECK(after.choice == entry("swiat.niebo") && after.timedChoice == -1 && after.timedUntilMs == 0);
+  const Shown shown = resolve(after, t0 + 20, s);
+  CHECK(shown.pinned && !shown.timed && shown.screen == Screen::kSky);
+}
+
+TEST(wybor_swiateczny_f5_do_wyboru_caly_rok_a_plan_tylko_od_1_12_do_6_01) {
+  const Settings s = withF8();
+  const int64_t july = fromWarsaw(2027, 7, 10, 12, 0);
+  Remote r;
+  CHECK(applyCommand(r, pin(entry("swiat.swieta")), july, s));
+  CHECK(resolve(r, july + 1000, s).screen == Screen::kXmas);  // wybrany ręcznie w lipcu: pokazany
+  // Plan doby (bez wyboru): w dziennym okienku Xmas tylko w sezonie, poza nim mapa. Logika planu bez zmian.
+  const int days[6][3] = {{2026, 11, 30}, {2026, 12, 1}, {2026, 12, 24}, {2027, 1, 6}, {2027, 1, 7}, {2027, 7, 10}};
+  const bool xmas[6] = {false, true, true, true, false, false};
+  for (int i = 0; i < 6; ++i) {
+    bool seenXmas = false, seenMap = false;
+    static Segment seg[400];  // doba ma kilkadziesiąt odcinków (nocne cykle)
+    const int count = daySegments(days[i][0], days[i][1], days[i][2], s.schedule, seg, 400);
+    CHECK(count < 400);
+    for (int k = 0; k < count; ++k) {
+      seenXmas = seenXmas || seg[k].screen == Screen::kXmas;
+      seenMap = seenMap || seg[k].screen == Screen::kMap;
+    }
+    CHECK(seenXmas == xmas[i]);
+    if (!xmas[i]) CHECK(seenMap);  // poza sezonem dzienne okienko to mapa (w sezonie mapa też wraca w dalszych częściach doby)
+  }
+}
+
+TEST(wybor_rozmiar_najwiekszego_stanu_miesci_sie_w_buforze_z_zapasem_1_kb) {
+  // Wszystkie listy i napisy na najdłuższych wartościach, jakie tablica może wpisać, wszystkie liczby na dużych wartościach.
+  fw::PilotStatus st;
+  st.version = "abcdef1";
+  st.slot = "app0";
+  st.resetReason = "przerwanie nadzoru petli";
+  st.panelMode = std::string(120, 'p');
+  st.fetchTrace = std::string(260, 'f');
+  st.fetchFailure = std::string(160, 'e');
+  st.tlsAllocStats = std::string(100, 't');
+  st.ip = "192.168.100.200";
+  for (int i = 0; i < kChoiceEntries; ++i) st.choiceState[i] = 4;
+  st.timedChoice = kChoiceEntries - 1;
+  st.timedChoiceUntilMs = 9999999999999LL;
+  st.choiceLost = 4;
+  st.choiceLostEntry = kChoiceEntries - 1;
+  st.nowMs = st.dataGeneratedMs = st.lastFetchMs = st.manualUntilMs = st.blankUntilMs = st.pinUntilMs = 9999999999999LL;
+  st.tickerUntilMs = st.showUntilMs = st.cinemaUntilMs = st.sliderUntilMs = st.unlockUntilMs = 9999999999999LL;
+  st.viewTimeMs = st.timeUntilMs = st.fetchErrorMs = st.planesMs = st.planesErrorMs = 9999999999999LL;
+  st.brightness = st.requestedBrightness = 100.0;
+  st.ampsAt100 = st.idleAmps = st.avgAmps = st.nowAmps = 9.999;
+  st.avgSeconds = st.uptimeS = 99999999999LL;
+  st.freeHeap = st.minFreeInternal = st.largestInternal = 4000000000u;
+  st.wifiDisconnects = st.serverRestarts = st.serverProbeFails = st.serverRequests = st.mdnsRestarts = 4000000000u;
+  st.wifiRssi = -100;
+  st.wifiDownS = st.wifiLongestDownS = st.wifiLastDisconnectAgoS = 99999999999LL;
+  st.frameMs = 99999;
+  st.stallCount = 4000000000u;
+  st.planOwn = true;  // plan doby: dwa małe pola w stanie (reszta w osobnym GET /api/plan)
+  st.planVersion = 4000000000u;
+  st.drawSession = true;  // rysowanie: cztery male pola
+  st.drawSaved = 16;
+  st.drawPinned = 16;
+  st.drawUndo = 50;
+  for (int i = 0; i < 12; ++i) {
+    fw::ScreenTiming t;
+    t.screen = i;
+    t.frames = t.avgUs = t.maxUs = t.showAvgUs = 4000000000u;
+    st.screenTimings.push_back(t);
+  }
+  for (int i = 0; i < 8; ++i) {
+    fw::QuarantineEntry q;
+    q.name = "STOPA TR 10 LAT";
+    q.value = -99999.99;
+    q.hasValue = true;
+    q.sinceMs = 9999999999999LL;
+    st.quarantine.push_back(q);
+  }
+  for (int i = 0; i < 8; ++i) st.seriesNotes.push_back(SeriesNote{"STOXX600 NAJDLUZSZA", "ZAMROZONA", "2026-12-01"});
+  // Liczby wierszy z kodu tablicy: dziennik awarii 10 x 240 znaków (kCrashLogEntryMax), etapy pamięci 16, historia pamięci 18,
+  // stosy 7, zacięcia 5 x 219 (bufor 220), pobrania 5 x 199 (bufor 200), pamięć pilota 6 wierszy i wiersz bufora odpowiedzi.
+  // Długości wierszy pamięci i stosów to największe, jakie dają ich formaty (pięć liczb o największej szerokości, nazwa etapu). Listy z danych (zamrożone serie spółek, pozycje kalendarza bez daty, decyzje bez WYN) są zwykle
+  // puste; w teście mają po kilka pozycji, a ich skrajny przypadek jest liczony niżej osobno (bez sprawdzenia, tylko do raportu).
+  const auto fill = [](fw::LineList& list, int count, size_t length, char c) {
+    for (int i = 0; i < count; ++i) list.push_back(std::string(length, c));
+  };
+  fill(st.crashLog, 10, 240, 'c');
+  fill(st.memStages, 16, 85, 'p');
+  fill(st.memHistory, 18, 80, 'm');
+  fill(st.taskStacks, 7, 60, 'k');
+  fill(st.pilotMemory, 7, 170, 'i');
+  fill(st.stalls, 5, 219, 's');
+  fill(st.fetchHistory, 5, 199, 'f');
+  fill(st.spolkiDiag, 8, 55, 'd');
+  fill(st.calendarUndated, 10, 30, 'u');
+  fill(st.calendarLate, 5, 80, 'w');
+  const std::string json = fw::statusJson(st);
+  std::printf("  najwiekszy mozliwy stan: %zu B z %zu B bufora (zapas %zu B)\n", json.size(),
+              static_cast<size_t>(fw::kStatusJsonCapacity), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size());
+  CHECK(json.size() + 1024 <= fw::kStatusJsonCapacity);
+  CHECK(json.size() + 2048 <= fw::kStatusJsonCapacity);  // C11: zapas co najmniej 2 KB wobec 20 KB
+  {
+    // C5: najdłuższy napis i trzy najdłuższe odliczania. Stan wyżej ma zegar w dalekiej przyszłości (odliczania są wtedy
+    // po terminie i znikają), więc pola liczymy osobno z dzisiejszą datą i dodajemy do największego stanu.
+    CustomContent content;
+    for (int i = 0; i < kCustomTextMax; ++i) content.text.text[i] = 'W';
+    content.text.color = 3;
+    const int64_t today = fromWarsaw(2026, 12, 7, 12, 0);
+    for (int k = 0; k < kCountdownSlots; ++k) {
+      for (int i = 0; i < kCountdownNameMax; ++i) content.countdowns[k].name[i] = 'W';
+      content.countdowns[k].day = warsawDay(today) + kCountdownMaxDays;
+      content.countdowns[k].color = 3;
+    }
+    std::string fields;
+    fw::appendContentStatus(fields, content, 9999999999999LL, today);
+    std::printf("  pola napisu i odliczan w /api/stan: najwyzej %zu B; najwiekszy stan z nimi %zu B (zapas %zu B)\n", fields.size(),
+                json.size() + fields.size(), static_cast<size_t>(fw::kStatusJsonCapacity) - json.size() - fields.size());
+    CHECK(fields.size() < 360);
+    CHECK(json.size() + fields.size() + 2048 <= fw::kStatusJsonCapacity);
+    // C6: wszystkie 20 pozycji z wywołanym alarmem (w stanie najwyżej jeden wpis na pozycję).
+    fw::AlarmStatus alarms;
+    alarms.configured = alarms.paused = kAlarmItems;
+    alarms.count = kAlarmItems;
+    for (int i = 0; i < kAlarmItems; ++i) alarms.item[i] = {static_cast<uint8_t>(i), true, true, 1439};
+    std::string more;
+    fw::appendAlarmStatus(more, alarms);
+    const size_t empty = std::string(",\"alarmN\":0,\"alarmW\":0,\"alarmy\":[]").size();  // pusta lista jest już w json
+    const size_t total = json.size() + fields.size() + more.size() - empty;
+    std::printf("  pola alarmow w /api/stan: najwyzej %zu B; najwiekszy stan z napisem i alarmami %zu B (zapas %zu B)\n",
+                more.size(), total, static_cast<size_t>(fw::kStatusJsonCapacity) - total);
+    CHECK(total + 2048 <= fw::kStatusJsonCapacity);
+  }
+  {
+    const size_t fragment = std::string(",\"rysS\":1,\"rysN\":16,\"rysP\":16,\"rysK\":50").size();  // nowe pola rysowania w najgorszym razie
+    std::printf("  pola rysowania w /api/stan: %zu B (4 pola)\n", fragment);
+    CHECK(fragment < 80 && json.find("\"rysS\":1,\"rysN\":16,\"rysP\":16,\"rysK\":50") != std::string::npos);
+  }
+  // Skrajność poza testem zapasu: wszystkie listy z danych pełne (27 + 20 + 10 pozycji). Bufor 20 KB musi
+  // to zmieścić bez realokacji (z zapasem 1 KB).
+  fill(st.spolkiDiag, 19, 55, 'd');
+  fill(st.calendarUndated, 10, 30, 'u');
+  fill(st.calendarLate, 5, 80, 'w');
+  const size_t extreme = fw::statusJson(st).size();
+  std::printf("  skrajnosc (listy z danych pelne): %zu B z %zu B bufora\n", extreme, static_cast<size_t>(fw::kStatusJsonCapacity));
+  CHECK(extreme + 1024 <= fw::kStatusJsonCapacity);  // bez realokacji nawet przy pelnych listach z danych
+  // Tabela stanu przycisków to zwięzła tablica liczb, nie obiekty: 2 bajty na wiersz.
+  const size_t at = json.find("\"wyborDost\":[");
+  CHECK(at != std::string::npos);
+  const size_t close = json.find(']', at);
+  CHECK(close - at <= 13 + 2 * static_cast<size_t>(kChoiceEntries));
 }

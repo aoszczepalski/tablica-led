@@ -1,8 +1,12 @@
 // Mostek między rdzeniem a stroną. Sam niczego nie rysuje i nie decyduje: przekazuje wywołania.
 // Układ tablicy wyników musi zgadzać się z sim/web/rdzen.js.
 #include <cstdint>
+#include <cstring>
+#include <string>
 #include <string_view>
+#include <vector>
 
+#include "alarmy_zapis.h"
 #include "calendar_data.h"
 #include "civil_time.h"
 #include "data_model.h"
@@ -11,10 +15,13 @@
 #include "spolki_data.h"
 #include "framebuffer.h"
 #include "light.h"
+#include "napis_zapis.h"
 #include "panel_model.h"
+#include "pilot.h"
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
+#include "rysunki.h"
 #include "scheduler.h"
 #include "settings.h"
 
@@ -41,6 +48,11 @@ bool sunOn = true;  // jasność według Słońca
 double sunDayAlt = 6, sunNightAlt = -6;
 double lightLux = 100;
 double lastShownBrightness = 0;
+double lastRequestedBrightness = 0;  // jasność przed ogranicznikiem prądu (do stanu pilota)
+int pinnedGroupSel = -1, pinnedViewSel = -1;  // wybór na stałe zapisany przez stronę (jak NVS na tablicy)
+std::string choiceText;
+int changePaletteSel = 0;  // kolory zmian z pilota (przeżywają tl_settings)
+std::string pilotJson;  // ostatni stan pilota (JSON jak /api/stan tablicy)
 bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
 constexpr int kDataCapacity = 1000000;
 char dataText[kDataCapacity];  // tu strona wpisuje treść pliku
@@ -57,6 +69,69 @@ int heatBoardSelected = -1;
 // Kalendarz: plik kalendarz.json wpisany pod tl_data_ptr i wybrany widok (0 dzień, 1 tydzień, 2 miesiąc).
 CalendarData calendarData;
 int calendarViewSelected = 0;
+
+// Rysowanie z telefonu (C11): ta sama usługa co na tablicy (firmware/logika/rysunki.cpp), pamięć plików w zwykłych tablicach
+// (rysunki giną po odświeżeniu strony). Strona pilota dostaje ją przez przejściówkę (sim/web/pilot_adapter.js).
+class SimFiles : public fw::RysFiles {
+ public:
+  int32_t size(int slot) override { return valid(slot) && present_[slot] ? static_cast<int32_t>(data_[slot].size()) : -1; }
+  bool read(int slot, uint32_t offset, uint8_t* dst, size_t count) override {
+    if (!valid(slot) || !present_[slot] || static_cast<size_t>(offset) + count > data_[slot].size()) return false;
+    std::memcpy(dst, data_[slot].data() + offset, count);
+    return true;
+  }
+  bool writeBegin(int) override { tmp_.clear(); writing_ = true; return true; }
+  bool write(const uint8_t* data, size_t count) override {
+    if (!writing_) return false;
+    tmp_.insert(tmp_.end(), data, data + count);
+    return true;
+  }
+  bool writeCommit(int slot) override {
+    if (!writing_ || !valid(slot)) return false;
+    data_[slot] = tmp_;
+    present_[slot] = true;
+    writing_ = false;
+    return true;
+  }
+  void writeAbort() override { writing_ = false; tmp_.clear(); }
+  bool remove(int slot) override {
+    if (!valid(slot)) return false;
+    data_[slot].clear();
+    present_[slot] = false;
+    return true;
+  }
+  uint32_t freeBytes() override { return 1u << 20; }
+
+ private:
+  static bool valid(int slot) { return slot >= 0 && slot <= fw::kDrawSlots; }
+  std::vector<uint8_t> data_[fw::kDrawSlots + 1];
+  bool present_[fw::kDrawSlots + 1] = {};
+  std::vector<uint8_t> tmp_;
+  bool writing_ = false;
+};
+SimFiles simFiles;
+fw::DrawingService drawingService(simFiles);
+bool drawingLiveShown = false;  // ostatnia klatka pokazywała bieżące płótno (wybór na czas)
+int drawingSlotOut = 0;
+std::string drawingJson;
+
+// Własny napis i odliczania (C5): jak pamięć nieulotna tablicy, ale giną po odświeżeniu strony.
+CustomContent simContent;
+// Alarmy cen (C6): progi i stany tylko w pamięci strony; ocena jak na tablicy, przed rysowaniem.
+AlarmConfig simAlarms;
+AlarmState simAlarmState;
+AlarmBanners simBanners;
+std::string simAlarmJson;
+int64_t simNowMs = 0;  // ostatni czas z rysowania albo polecenia (odliczania liczą się od niego)
+
+// Dostępność wyboru jak na tablicy: rysowanie ma pamięć, a "na stałe" wymaga zapisanego rysunku w buforze do pokazania.
+ChoiceAvailability simAvailability() {
+  ChoiceAvailability avail = choiceAvailability(board, true);
+  avail.customPages = customPages(simContent, simNowMs);
+  avail.drawingReady = true;
+  avail.drawingPinned = drawingService.pinnedSlot() >= 0 ? 1 : 0;
+  return avail;
+}
 
 }  // namespace
 
@@ -78,6 +153,10 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.colorBits = colorBits;
   s.fadeMs = fadeMs;
   s.mandelbrotPalette = mandelbrotPalette;
+  s.changePalette = changePaletteSel;
+  s.pinnedGroup = pinnedGroupSel;
+  s.pinnedView = pinnedViewSel;
+  s.custom = simContent;
   s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
   s.heatEnabled = true;
   s.heatBoard = heatBoardSelected;
@@ -236,14 +315,170 @@ int tl_remote(int kind, int value, int minutes, double nowMs) {
 TL_EXPORT(tl_choice)
 int tl_choice(int entry, double nowMs) {
   const Command command{CommandKind::kPinScreen, entry, 0};
-  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, choiceAvailability(board, true)) ? 1 : 0;
+  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, simAvailability()) ? 1 : 0;
 }
 
 // Status wiersza tabeli wyboru (ChoiceStatus: 0 dostępny, 1 niezaprogramowany, 2 wyłączony, 3 brak danych, 4 czekam).
 TL_EXPORT(tl_choice_status)
 int tl_choice_status(int entry) {
-  return static_cast<int>(choiceStatus(entry, settings, choiceAvailability(board, true)));
+  return static_cast<int>(choiceStatus(entry, settings, simAvailability()));
 }
+
+// Wybór ekranu z pilota z czasem (kPinScreen): minutes 0 na stałe, więcej: na tyle minut. 1 = przyjęty.
+TL_EXPORT(tl_choice_timed)
+int tl_choice_timed(int entry, int minutes, double nowMs) {
+  const Command command{CommandKind::kPinScreen, entry, minutes};
+  return applyCommand(remote, command, static_cast<int64_t>(nowMs), settings, simAvailability()) ? 1 : 0;
+}
+
+// Wybór na stałe do zapisu w przeglądarce (jak klucz "wybor" w NVS tablicy): tekst "1:identyfikator" albo pusty. Tryby
+// czasowe i F8 nie są zapisywane. Zwraca długość, wskaźnik: tl_choice_text_ptr.
+TL_EXPORT(tl_choice_text)
+int tl_choice_text() {
+  choiceText = remote.choice >= 0 && choicePersistable(remote.choice) ? pinnedChoiceText(remote.choice) : std::string();
+  return static_cast<int>(choiceText.size());
+}
+TL_EXPORT(tl_choice_text_ptr) const char* tl_choice_text_ptr() { return choiceText.data(); }
+
+// "Start tablicy": odtwarza zapisany wybór (tekst pod tl_data_ptr), tak jak restoreChoice po starcie. Przepada wszystko poza
+// wyborem na stałe (wybór na czas znika). 1 = wybór odtworzony.
+TL_EXPORT(tl_choice_restore)
+int tl_choice_restore(int length) {
+  const int index = length > 0 && length < 100
+      ? pinnedChoiceFromText(std::string_view(dataText, static_cast<std::size_t>(length))) : -1;
+  if (index >= 0) {
+    pinnedGroupSel = static_cast<int>(choiceEntry(index).group);
+    pinnedViewSel = choiceEntry(index).view;
+  } else {
+    pinnedGroupSel = pinnedViewSel = -1;
+  }
+  settings.pinnedGroup = pinnedGroupSel;
+  settings.pinnedView = pinnedViewSel;
+  restoreChoice(remote, settings);
+  return remote.choice >= 0 ? 1 : 0;
+}
+
+// Identyfikator wiersza tabeli wyboru (np. "kalendarz.tydzien") i liczba wierszy: strona nie ma własnej listy ekranów.
+TL_EXPORT(tl_choice_count) int tl_choice_count() { return kChoiceEntries; }
+TL_EXPORT(tl_choice_id) const char* tl_choice_id(int entry) { return choiceEntry(entry).id; }
+// 1: wiersz tylko na czas (F8).
+TL_EXPORT(tl_choice_timed_only) int tl_choice_timed_only(int entry) { return choiceEntry(entry).timedOnly ? 1 : 0; }
+
+// Polecenie pilota tak, jak przychodzi z telefonu: nazwa, v i min jako teksty (tl_data_ptr: "nazwa\0v\0min\0", długości
+// w argumentach), rozbiór ten sam co w firmware (fw::commandFromArgs). 1 = przyjęte, 0 = błędne.
+TL_EXPORT(tl_pilot_command)
+int tl_pilot_command(int nameLen, int valueLen, int minLen, double nowMs) {
+  if (nameLen < 0 || valueLen < 0 || minLen < 0 || nameLen + valueLen + minLen + 3 > kDataCapacity) return 0;
+  const char* name = dataText;
+  const char* value = name + nameLen + 1;
+  const char* minutes = value + valueLen + 1;
+  Command command;
+  if (!fw::commandFromArgs(std::string_view(name, static_cast<std::size_t>(nameLen)),
+                           std::string_view(value, static_cast<std::size_t>(valueLen)),
+                           std::string_view(minutes, static_cast<std::size_t>(minLen)), command)) {
+    return 0;
+  }
+  const int64_t now = static_cast<int64_t>(nowMs);
+  if (command.kind == CommandKind::kChangeColors) { changePaletteSel = command.value; settings.changePalette = command.value; }
+  return applyCommand(remote, command, now, settings, simAvailability()) ? 1 : 0;
+}
+
+// Polecenie z treścią (napis zapytania pod tl_data_ptr): 0 to nie takie polecenie, 1 wykonane, -1 odrzucone.
+TL_EXPORT(tl_content_command)
+int tl_content_command(int length, double nowMs) {
+  if (length < 0 || length > kDataCapacity) return -1;
+  simNowMs = static_cast<int64_t>(nowMs);
+  const char* error = "";
+  const fw::ContentChange change = fw::applyContentCommand(std::string_view(dataText, static_cast<std::size_t>(length)), simNowMs,
+                                                           simContent, error);
+  if (change == fw::ContentChange::kNotMine) {
+    const fw::AlarmCommand alarm = fw::applyAlarmCommand(std::string_view(dataText, static_cast<std::size_t>(length)), simAlarms,
+                                                         simAlarmState, error);
+    if (alarm == fw::AlarmCommand::kNotMine) return 0;
+    return alarm == fw::AlarmCommand::kError ? -1 : 1;
+  }
+  if (change == fw::ContentChange::kError) return -1;
+  settings.custom = simContent;
+  if (simContent.text.text[0] == '\0') remote.textStripUntilMs = 0;
+  return 1;
+}
+
+// Stan jako /api/stan tablicy: ten sam kod (fw::statusJsonInto), pola z rdzenia. Diagnostyka sprzętu zostaje pusta.
+// Wołać po tl_render z tym samym czasem. Zwraca długość tekstu; wskaźnik: tl_pilot_json_ptr.
+TL_EXPORT(tl_pilot_status)
+int tl_pilot_status(double nowMs) {
+  const int64_t now = static_cast<int64_t>(nowMs);
+  const AutoLight autoLight = lightController.state(now, settings);
+  const ChoiceAvailability avail = simAvailability();
+  const Shown shown = resolve(remote, now, settings, autoLight, avail);
+  fw::PilotStatus st;
+  st.version = "symulator";
+  st.screen = static_cast<int>(shown.screen);
+  st.manual = shown.manual;
+  st.manualUntilMs = shown.manual && shown.endMs != kUntilCancelled ? shown.endMs : -1;
+  st.brightness = lastShownBrightness;
+  st.requestedBrightness = lastRequestedBrightness;
+  st.brightnessDelta = remote.brightnessDelta;
+  st.sunBrightness = sunBrightnessOn(remote, settings);
+  st.sunMode = remote.sunMode;
+  st.changeColors = settings.changePalette;
+  st.blankUntilMs = remote.blank && remote.blankUntilMs != kUntilCancelled ? remote.blankUntilMs : 0;
+  st.cinemaUntilMs = remote.cinemaUntilMs;
+  st.showUntilMs = shown.show ? remote.showUntilMs : 0;
+  st.pinnedCountry = remote.pinCountry;
+  st.pinUntilMs = remote.pinCountry >= 0 ? remote.pinUntilMs : 0;
+  st.tickerPaused = remote.tickerPaused;
+  st.tickerSpeed = remote.tickerSpeed;
+  st.tickerUntilMs = remote.tickerUntilMs;
+  st.sliderPercent = remote.brightnessSet;
+  st.sliderUntilMs = remote.brightnessSet >= 0 ? remote.brightnessUntilMs : 0;
+  st.unlockUntilMs = remote.unlockUntilMs;
+  st.currentLimitAmps = effectiveLimitAmps(settings.powerLimitAmps);
+  st.timeShifted = remote.timeShifted;
+  st.viewTimeMs = viewTimeMs(remote, now);
+  st.timeDirection = remote.timeDirection;
+  st.timeRate = remote.timeRate;
+  st.timeUntilMs = remote.timeShifted ? remote.timeUntilMs : 0;
+  st.ampsAt100 = estimateAmps(frame, settings.colorBits, 100, settings.power);
+  st.idleAmps = settings.power.idleAmps;
+  st.nowAmps = estimateAmps(frame, settings.colorBits, lastShownBrightness, settings.power);
+  st.avgAmps = st.nowAmps;
+  st.avgSeconds = 1;
+  st.amps = st.nowAmps;
+  st.blank = shown.blank;
+  st.palette = shown.palette;
+  st.heatBoard = shown.heatBoard;
+  st.choice = remote.choice;
+  st.choiceLost = remote.choiceLost;
+  st.choiceLostEntry = remote.choiceLostEntry;
+  st.timedChoice = remote.timedChoice;
+  st.timedChoiceUntilMs = remote.timedChoice >= 0 ? remote.timedUntilMs : 0;
+  for (int i = 0; i < kChoiceEntries; ++i) st.choiceState[i] = static_cast<int>(choiceStatus(i, settings, avail));
+  st.nowMs = now;
+  st.dataGeneratedMs = board.generatedMs == kNoTime ? 0 : board.generatedMs;
+  st.accessDenied = board.accessDenied;
+  st.f8Enabled = settings.f8Enabled;
+  st.drawSession = drawingService.sessionActive();
+  st.drawSaved = drawingService.savedCount();
+  st.drawPinned = drawingService.pinnedSlot();
+  st.drawUndo = drawingService.undoCount();
+  st.custom = settings.custom;
+  fw::fillAlarmStatus(simAlarms, simAlarmState, st.alarms);
+  st.textStripUntilMs = remote.textStripUntilMs;
+  st.lux = -1;
+  st.autoPercent = autoLight.valid ? autoLight.percent : -1;
+  fw::statusJsonInto(st, pilotJson);
+  return static_cast<int>(pilotJson.size());
+}
+TL_EXPORT(tl_pilot_json_ptr) const char* tl_pilot_json_ptr() { return pilotJson.data(); }
+
+// GET /api/alarmy: zwraca długość tekstu; wskaźnik: tl_alarms_json_ptr.
+TL_EXPORT(tl_alarms_json)
+int tl_alarms_json() {
+  fw::alarmsJsonInto(simAlarmJson, simAlarms, simAlarmState);
+  return static_cast<int>(simAlarmJson.size());
+}
+TL_EXPORT(tl_alarms_json_ptr) const char* tl_alarms_json_ptr() { return simAlarmJson.data(); }
 
 // screen: -1 ekran z planu albo z pilota (tl_remote), inaczej wymuszony numer ekranu (testy).
 // brightnessMode: 0 jasność z planu i pilota, 1 dzień, 2 noc.
@@ -251,21 +486,27 @@ int tl_choice_status(int entry) {
 TL_EXPORT(tl_render)
 void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, int panelLook) {
   const auto now = static_cast<int64_t>(nowMs);
+  simNowMs = now;
   expireRemote(remote, now);
+  validateChoice(remote, settings, simAvailability());  // jak tablica: wybór bez danych wraca do NOTOWAN
+  evaluateAlarms(board, simAlarms, simAlarmState, now);
+  alarmBanners(simAlarms, simAlarmState, simBanners);
+  board.alarms = &simBanners;
   const Segment segment = segmentAt(now, settings.schedule);
   const bool forced = screen >= 0 && screen < kScreenCount;
   if (settings.autoBrightness) {
     lightController.update(now, lightLux, estimateSelfLux(frame, lastShownBrightness, settings), settings);
   }
   const AutoLight autoLight = lightController.state(now, settings);
-  Shown shown = resolve(remote, now, settings, autoLight, choiceAvailability(board, true));
+  Shown shown = resolve(remote, now, settings, autoLight, simAvailability());
   if (forced) {  // wymuszenie z testów: jasność pory doby bez wygaszenia na brzegach planu
     shown.screen = static_cast<Screen>(screen);
     double base = segment.night ? settings.brightnessNight : settings.brightnessDay;
     base += remote.brightnessDelta;
     shown.brightness = remote.blank ? 0 : (base < 0 ? 0 : (base > 100 ? 100 : base));
   }
-  const Settings drawing = withRemote(settings, remote);
+  Settings drawing = withRemote(settings, remote);
+  applyPlanView(drawing, shown);
   if (shown.screen == Screen::kWarsaw && recordingLoaded) {
     static F8Layers* const layers = createF8Layers(nullptr);
     const F8Home home = settings.homeShown ? f8HomeAt(settings.homeLatitude, settings.homeLongitude) : F8Home();
@@ -274,13 +515,18 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
       drawF8Recording(frame, static_cast<int64_t>(screenMs), board, home, playback, routes, *layers);
     }
   } else {
+    board.drawingPixels = shown.timed ? drawingService.livePixels() : drawingService.pinnedPixels();
     renderScreen(frame, shown.screen, screenTimeMs(remote, shown.screen, now), static_cast<int64_t>(screenMs), board, drawing);
+    board.drawingPixels = nullptr;
   }
+  drawingLiveShown = shown.screen == Screen::kDrawing && shown.timed;
+  drawingService.tick(now, now > 0 ? static_cast<uint32_t>(now / 1000) : 0, drawingLiveShown);
 
   double brightness = shown.brightness;
   if (brightnessMode == 1) brightness = settings.brightnessDay;
   else if (brightnessMode == 2) brightness = settings.brightnessNight;
   const double requested = brightness;
+  lastRequestedBrightness = requested;
   lastShownBrightness = brightness;
   if (limitPower) {
     brightness = limitedBrightness(frame, settings.colorBits, requested, settings.powerLimitAmps, settings.power);
@@ -332,9 +578,55 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
                          static_cast<double>(remote.brightnessDelta),
                          autoLight.valid ? 1.0 : 0.0,
                          autoLight.percent,
-                         lightController.ambientLux()};
+                         lightController.ambientLux(),
+                         static_cast<double>(remote.choice),
+                         static_cast<double>(remote.timedChoice),
+                         remote.timedChoice >= 0 ? static_cast<double>(remote.timedUntilMs) : 0.0};
   for (unsigned i = 0; i < sizeof(info) / sizeof(info[0]); ++i) result[i] = info[i];
 }
+
+
+// Rysowanie z telefonu. op: 0 start sesji, 1 koniec, 2 paczka (bajty pod tl_data_ptr, size), 3 zapis (nazwa pod tl_data_ptr,
+// size bajtów; slot 0: pierwszy wolny), 4 otwarcie, 5 usunięcie, 6 rysunek na stałe, 7 zwolnienie rysunku na stałe, 8 dotknięcie
+// (odnawia czas). Zwraca fw::DrawStatus jako liczbę (0 = ok, 1 = powtórka paczki). Numer właściciela to liczba bez znaku.
+TL_EXPORT(tl_draw)
+int tl_draw(int op, double owner, int slot, int size, double nowMs) {
+  const auto ownerId = static_cast<uint32_t>(owner);
+  const auto now = static_cast<int64_t>(nowMs);
+  const uint32_t epoch = now > 0 ? static_cast<uint32_t>(now / 1000) : 0;
+  if (size < 0 || size > kDataCapacity) return static_cast<int>(fw::DrawStatus::kBadPacket);
+  fw::DrawStatus status = fw::DrawStatus::kBadPacket;
+  switch (op) {
+    case 0: status = drawingService.start(ownerId, now); break;
+    case 1: status = drawingService.stop(ownerId, now, epoch); break;
+    case 2: status = drawingService.packet(ownerId, reinterpret_cast<const uint8_t*>(dataText), static_cast<size_t>(size), now); break;
+    case 3: {
+      char name[kRysNameBytes + 1];
+      const size_t cleaned = rysNameClean(dataText, static_cast<size_t>(size), name, sizeof name);
+      name[cleaned] = '\0';
+      status = drawingService.save(ownerId, slot, name, epoch, now, &drawingSlotOut);
+      break;
+    }
+    case 4: status = drawingService.open(ownerId, slot, now); break;
+    case 5: status = drawingService.remove(ownerId, slot); break;
+    case 6: status = drawingService.pin(slot); break;
+    case 7: drawingService.unpin(); status = fw::DrawStatus::kOk; break;
+    case 8: status = drawingService.touch(ownerId, now); break;
+    default: break;
+  }
+  return static_cast<int>(status);
+}
+TL_EXPORT(tl_draw_seq) int tl_draw_seq() { return drawingService.lastSeq(); }
+TL_EXPORT(tl_draw_slot) int tl_draw_slot() { return drawingSlotOut; }
+// Bieżące płótno (24 576 B RGB) albo 0, gdy go nie ma.
+TL_EXPORT(tl_draw_canvas_ptr) const uint8_t* tl_draw_canvas_ptr() { return reinterpret_cast<const uint8_t*>(drawingService.livePixels()); }
+// Lista rysunków jak GET /api/rysunki; wskaźnik do tekstu: tl_draw_json_ptr.
+TL_EXPORT(tl_draw_list)
+int tl_draw_list() {
+  drawingService.listJson(drawingJson);
+  return static_cast<int>(drawingJson.size());
+}
+TL_EXPORT(tl_draw_json_ptr) const char* tl_draw_json_ptr() { return drawingJson.data(); }
 
 // Plan doby warszawskiej: w tablicy wyników trójki (początek, koniec, ekran). Zwraca liczbę trójek.
 TL_EXPORT(tl_day)

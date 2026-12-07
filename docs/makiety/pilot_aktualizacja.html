@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f14">
+<title>MAKIETA: pilot, aktualizacja z pilota (C2)</title>
+<!-- MAKIETA do akceptacji (6.12.2026). Jeden plik, bez zewnetrznych zasobow, nic nie laczy sie z tablica i niczego nie
+     instaluje. Wersje, sumy, rozmiary i godziny sa przykladowe (zmyslone). Wyglad jak firmware/pilot/pilot.css
+     i docs/makiety/pilot_uklad.html. Opis: docs/22_c2_aktualizacja_z_pilota.md. Stan poczatkowy z adresu, np. #s=pobieranie -->
+<style>
+:root { color-scheme: dark; --tlo:#0b0f14; --panel:#151b23; --tekst:#e8edf2; --przygaszony:#93a1b1; --akcent:#5ab4ff; --zly:#ff8a7a; --linia:#2b3744; --zolty:#ffc400; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0 auto; max-width:30rem; padding:16px; background:var(--tlo); color:var(--tekst); font:16px/1.4 system-ui,sans-serif; overflow-x:hidden; }
+h1 { font-size:1.3rem; margin:0 0 8px; } h1 span { color:var(--akcent); font-weight:400; }
+h2 { font-size:1rem; margin:24px 0 8px; color:var(--akcent); }
+h3 { font-size:.8rem; margin:16px 0 6px; color:#9fb3c8; letter-spacing:.06em; text-transform:uppercase; }
+.makieta { background:#3a2a0a; border:1px solid #ff8a1a; color:#ffcf9a; border-radius:8px; padding:8px 10px; font-size:.8rem; margin:0 0 12px; }
+button, select, input { font:inherit; color:var(--tekst); background:var(--panel); border:1px solid var(--linia); border-radius:8px; padding:10px 12px; min-height:44px; max-width:100%; }
+button { cursor:pointer; touch-action:manipulation; }
+button:active { background:#223041; }
+button:focus { outline:none; }
+:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+button:disabled { opacity:.5; cursor:default; }
+.wiersz { display:flex; gap:8px; margin-top:8px; }
+.wiersz > * { flex:1; min-width:0; }
+.opis { color:var(--przygaszony); font-size:.85rem; margin:6px 0; }
+.stan { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; padding:0; }
+.stan div { background:var(--panel); border-radius:8px; padding:8px 10px; min-width:0; }
+.stan dt { font-size:.75rem; color:var(--przygaszony); }
+.stan dd { margin:2px 0 0; font-weight:600; overflow-wrap:anywhere; }
+.wynik { background:#10243a; border:1px solid var(--akcent); border-radius:8px; padding:8px 10px; margin:10px 0; font-size:.9rem; overflow-wrap:anywhere; }
+.uwaga { background:#3a2a0a; border:1px solid #ff8a1a; color:#ffcf9a; border-radius:8px; padding:8px 10px; margin:10px 0; font-size:.88rem; overflow-wrap:anywhere; }
+.blad { background:#3a1f1a; color:var(--zly); padding:10px; border-radius:8px; margin:10px 0; font-size:.9rem; overflow-wrap:anywhere; }
+[hidden] { display:none !important; }
+.glowny { background:var(--akcent); color:#06121f; border-color:var(--akcent); font-weight:700; width:100%; margin-top:10px; }
+.glowny:active { background:#8fcbff; }
+.karta { border:1px solid var(--linia); border-radius:10px; background:#10161d; padding:4px 12px 12px; margin-top:10px; }
+.postep { height:18px; border:1px solid var(--akcent); border-radius:9px; overflow:hidden; margin-top:8px; background:#0b0f14; position:relative; }
+.postep i { display:block; height:100%; background:var(--akcent); }
+.postep span { position:absolute; inset:0; text-align:center; font-size:.75rem; font-weight:700; line-height:16px; color:#fff; text-shadow:0 0 3px #000; }
+.kroki { list-style:none; margin:10px 0 0; padding:0; }
+.kroki li { display:flex; gap:8px; padding:6px 0; border-top:1px solid #1e2833; font-size:.9rem; }
+.kroki b { min-width:5.2rem; font-size:.72rem; letter-spacing:.06em; }
+.kroki .zrob b { color:var(--akcent); } .kroki .biez b { color:var(--zolty); } .kroki .czek { color:var(--przygaszony); }
+.kod { font:700 2rem/1 ui-monospace,Menlo,Consolas,monospace; letter-spacing:.3em; text-align:center; padding:10px 0; border:1px dashed var(--akcent); border-radius:8px; margin:8px 0; }
+input.kodwej { width:100%; font-size:1.4rem; text-align:center; letter-spacing:.3em; }
+details.sekcja { border:1px solid var(--linia); border-radius:10px; margin-top:12px; background:#10161d; padding:0 12px; }
+summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; list-style:none; font-weight:600; color:var(--akcent); }
+summary::-webkit-details-marker { display:none; }
+summary::after { content:"+"; color:var(--akcent); font-size:1.3rem; }
+details[open] > summary::after { content:"\2212"; }
+details.sekcja > div { padding-bottom:12px; }
+.makieta-st { margin-top:28px; border:1px dashed #ff8a1a; border-radius:10px; padding:10px; color:#ffcf9a; font-size:.85rem; }
+.makieta-st select { width:100%; margin-top:6px; }
+ul.opis { padding-left:1.2rem; }
+</style>
+</head>
+<body>
+<div class="makieta">MAKIETA do akceptacji. Wersje, sumy kontrolne, rozmiary i godziny są przykładowe (zmyślone). Nic nie łączy się z tablicą i niczego nie instaluje. Przełącznik stanu na dole służy tylko do oglądania.</div>
+<h1>Tablica LED <span>pilot</span></h1>
+
+<h2>Aktualizacja programu</h2>
+<dl class="stan">
+  <div><dt>Wersja obecna</dt><dd id="w-obecna">abc1234</dd></div>
+  <div><dt>Z dnia</dt><dd id="w-obecna-data">5.12.2026</dd></div>
+  <div><dt>Wersja dostępna</dt><dd id="w-dost">(nie sprawdzono)</dd></div>
+  <div><dt>Stan wersji</dt><dd id="w-stan">potwierdzona</dd></div>
+</dl>
+<p class="opis" id="opis-obecna">Zmiany w tej wersji: Pilot: baner alarmów cen, własny napis.</p>
+
+<button type="button" class="glowny" id="sprawdz">Sprawdź aktualizacje</button>
+<div id="komunikat" class="wynik" role="status" hidden></div>
+<div id="blad" class="blad" role="alert" hidden></div>
+<div id="ostrz" class="uwaga" hidden></div>
+
+<div id="dost" class="karta" hidden>
+  <h3>Dostępna nowa wersja</h3>
+  <dl class="stan">
+    <div><dt>Wersja</dt><dd id="d-wersja"></dd></div>
+    <div><dt>Z dnia</dt><dd id="d-data"></dd></div>
+    <div><dt>Rozmiar</dt><dd id="d-rozmiar"></dd></div>
+    <div><dt>Suma SHA-256</dt><dd id="d-suma"></dd></div>
+  </dl>
+  <p class="opis" id="d-opis"></p>
+  <button type="button" class="glowny" id="instaluj">Zainstaluj</button>
+  <p class="opis">Instalacja trwa około 1-2 minuty. Panele zgasną na czas zapisu. Tablica uruchomi się ponownie sama.</p>
+</div>
+
+<div id="kod-blok" class="karta" hidden>
+  <h3>Potwierdź na tablicy</h3>
+  <p class="opis">Na tablicy świeci się czterocyfrowy kod (ważny 60 s). Przepisz go tutaj. Dzięki temu aktualizację uruchomi tylko ktoś, kto widzi tablicę.</p>
+  <div class="kod" id="kod-tablica" aria-label="Kod na tablicy (przykład)">4821</div>
+  <input class="kodwej" id="kod" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="----" aria-label="Kod z tablicy">
+  <div class="wiersz"><button type="button" id="kod-ok" class="glowny" style="margin-top:0">Rozpocznij instalację</button><button type="button" id="kod-anuluj">Anuluj</button></div>
+  <p class="opis" id="kod-opis">Pozostało 54 s.</p>
+</div>
+
+<div id="postep-blok" class="karta" hidden>
+  <h3 id="postep-tytul">Instalacja</h3>
+  <div class="postep" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="pasek"><i id="pasek-i"></i><span id="pasek-t"></span></div>
+  <ul class="kroki" id="kroki"></ul>
+  <p class="opis" id="postep-opis"></p>
+  <button type="button" id="przerwij">Przerwij</button>
+</div>
+
+<h2>Bezpieczeństwo</h2>
+<ul class="opis">
+  <li>Tablica pobiera program sama i tylko z jednego, wpisanego na stałe adresu (nasze wydania). Telefon nie wysyła pliku ani adresu, więc obcego pliku nie da się wgrać.</li>
+  <li>Przed zapisem sprawdzam rozmiar i sumę SHA-256 z opisu wydania, a po zapisie obraz programu. Starszej wersji niż obecna nie instaluję.</li>
+  <li>Aktualizacji nie da się uruchomić, gdy poprzednia nowa wersja jeszcze czeka na potwierdzenie (5 minut pracy). To ona jest wtedy kopią zapasową.</li>
+  <li>Po restarcie nowa wersja jest "do sprawdzenia". Jeśli się zawiesi albo tablica się zrestartuje przed potwierdzeniem, wraca poprzednia. Nic na stronie tego nie obchodzi ani nie skraca.</li>
+  <li>Jedno sprawdzenie na 30 s, jedna instalacja na 10 minut. Kod z tablicy przy każdej instalacji.</li>
+</ul>
+<details class="sekcja">
+  <summary>Szczegóły techniczne</summary>
+  <div>
+    <ul class="opis">
+      <li>Partycja: <span id="t-part">app0</span> (druga czeka na nowy program)</li>
+      <li>Powrót do poprzedniej wersji: <span id="t-powrot">nie było</span></li>
+      <li>Ostatnia próba: <span id="t-ostatnia">brak</span></li>
+    </ul>
+  </div>
+</details>
+
+<div class="makieta-st">
+  Tylko makieta (nie będzie tego na prawdziwej stronie): stan przykładowy
+  <select id="scenariusz" aria-label="Stan przykładowy">
+    <option value="start">1. Start: nic nie sprawdzono</option>
+    <option value="aktualna">2. Sprawdzono: masz najnowszą</option>
+    <option value="dostepna">3. Dostępna nowa wersja</option>
+    <option value="kod">4. Kod z tablicy</option>
+    <option value="pobieranie">5. Pobieranie 43%</option>
+    <option value="zapis">6. Zapis (panele zgaszone)</option>
+    <option value="restart">7. Restart, wersja do sprawdzenia</option>
+    <option value="potwierdzona">8. Wersja potwierdzona</option>
+    <option value="wifi">9. Błąd: WiFi zniknęło w połowie</option>
+    <option value="suma">10. Błąd: suma się nie zgadza</option>
+    <option value="blokada">11. Blokada: poprzednia wersja czeka na potwierdzenie</option>
+    <option value="pamiec">12. Błąd: za mało pamięci</option>
+    <option value="powrot">13. Powrót do poprzedniej wersji</option>
+    <option value="stara">14. Dostępna wersja starsza niż obecna</option>
+  </select>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const KROKI = [['Pobieranie', 'pobieranie'], ['Zapis', 'zapis'], ['Sprawdzanie', 'sprawdzanie'], ['Restart', 'restart']];
+function pokaz(id, v) { $(id).hidden = !v; }
+function reset() {
+  for (const id of ['komunikat', 'blad', 'ostrz', 'dost', 'kod-blok', 'postep-blok']) pokaz(id, false);
+  Object.assign($('w-obecna'), { textContent: 'abc1234' }); $('w-obecna-data').textContent = '5.12.2026';
+  $('w-dost').textContent = '(nie sprawdzono)'; $('w-stan').textContent = 'potwierdzona';
+  $('sprawdz').disabled = false; $('instaluj').disabled = false; $('t-powrot').textContent = 'nie było'; $('t-ostatnia').textContent = 'brak'; $('t-part').textContent = 'app0';
+  $('opis-obecna').hidden = false;
+}
+function dostepna(wersja, data, opis) {
+  $('w-dost').textContent = wersja; $('dost').hidden = false;
+  $('d-wersja').textContent = wersja; $('d-data').textContent = data; $('d-rozmiar').textContent = '1,3 MB'; $('d-suma').textContent = '9f2c41...e07a';
+  $('d-opis').textContent = 'Zmiany: ' + opis;
+}
+function postep(tytul, kroki, pct, opis, przerwij) {
+  pokaz('postep-blok', true); $('postep-tytul').textContent = tytul;
+  $('pasek').setAttribute('aria-valuenow', pct); $('pasek-i').style.width = pct + '%'; $('pasek-t').textContent = pct + '%';
+  $('kroki').replaceChildren(...KROKI.map(([n], i) => {
+    const li = document.createElement('li'); const b = document.createElement('b');
+    const st = i < kroki ? 'zrob' : i === kroki ? 'biez' : 'czek';
+    li.className = st; b.textContent = st === 'zrob' ? 'GOTOWE' : st === 'biez' ? 'TERAZ' : 'CZEKA';
+    li.append(b, document.createTextNode(n)); return li;
+  }));
+  $('postep-opis').textContent = opis; $('przerwij').hidden = !przerwij;
+}
+function blad(t) { $('blad').textContent = 'Błąd: ' + t; pokaz('blad', true); }
+function ustaw(s) {
+  reset(); $('scenariusz').value = s;
+  const nowa = () => dostepna('def5678', '6.12.2026', 'Pilot: własny napis i odliczanie.');
+  switch (s) {
+    case 'aktualna': $('komunikat').textContent = 'Masz najnowszą wersję (sprawdzono 15:42).'; pokaz('komunikat', true); $('w-dost').textContent = 'abc1234'; break;
+    case 'dostepna': nowa(); break;
+    case 'kod': nowa(); pokaz('kod-blok', true); $('instaluj').disabled = true; break;
+    case 'pobieranie': nowa(); $('instaluj').disabled = true; $('sprawdz').disabled = true; postep('Instalacja trwa', 0, 43, 'Pobieranie z serwera wydań: 0,6 MB z 1,3 MB. Panele pokazują ostatni obraz.', true); break;
+    case 'zapis': nowa(); $('instaluj').disabled = true; $('sprawdz').disabled = true; postep('Zapis do pamięci tablicy', 1, 78, 'Panele są zgaszone, to normalne. Nie wyłączaj zasilania i nie naciskaj BOOT. Do punktu bez powrotu można jeszcze przerwać.', true); break;
+    case 'restart': $('sprawdz').disabled = true; postep('Restart', 3, 100, 'Tablica uruchamia się ponownie z nową wersją. Strona połączy się sama.', false); break;
+    case 'potwierdzona': $('w-obecna').textContent = 'def5678'; $('w-obecna-data').textContent = '6.12.2026'; $('w-stan').textContent = 'potwierdzona'; $('komunikat').textContent = 'OK: nowa wersja działa i została potwierdzona (po 5 minutach pracy).'; pokaz('komunikat', true); $('opis-obecna').textContent = 'Zmiany w tej wersji: Pilot: własny napis i odliczanie.'; $('t-part').textContent = 'app1'; $('t-ostatnia').textContent = 'zainstalowano def5678 o 15:51, potwierdzona 15:56'; break;
+    case 'wifi': nowa(); blad('połączenie z siecią zniknęło w trakcie pobierania (przy 43%). Nic nie zostało zmienione, tablica dalej działa na wersji abc1234. Spróbuj ponownie za kilka minut.'); $('t-ostatnia').textContent = 'nieudana 15:49: utrata WiFi, nic nie zapisano'; break;
+    case 'suma': nowa(); blad('pobrany plik nie zgadza się z opisem wydania (suma kontrolna). Odrzucony, nic nie zostało zmienione. Spróbuj ponownie; jeśli się powtórzy, napisz.'); $('t-ostatnia').textContent = 'nieudana 15:49: suma niezgodna'; break;
+    case 'blokada': $('w-obecna').textContent = 'def5678'; $('w-obecna-data').textContent = '6.12.2026'; $('w-stan').textContent = 'czeka na potwierdzenie (jeszcze 3:12)'; nowa(); $('instaluj').disabled = true;
+      pokaz('ostrz', true); $('ostrz').textContent = 'Nie można teraz zainstalować kolejnej wersji: obecna jest dopiero sprawdzana (jeszcze 3:12). Poprzednia wersja jest jej kopią zapasową i nie wolno jej nadpisać. Spróbuj po potwierdzeniu.'; break;
+    case 'pamiec': nowa(); blad('za mało wolnej pamięci na bezpieczne pobieranie (potrzeba 21 KB, jest 14 KB). Nic nie zostało zmienione. Spróbuj po restarcie tablicy albo użyj ustawień (BOOT 3 s).'); break;
+    case 'powrot': $('t-powrot').textContent = 'był: wersja def5678 została odrzucona'; pokaz('ostrz', true); $('ostrz').textContent = 'Poprzednia aktualizacja (def5678) nie przeszła sprawdzenia, więc tablica wróciła do wersji abc1234. Możesz sprawdzić aktualizacje jeszcze raz.'; break;
+    case 'stara': $('komunikat').textContent = 'Najnowsze wydanie (7a1b2c3, z 4.12.2026) jest starsze niż Twoja wersja. Nie instaluję.'; pokaz('komunikat', true); $('w-dost').textContent = '7a1b2c3 (starsza)'; break;
+    default: break;
+  }
+}
+$('sprawdz').addEventListener('click', () => ustaw('dostepna'));
+$('instaluj').addEventListener('click', () => ustaw('kod'));
+$('kod-anuluj').addEventListener('click', () => ustaw('dostepna'));
+$('kod-ok').addEventListener('click', () => { if ($('kod').value === '4821') ustaw('pobieranie'); else { blad('kod się nie zgadza. Przepisz kod z tablicy.'); } });
+$('przerwij').addEventListener('click', () => { ustaw('dostepna'); $('komunikat').textContent = 'Przerwano. Nic nie zostało zmienione.'; pokaz('komunikat', true); });
+$('scenariusz').addEventListener('change', () => ustaw($('scenariusz').value));
+const par = new URLSearchParams(location.hash.slice(1));
+ustaw(par.get('s') || 'start');
+</script>
+</body>
+</html>

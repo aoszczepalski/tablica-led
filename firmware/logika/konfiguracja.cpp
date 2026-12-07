@@ -221,6 +221,45 @@ std::string applyForm(DeviceConfig& config, std::string_view body, std::string* 
     skipped += "Pola sieci WiFi pominięte: nie zaznaczono \"Zmień sieć\".\n";
   }
 
+  // Druga sieć (z wyprzedzeniem): te same zasady co pierwsza, osobne pola.
+  field("zmien_siec2");
+  const bool changeNetwork2 = has;
+  const std::string name2 = field("nowa_siec2");
+  const std::string password2 = field("nowe_haslo2");
+  field("siec2_otwarta");
+  const bool openNetwork2 = has;
+  field("usun_siec2");
+  const bool removeNetwork2 = has;
+  if (removeNetwork2 && changeNetwork2) return "Druga sieć: zaznaczono i zmianę, i usunięcie. Wybierz jedno.";
+  if (removeNetwork2) {
+    next.wifi2Name.clear();
+    next.wifi2Password.clear();
+  } else if (changeNetwork2) {
+    if (!next.hasWifi()) return "Druga sieć: najpierw zapisz pierwszą sieć.";
+    if (name2.empty()) return "Druga sieć: podaj nazwę sieci albo odznacz \"Zmień drugą sieć\".";
+    if (name2.size() > kMaxName) return "Nazwa drugiej sieci WiFi jest za długa.";
+    if (openNetwork2) {
+      next.wifi2Password.clear();
+    } else if (!password2.empty()) {
+      if (password2.size() < 8 || password2.size() > kMaxPassword) return "Hasło drugiej sieci ma od 8 do 64 znaków.";
+      next.wifi2Password = password2;
+    } else if (name2 != next.wifi2Name) {
+      return "Druga sieć: podaj hasło albo zaznacz \"Druga sieć bez hasła\".";
+    }
+    next.wifi2Name = name2;
+  } else if ((!name2.empty() && name2 != next.wifi2Name) || !password2.empty() || openNetwork2) {
+    skipped += "Pola drugiej sieci pominięte: nie zaznaczono \"Zmień drugą sieć\".\n";
+  }
+  if (next.hasWifi() && !next.wifi2Name.empty() && next.wifi2Name == next.wifiName) {
+    return "Druga sieć ma taką samą nazwę jak pierwsza. Podaj inną albo zaznacz usunięcie drugiej.";
+  }
+  if (next.wifi2Name.empty()) next.wifi2Password.clear();
+  // Zmiana którejkolwiek sieci zeruje "ostatnią działającą": numery znaczą już coś innego.
+  if (next.wifiName != config.wifiName || next.wifiPassword != config.wifiPassword ||
+      next.wifi2Name != config.wifi2Name || next.wifi2Password != config.wifi2Password) {
+    next.wifiPreferred = 0;
+  }
+
   field("zmien_token");
   const bool changeToken = has;
   const std::string token = trimmed(field("nowy_token"));
@@ -300,6 +339,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body, std::string* 
     } else {
       return "Znacznik domu: podaj obie współrzędne albo zostaw oba pola puste.";
     }
+    field("heat");
+    s.heatEnabled = has;
     field("f8");
     s.f8Enabled = has;
     field("pilot");
@@ -317,7 +358,8 @@ std::string applyForm(DeviceConfig& config, std::string_view body, std::string* 
   return {};
 }
 
-std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice) {
+std::string settingsPage(const DeviceConfig& config, std::string_view version, std::string_view notice,
+                         const WifiAttempts* attempts) {
   const Settings& s = config.settings;
   std::string h =
       "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\">"
@@ -344,6 +386,11 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
     h += "<option value=\"" + std::to_string(value) + "\"" + (selected ? " selected" : "") + ">" + label + "</option>";
   };
 
+  const auto attemptLine = [](const WifiAttempt& a) {
+    char text[80];
+    wifiAttemptText(a, text, sizeof text);
+    return std::string("<p class=\"opis\">Ostatnia próba połączenia (od uruchomienia tablicy): ") + text + "</p>";
+  };
   // Pola WiFi i tokenu: nazwy bez "haslo" i "wifi", autocomplete wyłączone, token nie jest polem hasła, żeby
   // przeglądarka ani menedżer haseł ich nie wypełniały (zdarzyło się 3.12.2026). Zapis i tak ignoruje pola
   // bez zaznaczonego "Zmień ...".
@@ -354,6 +401,7 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   h += config.hasWifi() ? "<p>Obecna sieć: <b>" + htmlEscape(config.wifiName) + "</b> (hasło " +
                               (config.wifiPassword.empty() ? "brak" : "zapisane") + ")</p>"
                         : std::string("<p class=\"uwaga\">Brak zapisanej sieci WiFi.</p>");
+  if (attempts != nullptr && config.hasWifi()) h += attemptLine(attempts->net[0]);
   if (!config.lastIp.empty()) {
     h += "<p class=\"opis\">Adres tablicy w sieci domowej (pilot z telefonu, gdy tablica.local nie działa): <b>http://" +
          htmlEscape(config.lastIp) + "</b></p>";
@@ -367,6 +415,22 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   check("Sieć bez hasła", "siec_otwarta", false);
   h += "<p class=\"opis\">Nowa sieć jest próbna: jeśli tablica nie połączy się z nią w ciągu 2 minut od "
        "uruchomienia, wróci do poprzedniej i pokaże to na ekranie.</p>";
+
+  // Druga sieć: obie nazwy widać, haseł nigdy (tylko "zapisane").
+  h += "<h2>Druga sieć (z wyprzedzeniem)</h2>";
+  h += "<p class=\"opis\">Na przeprowadzkę: wpisz tu sieć nowego miejsca, zanim tam pojedziesz. Tablica łączy się "
+       "z tą z dwóch sieci, która ostatnio działała, a gdy jej nie widzi, próbuje drugiej. Niczego nie kasuje i nie "
+       "trzeba nic robić po zmianie sieci. Hasło nigdzie nie jest pokazywane.</p>";
+  h += config.hasWifi2() ? "<p>Druga sieć: <b>" + htmlEscape(config.wifi2Name) + "</b> (hasło " +
+                               (config.wifi2Password.empty() ? "brak" : "zapisane") + ")</p>"
+                         : std::string("<p>Druga sieć: nie zapisana.</p>");
+  if (attempts != nullptr && config.hasWifi2()) h += attemptLine(attempts->net[1]);
+  check("Zmień drugą sieć", "zmien_siec2", false);
+  input("Nazwa drugiej sieci", "nowa_siec2", "", "text", (std::string("maxlength=\"32\" ") + noFill).c_str());
+  input("Hasło drugiej sieci", "nowe_haslo2", "", "text",
+        (std::string("style=\"-webkit-text-security:disc\" placeholder=\"od 8 do 64 znaków\" ") + noFill).c_str());
+  check("Druga sieć bez hasła", "siec2_otwarta", false);
+  check("Usuń drugą sieć", "usun_siec2", false);
 
   h += "<h2>Token do odczytu danych</h2>";
   h += std::string("<p class=\"opis\">") + (config.token.empty() ? "Brak tokenu." : "Token jest zapisany.") +
@@ -400,6 +464,9 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   static const char* const palettes[kMandelbrotPalettes] = {"złoto i błękit", "lód", "szarości"};
   for (int n = 0; n < kMandelbrotPalettes; ++n) option(n, palettes[n], n == s.mandelbrotPalette);
   h += "</select>";
+
+  h += "<h2>Heat mapy</h2>";
+  check("Włącz heat mapy (osobny plik heatmapy.json, ekrany wybierane z pilota; krypto odświeżane co godzinę)", "heat", s.heatEnabled);
 
   h += "<h2>Warszawa z samolotami (próba)</h2>";
   check("Włącz próby ekranu F8 (WiFi działa wtedy cały czas pokazu)", "f8", s.f8Enabled);
@@ -449,8 +516,16 @@ std::string settingsPage(const DeviceConfig& config, std::string_view version, s
   }
 
   h += "<h2>Aktualizacja programu</h2><p class=\"opis\">Obecna wersja: " + htmlEscape(version) + "</p>"
-       "<form method=\"post\" action=\"/aktualizuj\"><button type=\"submit\">Pobierz i zainstaluj najnowszą</button></form>"
-       "<form method=\"post\" action=\"/wgraj\" enctype=\"multipart/form-data\"><label>Albo plik .ota.bin z komputera</label>"
+       "<form method=\"post\" action=\"/aktualizuj\"><button type=\"submit\">Pobierz i zainstaluj nowszą</button></form>"
+       "<p class=\"opis\">Instaluje tylko wersję nowszą od obecnej. Zapis jest odrzucany, dopóki obecna wersja nie została "
+       "potwierdzona (kilka minut po starcie).</p>"
+       "<form method=\"post\" action=\"/aktualizuj\"><p class=\"opis\"><b>Uwaga, powrót do starszej wersji.</b> "
+       "Starsza wersja może nie mieć poprawek i nowych ustawień. Użyj tylko, gdy nowa wersja źle działa.</p>"
+       "<label><input type=\"checkbox\" name=\"starsza\" value=\"tak\" required> Rozumiem, że wracam do starszej wersji</label>"
+       "<button type=\"submit\">Zainstaluj starszą wersję</button></form>"
+       "<form method=\"post\" action=\"/wgraj\" enctype=\"multipart/form-data\"><label>Albo plik .ota.bin z komputera "
+       "(wersji pliku tablica nie zna)</label>"
+       "<label><input type=\"checkbox\" name=\"potwierdzam\" value=\"tak\" required> Potwierdzam wgranie tego pliku</label>"
        "<input type=\"file\" name=\"plik\" accept=\".bin\" required><button type=\"submit\">Wgraj plik</button></form>"
        "</body></html>";
   return h;

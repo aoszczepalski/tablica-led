@@ -1,6 +1,7 @@
 #include "settings.h"
 
 #include "screen_choice.h"
+#include "user_plan.h"
 
 namespace tablica {
 namespace {
@@ -24,6 +25,12 @@ Settings sanitized(const Settings& in) {
   p.solarMin = clampInt(p.solarMin, 0, 240);
   p.mapNightMin = clampInt(p.mapNightMin, 0, 240);
   p.skyMin = clampInt(p.skyMin, 0, 240);
+  if (!planValid(p.plan)) p.plan = UserPlan();  // plan własny z niedozwolonym ekranem albo złymi granicami: plan domyślny
+  // Napis i odliczania niepoprawne (znaki, długość, kolor, data): jak brak.
+  if (!customTextValid(s.custom.text)) s.custom.text = CustomText();
+  for (Countdown& countdown : s.custom.countdowns) {
+    if (!countdownValid(countdown)) countdown = Countdown();
+  }
   s.brightnessDay = clampInt(s.brightnessDay, 0, 100);
   s.brightnessNight = clampInt(s.brightnessNight, 0, 100);
   s.colorBits = clampInt(s.colorBits, 1, 8);
@@ -37,7 +44,7 @@ Settings sanitized(const Settings& in) {
   // Wybór ekranu: tylko para z tabeli i nie grupa NOTOWANIA (to brak wyboru), inaczej brak wyboru.
   {
     const int choice = choiceIndex(s.pinnedGroup, s.pinnedView);
-    if (choice < 0 || choiceEntry(choice).group == ChoiceGroup::kQuotes) s.pinnedGroup = s.pinnedView = -1;
+    if (!choicePersistable(choice)) s.pinnedGroup = s.pinnedView = -1;
   }
   if (!(s.homeLatitude >= -89 && s.homeLatitude <= 89 && s.homeLongitude >= -180 && s.homeLongitude <= 180)) {
     s.homeShown = false;

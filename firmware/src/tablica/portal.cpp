@@ -7,15 +7,18 @@
 #include <WiFi.h>
 #include <esp_crt_bundle.h>
 #include <esp_https_ota.h>
+#include <esp_ota_ops.h>
 #include <esp_random.h>
 
 #include <string>
 
 #include "ekrany_pomocnicze.h"
 #include "json_reader.h"
+#include "ota_zasady.h"
 #include "power_estimate.h"
 #include "siec.h"
 #include "siec_probna.h"
+#include "wifi_wynik.h"
 #include "wspolne/pamiec.h"
 
 namespace fw = tablica::fw;
@@ -50,32 +53,56 @@ void sendMessage(WebServer& server, const char* text) {
   server.send(200, "text/html; charset=utf-8", page);
 }
 
-// Sprawdza stronę instalatora i instaluje nowszy program. Zwraca opis wyniku; true = trzeba restartu.
-bool updateFromInternet(const fw::DeviceConfig& config, std::string& message) {
+// Czy działająca wersja czeka na potwierdzenie (po aktualizacji). Wtedy drugi slot to jedyna znana dobra kopia.
+bool runningPendingVerify() {
+  esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+  return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+         state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+#ifndef NUMER_WERSJI
+#define NUMER_WERSJI 0
+#endif
+
+// Sprawdza stronę instalatora i instaluje nowszy program (starszy tylko z potwierdzeniem powrotu).
+// Zwraca opis wyniku; true = trzeba restartu.
+bool updateFromInternet(const fw::DeviceConfig& config, bool downgradeConfirmed, std::string& message) {
+  if (fw::decideWrite(runningPendingVerify()) != fw::WriteVerdict::kAllowed) {
+    message = fw::writeRefusalText(fw::WriteVerdict::kRefusedPendingVerify);  // przed jakimkolwiek połączeniem i zapisem
+    return false;
+  }
   if (!config.hasWifi()) {
     message = "Najpierw zapisz nazwę i hasło sieci WiFi.";
     return false;
   }
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.begin(config.wifiName.c_str(), config.wifiPassword.empty() ? nullptr : config.wifiPassword.c_str());
-  const uint32_t start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 25000) delay(200);
-  if (WiFi.status() != WL_CONNECTED || !syncClock()) {
+  // Obie znane sieci (ostatnia działająca pierwsza), tak samo jak w pracy tablicy; punkt dostępu zostaje włączony.
+  // Wynik prób zostaje w pamięci (siec.cpp) i widać go na stronie ustawień do restartu.
+  if (!connectWifi(config, true) || !syncClock()) {
     message = "Nie udało się połączyć z WiFi albo ustawić czasu.";
     return false;
   }
   const std::string info = downloadPublic(INSTALLER "wersja.json");
   std::string newest;
+  int64_t offeredBuild = 0;
   tablica::JsonReader reader(info);
   reader.object([&](std::string_view key) {
-    if (key == "wersja") reader.string(newest);
+    if (key == "wersja") {
+      reader.string(newest);
+    } else if (key == "numer") {
+      double value = 0;
+      if (reader.number(value)) fw::buildNumberFromJson(value, offeredBuild);
+    }
   });
   if (newest.empty()) {
     message = "Nie udało się sprawdzić najnowszej wersji.";
     return false;
   }
-  if (newest == WERSJA) {
-    message = "Masz najnowszą wersję.";
+  // Skrót commitu nie ma kolejności: decyduje numer wydania. Ten sam skrót to zawsze "bez zmian".
+  const fw::VersionOrder order =
+      newest == WERSJA ? fw::VersionOrder::kSame : fw::compareBuilds(NUMER_WERSJI, offeredBuild);
+  const fw::InstallVerdict verdict = fw::decideInstall(order, downgradeConfirmed);
+  if (verdict != fw::InstallVerdict::kInstall) {
+    message = fw::installText(verdict);
     return false;
   }
   esp_http_client_config_t http = {};
@@ -120,10 +147,16 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
   WebServer server(80);
   uint32_t lastRequest = millis();
   bool restart = false;
+  // Wynik ostatnich prób połączenia z obiema sieciami (RAM, od uruchomienia); w portalu zwykle "jeszcze nie próbowano".
+  fw::WifiAttempts attemptsCopy;
+  const auto attempts = [&attemptsCopy]() -> const fw::WifiAttempts& {
+    attemptsCopy = wifiNetInfo().attempts;
+    return attemptsCopy;
+  };
 
   server.on("/", HTTP_GET, [&]() {
     lastRequest = millis();
-    server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, "").c_str());
+    server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, "", &attempts()).c_str());
   });
   server.on("/zapisz", HTTP_POST, [&]() {
     lastRequest = millis();
@@ -136,20 +169,16 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
     std::string notes;
     const std::string problem = fw::applyForm(config, body, &notes);
     if (!problem.empty()) {
-      server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, problem).c_str());
+      server.send(200, "text/html; charset=utf-8", fw::settingsPage(config, WERSJA, problem, &attempts()).c_str());
       return;
     }
     saveConfig(config);
-    // Zmiana sieci jest próbna: po 2 minutach bez połączenia tablica wraca do poprzedniej (main.cpp).
-    if (fw::networkChanged(before, config)) {
-      std::string oldName, oldPassword;
-      const bool trialRunning = networkTrialPending() && loadPreviousNetwork(oldName, oldPassword);
-      if (trialRunning && oldName == config.wifiName && oldPassword == config.wifiPassword) {
-        endNetworkTrial();  // użytkownik sam wrócił do sprawdzonej sieci
-      } else if (before.hasWifi() || trialRunning) {
-        startNetworkTrial(before.wifiName, before.wifiPassword, trialRunning);
-      }
+    // Zmiana którejkolwiek sieci zeruje "ostatnią działającą" (applyForm ustawia 0): zapisujemy to jednym małym kluczem.
+    if (fw::networkChanged(before, config) || before.wifi2Name != config.wifi2Name ||
+        before.wifi2Password != config.wifi2Password) {
+      saveLastNetwork(config.wifiPreferred);
     }
+    // Zmiana sieci nie jest cofana samoczynnie (6.12.2026): druga sieć bywa wpisana z wyprzedzeniem, poza zasięgiem.
     // Co się zmieniło, bez haseł i tokenów (tylko "zmienione" albo "bez zmian").
     std::string html = "Zapisano.<br><br>";
     const std::string summary = fw::changesSummary(before, config, notes);
@@ -170,26 +199,41 @@ void runPortal(fw::DeviceConfig& config, Panels& panels, Button& button) {
   });
   server.on("/aktualizuj", HTTP_POST, [&]() {
     std::string message;
-    restart = updateFromInternet(config, message);
+    restart = updateFromInternet(config, server.arg("starsza") == "tak", message);
     sendMessage(server, message.c_str());
     lastRequest = millis();
   });
+  // Decyzja o zapisie zapada na początku przesyłania (pole potwierdzenia jest w formularzu przed plikiem);
+  // przy odmowie do pamięci programu nie trafia ani bajt.
+  fw::WriteVerdict uploadVerdict = fw::WriteVerdict::kAllowed;
   server.on(
       "/wgraj", HTTP_POST,
       [&]() {
+        lastRequest = millis();
+        if (uploadVerdict != fw::WriteVerdict::kAllowed) {
+          sendMessage(server, fw::writeRefusalText(uploadVerdict));
+          return;
+        }
         const bool ok = !Update.hasError() && Update.isFinished();
         sendMessage(server, ok ? "Wgrano. Tablica uruchamia się ponownie."
                                : "Wgrywanie nieudane. Użyj pliku z końcówką .ota.bin.");
         restart = ok;
-        lastRequest = millis();
       },
       [&]() {
         HTTPUpload& upload = server.upload();
         lastRequest = millis();
-        if (upload.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
-        else if (upload.status == UPLOAD_FILE_WRITE) Update.write(upload.buf, upload.currentSize);
-        else if (upload.status == UPLOAD_FILE_END) Update.end(true);
-        else if (upload.status == UPLOAD_FILE_ABORTED) Update.abort();
+        if (upload.status == UPLOAD_FILE_START) {
+          uploadVerdict = fw::decideManualUpload(runningPendingVerify(), server.arg("potwierdzam") == "tak");
+          if (uploadVerdict == fw::WriteVerdict::kAllowed) Update.begin(UPDATE_SIZE_UNKNOWN);
+        } else if (uploadVerdict != fw::WriteVerdict::kAllowed) {
+          return;
+        } else if (upload.status == UPLOAD_FILE_WRITE) {
+          Update.write(upload.buf, upload.currentSize);
+        } else if (upload.status == UPLOAD_FILE_END) {
+          Update.end(true);
+        } else if (upload.status == UPLOAD_FILE_ABORTED) {
+          Update.abort();
+        }
       });
   server.onNotFound([&]() {
     server.sendHeader("Location", String("http://") + address.toString() + "/");

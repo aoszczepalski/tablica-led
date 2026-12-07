@@ -1,13 +1,18 @@
 #include "remote.h"
 
 #include "civil_time.h"
+#include "user_plan.h"
 
 namespace tablica {
 namespace {
 
 int clampInt(int v, int low, int high) { return v < low ? low : (v > high ? high : v); }
 
-bool selectable(int screen) { return screen >= 0 && screen < kScreenCount; }
+bool selectable(int screen) {
+  // Rysunek i własny napis tylko przez wybór ekranu (sprawdza, czy jest co pokazać).
+  return screen >= 0 && screen < kScreenCount && screen != static_cast<int>(Screen::kDrawing) &&
+         screen != static_cast<int>(Screen::kText);
+}
 
 // Lista dla "następny" i "poprzedni", w kolejności numerów ekranów.
 int indexIn(const Screen* list, int count, Screen screen) {
@@ -50,7 +55,9 @@ int cycleScreens(int64_t nowMs, const Settings& settings, Screen* out) {
     if (screen == Screen::kWarsaw && !settings.f8Enabled) continue;
     if (screen == Screen::kHeat && !settings.heatEnabled) continue;
     if (screen == Screen::kWig20 || screen == Screen::kMag7) continue;  // tylko z wyboru w pilocie (wymagają spolki.json)
+    if (screen == Screen::kDrawing) continue;  // rysunek: poza pokazem i poza "następny" (tylko wybór ekranu w pilocie)
     if (screen == Screen::kCalendar) continue;  // kalendarz tylko z wyboru ekranu w pilocie (widok dnia, tygodnia albo miesiąca)
+    if (screen == Screen::kText) continue;      // własny napis: poza pokazem i poza "następny"
     out[count++] = screen;
   }
   return count;
@@ -104,9 +111,22 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       remote.sunMode = -1;
       remote.heatBoard = -2;
       remote.choice = -1;  // "wróć do planu" kończy też wybór ekranu z pilota
+      remote.timedChoice = -1;
+      remote.timedSinceMs = 0;
+      remote.timedUntilMs = 0;
       remote.choiceSinceMs = 0;
       remote.choiceLost = 0;
       remote.choiceLostEntry = -1;
+      remote.textStripUntilMs = 0;
+      return true;
+    case CommandKind::kTextStrip:
+      if (command.minutes == 0) {
+        remote.textStripUntilMs = 0;
+        return true;
+      }
+      if (command.minutes != 15 && command.minutes != 60 && command.minutes != 180 && command.minutes != 1440) return false;
+      if (settings.custom.text.text[0] == '\0') return false;
+      remote.textStripUntilMs = nowMs + static_cast<int64_t>(command.minutes) * kMinuteMs;
       return true;
     case CommandKind::kNext:
     case CommandKind::kPrevious: {
@@ -147,21 +167,35 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
       if (command.value < -1 || command.value > 3 || command.minutes > kMaxManualMin) return false;
       if (!settings.heatEnabled) return false;
       remote.heatBoard = command.value;
-      startOverride(Screen::kHeat, command.minutes);
+      if (command.minutes >= 0) startOverride(Screen::kHeat, command.minutes);
       return true;
     case CommandKind::kPinScreen: {
-      if (command.value < 0 || command.value >= kChoiceEntries) return false;
+      if (command.value < 0 || command.value >= kChoiceEntries || command.minutes > kMaxManualMin) return false;
       const ChoiceEntry& entry = choiceEntry(command.value);
+      const bool timed = command.minutes > 0;
+      // Wiersz tylko na czas (F8) bez czasu: odrzucone (stałe odpytywanie adsb.fi poza zgodą).
+      if (entry.timedOnly && !timed) return false;
       // Nieaktywny przycisk nie przełącza (brak ekranu, dane albo ustawienie): stan bez zmian.
       if (entry.group != ChoiceGroup::kQuotes && choiceStatus(command.value, settings, avail) != ChoiceStatus::kAvailable) {
         return false;
       }
+      // Rysowanie na stałe: tylko zapisany rysunek (po restarcie tablica musi mieć co pokazać).
+      if (entry.need == ChoiceNeed::kDrawing && !timed && avail.drawingPinned <= 0) return false;
       // Wybór zastępuje czasowe nadpisanie i pokaz (właściciel wybrał to właśnie teraz). NOTOWANIA czyści wybór.
       remote.screenSet = false;
       remote.showStartMs = 0;
       remote.showUntilMs = 0;
       remote.choiceLost = 0;
       remote.choiceLostEntry = -1;
+      if (timed) {  // wybór na czas nie rusza wyboru na stałe: po upływie czasu tablica do niego wraca
+        remote.timedChoice = command.value;
+        remote.timedSinceMs = nowMs;
+        remote.timedUntilMs = nowMs + static_cast<int64_t>(command.minutes) * kMinuteMs;
+        return true;
+      }
+      remote.timedChoice = -1;  // wybór na stałe kończy trwający wybór na czas
+      remote.timedSinceMs = 0;
+      remote.timedUntilMs = 0;
       if (entry.group == ChoiceGroup::kQuotes) {
         remote.choice = -1;
         remote.choiceSinceMs = 0;
@@ -268,15 +302,31 @@ bool applyCommand(Remote& remote, const Command& command, int64_t nowMs, const S
 }
 
 void restoreChoice(Remote& remote, const Settings& settings) {
-  remote.choice = choiceIndex(settings.pinnedGroup, settings.pinnedView);
+  const int index = choiceIndex(settings.pinnedGroup, settings.pinnedView);
+  remote.choice = choicePersistable(index) ? index : -1;  // wiersz tylko na czas nie wraca po restarcie
+  remote.timedChoice = -1;
+  remote.timedSinceMs = 0;
+  remote.timedUntilMs = 0;
   remote.choiceSinceMs = 0;
   remote.choiceLost = 0;
   remote.choiceLostEntry = -1;
 }
 
 bool validateChoice(Remote& remote, const Settings& settings, const ChoiceAvailability& avail) {
+  if (remote.timedChoice >= 0) {  // wybór na czas, który stracił dane albo został wyłączony: kończy się bez śladu
+    const ChoiceStatus timedStatus = choiceStatus(remote.timedChoice, settings, avail);
+    if (timedStatus != ChoiceStatus::kAvailable && timedStatus != ChoiceStatus::kWaiting) {
+      remote.timedChoice = -1;
+      remote.timedSinceMs = 0;
+      remote.timedUntilMs = 0;
+    }
+  }
   if (remote.choice < 0) return false;
-  const ChoiceStatus status = choiceStatus(remote.choice, settings, avail);
+  ChoiceStatus status = choiceStatus(remote.choice, settings, avail);
+  // Rysowanie na stałe straciło zapisany rysunek (usunięty, plik uszkodzony): wraca NOTOWANIA.
+  if (status == ChoiceStatus::kAvailable && choiceEntry(remote.choice).need == ChoiceNeed::kDrawing && avail.drawingPinned <= 0) {
+    status = ChoiceStatus::kNoData;
+  }
   if (status == ChoiceStatus::kAvailable || status == ChoiceStatus::kWaiting) return false;
   remote.choiceLostEntry = remote.choice;
   remote.choiceLost = static_cast<int>(status);
@@ -286,6 +336,11 @@ bool validateChoice(Remote& remote, const Settings& settings, const ChoiceAvaila
 }
 
 void expireRemote(Remote& remote, int64_t nowMs) {
+  if (remote.timedChoice >= 0 && nowMs >= remote.timedUntilMs) {  // czas minął: wraca wybór na stałe albo plan
+    remote.timedChoice = -1;
+    remote.timedSinceMs = 0;
+    remote.timedUntilMs = 0;
+  }
   if (remote.pinCountry >= 0 && nowMs >= remote.pinUntilMs) {
     remote.pinCountry = -1;
     remote.pinUntilMs = 0;
@@ -305,6 +360,7 @@ void expireRemote(Remote& remote, int64_t nowMs) {
     remote.blankUntilMs = 0;
   }
   if (remote.cinemaUntilMs != 0 && nowMs >= remote.cinemaUntilMs) remote.cinemaUntilMs = 0;
+  if (remote.textStripUntilMs != 0 && nowMs >= remote.textStripUntilMs) remote.textStripUntilMs = 0;
   if (remote.brightnessSet >= 0 && nowMs >= remote.brightnessUntilMs) {
     remote.brightnessSet = -1;
     remote.brightnessUntilMs = 0;
@@ -339,7 +395,8 @@ bool sunBrightnessOn(const Remote& remote, const Settings& settings) {
 
 Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, const AutoLight& light,
               const ChoiceAvailability& avail) {
-  const Segment segment = segmentAt(nowMs, settings.schedule);
+  // Plan własny: ekran zależny od danych bez danych to NOTOWANIA (planAvailable); pozostałe odcinki bez zmian.
+  const Segment segment = planAvailable(segmentAt(nowMs, settings.schedule), settings, avail);
   Shown shown;
   shown.planned = segment.screen;
   shown.night = segment.night;
@@ -363,13 +420,22 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   }
   // Wybór ekranu w pilocie: pod czasowym nadpisaniem i pokazem, nad planem. Bez dostępnego ekranu (dane, ustawienie)
   // zostaje plan, nigdy pusty ekran.
-  const bool pinned = !shown.manual && !shown.show && remote.choice >= 0 &&
-                      choiceStatus(remote.choice, settings, avail) == ChoiceStatus::kAvailable;
+  // Wybór na czas (póki trwa i jest dostępny) jest nad wyborem na stałe.
+  int chosen = remote.choice;
+  bool timed = false;
+  if (remote.timedChoice >= 0 && nowMs < remote.timedUntilMs &&
+      choiceStatus(remote.timedChoice, settings, avail) == ChoiceStatus::kAvailable) {
+    chosen = remote.timedChoice;
+    timed = true;
+  }
+  const bool pinned = !shown.manual && !shown.show && chosen >= 0 &&
+                      choiceStatus(chosen, settings, avail) == ChoiceStatus::kAvailable;
   shown.pinned = pinned;
+  shown.timed = pinned && timed;
   if (pinned) {
-    shown.screen = choiceEntry(remote.choice).screen;
-    shown.startMs = remote.choiceSinceMs;
-    shown.endMs = kUntilCancelled;
+    shown.screen = choiceEntry(chosen).screen;
+    shown.startMs = timed ? remote.timedSinceMs : remote.choiceSinceMs;
+    shown.endMs = timed ? remote.timedUntilMs : kUntilCancelled;
   }
   // Z planu jasność ma wygaszenie na brzegach odcinka; nadpisany ekran dostaje jasność pory doby.
   const bool fixedScreen = shown.manual || shown.pinned;  // bez wygaszenia na brzegach odcinka planu
@@ -396,7 +462,12 @@ Shown resolve(const Remote& remote, int64_t nowMs, const Settings& settings, con
   if (remote.blank) shown.brightness = 0;
   shown.palette = remote.palette >= 0 ? remote.palette : settings.mandelbrotPalette;
   shown.heatBoard = remote.heatBoard >= -1 ? remote.heatBoard : settings.heatBoard;
-  if (shown.pinned && choiceEntry(remote.choice).board >= 0) shown.heatBoard = choiceEntry(remote.choice).board;
+  if (shown.pinned && choiceEntry(chosen).board >= 0) shown.heatBoard = choiceEntry(chosen).board;
+  if (!shown.manual && !shown.show && !shown.pinned) {  // ekran z planu własnego z widokiem (heat, kalendarz)
+    shown.planBoard = planViewBoard(segment);
+    shown.planCalendarView = planViewCalendar(segment);
+    if (shown.planBoard >= 0) shown.heatBoard = shown.planBoard;
+  }
   return shown;
 }
 
@@ -405,19 +476,27 @@ Settings withRemote(const Settings& settings, const Remote& remote) {
   if (remote.palette >= 0) s.mandelbrotPalette = clampInt(remote.palette, 0, 2);
   if (remote.heatBoard >= -1) s.heatBoard = clampInt(remote.heatBoard, -1, 3);
   // Widok kalendarza z wyboru ekranu: numer widoku w grupie KALENDARZ (0 dzień, 1 tydzień, 2 miesiąc).
-  if (remote.choice >= 0 && !remote.screenSet && choiceEntry(remote.choice).screen == Screen::kCalendar) {
-    s.calendarView = choiceEntry(remote.choice).view;
+  const int chosen = remote.timedChoice >= 0 ? remote.timedChoice : remote.choice;  // wygasły wybór czasowy czyści expireRemote
+  if (chosen >= 0 && !remote.screenSet && choiceEntry(chosen).screen == Screen::kCalendar) {
+    s.calendarView = choiceEntry(chosen).view;
   }
   // Wybrana plansza heat map wygrywa z planszą z dawnego nadpisania, o ile nic czasowego nie jest teraz ustawione.
-  if (remote.choice >= 0 && !remote.screenSet && choiceEntry(remote.choice).board >= 0) {
-    s.heatBoard = clampInt(choiceEntry(remote.choice).board, -1, 3);
+  if (chosen >= 0 && !remote.screenSet && choiceEntry(chosen).board >= 0) {
+    s.heatBoard = clampInt(choiceEntry(chosen).board, -1, 3);
   }
   if (remote.changeColors >= 0) s.changePalette = clampInt(remote.changeColors, 0, 1);
   s.timeShifted = remote.timeShifted;
   s.pinnedCountry = remote.pinCountry;
   s.tickerPaused = remote.tickerPaused;
   s.tickerSpeed = remote.tickerSpeed;
+  s.textOnStrip = remote.textStripUntilMs != 0 && s.custom.text.text[0] != '\0';  // wygasłe czyści expireRemote
   return s;
+}
+
+void applyPlanView(Settings& settings, const Shown& shown) {
+  settings.viewEndMs = shown.timed ? shown.endMs : 0;  // "WRACA ZA N MIN" na ekranie napisu
+  if (shown.planBoard >= 0) settings.heatBoard = clampInt(shown.planBoard, -1, 3);
+  if (shown.planCalendarView >= 0) settings.calendarView = clampInt(shown.planCalendarView, 0, 2);
 }
 
 bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
@@ -436,7 +515,7 @@ bool parseCommand(std::string_view name, int value, int minutes, Command& out) {
       {"bieg", CommandKind::kTimeRun},       {"tempo", CommandKind::kTimeRate},
       {"pokaz", CommandKind::kShow},       {"kraj", CommandKind::kPinCountry},
       {"tasma", CommandKind::kTickerPause}, {"tasmatempo", CommandKind::kTickerSpeed},
-      {"wybor", CommandKind::kPinScreen},
+      {"wybor", CommandKind::kPinScreen},     {"napispasek", CommandKind::kTextStrip},
   };
   for (const Entry& e : kEntries) {
     if (e.name == name) {

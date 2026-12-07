@@ -10,6 +10,8 @@
 #include "../market_clock.h"
 #include "../symbols.h"
 #include "../text.h"
+#include "alarm_banner.h"
+#include "text_screen.h"
 
 namespace tablica {
 namespace {
@@ -337,6 +339,8 @@ struct ChangeColumn {
   int decimals;  // M i W z jednym miejscem (krótszy pasek), D z dwoma
 };
 
+const CustomContent* gCustom = nullptr;  // z DayOptions na czas rysowania klatki
+
 // Rysuje cały pasek od kolumny `origin` (może być poza ekranem). Zwraca jego długość.
 int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, const BoardData& data,
               int64_t screenMs, int64_t nowMs) {
@@ -344,6 +348,8 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
   for (const Warning& w : warnings) {
     x += drawText(frame, x, kTickerY, "! " + w.text, kF5, w.failure ? color::kRed : color::kYellow) + 10;
   }
+  // Odliczania z pilota idą przed pierwszą pozycją obiegu (docs/20_c5_napis_odliczanie.md).
+  if (gCustom != nullptr) x = drawStripCountdowns(frame, x, kTickerY, nowMs, *gCustom);
   uint32_t index = 0;
   for (const TickerItem& item : data.ticker) {
     ++index;
@@ -399,6 +405,17 @@ int64_t gTickerLastMs = -1;
 bool gTickerPaused = false;
 int gTickerSpeed = 1;
 
+// Ciągłość położenia: pasek jest wyliczany ze wzoru (czas ekranu razy tempo, modulo długość paska), ale po pobraniu
+// nowych danych długość paska się zmienia (pozycje dochodzą, giną, zmienia się szerokość liczb), a wtedy samo modulo
+// dawało skok (np. z końca paska na jego początek: "znowu WIG od nowa"). Dlatego od drugiej klatki z rzędu położenie
+// jest całką z przyrostów wzoru, trzymaną w zakresie bieżącej długości paska: zmiana długości nie rusza położenia
+// (poza tym, że po wydłużeniu albo skróceniu zawija się o nową długość), a przy stałej długości wynik jest
+// dokładnie taki jak ze wzoru (wzorce golden). Przerwa w rysowaniu ekranu (ponad 2 s) zaczyna od wzoru.
+int64_t gTickerPrevPhase = 0;
+int gTickerOffset = 0;
+int gTickerLength = 0;
+bool gTickerContinuous = false;
+
 void advanceTickerShift(int64_t nowMs) {
   const int64_t dt = gTickerLastMs < 0 || nowMs < gTickerLastMs ? 0 : nowMs - gTickerLastMs;
   const bool restart = gTickerLastMs < 0 || nowMs < gTickerLastMs;
@@ -406,11 +423,14 @@ void advanceTickerShift(int64_t nowMs) {
   if (restart) gTickerShift = 0;
   // Przerwa w rysowaniu (inny ekran, nowy pokaz, kolejny test) kończy ciągłość: pasek wraca do wzoru bez przesunięcia.
   if (dt > 2000) gTickerShift = 0;
+  if (restart || dt > 2000) gTickerContinuous = false;
   const double base = dt > 2000 ? 0 : static_cast<double>(dt) * kTickerSpeed / 1000.0;  // diody przy tempie 1x
   if (gTickerPaused) gTickerShift -= base;
   else if (gTickerSpeed == 0) gTickerShift -= base / 2;
   else if (gTickerSpeed == 2) gTickerShift += base;
 }
+
+int64_t floorMod(int64_t value, int64_t length) { return ((value % length) + length) % length; }
 
 void drawTicker(Canvas& frame, int64_t screenMs, int64_t nowMs, const std::vector<Warning>& warnings,
                 const BoardData& data) {
@@ -418,17 +438,25 @@ void drawTicker(Canvas& frame, int64_t screenMs, int64_t nowMs, const std::vecto
   // Długość paska: próbny przebieg daleko poza ekranem, gdzie nic się nie rysuje.
   constexpr int kOffScreen = 100000;
   const int length = drawStrip(frame, kOffScreen, warnings, data, 0, nowMs);
-  if (length <= 2) return;
-  const int64_t elapsed = screenMs > 0 ? screenMs : 0;
-  int offset = static_cast<int>(elapsed % (static_cast<int64_t>(length) * 1000) * kTickerSpeed / 1000 % length);
-  if (gTickerShift != 0) {
-    const long shifted = static_cast<long>(offset) + static_cast<long>(std::floor(gTickerShift));
-    offset = static_cast<int>(((shifted % length) + length) % length);
+  if (length <= 2) {
+    gTickerContinuous = false;
+    return;
   }
+  const int64_t elapsed = screenMs > 0 ? screenMs : 0;
+  // Faza bez modulo: ile diod pasek przeszedł od początku ekranu, z przesunięciem za pauzę i zmiany tempa.
+  const int64_t phase = elapsed * kTickerSpeed / 1000 + static_cast<int64_t>(std::floor(gTickerShift));
+  const int offset = static_cast<int>(floorMod(gTickerContinuous ? gTickerOffset + (phase - gTickerPrevPhase) : phase, length));
+  gTickerPrevPhase = phase;
+  gTickerOffset = offset;
+  gTickerLength = length;
+  gTickerContinuous = true;
   for (int origin = -offset; origin < kWidth; origin += length) drawStrip(frame, origin, warnings, data, elapsed, nowMs);
 }
 
 }  // namespace
+
+int tickerOffsetNow() { return gTickerOffset; }
+int tickerLengthNow() { return gTickerLength; }
 
 bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs) {
   const DataDate& d = country.yieldDate;
@@ -575,6 +603,8 @@ bool tickerPriceIsCurrent(const BoardData& data, const TickerItem& item, int64_t
   return isCurrentSessionPrice(data, item, nowMs);
 }
 
+int tickerDecimals(const TickerItem& item) { return decimalsFor(item); }
+
 const char* rotationCountryCode(int index) { return index >= 0 && index < kRotationCountries ? kRotation[index] : nullptr; }
 
 void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, int changePalette) {
@@ -620,7 +650,15 @@ void drawDayScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardDa
   for (int i = 0; i < 4; ++i) drawRow(frame, 17 + i * 9, rows[i], nowMs, data);
 
   frame.rect(0, 52, 128, 1, color::kSep);
-  drawTicker(frame, screenMs, nowMs, warnings, data);
+  if (data.alarms != nullptr && data.alarms->count > 0) {  // alarm ceny ważniejszy niż pasek i własny napis (C6)
+    drawAlarmBanner(frame, screenMs, *data.alarms);
+  } else if (options.textOnStrip && options.custom != nullptr && options.custom->text.text[0] != '\0') {
+    drawStripText(frame, screenMs, options.custom->text, kTickerSpeed);
+  } else {
+    gCustom = options.custom;
+    drawTicker(frame, screenMs, nowMs, warnings, data);
+    gCustom = nullptr;
+  }
 }
 
 // Tylko do podgladu wariantow (docs/01_ekrany.md): jasnosc sekundnika i paska poza notowaniami.

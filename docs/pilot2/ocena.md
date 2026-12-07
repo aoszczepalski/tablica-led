@@ -88,3 +88,7 @@ Zrobione w kodzie i testach (`tests/test_pilot.cpp`, `tests/test_pilot2.cpp`, `t
 - Strona pilota: kolejka poleceń jedno po drugim, ciche ponawianie błędów sieci (do 4 prób) i stan "Łączenie z tablicą...", jeden odczyt stanu po serii kliknięć. Serwer na esp_http_server (kilka połączeń naraz): `docs/11_odpornosc.md`.
 
 Na gałęzi `pilot2`, jeszcze nie na main: **C3** (kraj przypięty w pierwszym wierszu rotacji na godzinę, pauza paska notowań, tempo 0,5x/1x/2x; polecenia `kraj`, `tasma`, `tasmatempo`). Czeka: C5, C6, C10, C11 (rysowanie, po akceptacji makiety), na końcu C2.
+
+### Makiety C5, C6, C2 i zamknięcie C10 (6.12.2026, tylko dokumenty i makiety)
+
+C5: `docs/20_c5_napis_odliczanie.md`, makieta `docs/makiety/pilot_napis_odliczanie.html`. C6: `docs/21_c6_alarmy_cen.md`, `docs/makiety/pilot_alarmy_cen.html`. C2: `docs/22_c2_aktualizacja_z_pilota.md`, `docs/makiety/pilot_aktualizacja.html`. C10 zamknięty przez edytor planu doby: `docs/23_c10_zalatwia_edytor_planu.md`. Pamięć nowych funkcji: C5 i C6 bez nowych buforów w PSRAM i ok. 0 pamięci wewnętrznej (stały stan ok. 110 B i ok. 200 B); C2 czasowo 4 KB bufora zapisu w pamięci wewnętrznej na czas aktualizacji. Kodu nie ma.

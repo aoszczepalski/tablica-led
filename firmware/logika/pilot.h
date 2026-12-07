@@ -6,6 +6,8 @@
 #include <vector>
 #include <string_view>
 
+#include "alarmy_zapis.h"
+#include "custom_content.h"
 #include "data_model.h"
 #include "remote.h"
 #include "licznik_pobran.h"
@@ -21,7 +23,7 @@ constexpr int kMaxPinTries = 5;                  // błędnych prób, po któryc
 constexpr int64_t kPinCooldownMs = 60 * 1000;    // przerwa przed następnym PIN-em po zbyt wielu próbach
 constexpr int kMaxPaired = 4;                    // sparowanych telefonów naraz (najstarszy wypada)
 constexpr int kTokenHexChars = 32;               // 128 bitów
-constexpr size_t kStatusJsonCapacity = 16384;      // stały bufor odpowiedzi /api/stan (jeden blok, ponad progiem PSRAM)
+constexpr size_t kStatusJsonCapacity = 20480;      // stały bufor odpowiedzi /api/stan (jeden blok, ponad progiem PSRAM)
 constexpr int64_t kRefreshCooldownMs = 30 * 1000;  // "odśwież dane teraz" najczęściej co 30 s
 
 enum class PairResult : uint8_t { kOk, kWrongPin, kNoPin, kLocked };
@@ -82,7 +84,7 @@ struct QuarantineEntry {
   int64_t sinceMs = 0;        // od kiedy (UTC), 0: nieznane
 };
 
-// Pobieranie pliku dodatkowego (spolki.json albo kalendarz.json) do sekcji Diagnostyka: ostatnia próba, wynik, rozmiar.
+// Pobieranie pliku dodatkowego (spolki.json, kalendarz.json albo heatmapy.json) do sekcji Diagnostyka: ostatnia próba, wynik, rozmiar.
 // result: FileResult z pliki_dodatkowe.h (0 jeszcze nie było, 1 nowy 200, 2 bez zmian 304, 3 błąd, 4 odłożone z powodu
 // pamięci, 5 pliku nie ma (404), 6 odmowa dostępu, 7 plik uszkodzony, 8 plik starszy od posiadanego).
 struct FileFetchStatus {
@@ -157,7 +159,20 @@ struct PilotStatus {
   int choice = -1;
   int choiceLost = 0;
   int choiceLostEntry = -1;
+  int timedChoice = -1;          // wybór na czas: wiersz tabeli, -1 brak
+  int64_t timedChoiceUntilMs = 0;  // do kiedy (UTC), 0: brak
   int choiceState[kChoiceEntries] = {};
+  bool planOwn = false;          // plan własny doby zapisany i włączony (edytor planu, GET /api/plan)
+  // Rysowanie (C11): sesja trwa (jeden telefon rysuje), liczba zapisanych rysunków 1-16, rysunek na stałe (0-16, -1 brak) i kroki cofania.
+  bool drawSession = false;
+  int drawSaved = 0;
+  int drawPinned = -1;
+  int drawUndo = 0;
+  // Własny napis i odliczania (C5): w stanie jako pola napis, napisKol, napisPasek, odl.
+  CustomContent custom;
+  int64_t textStripUntilMs = 0;  // do kiedy napis zastępuje pasek (UTC), 0: nie
+  AlarmStatus alarms;            // alarmy cen (C6): liczby i wywołane
+  uint32_t planVersion = 0;      // numer zapisu planu: zmiana mówi stronie, że ma pobrać /api/plan jeszcze raz
   int64_t nowMs = 0;
   int64_t dataGeneratedMs = 0;  // 0: brak danych; godzina, z której są dane (UTC)
   int64_t lastFetchMs = 0;      // 0: jeszcze nie było próby
@@ -198,16 +213,29 @@ struct PilotStatus {
   int64_t wifiDownS = 0;             // od ilu sekund WiFi nie działa, 0: działa
   int64_t wifiLongestDownS = 0;      // najdłuższa przerwa od startu
   uint32_t wifiReconnectTries = 0;   // próby przywrócenia połączenia przez nadzór
+  // Dwie znane sieci (logika/wifi_sieci). Tylko nazwy sieci (SSID), nigdy hasła.
+  int wifiNetNumber = 0;             // numer aktywnej sieci (1 albo 2), 0: brak połączenia albo nie wiadomo
+  int wifiNetCount = 0;              // ile sieci zapisano (0, 1, 2)
+  std::string wifiNetName;           // nazwa aktywnej sieci
+  std::string wifiNet1, wifiNet2;    // nazwy zapisanych sieci (pusta druga: nie zapisana)
+  int64_t wifiSwitchMs = 0;          // kiedy ostatnio przełączono się na inną sieć (UTC, ms), 0: nie było od startu
+  uint32_t wifiSwitches = 0;         // ile razy od startu
+  // Wynik ostatniej próby połączenia z każdą siecią (od startu, tylko RAM): WifiResult jako liczba (wifi_wynik.h) i kod ESP-IDF.
+  int wifiNetResult[2] = {0, 0};
+  int wifiNetCode[2] = {0, 0};
   uint32_t serverRestarts = 0;       // ile razy nadzór uruchomił serwer pilota od nowa
   uint32_t serverProbeFails = 0;     // nieudane sprawdzenia, czy serwer odpowiada
   uint32_t serverRequests = 0;       // zapytania obsłużone przez serwer pilota od startu
   std::vector<QuarantineEntry> quarantine;  // kwarantanna automatu z ostatniego dane.json (do 8 pozycji)
+  std::vector<SeriesNote> seriesNotes;      // kontrola serii z ostatniego dane.json: zamrożone i cofnięte daty (do 8 pozycji)
   // Kalendarz (kalendarz.json): czy plik jest wczytany i pozycje YAML bez daty ("KRAJ ETYKIETA"), do uzupełnienia na najbliższe 30 dni.
   bool calendarLoaded = false;
   LineList calendarUndated;
   LineList calendarLate;  // decyzje banków bez WYN dłużej niż 30 min po terminie (calendarDiagnostics)
   // Pobieranie dodatkowych plików (pliki_dodatkowe.h) i wpisy spolkiDiagnostics (zamrożone serie, B/D).
-  FileFetchStatus spolkiFetch, calendarFetch;
+  FileFetchStatus spolkiFetch, calendarFetch, heatFetch;
+  bool heatLoaded = false;   // tablica ma heatmapy.json
+  bool heatEnabled = false;  // Settings::heatEnabled: bez włączenia plik nie jest pobierany
   bool spolkiLoaded = false;
   LineList spolkiDiag;
   LineList crashLog;  // dziennik awarii (10 ostatnich, od najstarszej), przeżywa restart
@@ -231,6 +259,12 @@ struct PilotStatus {
   // sa puste, ale zachowuja pojemnosc (nic nie jest zwalniane ani alokowane). Kwarantanna, spolkiDiag i
   // calendarUndated zostaja bez zmian: odswieza je wolajacy rzadziej.
   void recycle();
+
+  // Rezerwuje raz, na starcie (na tablicy w zakresie ModelInPsram, czyli w PSRAM), pojemność list wierszy Diagnostyki
+  // i napisów o znanej górnej długości. Od tej chwili wypełnianie stanu nie alokuje i nie zmienia pojemności, a dłuższe
+  // wiersze są skracane. Bez tego każda lista rosła wiersz po wierszu w pamięci wewnętrznej (przez 3 godziny dla
+  // historii pamięci), w dwóch kopiach stanu (pętla rysowania i bufor pilota).
+  void reserveDiagnostics();
 };
 
 // Wpisuje do stanu wpisy Diagnostyki spółek (zamrożone serie i pozycje bez danych); brak pliku: spolkiLoaded false.

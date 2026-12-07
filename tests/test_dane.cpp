@@ -251,6 +251,25 @@ TEST(kwarantanna_z_pliku) {
   CHECK(activeWarnings(data, data.generatedMs).size() == activeWarnings(none, none.generatedMs).size());
 }
 
+TEST(kontrola_serii_z_pliku) {
+  BoardData data;
+  CHECK(parseBoardData(wrap("\"kontrola_serii\":[{\"poz\":\"SPX\",\"powod\":\"ZAMROZONA\",\"data\":\"2026-12-01\"},"
+                            "{\"poz\":\"10Y PL\",\"powod\":\"COFNIETA\",\"data\":\"2026-11-30\"},{\"powod\":\"ZAMROZONA\"}]"),
+                       data) == ParseStatus::kOk);
+  CHECK(data.seriesNotes.size() == 2);  // wpis bez pozycji jest pomijany
+  CHECK(data.seriesNotes[0].name == "SPX" && data.seriesNotes[0].reason == "ZAMROZONA" &&
+        data.seriesNotes[0].date == "2026-12-01");
+  CHECK(data.seriesNotes[1].name == "10Y PL" && data.seriesNotes[1].reason == "COFNIETA");
+  std::string many;
+  for (int i = 0; i < 12; ++i) many += std::string(i ? "," : "") + "{\"poz\":\"P" + std::to_string(i) + "\",\"powod\":\"ZAMROZONA\",\"data\":\"2026-12-01\"}";
+  BoardData capped;
+  CHECK(parseBoardData(wrap("\"kontrola_serii\":[" + many + "]"), capped) == ParseStatus::kOk && capped.seriesNotes.size() == 8);
+  BoardData none;
+  CHECK(parseBoardData(wrap("\"mock\":false"), none) == ParseStatus::kOk && none.seriesNotes.empty());
+  // Kontrola serii nie zmienia ostrzeżeń na tablicy (stara wartość jest rysowana regułą świeżości, nie tym polem).
+  CHECK(activeWarnings(data, data.generatedMs).size() == activeWarnings(none, none.generatedMs).size());
+}
+
 TEST(fazy_gpw_i_sesje_z_danych) {
   BoardData data;
   CHECK(parseBoardData(mockText(), data) == ParseStatus::kOk);

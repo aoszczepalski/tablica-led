@@ -12,3 +12,8 @@ if not wersja:
     except (OSError, subprocess.CalledProcessError):
         wersja = "nieznana"
 env.Append(CPPDEFINES=[("WERSJA", env.StringifyMacro(wersja))])  # noqa: F821
+# Numer wydania (rosnący, z GitHub Actions): skrót commitu nie ma kolejności, a aktualizacja ma instalować tylko nowsze.
+# Budowa lokalna: 0 = nieznany (wydanie.py wpisuje do wersja.json ten sam numer).
+numer = os.environ.get("GITHUB_RUN_NUMBER", "")
+numer = numer if numer.isdigit() and 1 <= int(numer) <= 999999999 else "0"
+env.Append(CPPDEFINES=[("NUMER_WERSJI", numer)])  # noqa: F821

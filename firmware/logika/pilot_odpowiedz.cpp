@@ -14,6 +14,7 @@ RequestVerdict judgeRequest(const PilotAuth& auth, std::string_view host, std::s
 }
 
 StatusBuffer::StatusBuffer() {
+  status_.reserveDiagnostics();
   json_.reserve(kStatusJsonCapacity);
   stats_.capacity = static_cast<uint32_t>(json_.capacity());
 }
@@ -30,6 +31,17 @@ const std::string& StatusBuffer::build(const LiveFields& live) {
   status_.wifiDownS = live.wifiDownS;
   status_.wifiLongestDownS = live.wifiLongestDownS;
   status_.wifiReconnectTries = live.wifiReconnectTries;
+  status_.wifiNetNumber = live.wifiNetNumber;
+  status_.wifiNetCount = live.wifiNetCount;
+  status_.wifiNetName.assign(live.wifiNetName.data(), live.wifiNetName.size());
+  status_.wifiNet1.assign(live.wifiNet1.data(), live.wifiNet1.size());
+  status_.wifiNet2.assign(live.wifiNet2.data(), live.wifiNet2.size());
+  status_.wifiSwitchMs = live.wifiSwitchMs;
+  status_.wifiSwitches = live.wifiSwitches;
+  for (int i = 0; i < 2; ++i) {
+    status_.wifiNetResult[i] = live.wifiNetResult[i];
+    status_.wifiNetCode[i] = live.wifiNetCode[i];
+  }
   status_.serverRestarts = live.serverRestarts;
   status_.serverProbeFails = live.serverProbeFails;
   status_.serverRequests = live.serverRequests;

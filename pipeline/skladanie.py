@@ -1,5 +1,6 @@
 """Składa dane.json: wybiera wartości, sprawdza zakresy, pilnuje ostatnich dobrych i pisze ostrzeżenia."""
 import json
+import math
 from functools import lru_cache
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -12,8 +13,8 @@ from .pobieracz import CZAS, Pobieracz, Zrodlo
 from .serie import data_iso, miesiac_wstecz, wartosc_przed, zmiana_miesieczna, zmiana_proc_od
 from .siec import BladZrodla
 from .zrodla import niebo
-from . import swiezosc
-from .zrodla.kalendarze import kalendarz, ostatnia_sesja
+from . import swiezosc, zamrozenie
+from .zrodla.kalendarze import GIELDY, kalendarz, ostatnia_sesja, zapis
 
 KATALOG = Path(__file__).resolve().parent
 WARSZAWA = ZoneInfo("Europe/Warsaw")
@@ -127,10 +128,30 @@ def pozycje_w_kwarantannie(stan):
     return wynik
 
 
+# Ile pozycji kontroli serii pokazujemy w pliku (każda to ok. 60 B; budżet 28 KB, docs/03_dane.md).
+MAX_KONTROLA_W_PLIKU = 8
+
+
 class Wynik:
     def __init__(self):
         self.awarie = []  # (kategoria, kod, etykieta, opis, data ostatniej wartości albo None)
         self.uwagi = []  # do raportu, nie na tablicę
+        self.kontrola = {}  # (poz, powod) -> data: ostrzeżenia tylko dla Diagnostyki (pole `kontrola_serii`)
+        self.zamrozone = {}  # klucz stanu -> data ostatniej prawdziwej zmiany (10Y: stosuje `rentownosci`)
+
+    def notuj(self, poz, powod, data):
+        """Ostrzeżenie dla Diagnostyki: powód "COFNIETA" (źródło oddało datę starszą niż pokazywana, wartość zostaje
+        nowsza) albo "ZAMROZONA" (ta sama wartość przez kolejne sesje, `data` = ostatnia prawdziwa zmiana)."""
+        self.kontrola[(poz, powod)] = data
+        self.uwagi.append(f"{poz}: {'data starsza niż pokazywana' if powod == 'COFNIETA' else 'seria zamrożona od'} "
+                          f"{data}"[:200])
+
+
+def kontrola_serii(wynik):
+    """Lista {"poz", "powod", "data"} do dane.json: zamrożone przed cofniętymi, potem alfabetycznie."""
+    wpisy = sorted(wynik.kontrola.items(), key=lambda kv: (kv[0][1] != "ZAMROZONA", kv[0][0]))
+    return [{"poz": poz, "powod": powod, "data": data.isoformat()}
+            for (poz, powod), data in wpisy[:MAX_KONTROLA_W_PLIKU]]
 
 
 def _sprawdz(szereg, dzis, zakres, max_dni):
@@ -165,6 +186,8 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
                 # Cofnięcie daty (zapas, niekompletna odpowiedź OECD) nie zastępuje nowszej wartości i nie
                 # ustawia "nowe_od" (fałszywa nowość w rotacji, audyt 12.2026, A2). Ta sama data przechodzi (korekta).
                 starsze_glowne = starsze_glowne or numer == 0
+                if numer == 0:
+                    wynik.notuj(f"{kategoria} {kod}", "COFNIETA", szereg[-1][0])
                 raise BladZrodla(f"data {szereg[-1][0]} starsza niż pokazywana {ostatnia['data']}, pominięte")
             # Kwarantanna pojedynczej pozycji: skok względem poprzedniej wartości ponad limit typu (audyt B2).
             _kontrola_skoku(pob, klucz, rodzaj, szereg[-1][0], szereg[-1][1], pob.dziennik.get(z.nazwa) == "pobrane")
@@ -172,12 +195,20 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
         except BladZrodla as e:
             wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])
             continue
-        kandydat = (z, wpis)
+        kandydat = (z, wpis, szereg)
         break
 
     if kandydat:
-        z, wpis = kandydat
+        z, wpis, szereg = kandydat
         pob.stan.zapamietaj(klucz, wpis)
+        if rodzaj == "10y" and not z.miesieczne:
+            # Zamrożona seria 10Y (stopy z tego sprawdzenia wyłączone). PL: kolejne fixingi BondSpot z historii.
+            od = zamrozenie.zamrozona_wg_sesji(zamrozenie.polacz(pob.stan.dane["historia"].get(klucz), szereg),
+                                               GIELDY.get(kod), pob.teraz, fixingi=kod == "PL",
+                                               prog=zamrozenie.ZAMROZENIE_SESJI_10Y)
+            if od:
+                wynik.zamrozone[klucz] = od
+                wynik.notuj(f"{kategoria} {kod}", "ZAMROZONA", od)
         if z is not lancuch[0].zrodlo:
             wynik.uwagi.append(f"{klucz}: użyte źródło zapasowe {z.nazwa}")
         return wpis
@@ -252,6 +283,11 @@ def rentownosci(pob, wynik):
                 terminy = None
             if terminy:
                 pozycja["szara_od_utc"], pozycja["zolta_od_utc"] = terminy
+            od = wynik.zamrozone.get("10y_" + kod)
+            if od:
+                # Zamrożona seria: wartość stara od zaraz (żółta z datą ostatniej prawdziwej zmiany), nie biała.
+                pozycja["data"] = od.isoformat()
+                pozycja["szara_od_utc"] = pozycja["zolta_od_utc"] = zapis(pob.teraz)
         lista.append(pozycja)
     return lista
 
@@ -282,13 +318,24 @@ def pasek(pob, wynik):
     for instrument in plan.PASEK:
         klucz = "pasek_" + instrument.nazwa
         wpis = None
-        for z in instrument.biezace:
+        ostatnia = pob.stan.dane["ostatnie"].get(klucz)
+        starsze_glowne = False  # główne źródło odpowiedziało, ale datą starszą niż to, co już pokazujemy
+        z_zrodla = szereg_zrodla = None
+        for numer, z in enumerate(instrument.biezace):
             try:
                 odpowiedz = pob.wez(z)
                 szereg, zmiana = odpowiedz[0], odpowiedz[1]
                 kontrakt = odpowiedz[2] if len(odpowiedz) > 2 else None  # nazwa kontraktu (złoto, srebro)
                 d, v = szereg[-1]
                 _sprawdz(szereg, dzis, (1e-9, 1e9), MAX_WIEK_DNI["pasek"])
+                if ostatnia and d < ostatnia["data"]:
+                    # Ta sama ochrona co dla 10Y i stóp (N5, audyt 12.2026, A2): starsza data (także z zapasu, np. FRED po
+                    # odrzuconej świecy Yahoo albo po kwarantannie BTC) nie zastępuje nowszej wartości. Ta sama data
+                    # przechodzi (korekta).
+                    if numer == 0:
+                        starsze_glowne = True
+                        wynik.notuj(instrument.nazwa, "COFNIETA", d)
+                    raise BladZrodla(f"data {d} starsza niż pokazywana {ostatnia['data']}, pominięte")
                 zmiana_zrodla = zmiana
                 if zmiana is None:
                     if len(szereg) < 2:
@@ -315,13 +362,14 @@ def pasek(pob, wynik):
             if instrument.typ == "kontrakt":
                 _rolowanie(pob, wynik, instrument, d, szereg, zmiana, zmiana_zrodla, kontrakt)
             pob.stan.zapamietaj(klucz, wpis)
+            z_zrodla, szereg_zrodla = z, szereg
             break
         if wpis is None:
-            ostatnia = pob.stan.dane["ostatnie"].get(klucz)
             swieza = ostatnia and (dzis - ostatnia["data"]).days <= WYGASA_DNI
             wpis = dict(ostatnia) if swieza else None
-            wynik.awarie.append(("PASEK", "PASEK_" + instrument.nazwa, instrument.biezace[0].etykieta,
-                                 instrument.nazwa, wpis["data"] if wpis else None))
+            if not (starsze_glowne and wpis):  # źródło działa, tylko jeszcze nie ma nowszej daty: bez awarii
+                wynik.awarie.append(("PASEK", "PASEK_" + instrument.nazwa, instrument.biezace[0].etykieta,
+                                     instrument.nazwa, wpis["data"] if wpis else None))
         pozycja = {"nazwa": instrument.nazwa, "wartosc": None}
         _pierwsza_cena(pob, instrument.nazwa, wpis)
         if wpis:
@@ -340,6 +388,13 @@ def pasek(pob, wynik):
                 szara = None
             if szara:
                 pozycja["szara_od_utc"] = szara
+            od = _zamrozony_pasek(pob, instrument, klucz, z_zrodla, szereg_zrodla, wpis) if z_zrodla else None
+            if od:
+                # Zamrożona seria: wartość stara od zaraz (szara, z datą ostatniej prawdziwej zmiany), nie biała.
+                wynik.notuj(instrument.nazwa, "ZAMROZONA", od)
+                pozycja.update(data=od.isoformat(), opozniony=True)
+                if instrument.gielda:
+                    pozycja["szara_od_utc"] = zapis(pob.teraz)
         szczyt = _szczyt(pob, wynik, instrument, wpis["wartosc"] if wpis else None,
                          wpis["data"] if wpis else None)
         if szczyt and wpis:
@@ -351,6 +406,19 @@ def pasek(pob, wynik):
             pozycja.update(ath=ath, ath_data=kiedy.isoformat(), od_szczytu_proc=od)
         lista.append(pozycja)
     return lista
+
+
+def _zamrozony_pasek(pob, instrument, klucz, zrodlo, szereg, wpis):
+    """Data ostatniej prawdziwej zmiany, gdy wartość z tego przebiegu jest zamrożona (pipeline/zamrozenie.py), inaczej None.
+    Indeksy i kontrakty: kolejne sesje giełdy (historia stanu uzupełniona szeregiem źródła). Waluty i kryptowaluty: godziny."""
+    if instrument.typ in ("indeks", "kontrakt"):
+        punkty = zamrozenie.polacz(pob.stan.dane["historia"].get(klucz), szereg)
+        return zamrozenie.zamrozona_wg_sesji(punkty, instrument.gielda, pob.teraz)
+    if instrument.typ == "waluta":
+        return zamrozenie.zamrozona_wg_godzin(pob.stan, klucz, wpis["wartosc"], pob.teraz, "waluta")
+    dzienne = zrodlo.nazwa.startswith("fred_")  # zapas krypto to seria dzienna, żywe źródło zmienia się co minutę
+    return zamrozenie.zamrozona_wg_godzin(pob.stan, klucz, wpis["wartosc"], pob.teraz,
+                                          "krypto_dzienne" if dzienne else "krypto_zywe")
 
 
 def _rolowanie(pob, wynik, instrument, d, szereg, zmiana, zmiana_zrodla, kontrakt):
@@ -413,6 +481,35 @@ def noc_prognozy(godziny, teraz):
     return [g for g in godziny if g["czas_utc"] in chwile and all(k in g for k in wymagane)]
 
 
+# Najdłuższy wiek zapisanej prognozy, z której wolno odtworzyć "temperaturę teraz", gdy Open-Meteo nie odpowiada.
+POGODA_Z_PROGNOZY_MAX_H = 24
+# Do tylu godzin braku odpowiedzi tablica pokazuje pogodę z prognozy bez ostrzeżenia; dłużej: żółte ostrzeżenie (jak dawniej).
+POGODA_BEZ_OSTRZEZENIA_H = 12
+
+
+def _czy_dzien(teraz):
+    """Przybliżenie: czy Słońce jest nad horyzontem w Warszawie (długość dnia z pory roku, południe słoneczne ok. 10:35 UTC).
+    Potrzebne tylko do wyboru ikony księżyca albo słońca przy bezchmurnym niebie."""
+    utc = teraz.astimezone(timezone.utc)
+    doba = utc.timetuple().tm_yday
+    dlugosc_dnia = 12 + 4.4 * math.sin(2 * math.pi * (doba - 80) / 365)  # godziny, w grudniu ok. 7,6, w czerwcu ok. 16,4
+    godzina = utc.hour + utc.minute / 60
+    return abs(godzina - 10.6) < dlugosc_dnia / 2
+
+
+def teraz_z_prognozy(godziny, teraz):
+    """Pogoda "teraz" z zapisanej prognozy godzinowej (godzina obejmująca `teraz`), gdy bieżąca odpowiedź Open-Meteo
+    nie przyszła. Prognoza na bieżącą godzinę myli się zwykle o 1-2 stopnie, a brak kafla pogody na tablicy jest gorszy.
+    None, gdy w prognozie nie ma tej godziny, temperatury albo kodu pogody."""
+    chwila = teraz.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0).strftime(CZAS)
+    for g in godziny:
+        if g.get("czas_utc") == chwila and "T" in g and "kod" in g:
+            wynik = {"temp": g["T"], "ikona": niebo.ikona(g["kod"], _czy_dzien(teraz))}
+            wynik.update({k: g[k] for k in ("chm_n", "chm_s", "chm_w", "opad") if k in g})
+            return wynik
+    return None
+
+
 def zrodla_orbity():
     return [Zrodlo("celestrak", "CELESTRAK", lambda siec, dzis: niebo.tle_iss(siec), co_ile_h=20),
             Zrodlo("wheretheiss", "WHERETHEISS", lambda siec, dzis: niebo.tle_iss_zapas(siec), co_ile_h=20)]
@@ -429,9 +526,20 @@ def niebo_i_orbita(pob, wynik, ustawienia):
     except BladZrodla:
         # Starsza prognoza (do doby) nadal opisuje noc, ale nie "temperaturę teraz".
         wiek = pob.wiek_h(meteo.nazwa)
+        ostrzegaj = True
         if wiek is not None and wiek <= 24:
-            pogoda["noc"] = noc_prognozy(pob.stan.dane["zrodla"][meteo.nazwa]["wynik"]["godziny"], pob.teraz)
-        wynik.awarie.append(("POGODA", "POGODA", meteo.etykieta, "POGODA", None))
+            godziny = pob.stan.dane["zrodla"][meteo.nazwa]["wynik"]["godziny"]
+            pogoda["noc"] = noc_prognozy(godziny, pob.teraz)
+            # Kafel pogody znikał (na tablicy "brak pogody"), gdy Open-Meteo milczał dłużej niż 3 h, choć zapisana prognoza
+            # nadal zna bieżącą godzinę: temperaturę teraz bierzemy wtedy z niej, oznaczając to w uwagach.
+            if wiek <= POGODA_Z_PROGNOZY_MAX_H:
+                z_prognozy = teraz_z_prognozy(godziny, pob.teraz)
+                if z_prognozy is not None:
+                    pogoda["teraz"] = z_prognozy
+                    wynik.uwagi.append(f"pogoda teraz z prognozy sprzed {wiek:.1f} h (Open-Meteo nie odpowiada)")
+                    ostrzegaj = wiek > POGODA_BEZ_OSTRZEZENIA_H
+        if ostrzegaj:
+            wynik.awarie.append(("POGODA", "POGODA", meteo.etykieta, "POGODA", None))
 
     tle = None
     orbity = zrodla_orbity()
@@ -527,6 +635,9 @@ def zloz(pob: Pobieracz, ustawienia=None):
     kwarantanna = pozycje_w_kwarantannie(pob.stan)
     if kwarantanna:
         dane["kwarantanna"] = kwarantanna
+    kontrola = kontrola_serii(wynik)
+    if kontrola:
+        dane["kontrola_serii"] = kontrola
     if tle:
         dane["iss_tle"] = tle
     if voyager:

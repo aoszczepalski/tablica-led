@@ -32,6 +32,15 @@ struct LiveFields {
   int64_t wifiDownS = 0;
   int64_t wifiLongestDownS = 0;
   uint32_t wifiReconnectTries = 0;
+  int wifiNetNumber = 0;  // aktywna sieć (1 albo 2), 0: brak połączenia
+  int wifiNetCount = 0;
+  std::string_view wifiNetName;  // tylko nazwy sieci (SSID), nigdy hasła
+  std::string_view wifiNet1;
+  std::string_view wifiNet2;
+  int64_t wifiSwitchMs = 0;      // ostatnie przełączenie sieci (UTC, ms), 0: nie było od startu albo zegar nieustawiony
+  uint32_t wifiSwitches = 0;
+  int wifiNetResult[2] = {0, 0};  // WifiResult (wifi_wynik.h) ostatniej próby każdej sieci
+  int wifiNetCode[2] = {0, 0};    // kod ESP-IDF tej próby
   uint32_t serverRestarts = 0;
   uint32_t serverProbeFails = 0;
   uint32_t serverRequests = 0;

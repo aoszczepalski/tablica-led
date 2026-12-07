@@ -16,7 +16,7 @@ import requests
 from pipeline.__main__ import sprawdz_schemat, uruchom
 from pipeline.serie import zmiana_miesieczna
 from pipeline.siec import BladZrodla, Odtwarzanie, Siec, bez_klucza, pelny_adres
-from pipeline.skladanie import na_tekst, noc_prognozy, ostrzezenia
+from pipeline.skladanie import na_tekst, noc_prognozy, ostrzezenia, teraz_z_prognozy
 from pipeline.stan import Stan
 from pipeline.zrodla import niebo, rentownosci, rynki, stopy, wspolne
 from pipeline.zrodla.kalendarze import kalendarz, ostatnia_sesja
@@ -161,10 +161,13 @@ class Automat(unittest.TestCase):
         d["gpw_fazy_utc"] = fazy
         # Najgorszy przypadek pola "kwarantanna": 8 pozycji (docs/03_dane.md).
         d["kwarantanna"] = [{"poz": "STOPA TR", "wartosc": 123.4567, "od_utc": "2026-11-30T10:00:00Z"}] * 8
+        # Najgorszy przypadek pola "kontrola_serii" (zamrożone i cofnięte daty): 8 pozycji o najdłuższej nazwie.
+        d["kontrola_serii"] = [{"poz": "STOXX600 NASDAQ", "powod": "ZAMROZONA", "data": "2026-11-17"}] * 8
         self.assertEqual(sum(e["wartosc"] is not None for e in d["pasek"]), 20)
         self.assertEqual(len(d["gieldy"]), 37)
         self.assertFalse(sprawdz_schemat(d))
         rozmiar = len(na_tekst(d).encode("utf-8"))
+        # Zmierzone 6.12.2026: 22 613 B z kwarantanną, 23 170 B z kontrolą serii (8 pozycji), budżet 28 672 B.
         self.assertLess(rozmiar, BUDZET_ROZMIARU)
         self.assertGreater(rozmiar, len(na_tekst(self.dane).encode("utf-8")))
 
@@ -238,6 +241,35 @@ class Automat(unittest.TestCase):
         self.assertIn("BRAK: POGODA (OPEN-METEO)", teksty)
         self.assertNotIn("temp", d["pogoda"]["teraz"])  # stara temperatura nie udaje bieżącej
         self.assertEqual(len(d["gieldy"]), 37)  # kalendarze liczone lokalnie
+
+    def test_pogoda_teraz_z_prognozy_gdy_open_meteo_milczy_dluzej_niz_3_godziny(self):
+        # Kafel pogody znikal ("brak pogody" na tablicy), gdy Open-Meteo nie odpowiadal ponad 3 h, choc zapisana
+        # prognoza godzinowa nadal zna biezaca godzine. Do 12 h: pogoda z prognozy bez ostrzezenia, do 24 h z ostrzezeniem.
+        zapisane = self.pob.stan.dane["zrodla"]["openmeteo"]["wynik"]["godziny"]
+        for godzin, ostrzezenie in ((5, False), (20, True)):
+            teraz = TERAZ + timedelta(hours=godzin)
+            _, d, wynik, _ = uruchom(Podmiana(awarie=("open-meteo",)), teraz, self.kopia_stanu())
+            self.assertEqual(sprawdz_schemat(d), [], godzin)
+            chwila = teraz.replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+            punkt = next(g for g in zapisane if g["czas_utc"] == chwila)
+            self.assertEqual(d["pogoda"]["teraz"]["temp"], punkt["T"], godzin)
+            self.assertIn("ikona", d["pogoda"]["teraz"])
+            self.assertEqual(len(d["pogoda"]["noc"]), 14, godzin)
+            self.assertEqual("POGODA" in kody_awarii(d), ostrzezenie, godzin)
+            self.assertTrue(any("pogoda teraz z prognozy" in u for u in wynik.uwagi), godzin)
+
+    def test_teraz_z_prognozy_wybor_godziny_ikony_i_braki(self):
+        godziny = [{"czas_utc": "2026-12-06T12:00:00Z", "T": -1.5, "kod": 0, "chm_n": 0, "opad": 0},
+                   {"czas_utc": "2026-12-06T22:00:00Z", "T": -4.0, "kod": 0},
+                   {"czas_utc": "2026-12-06T23:00:00Z", "T": -4.5},  # bez kodu: nie da się dobrać ikony
+                   {"czas_utc": "2026-12-07T01:00:00Z", "kod": 3}]  # bez temperatury
+        utc = timezone.utc
+        self.assertEqual(teraz_z_prognozy(godziny, datetime(2026, 12, 6, 12, 20, tzinfo=utc)),
+                         {"temp": -1.5, "ikona": "sun", "chm_n": 0, "opad": 0})
+        self.assertEqual(teraz_z_prognozy(godziny, datetime(2026, 12, 6, 22, 59, tzinfo=utc))["ikona"], "moon")
+        self.assertIsNone(teraz_z_prognozy(godziny, datetime(2026, 12, 6, 23, 10, tzinfo=utc)))
+        self.assertIsNone(teraz_z_prognozy(godziny, datetime(2026, 12, 7, 1, 10, tzinfo=utc)))
+        self.assertIsNone(teraz_z_prognozy(godziny, datetime(2026, 12, 8, 1, 10, tzinfo=utc)))  # godziny nie ma w prognozie
 
     def test_pusty_start_bez_sieci_niczego_nie_zmysla(self):
         _, d, _, _ = uruchom(Podmiana(awarie=("http",)), TERAZ)

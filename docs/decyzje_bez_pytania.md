@@ -1,0 +1,82 @@
+# Decyzje podjete bez pytania wlasciciela
+
+Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasciciela). Przy pytaniach z rekomendacja w dokumentach przyjmuje sie rekomendacje i zapisuje tutaj: punkt, pytanie, wybor, powod. Wlasciciel przeglada hurtem.
+
+| Punkt | Pytanie | Wybor | Powod |
+|---|---|---|---|
+| 2. Druga siec WiFi | CI dla 7dc0904 | zielone (rdzen, kompilacja g++) 6.12.2026 | sprawdzone w check-runs; poprzedni czerwony commit 68e78d7 naprawiony w c8b5852 (literaly printf z lamaniem wiersza) |
+| C5 (docs/20) | Zakres | jeden napis i 3 odliczania do daty; napis na pasku (15 min, 1 h, 3 h, 24 h) albo pelny ekran (kafel inne.napis, na stale/15 min/1 h/3 h) | trzy odliczania kosztuja 66 B, ekran korzysta z istniejacego wyboru |
+| C5 | Kolory i wyglad | 4 kolory (bursztyn domyslny, bialy, blekit, zolty), bez zieleni i czerwieni; beż zamiast szarosci obok blekitu | zasady wlasciciela o kolorach |
+| C5 | Polskie znaki i limit | transliteracja (L, Z itd.), duze litery, znaki spoza F5 pomijane z komunikatem, limit 40 po normalizacji, zrodlo prawdy: tablica | czcionki F3/F5 maja tylko A-Z, cyfry i czesc znakow |
+| C5 | Odliczanie | dokladnosc do dnia, w dniu docelowym DZIS, dzien pozniej samo znika, domyslnie tez w pasku | prosto, bez recznego sprzatania |
+| C5 | Trwalosc | dane w NVS (ok. 116 B), pokazywanie jako nadpisanie w RAM | regula Pilota 2.0: po restarcie wraca plan |
+| C6 (docs/21) | Wyzwalanie | na zboczu, nowy alarm tylko po przekroczeniu progu od strony przeciwnej; prog juz przekroczony przy ustawieniu nie zapala alarmu | brak falszywego alarmu przy zapisie |
+| C6 | Histereza | 0,5% progu, jedna stala; powrot do gotowosci po cofnieciu o histereze | przeciw migotaniu przy cenie krazacej wokol progu |
+| C6 | Baner | tylko na ekranie Notowania, zamiast paska, bez migania, zolty (gorny) i pomaranczowy (dolny) plus ksztalt trojkata i slowo; znika po cofnieciu, po 6 h albo recznie | kierunek nie tylko kolorem, bez pary czerwony/zielony |
+| C6 | Stare dane | bez nowych alarmow i bez uzbrajania; baner zostaje z zolta cena i data Z dd.mm | zgodnie z regula swiezosci i kontrola serii |
+| C6 | Zapis | blob `alarmy` 10 B na pozycje (8 B progow), do 20 pozycji, 206 B; stany tylko w RAM | po restarcie bez falszywych alarmow |
+| C10 (docs/23) | Czy cos zostaje po edytorze planu | nic: godziny, ekrany i przelacznik F5 swieta sa w edytorze planu (docs/19), F5 caly rok jest wyborem ekranu; osobny wlacznik w rdzeniu nie powstaje | unikamy dwoch miejsc tej samej decyzji; waska luka (plan wbudowany po odznaczeniu "tylko Notowania") jest pokryta planem wlasnym |
+| C2 (docs/22) | Zrodlo i zakres | aktualizacja z pilota tylko przez pobieranie z naszych wydan (adres w kodzie), bez wgrywania pliku z telefonu | brak drogi dla obcego pliku |
+| C2 | Weryfikacja | wersja.json z sha256, rozmiarem, numerem i opisem; odmowa starszej wersji; podpis Ed25519 na razie NIE (wymaga kluczy wlasciciela, otwarta decyzja przed main) | prosta ochrona przed uszkodzeniem; uwierzytelnienie wymaga kluczy |
+| C2 | Potwierdzenie | kod 4 cyfry z tablicy przy kazdej instalacji, limity: sprawdzenie 30 s, instalacja 10 min | tylko ktos przy tablicy uruchomi zapis |
+| C2 | Rollback | blokada instalacji, gdy biezaca wersja czeka na potwierdzenie (takze w portalu, poprawka luki); zakaz potwierdzania i skracania 5 minut z pilota | drugi slot to jedyna znana dobra kopia |
+| C2 | Pamiec i panele | panele wygaszone na czas zapisu, bufor 4 KB wewnetrzny, operacja w istniejacym zadaniu pobierania, odmowa przy najwiekszym bloku ponizej 21 KB (do zmierzenia) | nie dokladamy stosu zadania; prog z liczb Diagnostyki |
+| C2 | Kolejnosc wdrozenia | proby na galezi firmware, na main po czterech udanych probach na sprzecie, opis wydania reczny w firmware/opis_wydania.txt | najbardziej ryzykowna pozycja Pilota 2.0 |
+| 1. Plan doby | Mandelbrot w planie wlasnym | dozwolony | jest w zaakceptowanej makiecie (docs/makiety/pilot_plan_doby.html); lista decyzji wlasciciela go nie wymieniala, ale nie wykluczala |
+| Poprawka OTA | /wgraj bez znanej wersji pliku | wymaga zaznaczonego pola potwierdzenia (dodatek poza zadaniem) | tablica nie zna wersji wgrywanego pliku, wiec nie moze sama ocenic downgrade; zmiana jest jedna w konfiguracja.cpp i portal.cpp |
+| Poprawka OTA | porownanie wersji | numer wydania = GITHUB_RUN_NUMBER workflow firmware (NUMER_WERSJI, wersja.json pole numer); brak numeru = odmowa; build lokalny numer 0 | skrot commitu nie ma kolejnosci; pierwsze wydanie z poprawka trzeba wgrac kablem lub starym mechanizmem (stary program nie zna numeru) |
+| C11 (docs/18) | Nazwa rysunku | do 16 znakow (UTF-8, polskie znaki), do 24 B w pliku, bez cudzyslowu i ukosnika | nazwa idzie do JSON bez zamiany znakow; 16 znakow z polskimi literami miesci sie w 24 B tylko po obcieciu, wiec obcinamy po znakach i bajtach |
+| C11 | Rysunek na stale | wczytywany do osobnego bufora 24 KB w PSRAM (poza sesja), numer w NVS (`rysnr`), po restarcie wraca; utrata pliku cofa wybor | "na stale" musi dzialac bez telefonu i bez sesji, a czytanie pliku w kazdej klatce byloby zbyt wolne |
+| C11 | Plotno na czas | bieżące płótno zostaje w pamięci tak długo, jak jest pokazywane (wybór na czas), nawet po końcu sesji; potem się zwalnia | rysunek ma byc na tablicy do konca czasu, takze po zamknieciu strony |
+| C11 | Numer telefonu | losowy numer strony z `localStorage` w kazdym zapytaniu (`?o=`), nie adres IP ani ciasteczko | jeden telefon moze miec kilka kart, a ciasteczko parowania jest wspolne; numer odroznia karty |
+| C11 | Zgubione paczki | numer kolejny paczki, powtorzony ostatni potwierdzany bez wykonania, inny to 409 `seq` i strona pobiera plotno z tablicy | ponowienie po zerwaniu WiFi nie rysuje dwa razy, a rozjazd naprawia sie bez bledu dla uzytkownika |
+| C11 | Cofnij i ponow | liczy tablica (kolejka krokow jest u niej); strona po paczce pobiera plotno | jedno zrodlo prawdy, bez drugiej kolejki w telefonie |
+| C11 | Szkic | autozapis z zadania pilota (co 50 ms sprawdza bezczynnosc), pod mutexem rysowania; petla rysowania probuje mutex 5 ms i pomija klatke | zapis 24 KB we flashu trwa chwile, a ekran rysowania nie ma animacji, wiec pominiecie jednej klatki nie jest widoczne |
+| C11 | Bufor listy | stały bufor 2048 B (jeden blok w PSRAM), najdluzsza mozliwa lista (17 pozycji) ma ok. 1,5 KB z rachunku, test mierzy krotsza (348 B) | zero alokacji w obsludze zapytan |
+| C11 | Miniatury | brak w galerii (nazwa, rozmiar, tryb, liczba kolorow) | dekodowanie plikow na tablicy pod zapytanie wymagaloby trzeciego bufora; do rozwazenia po sprawdzeniu pamieci na sprzecie |
+| C11 | Miernik pradu na telefonie | liczony w telefonie tym samym modelem co rdzen (0,8 A pusty, 16 A biel, limit z `/api/stan`), tylko ostrzezenie | ostrzezenie przed pokazaniem; prawde i tak wymusza ogranicznik na tablicy |
+| C11 | Symulator | usluga z rdzenia w WASM, pamiec plikow w RAM strony (rysunki znikaja po odswiezeniu) | to samo zachowanie co na tablicy bez LittleFS |
+
+## Diagnostyka tablicy po 4 h 33 min (6.12.2026, wydanie aef37bd)
+
+| Punkt | Pytanie | Wybor | Powod |
+|---|---|---|---|
+| Pamiec 1 | Gdzie trzymac listy Diagnostyki (historia pamieci, ostatnie pobrania, etapy startu, zaciecia klatek, stan pilota)? | Stale sloty zarezerwowane raz na starcie w PSRAM (`TextRing`, `LineList::reserve`, `PilotStatus::reserveDiagnostics`), dluzsze wiersze skracane na granicy znaku UTF-8 | kazdy wpis byl osobnym blokiem w pamieci wewnetrznej tworzonym dopiero przy pierwszym uzyciu slotu, w trzech kopiach; to tlumaczy wzrost "blokow zajetych" o 24 do 180 min (18 wpisow historii co 10 min) i ubytek ok. 5 KB |
+| Pamiec 1 | Czy wspolna blokade 16 B (`ModelInPsram`) zostawic jak byla? | Licznik zagniezdzen (`pamiec_modelu.h`) | dwa zakresy w roznych zadaniach przywracaly sobie nawzajem prog 2048 B zanim drugi skonczyl |
+| Pamiec 1 | Zbieranie odpowiedzi HTTP | `BodyCollector`: rezerwacja z `Content-Length` albo 8 KB jednym blokiem (PSRAM) zamiast podwajania od pustego napisu | okolo 7 realokacji ponizej progu 2 KB na kazde pobranie, zwalnianych miedzy pracujacymi zadaniami |
+| Pamiec 1 | Czy ograniczyc `configTime` (SNTP) do raz na 2 h? | Tak, poza tym SNTP dziala samo | `configTime` przy kazdym pobraniu restartuje SNTP i ustawia TZ (prawdopodobny maly wyciek newlib); niezmierzone na sprzecie, ryzyko dryfu zegara pomijalne (minuty, nie sekundy) |
+| Pamiec 1 | Wspolne polaczenie TLS dla dane.json, spolki, kalendarza, heat (jedno zestawienie zamiast czterech) | NIE zrobione, do rozwazenia po pomiarze | zmniejszyloby koszt i TIME_WAIT, ale to wieksza zmiana w sesjach TLS bez mozliwosci sprawdzenia na sprzecie |
+| Pilot 2 | `Connection: close` w odpowiedziach pilota (zalecenie dowodcy) | NIE dodane | TIME_WAIT zostaje po stronie tego, kto zamyka pierwszy; zamykanie przez serwer po kazdej odpowiedzi przeniosloby TIME_WAIT na tablice przy kazdym zapytaniu (gorzej niz keep-alive, gdzie zwykle zamyka telefon). Zamiast tego pomiar, kto zamyka (licznik w close_fn) i okno pomiaru 130 s |
+| Pilot 2 | Okno pomiaru "po ciszy" | 70 s -> 130 s | TIME_WAIT w lwIP to 2 x MSL, domyslnie MSL 60 s, czyli 120 s; 70 s bylo za wczesne i pokazywalo jeszcze nie zwolnione bloki |
+| Kalendarz | Progi zgody pamieci dla plikow dodatkowych | 26 KB wolnej i blok 16 KB (bylo 36 KB i 20 KB); F8 bez zmian | koszt polaczenia 11 KB (zmierzony) + 15 KB zapasu; blok 16 KB to ok. 1,8 razy blok 9 KB w trakcie polaczenia; patrz `pliki_dodatkowe.h` |
+| Ekran | Pasek Notowan po zmianie dlugosci paska | Polozenie jako calka z przyrostow, trzymana w zakresie biezacej dlugosci; przy stalej dlugosci identyczne ze wzorem | wzor "czas ekranu modulo dlugosc" po zmianie dlugosci przesuwa pasek o (liczba okrazen x roznica dlugosci); wzorce golden bez zmian |
+| Ekran | Skok zegara ekranu (nowy pokaz tego samego ekranu) | zostaje jak dawniej: pasek zaczyna od poczatku | to decyzja o animacji (zegar rusza od zera przy nowym pokazie), nie objaw ze zgloszenia |
+| Pogoda | Co robic, gdy Open-Meteo milczy ponad 3 h | Pipeline bierze "teraz" z zapisanej prognozy godzinowej (do 24 h; ostrzezenie dopiero po 12 h); tablica zatrzymuje poprzednia pogode do 6 h, gdy plik jej nie ma | temperatura z prognozy mylila sie o 1-2 stopnie, a brak kafla jest gorszy; ikona dnia/nocy z przyblizenia dlugosci dnia |
+| C5 kod | Ekran napisu w "Nastepny", pokazie i poleceniu ekran | nie wchodzi; mozna go wybrac kaflem i uzyc w planie wlasnym | bez zapisanej tresci bylby pusty |
+| C5 kod | Plan wlasny wskazuje napis, a tresci brak | NOTOWANIA; pelny ekran wywolany bez tresci pokazuje BRAK NAPISU | nigdy pusty ekran z planu |
+| C5 kod | Odliczanie po terminie | znika z tablicy i strony, miejsce wolne (zapis w NVS zostaje do nadpisania) | bez zapisu flash o polnocy |
+| C5 kod | Co konczy napis na pasku | koniec czasu (15 min, 1 h, 3 h, 24 h), "Wroc do planu", usuniecie napisu, restart | jak inne nadpisania pilota |
+| C5 kod | Dlugi napis na pasku | przewija sie od prawej, okres szerokosc napisu + 128 kolumn, predkosc paska (28 diod/s przy 1x) | napis wchodzi caly i wychodzi caly |
+| C5 kod | Odliczania w pasku | po ostrzezeniach, przed pierwsza pozycja notowan | ostrzezenia sa wazniejsze |
+| C5 kod | Dodatkowe zamiany znakow | takze Y, R, D, N, O, I, U ze znakami czeskimi i zachodnimi; plus w adresie zostaje plusem | strona koduje encodeURIComponent |
+| C5 kod | Ikona braku WiFi na ekranie napisu | kolumna 40, wiersz 1 (miedzy zegarem a "WRACA ZA") | tam nic nie jest rysowane |
+| C5 kod | Symulator | napis i odliczania tylko w pamieci strony, znikaja po odswiezeniu | symulator nie ma NVS |
+| Poprawka przy C5 | Serwer pilota mial 24 miejsca na trasy, a tabela miala ich 26 od rysowania | liczba miejsc liczona z tabeli tras | ostatnie trasy (/api/paruj, /api/wyloguj) nie rejestrowaly sie, wiec parowanie na tablicy by nie dzialalo |
+| C6 kod | Co wygrywa na pasku: alarm czy wlasny napis | baner alarmu | alarm jest pilniejszy, napis wraca po banerze |
+| C6 kod | Kiedy tablica ocenia progi | przejscia tylko przy nowym pliku (wygenerowano_utc) i raz dla swiezo ustawionego progu; co sekunde tylko 6 godzin i oznaczenie starej ceny | zgodnie z docs/21, bez czekania do nastepnego pliku na stan nowego progu |
+| C6 kod | Dane przykladowe (mock) | nie starzeja sie i nie podlegaja regule sesji | tak samo traktuje je reszta rdzenia; symulator moze pokazac alarm |
+| C6 kod | Dodatkowy powod "cena niewiarygodna" | takze ostrzezenie PASEK_ tej pozycji (zolta cena na pasku) i brak pozycji w pliku | baner i pasek mowia to samo |
+| C6 kod | Cena i prog za szerokie na banerze | slowo PROG znika, a gdy nadal sie nie miesci (waluty z 4 miejscami z licznikiem), prog nie jest rysowany; cena zawsze | nic nie wychodzi poza ekran ani nie nachodzi na licznik |
+| C6 kod | Zapis progow | strona wysyla zmienione pozycje, zap=1 tylko przy ostatniej; usuniecie pozycji zapisuje od razu | jeden zapis flash na "Zapisz progi" |
+| C6 kod | Porownanie ceny z progiem | w precyzji float (tak jak zapisany prog) | cena rowna progowi 4,2 ma go osiagac |
+| C6 kod | Bufor /api/alarmy | 4096 B, raz zarezerwowany w PSRAM (docs/21 szacowal ok. 800 B samych progow) | odpowiedz niesie tez 20 cen |
+| C6 kod | Wzorce golden baneru (docs/21, punkt 2) | nie dodane; sa testy diod (pasmo, trojkat, rotacja, ekran bez alarmu bez zmian) | wzorce golden pochodza z makiet w design/, ktorych nie ruszamy |
+| C6 kod | Ile alarmow w /api/stan | najwyzej jeden wpis na pozycje (pozniej wywolany prog) | zapas co najmniej 2 KB w najwiekszym stanie; kasowanie i tak obejmuje oba progi |
+| C6 kod | Symulator | progi tylko w pamieci strony; alarm zapala dopiero nowy plik danych (z tokenem), na samym mocku widac progi i stany | symulator liczy jak tablica |
+
+## Blokady
+
+Tu zapisuje sie punkty kolejki, ktore utknely (czerwone CI po 2 probach, brak dostepu, decyzja z listy "pytaj"). Punkt jest pomijany, praca idzie dalej.
+
+| Punkt | Co utknelo | Co probowano | Czego potrzeba |
+|---|---|---|---|

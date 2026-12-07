@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const katalog = path.resolve('build/pages');
 // Skrypty strony muszą się w ogóle parsować (przeglądarka inaczej pokazuje pustą stronę).
-for (const plik of ['app.js', 'prywatne.js', 'rdzen.js']) {
+for (const plik of ['app.js', 'prywatne.js', 'rdzen.js', 'zrodla.js', 'pilot_adapter.js']) {
   execFileSync(process.execPath, ['--input-type=module', '--check'],
     { input: fs.readFileSync(path.join(katalog, plik)), stdio: ['pipe', 'ignore', 'inherit'] });
 }
@@ -101,6 +101,216 @@ for (const [g, m, ekran] of plan) {
   }
   assert.equal(r.wybierzEkran(0, t0), true);
   r.polecenie('plan', 0, 0, t0);
+}
+
+// Strona wybiera ekrany tabelą rdzenia (core/screen_choice), a pilot z firmware/pilot dostaje stan i polecenia z rdzenia.
+{
+  const { ETYKIETY_WYBORU } = await import(pathToFileURL(path.join(katalog, 'rdzen.js')));
+  const tabela = r.tabelaWyboru();
+  assert.equal(tabela.length, 18);
+  for (const w of tabela) assert.ok(ETYKIETY_WYBORU[w.id], 'brak napisu dla wiersza ' + w.id);
+  assert.equal(Object.keys(ETYKIETY_WYBORU).length, tabela.length, 'napis bez wiersza w tabeli rdzenia');
+  assert.deepEqual(tabela.filter((w) => w.tylkoNaCzas).map((w) => w.id), ['inne.f8']);
+  const wiersz = (id) => tabela.findIndex((w) => w.id === id);
+
+  const t0 = czas(12, 10);
+  r.polecenie('plan', 0, 0, t0);
+  r.rysuj({ teraz: t0 });
+  const stan = () => JSON.parse(r.stanPilota(t0));
+  let st = stan();
+  assert.equal(st.wyborDost.length, 18);
+  assert.equal(st.teraz, t0);
+  // Wszystkie nowe ekrany mają dane z mocka (heat, WIG20, MAG 7, kalendarz) i rysują coś na tablicy.
+  const ekrany = { 'heat.sp500': 8, 'heat.wig': 8, 'heat.stoxx600': 8, 'heat.krypto': 8, 'omowienia.wig20': 9,
+    'omowienia.mag7': 10, 'kalendarz.dzien': 11, 'kalendarz.tydzien': 11, 'kalendarz.miesiac': 11,
+    'swiat.mapa': 1, 'swiat.niebo': 2, 'swiat.uklad': 3, 'swiat.swieta': 5, 'inne.mandelbrot': 6 };
+  const klatki = new Map();
+  for (const [id, ekran] of Object.entries(ekrany)) {
+    const w = wiersz(id);
+    assert.equal(st.wyborDost[w], 0, id + ' powinien być dostępny z danymi z paczki');
+    assert.equal(r.wybierzEkran(w, t0), true, id);
+    assert.equal(r.rysuj({ teraz: t0, naEkranie: 5000 }).pokazany, ekran, id);
+    const k = Buffer.from(r.klatka());
+    assert.ok(k.some((v) => v > 0), id + ': pusta klatka');
+    klatki.set(id, k);
+  }
+  for (const grupa of [['heat.sp500', 'heat.wig', 'heat.stoxx600', 'heat.krypto'], ['kalendarz.dzien', 'kalendarz.tydzien', 'kalendarz.miesiac']]) {
+    for (let i = 0; i < grupa.length; i++) for (let j = i + 1; j < grupa.length; j++) {
+      assert.ok(!klatki.get(grupa[i]).equals(klatki.get(grupa[j])), `${grupa[i]} i ${grupa[j]} wyglądają tak samo`);
+    }
+  }
+  // Rysowanie (C11): ta sama usługa co na tablicy. Wiersz dostępny, "na stałe" tylko z zapisanym rysunkiem, na czas pokazuje płótno.
+  {
+    const w = wiersz('inne.rysowanie');
+    const ja = 123456789;
+    assert.equal(st.wyborDost[w], 0, 'Rysowanie jest dostępne w symulatorze');
+    assert.equal(r.wybierzEkran(w, t0), false, 'na stałe bez zapisanego rysunku rdzeń odrzuca');
+    assert.equal(r.rysunekOp(0, ja, 0, undefined, t0).status, 0, 'start sesji');
+    assert.equal(r.rysunekOp(0, 987, 0, undefined, t0).status, 2, 'drugi telefon dostaje "zajęte"');
+    const paczka = Uint8Array.of(1, 1, 0, 1 | (2 << 2), 255, 40, 40, 2, 10, 10, 60, 30);  // linia czerwona, grubość 3, koniec
+    const odp = r.rysunekOp(2, ja, 0, paczka, t0);
+    assert.equal(odp.status, 0);
+    assert.equal(odp.seq, 1);
+    assert.equal(r.rysunekOp(2, ja, 0, paczka, t0).status, 1, 'powtórzona paczka to powtórka, nie rysuje drugi raz');
+    const plotno = r.plotnoRysowania();
+    assert.equal(plotno.length, 128 * 64 * 3);
+    assert.deepEqual(Array.from(plotno.slice((10 * 128 + 10) * 3, (10 * 128 + 10) * 3 + 3)), [255, 40, 40]);
+    assert.equal(r.wybierzEkranNaCzas(w, 15, t0), true, 'na czas pokazuje bieżące płótno');
+    assert.equal(r.rysuj({ teraz: t0 }).pokazany, 12);
+    assert.ok(Buffer.from(r.klatka()).some((v) => v > 200), 'rysunek jest na klatce');
+    const zapis = r.rysunekOp(3, ja, 0, new TextEncoder().encode('Domek'), t0);
+    assert.equal(zapis.status, 0);
+    assert.equal(zapis.slot, 1);
+    assert.equal(r.rysunekOp(6, ja, 1, undefined, t0).status, 0, 'rysunek na stałe');
+    const lista = JSON.parse(r.listaRysunkow());
+    assert.equal(lista.pin, 1);
+    assert.equal(lista.r.find((x) => x.n === 1).nazwa, 'Domek');
+    assert.equal(r.wybierzEkran(w, t0), true, 'na stałe z zapisanym rysunkiem');
+    assert.equal(r.rysuj({ teraz: t0 }).pokazany, 12);
+    assert.ok(Buffer.from(r.klatka()).some((v) => v > 200), 'zapisany rysunek jest na klatce');
+    assert.equal(r.rysunekOp(1, ja, 0, undefined, t0).status, 0, 'koniec sesji');
+    r.wybierzEkran(0, t0);
+    r.rysunekOp(7, ja, 0, undefined, t0);
+  }
+  // Napis i odliczanie (C5): te same polecenia co na tablicy (logika/napis_zapis), pełny ekran i pasek.
+  {
+    const w = wiersz('inne.napis');
+    assert.equal(st.wyborDost[w], 3, 'bez napisu wiersz jest "brak danych"');
+    assert.equal(r.polecenieTresci('c=wybor&v=1', t0), 0, 'zwykłe polecenie idzie dalej');
+    assert.equal(r.polecenieTresci('c=napis&t=ma%C5%82e', t0), -1, 'tablica odrzuca tekst bez normalizacji');
+    assert.equal(r.polecenieTresci('c=napis&kol=0&t=WITAJ%20W%20DOMU', t0), 1);
+    assert.equal(r.polecenieTresci('c=odlicz&n=0&d=20261224&kol=2&t=URLOP', t0), 1);
+    assert.equal(stan().napis, 'WITAJ W DOMU');
+    assert.equal(stan().odl[0].t, 'URLOP');
+    assert.equal(r.wybierzEkranNaCzas(w, 15, t0), true);
+    assert.equal(r.rysuj({ teraz: t0 }).pokazany, 13);
+    const napis = Buffer.from(r.klatka());
+    r.rysuj({ teraz: t0, naEkranie: 9000 });
+    assert.ok(!napis.equals(Buffer.from(r.klatka())), 'druga strona to odliczanie');
+    r.wybierzEkran(0, t0);
+    assert.equal(r.poleceniePilota('napispasek', '0', '15', t0), true);
+    assert.equal(stan().napisPasek, t0 + 15 * 60000);
+    r.polecenieTresci('c=napiskasuj', t0);
+    r.polecenieTresci('c=odliczkasuj&n=0', t0);
+    assert.equal(stan().napisPasek, 0);
+    r.polecenie('plan', 0, 0, t0);
+  }
+  // Alarmy cen (C6): te same polecenia i ta sama ocena co na tablicy; alarm zapala dopiero nowy plik danych.
+  {
+    const plik = fs.readFileSync('mock/dane.json', 'utf8');
+    const drozej = plik.replace('"wygenerowano_utc":"2026-12-01T14:42:00Z"', '"wygenerowano_utc":"2026-12-01T14:57:00Z"')
+      .replace('"nazwa":"BTC","wartosc":91200', '"nazwa":"BTC","wartosc":95000');
+    assert.notEqual(drozej, plik);
+    r.wczytajDane(plik);
+    r.rysuj({ teraz: t0, ekran: 0 });
+    const bez = Buffer.from(r.klatka());
+    assert.equal(r.polecenieTresci('c=alarm&n=11&g=1&d=2', t0), -1);
+    assert.equal(r.polecenieTresci('c=alarm&n=11&g=93000&d=&zap=1', t0), 1);
+    r.rysuj({ teraz: t0, ekran: 0 });
+    assert.equal(JSON.parse(r.alarmy()).p[0].sg, 1, 'gotowy');
+    assert.equal(stan().alarmy.length, 0);
+    r.wczytajDane(drozej);
+    r.rysuj({ teraz: t0, ekran: 0 });
+    assert.equal(stan().alarmy[0].n, 11);
+    assert.ok(!bez.equals(Buffer.from(r.klatka())), 'baner na pasku');
+    assert.equal(r.polecenieTresci('c=alarmkasuj&n=11', t0), 1);
+    assert.equal(r.polecenieTresci('c=alarmusun&n=11', t0), 1);
+    r.rysuj({ teraz: t0, ekran: 0 });
+    assert.equal(stan().alarmN, 0);
+    r.wczytajDane(plik);
+  }
+  assert.equal(st.wyborDost[wiersz('inne.f8')], 0, 'F8 jest w symulatorze włączone');
+  assert.equal(r.wybierzEkran(wiersz('inne.f8'), t0), false, 'F8 na stałe rdzeń odrzuca');
+
+  // Wybór z czasem (tryby 15 min, 1 h, 3 h): po czasie wraca poprzedni wybór na stałe.
+  r.wybierzEkran(wiersz('swiat.mapa'), t0);
+  for (const minuty of [15, 60, 180]) {
+    assert.equal(r.wybierzEkranNaCzas(wiersz('omowienia.mag7'), minuty, t0), true);
+    let s = r.rysuj({ teraz: t0 + (minuty - 1) * 60000 });
+    assert.equal(s.pokazany, 10);
+    assert.equal(s.wyborCzas, wiersz('omowienia.mag7'));
+    assert.equal(s.wyborCzasDo, t0 + minuty * 60000);
+    s = r.rysuj({ teraz: t0 + minuty * 60000 + 1000 });
+    assert.equal(s.pokazany, 1, 'po czasie wraca wybór na stałe (mapa)');
+  }
+  assert.equal(r.wybierzEkranNaCzas(wiersz('inne.f8'), 15, t0), true, 'F8 na czas jest dozwolone');
+  r.polecenie('plan', 0, 0, t0);
+
+  // Pilot: to samo polecenie z adresu (nazwa, v, min jako teksty) i stan JSON jak /api/stan tablicy.
+  assert.equal(r.poleceniePilota('wybor', String(wiersz('kalendarz.tydzien')), '60', t0), true);
+  r.rysuj({ teraz: t0 });
+  st = JSON.parse(r.stanPilota(t0));
+  assert.equal(st.wyborCzas, wiersz('kalendarz.tydzien'));
+  assert.equal(st.wyborCzasDo, t0 + 3600000);
+  assert.equal(st.ekran, 11);
+  assert.equal(r.poleceniePilota('wybor', '999', '0', t0), false, 'zły wiersz');
+  assert.equal(r.poleceniePilota('nie-ma-takiego', '0', '0', t0), false);
+  assert.equal(r.poleceniePilota('wybor', 'abc', '0', t0), false);
+  assert.equal(r.poleceniePilota('plan', '0', '0', t0), true);
+  r.rysuj({ teraz: t0 });
+  st = JSON.parse(r.stanPilota(t0));
+  assert.equal(st.wyborCzas, -1);
+  assert.equal(st.wybor, -1);
+  assert.equal(st.wersja, 'symulator');
+}
+
+// Odświeżenie strony = restart tablicy: wybór na stałe wraca (zapis jak NVS), tryby czasowe i F8 nie.
+{
+  const { przywrocWybor, zapamietajWybor } = await import(pathToFileURL(path.join(katalog, 'zrodla.js')));
+  const tabela = r.tabelaWyboru();
+  const wiersz = (id) => tabela.findIndex((w) => w.id === id);
+  const dysk = new Map();
+  const magazyn = { getItem: (k) => dysk.get(k) ?? null, setItem: (k, v) => dysk.set(k, v), removeItem: (k) => dysk.delete(k) };
+  const t0 = czas(12, 10);
+  const nowy = async (zDanymi) => {
+    const x = await wczytajRdzen(fs.readFileSync(path.join(katalog, 'symulator.wasm')));
+    x.ustawienia({ poczatekDnia: 420, poczatekNocy: 1320, jasnoscDzien: 100, jasnoscNoc: 25, bity: 8, wygaszenieMs: 0 });
+    if (zDanymi) {
+      x.wczytajHeat(fs.readFileSync('mock/heatmapy.json', 'utf8'));
+      x.wczytajSpolki(fs.readFileSync('mock/spolki.json', 'utf8'));
+      x.wczytajKalendarz(fs.readFileSync('mock/kalendarz.json', 'utf8'));
+    }
+    return x;
+  };
+  const a = await nowy(true);
+  a.polecenie('plan', 0, 0, t0);
+  assert.equal(a.wybierzEkran(wiersz('omowienia.mag7'), t0), true);
+  a.rysuj({ teraz: t0 });
+  zapamietajWybor(a, magazyn);
+  assert.equal(dysk.get('tablica-led-wybor'), '1:omowienia.mag7');
+  assert.equal(a.wybierzEkranNaCzas(wiersz('swiat.mapa'), 60, t0), true);  // czas nie nadpisuje zapisu
+  a.rysuj({ teraz: t0 });
+  zapamietajWybor(a, magazyn);
+  assert.equal(dysk.get('tablica-led-wybor'), '1:omowienia.mag7');
+  assert.equal(a.wybierzEkranNaCzas(wiersz('inne.f8'), 15, t0), true);
+  a.rysuj({ teraz: t0 });
+  zapamietajWybor(a, magazyn);
+  assert.equal(dysk.get('tablica-led-wybor'), '1:omowienia.mag7', 'F8 nie jest zapisywany');
+
+  // "Restart": nowy rdzeń, ten sam zapis. Wybór na stałe wraca, czasowy znika.
+  const b = await nowy(true);
+  przywrocWybor(b, magazyn);
+  let s = b.rysuj({ teraz: t0 });
+  assert.equal(s.pokazany, 10, 'MAG 7 wrócił po restarcie');
+  assert.equal(s.wybor, wiersz('omowienia.mag7'));
+  assert.equal(s.wyborCzas, -1, 'wybór na czas nie przeżywa restartu');
+
+  // Zapis z ekranem, który stracił dane (brak plików): jak na tablicy wraca do planu, a zapis znika.
+  const c = await nowy(false);
+  przywrocWybor(c, magazyn);
+  s = c.rysuj({ teraz: t0 });
+  assert.notEqual(s.pokazany, 10);
+  assert.equal(s.wybor, -1);
+  assert.equal(c.tekstWyboru(), '');
+
+  // Wróć do planu doby kasuje zapis; śmieci w zapisie są ignorowane.
+  a.polecenie('plan', 0, 0, t0);
+  a.rysuj({ teraz: t0 });
+  zapamietajWybor(a, magazyn);
+  assert.equal(dysk.has('tablica-led-wybor'), false);
+  dysk.set('tablica-led-wybor', '1:nie.ma.takiego');
+  przywrocWybor(b, magazyn);
+  assert.equal(b.rysuj({ teraz: t0 }).wybor, -1);
 }
 
 // Wybór ręczny, jasność i surowe kolory.

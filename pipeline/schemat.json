@@ -40,6 +40,10 @@
   "kwarantanna": {"type": "array", "maxItems": 8, "items": {
    "type": "object", "required": ["poz", "wartosc", "od_utc"], "additionalProperties": false, "properties": {
     "poz": {"type": "string", "maxLength": 16, "pattern": "^[A-Z0-9 ]+$"}, "wartosc": {"type": "number"}, "od_utc": {"$ref": "#/$defs/czas"}}}},
+  "kontrola_serii": {"type": "array", "maxItems": 8, "items": {
+   "type": "object", "required": ["poz", "powod", "data"], "additionalProperties": false, "properties": {
+    "poz": {"type": "string", "maxLength": 16, "pattern": "^[A-Z0-9 ]+$"}, "powod": {"enum": ["ZAMROZONA", "COFNIETA"]},
+    "data": {"$ref": "#/$defs/data"}}}},
   "ostrzezenia": {"type": "array", "maxItems": 32, "items": {
    "type": "object", "required": ["poziom", "tekst"], "additionalProperties": false, "properties": {
     "poziom": {"enum": ["awaria", "stare"]},
