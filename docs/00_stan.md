@@ -56,3 +56,5 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 
 ## Alarmy cen (C6, 7.12.2026)
 - W kodzie rdzenia, firmware, strony pilota i symulatora; testy komputerowe zielone. Kompilacja g++ (CI), panel, NVS, zachowanie na żywych danych i iPhone niesprawdzone. Histereza 0,5% i 6 godzin to propozycje bez danych o zmienności.
+
+- CI: pilne poprawki pamieci, rdzen zielony na 74b3bd7, kompilacja zielona (RAM 85 460 B 26,1%, flash 1 953 957 B 58,5%). C5 (7850304): rdzen i kompilacja zielone, RAM 85 940 B (26,2%), flash 1 978 257 B (59,2%).
