@@ -68,3 +68,5 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 ## Test po wgraniu w pilocie (7.12.2026)
 - W kodzie (Diagnostyka strony pilota, `/api/samotest`, symulator); testy komputerowe zielone. Kompilacja firmware (CI), wynik na tablicy, kopiowanie na iPhonie i 30 minut z włączonym ekranem niesprawdzone. Opis i kroki: `docs/wydanie_lista_zmian_nastepne.md`.
 
+
+- CI: C2 i symulator (047813d) zielone: rdzen, kompilacja, proby; RAM 86 004 B (26,2%), flash 2 021 709 B (60,5%).
