@@ -451,3 +451,6 @@ data,klucz,wartosc,zrodlo
 2026-12-04,stopa_CH,0.0,snb_stopa
 2026-12-04,10y_NO,4.196,norges
 2026-12-04,stopa_GB,4.0,boe_stopa
+2026-12-07,pasek_EURPLN,4.4395,nbp_eur
+2026-12-07,pasek_USDPLN,4.0919,nbp_usd
+2026-12-07,pasek_GBPPLN,5.3171,nbp_gbp
