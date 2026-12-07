@@ -73,6 +73,20 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | C6 kod | Wzorce golden baneru (docs/21, punkt 2) | nie dodane; sa testy diod (pasmo, trojkat, rotacja, ekran bez alarmu bez zmian) | wzorce golden pochodza z makiet w design/, ktorych nie ruszamy |
 | C6 kod | Ile alarmow w /api/stan | najwyzej jeden wpis na pozycje (pozniej wywolany prog) | zapas co najmniej 2 KB w najwiekszym stanie; kasowanie i tak obejmuje oba progi |
 | C6 kod | Symulator | progi tylko w pamieci strony; alarm zapala dopiero nowy plik danych (z tokenem), na samym mocku widac progi i stany | symulator liczy jak tablica |
+| C2 kod | Gdzie stan aktualizacji | osobny adres GET `/api/akt`, `/api/stan` bez zmian | najwiekszy stan ma tylko 2071 B zapasu przy wymaganych 2048 B |
+| C2 kod | Ktore zadanie pobiera i zapisuje | istniejace zadanie pobierania (stos 10240 B, nie 16 KB jak pisalo docs/22) | nowe zadanie kosztowaloby stos na stale; zapas stosu do pomiaru na sprzecie |
+| C2 kod | SHA-256 | wlasna implementacja w `firmware/logika/sha256` zamiast mbedtls | ten sam kod w testach, symulatorze i tablicy |
+| C2 kod | Sprawdzanie nazwy programu w obrazie (esp_app_desc_t, docs/22 zasada 4) | nie dodane | biblioteki Arduino sa gotowe, wartosci pol niesprawdzone; zly warunek zablokowalby aktualizacje. Zostaja: staly adres, rozmiar, suma, numer, kontrola obrazu |
+| C2 kod | Data i opis obecnej wersji na stronie | nie wkompilowane; opis wydania widac, gdy "masz najnowsza" | unikamy napisow z cudzyslowami w opcjach kompilacji |
+| C2 kod | Przekierowania HTTP | nie sa sledzone | adres wydan jest jeden i odpowiada wprost |
+| C2 kod | Portal /aktualizuj i /wgraj | bez zmian (tylko wspolna stala adresu) | to droga ratunkowa, nie dokladamy do niej warunkow |
+| C2 kod | Kod i limity | 4 cyfry, 60 s, 3 bledne proby i minuta przerwy; sprawdzanie co 30 s; instalacja co 10 min, po nieudanej po 2 min | jak docs/22, przerwa po nieudanej krotsza, zeby dalo sie powtorzyc |
+| C2 kod | Opis wydania | recznie w `firmware/opis_wydania.txt` | opisy commitow bywaja techniczne i moga niesc dane, ktorych nie chcemy na tablicy |
+| C2 kod | Prog 21 KB najwiekszego bloku | jak w zadaniu, mimo ze Diagnostyka pokazywala 20-22 KB po 4,5 h | nie obnizac bez pomiaru; po restarcie bloku jest wiecej |
+| Symulator pilota | Skad lista skryptow /pilot/ | z index.html pilota, bez drugiej listy w buduj_symulator.py | druga lista byla przyczyna braku plan.js |
+| Symulator pilota | Udawana aktualizacja | ten sam sterownik i przebieg co na tablicy, udawane wydanie i plik, potwierdzenie 30 s zamiast 5 min | pokazuje wszystkie etapy bez czekania; wyraznie opisana jako symulacja |
+| Symulator pilota | Druga siec w Diagnostyce | udawane nazwy SYMULACJA-DOM i SYMULACJA-TELEFON | symulator nie ma WiFi, a wiersz ma byc widoczny |
+| Symulator pilota | Test przed publikacja strony | w proby blokuje, w strona tylko ostrzega (continue-on-error) | blad strony pilota nie moze wstrzymac danych ani instalatora |
 
 ## Blokady
 

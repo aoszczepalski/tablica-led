@@ -149,6 +149,9 @@ def main():
     krok("strona pilota: rysowanie (paczki, kolejka, prąd, współrzędne)", ["node", "tests/pilot_js/rysuj.test.js"])
     krok("strona pilota: napis i odliczania (normalizacja, polecenia)", ["node", "tests/pilot_js/napis.test.js"])
     krok("strona pilota: alarmy cen (tabela nazw, progi, polecenia)", ["node", "tests/pilot_js/alarmy.test.js"])
+    krok("strona pilota: aktualizacja programu (etapy, błędy, kod)", ["node", "tests/pilot_js/akt.test.js"])
+    krok("strona pilota: trasy serwera zgodne ze stroną, zakazy przy aktualizacji", ["node", "tests/pilot_js/trasy.test.js"])
+    krok("opis wydania (wersja.json) jak w publikacji", [sys.executable, "firmware/wydanie.py", "--probka", wektory / "wydanie"])
     krok("mock/dane.json zgodny z makietami",["node", "tools/mock/generuj.js", "--sprawdz"])
     krok("mock/spolki.json zgodny z danymi przykładowymi makiet", ["node", "tools/mock/spolki.js", "--sprawdz"])
     krok("automat danych: testy na nagranych odpowiedziach",
@@ -189,6 +192,7 @@ def main():
     if shutil.which("emcc") or importlib.util.find_spec("ziglang"):
         krok("budowa symulatora (WebAssembly)", [sys.executable, "tools/buduj_symulator.py"])
         krok("test symulatora w Node", ["node", "tests/sim/dymny.mjs"])
+        krok("pilot w symulatorze (pliki strony i wszystkie adresy)", ["node", "tests/sim/pilot_strona.mjs"])
         krok("odczyt z prywatnego repo (udawane odpowiedzi)", ["node", "tests/sim/prywatne.mjs"])
     else:
         print("\n=== symulator: pominięty (brak emcc i ziglang); w GitHub Actions robi to osobny przebieg")

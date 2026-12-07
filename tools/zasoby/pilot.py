@@ -24,6 +24,7 @@ TEKSTY = [
     ("kPilotDrawJs", "rysuj.js"),
     ("kPilotTextJs", "napis.js"),
     ("kPilotAlarmsJs", "alarmy.js"),
+    ("kPilotUpdateJs", "akt.js"),
     ("kPilotManifest", "manifest.webmanifest"),
 ]
 

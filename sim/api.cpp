@@ -1,15 +1,19 @@
 // Mostek między rdzeniem a stroną. Sam niczego nie rysuje i nie decyduje: przekazuje wywołania.
 // Układ tablicy wyników musi zgadzać się z sim/web/rdzen.js.
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "aktualizacja.h"
 #include "alarmy_zapis.h"
 #include "calendar_data.h"
 #include "civil_time.h"
 #include "data_model.h"
+#include "ekrany_pomocnicze.h"
 #include "f8_data.h"
 #include "heat_data.h"
 #include "spolki_data.h"
@@ -18,12 +22,15 @@
 #include "napis_zapis.h"
 #include "panel_model.h"
 #include "pilot.h"
+#include "plan_zapis.h"
 #include "power_estimate.h"
 #include "remote.h"
 #include "render.h"
 #include "rysunki.h"
 #include "scheduler.h"
 #include "settings.h"
+#include "sha256.h"
+#include "wifi_wynik.h"
 
 #define TL_EXPORT(name) extern "C" __attribute__((export_name(#name), used, visibility("default")))
 
@@ -133,6 +140,112 @@ ChoiceAvailability simAvailability() {
   return avail;
 }
 
+// Plan własny doby: jak zapis w pamięci tablicy, ale ginie po odświeżeniu strony.
+UserPlan simPlan;
+uint32_t simPlanVersion = 0;
+int64_t simPlanSaveMs = -1000000;
+std::string simPlanJson;
+
+// Udawana aktualizacja programu (C2): ten sam sterownik i przebieg co na tablicy (firmware/logika/aktualizacja), ale
+// "wydanie" i "plik programu" powstają tutaj. Nic nie jest pobierane ani instalowane; strona pokazuje napis SYMULACJA.
+constexpr uint32_t kSimImageBytes = 256 * 1024;   // udawany plik programu
+constexpr int kSimStepsPerPoll = 8;               // kroków przebiegu na jedno zapytanie strony
+constexpr int64_t kSimRestartMs = 3000;
+constexpr int64_t kSimConfirmMs = 30 * 1000;      // skrócone "czeka na potwierdzenie" (na tablicy 5 minut)
+constexpr const char* kSimNewVersion = "udawana";
+
+bool simInstalled = false;
+int64_t simBootMs = 0;
+int64_t simRestartAtMs = 0;
+int64_t simConfirmUntilMs = 0;
+
+class SimUpdatePort : public fw::UpdatePort {
+ public:
+  int64_t now = 0;
+
+  int64_t nowMs() override { return now; }
+  bool online() override { return true; }
+  bool pendingVerify() override { return now < simConfirmUntilMs; }
+  size_t largestInternalBlock() override { return 2 * fw::kOtaMinInternalBlock; }
+  uint8_t* allocate(size_t bytes, bool) override { return static_cast<uint8_t*>(std::malloc(bytes)); }
+  void release(uint8_t* buffer) override { std::free(buffer); }
+  bool open(const char* url, int64_t& contentLength) override {
+    at_ = 0;
+    image_ = std::strstr(url, "wersja.json") == nullptr;
+    if (!image_) describe();
+    contentLength = image_ ? static_cast<int64_t>(kSimImageBytes) : static_cast<int64_t>(std::strlen(text_));
+    return true;
+  }
+  int read(uint8_t* dst, size_t capacity) override {
+    const size_t total = image_ ? kSimImageBytes : std::strlen(text_);
+    size_t count = total - at_;
+    if (count > capacity) count = capacity;
+    for (size_t i = 0; i < count; ++i) dst[i] = image_ ? imageByte(at_ + i) : static_cast<uint8_t>(text_[at_ + i]);
+    at_ += count;
+    return static_cast<int>(count);
+  }
+  void close() override {}
+  uint32_t slotBytes() override { return fw::kOtaMaxImageBytes; }
+  bool otaBegin() override { return true; }
+  bool otaWrite(const uint8_t*, size_t) override { return true; }
+  bool otaEnd() override { return true; }
+  void otaAbort() override {}
+  bool otaActivate() override { return true; }
+
+ private:
+  static uint8_t imageByte(size_t i) { return static_cast<uint8_t>(i * 31 + (i >> 8)); }
+  void describe() {
+    fw::Sha256 sha;
+    for (size_t i = 0; i < kSimImageBytes; ++i) {
+      const uint8_t byte = imageByte(i);
+      sha.update(&byte, 1);
+    }
+    uint8_t digest[fw::kSha256Bytes] = {};
+    sha.finish(digest);
+    char hex[2 * fw::kSha256Bytes + 1] = {};
+    for (size_t i = 0; i < fw::kSha256Bytes; ++i) std::snprintf(hex + 2 * i, 3, "%02x", digest[i]);
+    std::snprintf(text_, sizeof text_,
+                  "{\"wersja\":\"%s\",\"numer\":2,\"rozmiar\":%u,\"sha256\":\"%s\","
+                  "\"opis\":\"SYMULACJA: udawane wydanie, nic nie jest pobierane.\"}",
+                  kSimNewVersion, static_cast<unsigned>(kSimImageBytes), hex);
+  }
+  char text_[320] = {};
+  size_t at_ = 0;
+  bool image_ = false;
+};
+
+SimUpdatePort simPort;
+fw::UpdateController simUpdate;
+fw::UpdateRun* simRun = nullptr;
+std::string simAktText;
+
+const char* simVersion() { return simInstalled ? kSimNewVersion : "symulator"; }
+
+// Udawany restart po udanej instalacji.
+void simUpdateTick(int64_t now) {
+  if (simBootMs == 0) simBootMs = now;
+  simPort.now = now;
+  if (simRestartAtMs > 0 && now >= simRestartAtMs) {
+    simRestartAtMs = 0;
+    simInstalled = true;
+    simBootMs = now;
+    simConfirmUntilMs = now + kSimConfirmMs;
+    simUpdate = fw::UpdateController();
+  }
+}
+
+void simUpdateSteps(int64_t now) {
+  if (simRun == nullptr && simUpdate.hasJob()) {
+    simRun = new fw::UpdateRun(simUpdate, simPort, simInstalled ? 2 : 1, simVersion());
+  }
+  for (int i = 0; i < kSimStepsPerPoll && simRun != nullptr; ++i) {
+    if (simRun->step()) continue;
+    if (simRun->restartWanted()) simRestartAtMs = now + kSimRestartMs;
+    delete simRun;
+    simRun = nullptr;
+  }
+}
+
 }  // namespace
 
 TL_EXPORT(tl_frame_ptr) const uint8_t* tl_frame_ptr() { return reinterpret_cast<const uint8_t*>(frame.data()); }
@@ -157,6 +270,7 @@ void tl_settings(int dayStartMin, int nightStartMin, int brightnessDay, int brig
   s.pinnedGroup = pinnedGroupSel;
   s.pinnedView = pinnedViewSel;
   s.custom = simContent;
+  s.schedule.plan = simPlan;
   s.f8Enabled = true;  // symulator ma nagrania samolotów, więc F8 jest na liście "następny"
   s.heatEnabled = true;
   s.heatBoard = heatBoardSelected;
@@ -412,7 +526,21 @@ int tl_pilot_status(double nowMs) {
   const ChoiceAvailability avail = simAvailability();
   const Shown shown = resolve(remote, now, settings, autoLight, avail);
   fw::PilotStatus st;
-  st.version = "symulator";
+  simUpdateTick(now);
+  st.version = simVersion();
+  st.updatePending = now < simConfirmUntilMs;
+  st.confirmSeconds = st.updatePending ? static_cast<int>((simConfirmUntilMs - now) / 1000) : 0;
+  st.uptimeS = (now - simBootMs) / 1000;
+  st.planOwn = settings.schedule.plan.enabled;
+  st.planVersion = simPlanVersion;
+  // Dwie znane sieci w Diagnostyce: nazwy udawane, symulator nie ma WiFi.
+  st.ip = "symulacja";
+  st.wifiNetCount = 2;
+  st.wifiNetNumber = 1;
+  st.wifiNetName = "SYMULACJA-DOM";
+  st.wifiNet1 = "SYMULACJA-DOM";
+  st.wifiNet2 = "SYMULACJA-TELEFON";
+  st.wifiNetResult[0] = static_cast<int>(fw::WifiResult::kConnected);
   st.screen = static_cast<int>(shown.screen);
   st.manual = shown.manual;
   st.manualUntilMs = shown.manual && shown.endMs != kUntilCancelled ? shown.endMs : -1;
@@ -525,6 +653,17 @@ void tl_render(double nowMs, double screenMs, int screen, int brightnessMode, in
   double brightness = shown.brightness;
   if (brightnessMode == 1) brightness = settings.brightnessDay;
   else if (brightnessMode == 2) brightness = settings.brightnessNight;
+  // Udawana aktualizacja: kod na tablicy i czarne panele w trakcie zapisu, jak firmware/src/tablica/main.cpp.
+  simUpdateTick(now);
+  if (simUpdate.blanking()) {
+    frame.clear();
+    brightness = 0;
+  } else if (simUpdate.codeToShow(now)[0] != '\0') {
+    char line[16];
+    std::snprintf(line, sizeof line, "KOD %.4s", simUpdate.codeToShow(now));
+    fw::drawMessage(frame, "AKTUALIZACJA", line, "WPISZ GO W TELEFONIE", "SYMULACJA");
+    if (brightness < 40) brightness = 40;
+  }
   const double requested = brightness;
   lastRequestedBrightness = requested;
   lastShownBrightness = brightness;
@@ -627,6 +766,71 @@ int tl_draw_list() {
   return static_cast<int>(drawingJson.size());
 }
 TL_EXPORT(tl_draw_json_ptr) const char* tl_draw_json_ptr() { return drawingJson.data(); }
+
+// Edytor planu doby: te same odpowiedzi co /api/plan tablicy. op: 0 odczyt, 1 zapis, 2 podgląd, 3 plan domyślny; treść
+// (ładunek szesnastkowy) pod tl_data_ptr. Zwraca kod HTTP, tekst: tl_plan_json_ptr i tl_plan_json_length.
+TL_EXPORT(tl_plan)
+int tl_plan(int op, int length, double nowMs) {
+  const auto now = static_cast<int64_t>(nowMs);
+  UserPlan draft;
+  if (op == 1 || op == 2) {
+    const bool fits = length > 0 && static_cast<size_t>(length) <= fw::kPlanBodyMax;
+    const fw::PlanDecode decoded = fits ? fw::decodePlanHex(std::string_view(dataText, static_cast<std::size_t>(length)), draft)
+                                        : fw::PlanDecode::kBadLength;
+    if (decoded != fw::PlanDecode::kOk) {
+      simPlanJson = "{\"blad\":\"zly plan\",\"powod\":\"";
+      simPlanJson += fits ? fw::planDecodeText(decoded) : "brak tresci albo za dluga";
+      simPlanJson += "\"}";
+      return 400;
+    }
+  }
+  if (op == 1) {
+    if (now - simPlanSaveMs < 2000) {
+      simPlanJson = "{\"blad\":\"za czesto\"}";
+      return 429;
+    }
+    simPlanSaveMs = now;
+  }
+  if (op == 1 || op == 3) {
+    simPlan = draft;  // przy op 3 pusty plan, czyli domyślny
+    settings.schedule.plan = simPlan;
+    ++simPlanVersion;
+  }
+  Settings shown = settings;
+  if (op == 2) shown.schedule.plan = draft;
+  fw::planJsonInto(simPlanJson, shown, op == 2, simPlanVersion, now, simAvailability());
+  return 200;
+}
+TL_EXPORT(tl_plan_json_ptr) const char* tl_plan_json_ptr() { return simPlanJson.data(); }
+TL_EXPORT(tl_plan_json_length) int tl_plan_json_length() { return static_cast<int>(simPlanJson.size()); }
+
+// Polecenie udawanej aktualizacji (napis zapytania pod tl_data_ptr). 0: to nie ono, inaczej kod HTTP; tekst: tl_akt_ptr.
+TL_EXPORT(tl_akt_command)
+int tl_akt_command(int length, double nowMs, double random) {
+  if (length < 0 || length > kDataCapacity) return 0;
+  const auto now = static_cast<int64_t>(nowMs);
+  simUpdateTick(now);
+  fw::UpdateReply reply = fw::UpdateReply::kOk;
+  if (!fw::applyUpdateCommand(std::string_view(dataText, static_cast<std::size_t>(length)), simUpdate, now,
+                              static_cast<uint32_t>(random), now < simConfirmUntilMs, reply)) {
+    return 0;
+  }
+  simAktText = reply == fw::UpdateReply::kOk ? "{\"ok\":true,\"kod\":\"" : "{\"ok\":false,\"kod\":\"";
+  simAktText += fw::updateReplyCode(reply);
+  simAktText += "\"}";
+  return fw::updateReplyHttp(reply);
+}
+// GET /api/akt: każde zapytanie posuwa przebieg o kilka kroków. Zwraca długość tekstu (tl_akt_ptr).
+TL_EXPORT(tl_akt_json)
+int tl_akt_json(double nowMs) {
+  const auto now = static_cast<int64_t>(nowMs);
+  simUpdateTick(now);
+  simUpdateSteps(now);
+  simUpdate.jsonInto(simAktText, now, true);
+  return static_cast<int>(simAktText.size());
+}
+TL_EXPORT(tl_akt_ptr) const char* tl_akt_ptr() { return simAktText.data(); }
+TL_EXPORT(tl_akt_length) int tl_akt_length() { return static_cast<int>(simAktText.size()); }
 
 // Plan doby warszawskiej: w tablicy wyników trójki (początek, koniec, ekran). Zwraca liczbę trójek.
 TL_EXPORT(tl_day)

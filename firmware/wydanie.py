@@ -6,8 +6,10 @@ import io
 import json
 import os
 import shutil
+import sys
 import tarfile
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 KATALOG = Path(__file__).resolve().parent
@@ -37,6 +39,32 @@ def biblioteka(cel: Path):
         raise SystemExit(f"ESP Web Tools: brak install-button.js (rozpakowanych plików: {ile})")
 
 
+def opis_programu(program: bytes, wersja: str, numer: str, opis: str, czas: datetime) -> dict:
+    """Treść wersja.json. "wersja" i "numer" czyta portal tablicy; "rozmiar" i "sha256" sprawdza aktualizacja
+    z pilota (firmware/logika/aktualizacja.cpp), "czas" i "opis" tylko pokazuje. Starsze programy pomijają nowe pola.
+    Plik musi zostać poniżej 1024 B (kOtaReleaseTextMax)."""
+    wynik = {"wersja": wersja}
+    if numer.isdigit() and 1 <= int(numer) <= 999999999:  # ten sam numer co w programie (wersja.py)
+        wynik["numer"] = int(numer)
+    wynik["rozmiar"] = len(program)
+    wynik["sha256"] = hashlib.sha256(program).hexdigest()
+    wynik["czas"] = czas.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    opis = " ".join(opis.split())
+    while len(opis.encode("utf-8")) > 80:
+        opis = opis[:-1]
+    if opis:
+        wynik["opis"] = opis
+    return wynik
+
+
+def zapisz_opis(cel: Path, program: Path, wersja: str, numer: str):
+    """wersja.json obok programu; opis zmian pisze człowiek w firmware/opis_wydania.txt (pierwszy wiersz)."""
+    zrodlo = KATALOG / "opis_wydania.txt"
+    wiersze = zrodlo.read_text(encoding="utf-8").splitlines() if zrodlo.is_file() else []
+    wynik = opis_programu(program.read_bytes(), wersja, numer, wiersze[0] if wiersze else "", datetime.now(timezone.utc))
+    cel.write_text(json.dumps(wynik, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def main():
     wersja = os.environ.get("GITHUB_SHA", "")[:7] or "lokalna"
     shutil.rmtree(WYNIK, ignore_errors=True)
@@ -54,14 +82,17 @@ def main():
             "new_install_prompt_erase": True,
             "builds": [{"chipFamily": "ESP32-S3", "parts": [{"path": plik, "offset": 0}]}],
         }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    numer = os.environ.get("GITHUB_RUN_NUMBER", "")  # ten sam numer co w programie (wersja.py)
-    opis = {"wersja": wersja}
-    if numer.isdigit() and 1 <= int(numer) <= 999999999:
-        opis["numer"] = int(numer)
-    (WYNIK / "wersja.json").write_text(json.dumps(opis) + "\n", encoding="utf-8")
+    zapisz_opis(WYNIK / "wersja.json", WYNIK / "tablica.ota.bin", wersja, os.environ.get("GITHUB_RUN_NUMBER", ""))
     biblioteka(WYNIK / "esp-web-tools")
     print("instalator gotowy:", wersja)
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--probka":
+        # Dla testów (tools/testy.py): wersja.json dla udawanego programu, tym samym kodem co w wydaniu.
+        katalog = Path(sys.argv[2])
+        katalog.mkdir(parents=True, exist_ok=True)
+        (katalog / "probka.ota.bin").write_bytes(bytes(i % 251 for i in range(10000)))
+        zapisz_opis(katalog / "wersja.json", katalog / "probka.ota.bin", "abc1234", "77")
+    else:
+        main()

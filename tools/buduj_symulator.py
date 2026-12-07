@@ -101,24 +101,25 @@ def kopiuj_nagrania():
 def kopiuj_pilota():
     """Strona pilota z firmware/pilot (te same pliki, które tablica serwuje telefonowi) pod /pilot/. Różni się tylko
     kilkoma wierszami w HTML: adresy bez ukośnika na początku, przejściówka sim/web/pilot_adapter.js przed pilot.js
-    (podaje stan, klatkę i polecenia z rdzenia zamiast tablicy) i CSP. pilot.js i pilot.css są kopiami bez zmian."""
+    (podaje stan, klatkę i polecenia z rdzenia zamiast tablicy) i CSP. Skrypty i arkusz są kopiami bez zmian; lista
+    skryptów pochodzi z index.html, więc nowy skrypt trafia tu sam (pilnuje tests/sim/pilot_strona.mjs)."""
     zrodlo = KORZEN / "firmware" / "pilot"
     cel = WYNIK / "pilot"
     cel.mkdir()
     html = (zrodlo / "index.html").read_text(encoding="utf-8")
     html = re.sub(r'\s*<link rel="(?:manifest|icon|apple-touch-icon)" href="[^"]*">', "", html)
     nowy = html.replace('href="/pilot.css"', 'href="pilot.css">\n  <link rel="stylesheet" href="../pilot_symulator.css"')
-    nowy = nowy.replace('<script src="/rysuj.js"></script>', '<script src="rysuj.js"></script>')
-    nowy = nowy.replace('<script src="/napis.js"></script>', '<script src="napis.js"></script>')
-    nowy = nowy.replace('<script src="/alarmy.js"></script>', '<script src="alarmy.js"></script>')
-    nowy = nowy.replace('<script src="/pilot.js"></script>', '<script src="../pilot_adapter.js"></script>\n  <script src="pilot.js"></script>')
+    skrypty = re.findall(r'<script src="/([\w.-]+\.js)"></script>', nowy)
+    for nazwa in skrypty:
+        przed = '<script src="../pilot_adapter.js"></script>\n  ' if nazwa == "pilot.js" else ""
+        nowy = nowy.replace(f'<script src="/{nazwa}"></script>', f'{przed}<script src="{nazwa}"></script>')
     csp = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; "
            "connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'")
     nowy = nowy.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="{csp}">', 1)
     if nowy == html or "pilot_adapter.js" not in nowy or "pilot_symulator.css" not in nowy or "Content-Security-Policy" not in nowy:
         sys.exit("NIEUDANE: firmware/pilot/index.html ma inny układ, niż zakłada kopiuj_pilota")
     (cel / "index.html").write_text(nowy, encoding="utf-8")
-    for nazwa in ("pilot.js", "pilot.css", "rysuj.js", "napis.js", "alarmy.js"):
+    for nazwa in (*skrypty, "pilot.css"):
         shutil.copy2(zrodlo / nazwa, cel / nazwa)
 
 
@@ -137,7 +138,10 @@ def buduj(kompilator=None, podglad=False):
     # pilot.cpp z firmware/logika: ten sam kod, który na tablicy składa JSON stanu i rozbiera polecenia pilota.
     zrodla = [*sorted((KORZEN / "core").rglob("*.cpp")), KORZEN / "firmware" / "logika" / "pilot.cpp", KORZEN / "firmware" / "logika" / "rysunki.cpp",
               KORZEN / "firmware" / "logika" / "napis_zapis.cpp", KORZEN / "firmware" / "logika" / "plan_zapis.cpp",
-              KORZEN / "firmware" / "logika" / "alarmy_zapis.cpp", API]
+              KORZEN / "firmware" / "logika" / "alarmy_zapis.cpp",
+              # Udawana aktualizacja w /pilot/ i ekran z kodem.
+              *(KORZEN / "firmware" / "logika" / n for n in ("aktualizacja.cpp", "sha256.cpp", "ota_zasady.cpp",
+                                                           "ekrany_pomocnicze.cpp", "uklad_paneli.cpp")), API]
     cel = WYNIK / "symulator.wasm"
     cmd = [str(c) for c in polecenie(kompilator, zrodla, cel)]
     proba = subprocess.run(cmd, cwd=KORZEN, capture_output=True, text=True, errors="replace")

@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 
+#include "aktualizacja_sprzet.h"
 #include "alarmy_zapis.h"
 #include "dziennik_awarii.h"
 #include "lacze.h"
@@ -482,6 +483,23 @@ void handleAlarmsGet() {
   sendJson(200, alarmJson);  // bufor zapisuje tylko to zadanie serwera
 }
 
+// Aktualizacja programu (C2): polecenia aktsprawdz, aktkod, aktinstaluj, aktprzerwij. Odpowiedzi 2xx i 4xx.
+bool handleUpdateCommand(const char* query) {
+  fw::UpdateReply reply = fw::UpdateReply::kOk;
+  if (!updateCommand(query, reply)) return false;
+  char text[64];
+  snprintf(text, sizeof text, "{\"ok\":%s,\"kod\":\"%s\"}", reply == fw::UpdateReply::kOk ? "true" : "false",
+           fw::updateReplyCode(reply));
+  sendJson(fw::updateReplyHttp(reply), text);
+  return true;
+}
+
+// Stan aktualizacji pod osobnym adresem: /api/stan nie rośnie ani o bajt.
+void handleUpdateGet() {
+  if (!admit(false, true)) return;
+  sendJson(200, updateStatusJson());
+}
+
 void handleCommand() {
   if (!admit(true, true)) return;
   Command command;
@@ -489,6 +507,7 @@ void handleCommand() {
   if (httpd_req_get_url_query_str(req, query, sizeof query) != ESP_OK) query[0] = '\0';
   if (handleContentCommand(query)) return;
   if (handleAlarmCommand(query)) return;
+  if (handleUpdateCommand(query)) return;
   if (!fw::commandFromArgs(queryArg(query, "c", nameBuf, sizeof nameBuf), queryArg(query, "v", valueBuf, sizeof valueBuf),
                            queryArg(query, "min", minBuf, sizeof minBuf), command)) {
     sendJson(400, "{\"blad\":\"zle polecenie\"}");
@@ -968,6 +987,7 @@ void handleDrawJs() { servePage("text/javascript; charset=utf-8", kPilotDrawJs, 
 void handlePlanJs() { servePage("text/javascript; charset=utf-8", kPilotPlanJs, false); }
 void handleTextJs() { servePage("text/javascript; charset=utf-8", kPilotTextJs, false); }
 void handleAlarmsJs() { servePage("text/javascript; charset=utf-8", kPilotAlarmsJs, false); }
+void handleUpdateJs() { servePage("text/javascript; charset=utf-8", kPilotUpdateJs, false); }
 void handlePage() { servePage("text/html; charset=utf-8", kPilotIndex, true); }
 void handleCss() { servePage("text/css; charset=utf-8", kPilotCss, false); }
 void handleJs() { servePage("text/javascript; charset=utf-8", kPilotJs, false); }
@@ -1015,6 +1035,8 @@ bool startHttpServer() {
       {"/napis.js", HTTP_GET, handleTextJs},
       {"/alarmy.js", HTTP_GET, handleAlarmsJs},
       {"/api/alarmy", HTTP_GET, handleAlarmsGet},
+      {"/akt.js", HTTP_GET, handleUpdateJs},
+      {"/api/akt", HTTP_GET, handleUpdateGet},
       {"/api/rysuj", HTTP_POST, handleDrawPacket},
       {"/api/rysuj/sesja", HTTP_POST, handleDrawSession},
       {"/api/plotno", HTTP_GET, handleCanvas},
@@ -1035,6 +1057,9 @@ bool startHttpServer() {
       {"/api/paruj", HTTP_POST, handlePair},
       {"/api/wyloguj", HTTP_POST, handleLogoutAll},
   };
+  // Każda trasa zajmuje miejsce w tablicy serwera (pamięć wewnętrzna), więc nie rośnie bez zastanowienia.
+  // Zgodność tras ze stroną pilnuje tests/pilot_js/trasy.test.js.
+  static_assert(sizeof kRoutes / sizeof kRoutes[0] <= 40, "za duzo tras serwera pilota");
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.server_port = 80;
   cfg.stack_size = fw::kStackHttpd;

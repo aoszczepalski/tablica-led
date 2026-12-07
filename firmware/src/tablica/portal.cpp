@@ -23,8 +23,6 @@
 
 namespace fw = tablica::fw;
 
-#define INSTALLER "https://aoszczepalski.github.io/tablica-led/instalator/"
-
 namespace {
 
 constexpr uint32_t kIdleLimitMs = 10 * 60 * 1000;
@@ -81,7 +79,7 @@ bool updateFromInternet(const fw::DeviceConfig& config, bool downgradeConfirmed,
     message = "Nie udało się połączyć z WiFi albo ustawić czasu.";
     return false;
   }
-  const std::string info = downloadPublic(INSTALLER "wersja.json");
+  const std::string info = downloadPublic(TABLICA_INSTALLER "wersja.json");
   std::string newest;
   int64_t offeredBuild = 0;
   tablica::JsonReader reader(info);
@@ -106,7 +104,7 @@ bool updateFromInternet(const fw::DeviceConfig& config, bool downgradeConfirmed,
     return false;
   }
   esp_http_client_config_t http = {};
-  http.url = INSTALLER "tablica.ota.bin";
+  http.url = TABLICA_INSTALLER "tablica.ota.bin";
   http.crt_bundle_attach = esp_crt_bundle_attach;
   http.timeout_ms = 20000;
   http.buffer_size = 4096;
