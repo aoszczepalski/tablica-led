@@ -956,7 +956,9 @@ TEST(pobieranie_200_cykli_wszystkich_plikow_netto_zero_w_pamieci_wewnetrznej) {
     CHECK(oneRequest(world.buffer, auth, cookie.c_str(), world.crash, world.memory, i, &json) == fw::RequestVerdict::kOk);
     if (liveInternal > peakInternal) peakInternal = liveInternal;
     if (blocksInternal > peakBlocks) peakBlocks = blocksInternal;
-    CHECK(liveInternal == baseInternal);          // po cyklu netto zero (bajty)
+    // Bez wzrostu. Nie "rowno": na g++ (jak na plytce) krotkie napisy powyzej 15 znakow maja wlasny blok i przy zmianie
+    // tresci blok bywa o kilka bajtow mniejszy (CI: -6 B przy tej samej liczbie blokow). Spadek w dol to nie wyciek.
+    CHECK(liveInternal <= baseInternal && liveInternal + 64 >= baseInternal);
     CHECK(blocksInternal == baseBlocksInternal);  // i zadnego nowego bloku miedzy starymi (liczba)
     CHECK(livePsram + 1024 >= basePsram && livePsram <= basePsram + 1024);  // PSRAM tez bez trendu (wahania o rozmiar napisow)
   }
