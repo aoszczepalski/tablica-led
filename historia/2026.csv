@@ -440,3 +440,5 @@ data,klucz,wartosc,zrodlo
 2026-12-07,pasek_ROPA,93.04,yahoo_BZ=F
 2026-12-04,stopa_DK,2.1,dk_stopa
 2026-12-07,pasek_WIG20,4191.49,gpw_wig20
+2026-12-07,stopa_SE,2.0,riksbank_stopa
+2026-12-04,stopa_NO,4.5,norges_stopa
