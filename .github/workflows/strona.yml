@@ -175,6 +175,13 @@ jobs:
       - name: Test zbudowanego symulatora
         if: steps.symulator.outputs.cache-hit != 'true'
         run: node tests/sim/dymny.mjs && node tests/sim/prywatne.mjs
+      # Pilot w symulatorze: tylko ostrzega. Błąd strony /pilot/ nie może wstrzymać publikacji danych i instalatora;
+      # na czerwono łapie go workflow "proby" (gałąź firmware) i tools/testy.py na komputerze.
+      - name: Test pilota w symulatorze
+        if: steps.symulator.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node tests/sim/pilot_strona.mjs
 
       - name: Strona z danymi
         run: |

@@ -83,6 +83,10 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | C2 kod | Kod i limity | 4 cyfry, 60 s, 3 bledne proby i minuta przerwy; sprawdzanie co 30 s; instalacja co 10 min, po nieudanej po 2 min | jak docs/22, przerwa po nieudanej krotsza, zeby dalo sie powtorzyc |
 | C2 kod | Opis wydania | recznie w `firmware/opis_wydania.txt` | opisy commitow bywaja techniczne i moga niesc dane, ktorych nie chcemy na tablicy |
 | C2 kod | Prog 21 KB najwiekszego bloku | jak w zadaniu, mimo ze Diagnostyka pokazywala 20-22 KB po 4,5 h | nie obnizac bez pomiaru; po restarcie bloku jest wiecej |
+| Symulator pilota | Skad lista skryptow /pilot/ | z index.html pilota, bez drugiej listy w buduj_symulator.py | druga lista byla przyczyna braku plan.js |
+| Symulator pilota | Udawana aktualizacja | ten sam sterownik i przebieg co na tablicy, udawane wydanie i plik, potwierdzenie 30 s zamiast 5 min | pokazuje wszystkie etapy bez czekania; wyraznie opisana jako symulacja |
+| Symulator pilota | Druga siec w Diagnostyce | udawane nazwy SYMULACJA-DOM i SYMULACJA-TELEFON | symulator nie ma WiFi, a wiersz ma byc widoczny |
+| Symulator pilota | Test przed publikacja strony | w proby blokuje, w strona tylko ostrzega (continue-on-error) | blad strony pilota nie moze wstrzymac danych ani instalatora |
 
 ## Blokady
 

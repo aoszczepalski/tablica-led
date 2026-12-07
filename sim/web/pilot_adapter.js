@@ -2,7 +2,10 @@
 // Strona pilota pyta tablicę adresami /api/...; tutaj te zapytania dostaje rdzeń C++ w przeglądarce:
 //   /api/stan      stan jako JSON, składany tym samym kodem co w firmware (firmware/logika/pilot.cpp),
 //   /api/klatka    klatka 128x64 RGB z rdzenia,
-//   /api/polecenie to samo polecenie, rozbierane przez fw::commandFromArgs i wykonywane przez core/remote.
+//   /api/polecenie to samo polecenie, rozbierane przez fw::commandFromArgs i wykonywane przez core/remote,
+//   /api/plan, /api/rysuj, /api/rysunki, /api/alarmy: te same usługi co w firmware/logika,
+//   /api/akt       UDAWANA aktualizacja programu (przebieg z firmware/logika/aktualizacja, nic nie jest pobierane).
+// Test tests/sim/pilot_strona.mjs pilnuje, że każdy adres, o który pyta strona, ma tu odpowiedź.
 // Niczego nie liczymy w JS: ekrany, plan i dostępność kafli (tabela wyboru) pochodzą z rdzenia.
 // Ładowany jako zwykły skrypt przed pilot.js (musi podmienić fetch, zanim pilot zada pierwsze pytanie).
 (() => {
@@ -119,6 +122,12 @@
 
   const json = (obiekt, status = 200) => new Response(JSON.stringify(obiekt), { status, headers: { 'Content-Type': 'application/json' } });
 
+  const surowyJson = (tekst, status = 200) => new Response(tekst, { status, headers: { 'Content-Type': 'application/json' } });
+  async function planDoby(op, opcje, teraz) {
+    const wynik = rdzen.planPilota(op, new TextDecoder().decode(await bajtyTresci(opcje)), teraz);
+    return surowyJson(wynik.tekst, wynik.status);
+  }
+
   window.fetch = async (wejscie, opcje) => {
     const adres = typeof wejscie === 'string' ? wejscie : (wejscie.url ?? String(wejscie));
     if (!adres.startsWith('/api/')) return oryginal(wejscie, opcje);
@@ -141,12 +150,22 @@
         return new Response(new Uint8Array(rdzen.klatka()), { headers: { 'Content-Type': 'application/octet-stream' } });
       case '/api/polecenie': {
         const p = url.searchParams;
+        const akt = rdzen.polecenieAktualizacji(url.search.slice(1), teraz, Math.floor(Math.random() * 0x100000000));
+        if (akt.status) return surowyJson(akt.tekst, akt.status);
         const tresc = rdzen.polecenieTresci(url.search.slice(1), teraz);
         if (tresc === -1) return json({ blad: 'zle polecenie' }, 400);
         if (tresc === 0 && !rdzen.poleceniePilota(p.get('c') ?? '', p.get('v') ?? '0', p.get('min') ?? '0', teraz)) return json({ blad: 'zle polecenie' }, 400);
         rysuj(teraz);
         return json({ ok: true });
       }
+      case '/api/plan':
+        return planDoby(opcje?.method === 'POST' ? 1 : 0, opcje, teraz);
+      case '/api/plan/podglad':
+        return planDoby(2, opcje, teraz);
+      case '/api/plan/domyslny':
+        return planDoby(3, undefined, teraz);
+      case '/api/akt':
+        return surowyJson(rdzen.aktualizacja(teraz));
       case '/api/rysuj': case '/api/rysuj/sesja': case '/api/plotno': case '/api/rysunki': case '/api/rysunki/zapisz':
       case '/api/rysunki/otworz': case '/api/rysunki/usun': case '/api/rysunki/stale':
         return rysowanie(url.pathname, url, opcje, teraz);

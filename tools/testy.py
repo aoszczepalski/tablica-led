@@ -192,6 +192,7 @@ def main():
     if shutil.which("emcc") or importlib.util.find_spec("ziglang"):
         krok("budowa symulatora (WebAssembly)", [sys.executable, "tools/buduj_symulator.py"])
         krok("test symulatora w Node", ["node", "tests/sim/dymny.mjs"])
+        krok("pilot w symulatorze (pliki strony i wszystkie adresy)", ["node", "tests/sim/pilot_strona.mjs"])
         krok("odczyt z prywatnego repo (udawane odpowiedzi)", ["node", "tests/sim/prywatne.mjs"])
     else:
         print("\n=== symulator: pominięty (brak emcc i ziglang); w GitHub Actions robi to osobny przebieg")
