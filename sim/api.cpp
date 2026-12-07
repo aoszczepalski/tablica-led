@@ -27,6 +27,7 @@
 #include "remote.h"
 #include "render.h"
 #include "rysunki.h"
+#include "samotest.h"
 #include "scheduler.h"
 #include "settings.h"
 #include "sha256.h"
@@ -831,6 +832,29 @@ int tl_akt_json(double nowMs) {
 }
 TL_EXPORT(tl_akt_ptr) const char* tl_akt_ptr() { return simAktText.data(); }
 TL_EXPORT(tl_akt_length) int tl_akt_length() { return static_cast<int>(simAktText.size()); }
+
+// GET /api/samotest ("Test po wgraniu"): ta sama funkcja co na tablicy, ale liczby o pamięci i połączeniach są
+// UDAWANE i stałe (przeglądarka nie ma sterty tablicy ani gniazd). Pole sym=1: strona skraca czasy i pisze SYMULACJA.
+char simSelfTestText[fw::kSelfTestJsonCapacity];
+uint32_t simSelfTestRequests = 0;
+TL_EXPORT(tl_selftest_json)
+int tl_selftest_json(double nowMs) {
+  const auto now = static_cast<int64_t>(nowMs);
+  simUpdateTick(now);
+  fw::SelfTestSample sample;
+  sample.freeInternal = 100000;
+  sample.largestBlock = 50000;
+  sample.minFreeInternal = 90000;
+  sample.bufferCapacity = static_cast<uint32_t>(fw::kStatusJsonCapacity);
+  sample.requests = ++simSelfTestRequests;
+  sample.uptimeS = (now - simBootMs) / 1000;
+  sample.bootId = simInstalled ? 2 : 1;
+  sample.version = simVersion();
+  sample.resetReason = "symulacja";
+  sample.simulated = true;
+  return static_cast<int>(fw::selfTestJson(simSelfTestText, sizeof simSelfTestText, sample));
+}
+TL_EXPORT(tl_selftest_ptr) const char* tl_selftest_ptr() { return simSelfTestText; }
 
 // Plan doby warszawskiej: w tablicy wyników trójki (początek, koniec, ekran). Zwraca liczbę trójek.
 TL_EXPORT(tl_day)

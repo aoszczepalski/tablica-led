@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -29,6 +30,7 @@
 #include "render.h"
 #include "rys_pomoc.h"
 #include "rysunki.h"
+#include "samotest.h"
 #include "scheduler.h"
 #include "screens/alarm_banner.h"
 #include "screens/text_screen.h"
@@ -1216,4 +1218,32 @@ TEST(aktualizacja_500_polecen_netto_zero_bez_wzrostu_pamieci) {
   CHECK(port.liveBuffers == 0 && port.liveInternalBytes == 0 && port.peakInternalBytes == fw::kOtaBufferBytes);
   CHECK(restarts == 21 && failures == 84);  // co piaty obieg udany
   CHECK(json.data() == firstData);
+}
+
+// ---------- Test po wgraniu: 500 odpowiedzi /api/samotest bez alokacji, bez sekretow, mieszcza sie w buforze ----------
+// Ta sama funkcja co na tablicy (pilot_serwer.cpp, handleSelfTest). Nie da sie tu sprawdzic: odczytow sterty i gniazd.
+TEST(samotest_500_odpowiedzi_bez_alokacji_i_najwiekszy_stan_w_buforze) {
+  fw::SelfTestSample s;
+  s.freeInternal = s.largestBlock = s.minFreeInternal = s.bufferCapacity = s.bufferChanges = s.bufferPeak = 0xffffffffu;
+  s.bufferBuilds = s.openSockets = s.peakSockets = s.closedByClient = s.closedByServer = s.closedOther = 0xffffffffu;
+  s.requests = s.bootId = 0xffffffffu;
+  s.uptimeS = 9223372036854775807LL;
+  s.version = "0123456789abcdef0123456789\"}";
+  s.resetReason = "spadek napiecia (brownout) i bardzo dlugi opis \\ z \"cudzyslowem\"";
+  s.simulated = true;
+  char text[fw::kSelfTestJsonCapacity];
+  const std::size_t allocsBefore = totalAllocs;
+  std::size_t length = 0;
+  for (int i = 0; i < 500; ++i) length = fw::selfTestJson(text, sizeof text, s);
+  CHECK(totalAllocs == allocsBefore);
+  CHECK(length > 0 && length < sizeof text && std::strlen(text) == length);
+  std::printf("  samotest: najwieksza odpowiedz %zu B z %zu B bufora na stosie\n", length, sizeof text);
+  const std::string json = text;
+  CHECK(json.front() == '{' && json.back() == '}');
+  CHECK(json.find("\"wersja\":\"0123456789abcdef012345") != std::string::npos);
+  CHECK(json.find('\\') == std::string::npos);  // znaki psujace JSON sa pominiete
+  CHECK(json.find("cudzyslowem\"") == std::string::npos);
+  for (const char* secret : {"\"ip\"", "\"pin\"", "token", "wifi", "siec", "ssid"}) CHECK(json.find(secret) == std::string::npos);
+  char small[40];
+  CHECK(fw::selfTestJson(small, sizeof small, s) == 0 && small[0] == '\0');
 }

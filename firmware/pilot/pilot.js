@@ -58,6 +58,10 @@ let wKolejce = 0;
 let lancuch = Promise.resolve();
 let bledyZRzedu = 0;
 const CZEKANIA_PONOWIEN = [250, 600, 1200];
+// Tempo normalnego odświeżania stanu; "Test po wgraniu" (samotest.js) pyta w tym samym tempie.
+const ODSTEP_STANU_MS = 3000;
+// "Test po wgraniu" włącza wstrzymanie: tablica ma dostawać tylko zapytania testu, także w ciszy żadnych innych.
+let pilotWstrzymany = false;
 
 async function wyslijRaz(adres, metoda, tresc) {
   const opcje = {
@@ -105,6 +109,7 @@ async function zPonowieniami(adres, metoda, tresc) {
 }
 
 function wyslij(adres, metoda = 'GET', tresc) {
+  if (pilotWstrzymany) return Promise.reject(new Error('trwa test po wgraniu'));
   if (metoda !== 'POST') return zPonowieniami(adres, metoda);
   wKolejce++;
   const wynik = lancuch.then(() => zPonowieniami(adres, metoda, tresc));
@@ -296,7 +301,7 @@ function opisGodziny(ms) {
 }
 
 async function odswiezStan() {
-  if (!sparowany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
+  if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
   try {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
@@ -641,7 +646,7 @@ function pokazDiagnostyke() {
 }
 
 async function odswiezKlatke() {
-  if (!sparowany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
+  if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
   czasKlatki = performance.now();
   try {
     const bajty = new Uint8Array(await (await wyslij('/api/klatka')).arrayBuffer());
@@ -755,6 +760,7 @@ function start() {
     } catch { /* komunikat pokazuje wyslij() */ }
   });
   $('wyloguj').addEventListener('click', async () => {
+    if (pilotWstrzymany) { komunikat('Trwa test po wgraniu. Najpierw go anuluj.'); return; }
     if (!confirm('Wylogować wszystkie telefony? Każdy będzie musiał się sparować ponownie.')) return;
     try { await wyslij('/api/wyloguj', 'POST'); } catch { /* i tak wracamy do parowania */ }
     pokazParowanie();
@@ -764,7 +770,7 @@ function start() {
     if (o.ok) { pokazPilota(); return odswiezStan(); }
     pokazParowanie();
   }).catch(() => { $('parowanie').hidden = false; $('parowanie-opis').textContent = 'Brak połączenia z tablicą.'; });
-  setInterval(odswiezStan, 3000);
+  setInterval(odswiezStan, ODSTEP_STANU_MS);
   setInterval(odswiezKlatke, 1000);
 }
 

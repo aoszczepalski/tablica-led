@@ -150,6 +150,7 @@ def main():
     krok("strona pilota: napis i odliczania (normalizacja, polecenia)", ["node", "tests/pilot_js/napis.test.js"])
     krok("strona pilota: alarmy cen (tabela nazw, progi, polecenia)", ["node", "tests/pilot_js/alarmy.test.js"])
     krok("strona pilota: aktualizacja programu (etapy, błędy, kod)", ["node", "tests/pilot_js/akt.test.js"])
+    krok("strona pilota: test po wgraniu (przebieg, ocena, wynik do skopiowania)", ["node", "tests/pilot_js/samotest.test.js"])
     krok("strona pilota: trasy serwera zgodne ze stroną, zakazy przy aktualizacji", ["node", "tests/pilot_js/trasy.test.js"])
     krok("opis wydania (wersja.json) jak w publikacji", [sys.executable, "firmware/wydanie.py", "--probka", wektory / "wydanie"])
     krok("mock/dane.json zgodny z makietami",["node", "tools/mock/generuj.js", "--sprawdz"])

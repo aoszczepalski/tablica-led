@@ -133,6 +133,24 @@ assert.equal((await polecenie('c=alarmusun&n=0')).status, 200);
 al = await obiekt('/api/alarmy');
 assert.equal(al.p.length, 0);
 
+// ---------- Test po wgraniu: cały przebieg na udawanym zegarze, z udawanymi liczbami z rdzenia ----------
+{
+  const strona = {};
+  new Function('document', 'wynik', czytaj(path.join(zrodlo, 'samotest.js')) + '\nwynik.M = SAMOTEST_MODEL;')({ getElementById: () => null }, strona);
+  const M = strona.M;
+  const w = await M.przebieg(M.parametry(3000), {
+    teraz: () => Date.now(),
+    spij: async (ms) => { przesuniecie += ms; },
+    probka: () => obiekt('/api/samotest'),
+    stan,
+    postep: () => {},
+  }, { powod: '' });
+  const o = M.ocen(w);
+  assert.ok(w.sym && o.zaliczony && w.udane === 500, o.powody.join(' '));
+  assert.match(M.tekst(w, o, 'x'), /SYMULACJA/);
+  assert.ok(!/SYMULACJA-DOM|SYMULACJA-TELEFON/.test(M.tekst(w, o, 'x')), 'wynik bez nazw sieci');
+}
+
 // ---------- C2: udawana aktualizacja ----------
 const akt = () => obiekt('/api/akt');
 let a = await akt();

@@ -475,6 +475,21 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
       <summary>Diagnostyka</summary>
       <div>
         <p id="s-tablica" class="opis"></p>
+        <h3>Test po wgraniu</h3>
+        <p class="opis">Sprawdza, czy tablica nie gubi pamięci przy zwykłym używaniu pilota: cisza 130 s, pomiar, 500 zapytań o stan w tempie normalnego odświeżania, cisza 130 s, pomiar. Zaliczony, gdy wolna pamięć wewnętrzna zmieniła się najwyżej o 1 KB (1024 B), a największy wolny blok nie zmalał.</p>
+        <p id="st-czas" class="opis"></p>
+        <p class="opis"><b>Telefon musi przez cały test mieć włączony ekran i tę stronę na wierzchu.</b> Safari usypia kartę po zgaszeniu ekranu, a przerwany test nie może być zaliczony. W iPhonie: Ustawienia, Ekran i jasność, Autoblokada, Nigdy (po teście przywróć) i wyłączony tryb niskiego zużycia energii. W trakcie nie używaj pilota na żadnym telefonie; pozostałe przyciski na tej stronie nic wtedy nie wysyłają.</p>
+        <button type="button" id="st-start" class="glowny">Uruchom test po wgraniu</button>
+        <button type="button" id="st-anuluj" hidden>Anuluj test</button>
+        <p id="st-sym" class="komunikat" hidden>SYMULACJA: to nie jest pomiar tablicy. Liczby o pamięci i połączeniach są udawane, a czasy skrócone.</p>
+        <p id="st-postep" class="opis" role="status" hidden></p>
+        <div id="st-wynik" hidden>
+          <p id="st-ocena" role="status"></p>
+          <textarea id="st-tekst" class="st-tekst" rows="18" readonly aria-label="Wynik testu po wgraniu"></textarea>
+          <button type="button" id="st-kopiuj">Kopiuj wynik</button>
+          <p id="st-kopia" class="opis" role="status"></p>
+        </div>
+        <h3>Odczyty</h3>
         <button type="button" id="test-paneli">Test paneli 1 min</button>
         <p class="opis">Wzornik diod na minutę, potem tablica wraca do poprzedniego ekranu.</p>
         <ul id="diagnostyka" class="opis" role="status"></ul>
@@ -490,6 +505,7 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
   <script src="/napis.js"></script>
   <script src="/alarmy.js"></script>
   <script src="/akt.js"></script>
+  <script src="/samotest.js"></script>
 </body>
 </html>
 )PILOT";
@@ -609,6 +625,7 @@ label.cb input { width: 24px; height: 24px; min-height: 0; margin: 0; flex: none
 .zasady { font-size: .85rem; color: var(--przygaszony); padding-left: 20px; margin: 6px 0; }
 .zasady li { margin: 3px 0; }
 .glowny { background: var(--akcent); color: #06121f; border-color: var(--akcent); font-weight: 700; }
+.st-tekst { width: 100%; max-width: 100%; margin-top: 8px; padding: 8px; background: var(--panel); color: var(--tekst); border: 1px solid var(--linia); border-radius: 8px; font: 16px/1.35 ui-monospace, monospace; -webkit-user-select: text; user-select: text; }
 .glowny[disabled] { background: var(--panel); color: var(--przygaszony); border-color: var(--linia); font-weight: 400; }
 button[disabled] { opacity: .45; cursor: default; }
 /* Rysowanie z telefonu (rysuj.js, makieta docs/makiety/pilot_rysowanie.html). Uwaga: w pełnym ekranie strona jest zablokowana (body.blok). */
@@ -737,6 +754,10 @@ let wKolejce = 0;
 let lancuch = Promise.resolve();
 let bledyZRzedu = 0;
 const CZEKANIA_PONOWIEN = [250, 600, 1200];
+// Tempo normalnego odświeżania stanu; "Test po wgraniu" (samotest.js) pyta w tym samym tempie.
+const ODSTEP_STANU_MS = 3000;
+// "Test po wgraniu" włącza wstrzymanie: tablica ma dostawać tylko zapytania testu, także w ciszy żadnych innych.
+let pilotWstrzymany = false;
 
 async function wyslijRaz(adres, metoda, tresc) {
   const opcje = {
@@ -784,6 +805,7 @@ async function zPonowieniami(adres, metoda, tresc) {
 }
 
 function wyslij(adres, metoda = 'GET', tresc) {
+  if (pilotWstrzymany) return Promise.reject(new Error('trwa test po wgraniu'));
   if (metoda !== 'POST') return zPonowieniami(adres, metoda);
   wKolejce++;
   const wynik = lancuch.then(() => zPonowieniami(adres, metoda, tresc));
@@ -975,7 +997,7 @@ function opisGodziny(ms) {
 }
 
 async function odswiezStan() {
-  if (!sparowany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
+  if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
   try {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
@@ -1320,7 +1342,7 @@ function pokazDiagnostyke() {
 }
 
 async function odswiezKlatke() {
-  if (!sparowany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
+  if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
   czasKlatki = performance.now();
   try {
     const bajty = new Uint8Array(await (await wyslij('/api/klatka')).arrayBuffer());
@@ -1434,6 +1456,7 @@ function start() {
     } catch { /* komunikat pokazuje wyslij() */ }
   });
   $('wyloguj').addEventListener('click', async () => {
+    if (pilotWstrzymany) { komunikat('Trwa test po wgraniu. Najpierw go anuluj.'); return; }
     if (!confirm('Wylogować wszystkie telefony? Każdy będzie musiał się sparować ponownie.')) return;
     try { await wyslij('/api/wyloguj', 'POST'); } catch { /* i tak wracamy do parowania */ }
     pokazParowanie();
@@ -1443,7 +1466,7 @@ function start() {
     if (o.ok) { pokazPilota(); return odswiezStan(); }
     pokazParowanie();
   }).catch(() => { $('parowanie').hidden = false; $('parowanie-opis').textContent = 'Brak połączenia z tablicą.'; });
-  setInterval(odswiezStan, 3000);
+  setInterval(odswiezStan, ODSTEP_STANU_MS);
   setInterval(odswiezKlatke, 1000);
 }
 
@@ -2141,6 +2164,7 @@ const RYS_MODEL = (() => {
 
   // sieć
   async function zapytanie(adres, metoda, tresc) {
+    if (typeof pilotWstrzymany !== 'undefined' && pilotWstrzymany) throw new Error('trwa test po wgraniu');
     const opcje = { method: metoda, credentials: 'same-origin', cache: 'no-store', headers: metoda === 'POST' ? { 'X-Pilot': '1' } : {} };
     if (tresc !== undefined) { opcje.body = tresc; opcje.headers['Content-Type'] = typeof tresc === 'string' ? 'text/plain; charset=utf-8' : 'application/octet-stream'; }
     return fetch(adres, opcje);
@@ -3286,6 +3310,294 @@ const AKT_MODEL = (() => {
     if (document.hidden) return;
     if ($('akt-sek').open || (akt && (M.zajety(akt.s) || akt.kodS > 0)) || cel) pobierz();
   }, 1500);
+})();
+)PILOT";
+
+const char kPilotSelfTestJs[] = R"PILOT('use strict';
+// "Test po wgraniu" (sekcja Diagnostyka). Przebieg: cisza, pomiar, 500 zapytań o stan w tempie normalnego
+// odświeżania, cisza, pomiar. Pomiar to GET /api/samotest (firmware/logika/samotest). Na czas testu pilot.js nie
+// wysyła nic innego (pilotWstrzymany). Przerwany test, restart tablicy albo brak pomiaru nigdy nie dają ZALICZONY.
+// SAMOTEST_MODEL: przebieg, ocena i tekst wyniku bez przeglądarki (tests/pilot_js/samotest.test.js).
+// Wymaga pilot.js (globalne: $, zPonowieniami, pilotWstrzymany, ODSTEP_STANU_MS, zaplanujStan, czasTrwania).
+const SAMOTEST_MODEL = (() => {
+  // Cisza 130 s: połączenie zamknięte przez tablicę zostaje w TIME_WAIT lwIP 120 s (jak kSettleMs w pilot_serwer.cpp).
+  // Cisza jest też przed pierwszym pomiarem, żeby oba pomiary były w takich samych warunkach.
+  const parametry = (odstepMs) => ({
+    zapytan: 500, odstepMs, ciszaMs: 130000, pomiarow: 3, progB: 1024,
+    lukaMs: 10000,           // o tyle spóźniony zegar strony znaczy, że telefon ją uśpił
+    najdluzejMs: 60000,      // jedno zapytanie trwające dłużej: jak wyżej
+    bezLacznosciMs: 90000,   // tyle samych nieudanych zapytań kończy test
+  });
+  // W symulatorze nie ma czego mierzyć: te same kroki, tylko szybko.
+  const skrocone = (p) => ({ ...p, odstepMs: 20, ciszaMs: 5000 });
+  const przewidywanyMs = (p) => 2 * p.ciszaMs + p.zapytan * p.odstepMs + 2 * (p.pomiarow - 1) * p.odstepMs;
+
+  class Stop extends Error {
+    constructor(powod, restart = false) {
+      super(powod);
+      this.restart = restart;
+    }
+  }
+
+  // io: teraz() w ms, spij(ms), probka() i stan() (obiekty z tablicy, błąd: wyjątek), postep(opis).
+  // sygnal.powod: niepusty, gdy użytkownik anulował albo strona zniknęła z ekranu.
+  async function przebieg(parametryTablicy, io, sygnal) {
+    let p = parametryTablicy;
+    const w = { p, przed: null, po: null, start: null, udane: 0, nieudane: 0, obce: 0, czasMs: 0, przerwany: '', restart: false, sym: false, odStartuS: 0 };
+    const poczatek = io.teraz();
+    let koniecSerii = 0;
+    const pilnuj = () => { if (sygnal.powod) throw new Stop(sygnal.powod); };
+
+    async function czekaj(ms, faza) {
+      const koniec = io.teraz() + ms;
+      for (;;) {
+        pilnuj();
+        const zostalo = koniec - io.teraz();
+        if (zostalo <= 0) return;
+        if (faza) io.postep({ faza, zostaloMs: zostalo, udane: w.udane, p });
+        const kawalek = Math.min(zostalo, 1000);
+        const przed = io.teraz();
+        await io.spij(kawalek);
+        pilnuj();
+        if (io.teraz() - przed > kawalek + p.lukaMs) throw new Stop('telefon uśpił stronę (zgaszony ekran albo inna aplikacja)');
+      }
+    }
+
+    // Zapytanie z powtarzaniem; restart tablicy rozpoznajemy po numerze uruchomienia i czasie od startu.
+    async function zapytaj(co) {
+      let pierwszyBlad = 0;
+      for (;;) {
+        pilnuj();
+        const przed = io.teraz();
+        let o = null;
+        try {
+          o = await co();
+        } catch (blad) {
+          if (blad && blad.message === 'brak parowania') throw new Stop('telefon nie jest już sparowany z tablicą');
+        }
+        pilnuj();
+        if (io.teraz() - przed > p.najdluzejMs) throw new Stop('telefon uśpił stronę albo tablica nie odpowiadała ponad minutę');
+        if (o) {
+          if (o.odStartuS < w.odStartuS || (w.start !== null && o.start !== undefined && o.start !== w.start)) {
+            w.odStartuS = o.odStartuS;
+            throw new Stop('tablica uruchomiła się ponownie w trakcie testu', true);
+          }
+          w.odStartuS = o.odStartuS;
+          return o;
+        }
+        w.nieudane++;
+        if (!pierwszyBlad) pierwszyBlad = przed;
+        if (io.teraz() - pierwszyBlad >= p.bezLacznosciMs) throw new Stop('brak łączności z tablicą (tak wygląda też jej restart albo zawieszenie)');
+        await czekaj(p.odstepMs);
+      }
+    }
+
+    // Kilka próbek: bierzemy największą wolną pamięć i blok, żeby chwilowe pobieranie danych nie udawało ubytku.
+    async function pomiar() {
+      const probki = [];
+      for (let i = 0; i < p.pomiarow; i++) {
+        if (i) await czekaj(p.odstepMs);
+        io.postep({ faza: 'pomiar', udane: w.udane, p });
+        probki.push(await zapytaj(io.probka));
+      }
+      const ostatnia = probki[probki.length - 1];
+      return {
+        ...ostatnia,
+        wolna: Math.max(...probki.map((s) => s.wolna)),
+        blok: Math.max(...probki.map((s) => s.blok)),
+        zapytaniaPierwsze: probki[0].zapytania,
+      };
+    }
+
+    try {
+      // Rozpoznanie przed ciszą: wersja, numer uruchomienia i czy to symulator.
+      const pierwsza = await zapytaj(io.probka);
+      w.start = pierwsza.start;
+      w.sym = !!pierwsza.sym;
+      w.wersja = pierwsza.wersja;
+      w.restartPowod = pierwsza.restart;
+      if (w.sym) p = w.p = skrocone(p);
+      await czekaj(p.ciszaMs, 'cisza-przed');
+      w.przed = await pomiar();
+      let nastepne = io.teraz() + p.odstepMs;
+      const nieudanePrzed = w.nieudane;
+      while (w.udane < p.zapytan) {
+        await czekaj(nastepne - io.teraz());
+        nastepne = io.teraz() + p.odstepMs;
+        await zapytaj(io.stan);
+        w.udane++;
+        io.postep({ faza: 'zapytania', udane: w.udane, p });
+      }
+      koniecSerii = w.udane + w.nieudane - nieudanePrzed;
+      await czekaj(p.ciszaMs, 'cisza-po');
+      w.po = await pomiar();
+      // Zapytania obsłużone przez tablicę między pomiarami, których nie wysłał ten test (zapas na ciche ponowienia).
+      w.obce = Math.max(0, w.po.zapytaniaPierwsze - w.przed.zapytania - koniecSerii - 1);
+    } catch (blad) {
+      if (!(blad instanceof Stop)) throw blad;
+      w.przerwany = blad.message;
+      w.restart = blad.restart;
+    }
+    w.czasMs = io.teraz() - poczatek;
+    return w;
+  }
+
+  const znak = (n) => (n > 0 ? '+' : '') + n;
+
+  function ocen(w) {
+    const powody = [];
+    const uwagi = [];
+    let netto = null;
+    let blok = null;
+    if (w.restart) powody.push('Tablica uruchomiła się ponownie w trakcie testu.');
+    else if (w.przerwany) powody.push(`Test przerwany: ${w.przerwany}.`);
+    if (w.przed && w.po) {
+      netto = w.po.wolna - w.przed.wolna;
+      blok = w.po.blok - w.przed.blok;
+      if (netto < -w.p.progB) powody.push(`Ubyło ${-netto} B pamięci wewnętrznej (próg ${w.p.progB} B).`);
+      if (netto > w.p.progB) powody.push(`Przybyło ${netto} B, więcej niż próg ${w.p.progB} B: pierwszy pomiar był zaniżony (np. trwało pobieranie danych). Powtórz test.`);
+      if (blok < 0) powody.push(`Największy wolny blok zmalał o ${-blok} B.`);
+      if (w.po.buforZmian > w.przed.buforZmian) uwagi.push('Bufor odpowiedzi stanu zmienił pojemność w trakcie testu.');
+      if (w.obce > 5) uwagi.push(`Tablica obsłużyła ${w.obce} zapytań spoza testu (inny telefon albo karta): wynik może być zakłócony.`);
+    } else if (!powody.length) {
+      powody.push('Brak obu pomiarów.');
+    }
+    if (w.udane < w.p.zapytan && !powody.length) powody.push(`Przeszło tylko ${w.udane} z ${w.p.zapytan} zapytań.`);
+    if (w.nieudane > 0) uwagi.push(`Nieudane zapytania po drodze: ${w.nieudane}.`);
+    return { zaliczony: powody.length === 0, powody, uwagi, netto, blok };
+  }
+
+  const trwanie = (ms) => {
+    const s = Math.round(ms / 1000);
+    return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  };
+
+  // Samowystarczalny wynik do skopiowania. Tylko pola z /api/samotest: bez PIN-u, tokenów, nazw sieci i adresów.
+  function tekst(w, o, data) {
+    const p = w.p;
+    const linie = [`TEST PO WGRANIU: ${o.zaliczony ? 'ZALICZONY' : 'NIEZALICZONY'}`];
+    if (w.sym) linie.push('SYMULACJA: to nie jest pomiar tablicy, liczby są udawane, a czasy skrócone.');
+    for (const x of o.powody) linie.push('Powód: ' + x);
+    for (const x of o.uwagi) linie.push('Uwaga: ' + x);
+    linie.push(`Data (zegar telefonu): ${data}`);
+    linie.push(`Wersja programu: ${w.wersja || 'nieznana'}`);
+    linie.push(`Od startu tablicy: ${w.start === null ? 'nieznane' : trwanie(w.odStartuS * 1000)}; powód ostatniego restartu: ${w.restartPowod || 'nieznany'}`);
+    linie.push(`Zapytania o stan: ${w.udane} z ${p.zapytan}, co ${p.odstepMs / 1000} s; cisza przed i po: ${p.ciszaMs / 1000} s; czas testu: ${trwanie(w.czasMs)}`);
+    const para = (nazwa, klucz, jedn = ' B') => {
+      const a = w.przed ? w.przed[klucz] + jedn : 'brak';
+      const b = w.po ? w.po[klucz] + jedn : 'brak';
+      linie.push(`${nazwa}: przed ${a}, po ${b}`);
+    };
+    para('Wolna pamięć wewnętrzna', 'wolna');
+    linie.push(`Netto po ciszy: ${o.netto === null ? 'brak' : znak(o.netto) + ' B'} (próg +-${p.progB} B)`);
+    para('Największy wolny blok', 'blok');
+    linie.push(`Zmiana bloku: ${o.blok === null ? 'brak' : znak(o.blok) + ' B'} (nie może zmaleć)`);
+    para('Najmniej wolnej od startu', 'minimum');
+    para('Bufor stanu, pojemność', 'buforPoj');
+    para('Bufor stanu, zmiany pojemności od startu', 'buforZmian', '');
+    para('Bufor stanu, największa odpowiedź', 'buforSzczyt');
+    para('Bufor stanu, zbudowane odpowiedzi', 'buforZbudowano', '');
+    para('Gniazda otwarte', 'gniazda', '');
+    para('Gniazda, najwięcej od startu', 'gniazdaMax', '');
+    para('Zamknięcia przez telefon (od startu)', 'zamkKlient', '');
+    para('Zamknięcia przez tablicę, z TIME_WAIT (od startu)', 'zamkSerwer', '');
+    para('Zamknięcia: reset albo błąd (od startu)', 'zamkInne', '');
+    return linie.join('\n');
+  }
+
+  return { parametry, skrocone, przewidywanyMs, przebieg, ocen, tekst, trwanie };
+})();
+
+(() => {
+  if (!document.getElementById('st-start')) return;
+  const M = SAMOTEST_MODEL;
+  let sygnal = null;  // niepusty obiekt: test trwa
+
+  $('st-czas').textContent = `Przewidywany czas: ${M.trwanie(M.przewidywanyMs(M.parametry(ODSTEP_STANU_MS)))} ` +
+    `(zapytanie o stan co ${ODSTEP_STANU_MS / 1000} s, jak przy zwykłym odświeżaniu).`;
+
+  async function pobierz(adres) {
+    const odpowiedz = await zPonowieniami(adres, 'GET');
+    if (!odpowiedz.ok) throw new Error('błąd ' + odpowiedz.status);
+    return odpowiedz.json();
+  }
+
+  function postep(x) {
+    const e = $('st-postep');
+    $('st-sym').hidden = x.p.odstepMs >= ODSTEP_STANU_MS;
+    if (x.faza === 'cisza-przed') e.textContent = `Cisza przed pomiarem: jeszcze ${M.trwanie(x.zostaloMs)}. Strona nic nie wysyła.`;
+    else if (x.faza === 'cisza-po') e.textContent = `Cisza po zapytaniach: jeszcze ${M.trwanie(x.zostaloMs)}. Strona nic nie wysyła.`;
+    else if (x.faza === 'zapytania') e.textContent = `Zapytania: ${x.udane} z ${x.p.zapytan}, zostało ok. ${M.trwanie((x.p.zapytan - x.udane) * x.p.odstepMs + x.p.ciszaMs)}.`;
+    else e.textContent = 'Pomiar...';
+  }
+
+  function przyciski(trwa) {
+    $('st-start').hidden = trwa;
+    $('st-anuluj').hidden = !trwa;
+    $('st-postep').hidden = !trwa;
+  }
+
+  async function uruchom() {
+    if (sygnal) return;
+    sygnal = { powod: '' };
+    pilotWstrzymany = true;
+    przyciski(true);
+    $('st-wynik').hidden = true;
+    $('st-sym').hidden = true;
+    $('st-kopia').textContent = '';
+    $('st-postep').textContent = 'Zaczynam...';
+    let w = null;
+    try {
+      w = await M.przebieg(M.parametry(ODSTEP_STANU_MS), {
+        teraz: () => Date.now(),
+        spij: (ms) => new Promise((r) => setTimeout(r, ms)),
+        probka: () => pobierz('/api/samotest'),
+        stan: () => pobierz('/api/stan'),
+        postep,
+      }, sygnal);
+    } catch (blad) {
+      $('st-postep').textContent = 'Test się nie udał: ' + blad.message;
+    }
+    sygnal = null;
+    pilotWstrzymany = false;
+    przyciski(false);
+    zaplanujStan();
+    if (!w) { $('st-postep').hidden = false; return; }
+    const o = M.ocen(w);
+    $('st-sym').hidden = !w.sym;
+    $('st-ocena').textContent = (o.zaliczony ? 'ZALICZONY' : 'NIEZALICZONY') + (w.sym ? ' (symulacja)' : '') +
+      (o.powody.length ? '. ' + o.powody.join(' ') : '.');
+    $('st-ocena').className = o.zaliczony ? 'dobry' : 'komunikat';
+    $('st-tekst').value = M.tekst(w, o, new Date().toLocaleString('pl-PL'));
+    $('st-wynik').hidden = false;
+  }
+
+  // iPhone po http nie ma navigator.clipboard (tylko https), więc zaznaczamy tekst i kopiujemy starym sposobem.
+  // Musi to nastąpić od razu w obsłudze dotknięcia. Gdy i to się nie uda, tekst zostaje zaznaczony do ręcznej kopii.
+  function kopiujZaznaczone() {
+    const pole = $('st-tekst');
+    pole.focus();
+    pole.select();
+    pole.setSelectionRange(0, pole.value.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    $('st-kopia').textContent = ok ? 'Skopiowano.' : 'Nie udało się skopiować samo. Tekst jest zaznaczony: przytrzymaj go i wybierz Kopiuj.';
+  }
+
+  function kopiuj() {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText($('st-tekst').value).then(() => { $('st-kopia').textContent = 'Skopiowano.'; }, kopiujZaznaczone);
+    } else {
+      kopiujZaznaczone();
+    }
+  }
+
+  $('st-start').addEventListener('click', () => { uruchom(); });
+  $('st-anuluj').addEventListener('click', () => { if (sygnal) sygnal.powod = 'anulowany przyciskiem'; });
+  $('st-kopiuj').addEventListener('click', kopiuj);
+  const zniknela = () => { if (sygnal && !sygnal.powod) sygnal.powod = 'strona zniknęła z ekranu (zgaszony ekran albo inna aplikacja)'; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) zniknela(); });
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', zniknela);
 })();
 )PILOT";
 

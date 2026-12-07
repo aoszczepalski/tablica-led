@@ -4,7 +4,8 @@
 //   /api/klatka    klatka 128x64 RGB z rdzenia,
 //   /api/polecenie to samo polecenie, rozbierane przez fw::commandFromArgs i wykonywane przez core/remote,
 //   /api/plan, /api/rysuj, /api/rysunki, /api/alarmy: te same usługi co w firmware/logika,
-//   /api/akt       UDAWANA aktualizacja programu (przebieg z firmware/logika/aktualizacja, nic nie jest pobierane).
+//   /api/akt       UDAWANA aktualizacja programu (przebieg z firmware/logika/aktualizacja, nic nie jest pobierane),
+//   /api/samotest  "Test po wgraniu" z UDAWANYMI liczbami o pamięci (to nie pomiar).
 // Test tests/sim/pilot_strona.mjs pilnuje, że każdy adres, o który pyta strona, ma tu odpowiedź.
 // Niczego nie liczymy w JS: ekrany, plan i dostępność kafli (tabela wyboru) pochodzą z rdzenia.
 // Ładowany jako zwykły skrypt przed pilot.js (musi podmienić fetch, zanim pilot zada pierwsze pytanie).
@@ -164,6 +165,8 @@
         return planDoby(2, opcje, teraz);
       case '/api/plan/domyslny':
         return planDoby(3, undefined, teraz);
+      case '/api/samotest':
+        return surowyJson(rdzen.samotest(teraz));
       case '/api/akt':
         return surowyJson(rdzen.aktualizacja(teraz));
       case '/api/rysuj': case '/api/rysuj/sesja': case '/api/plotno': case '/api/rysunki': case '/api/rysunki/zapisz':

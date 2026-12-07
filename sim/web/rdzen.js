@@ -194,6 +194,11 @@ export async function wczytajRdzen(bajty) {
       const dl = status ? x.tl_akt_length() : 0;
       return { status, tekst: new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_akt_ptr(), dl)) };
     },
+    // "Test po wgraniu": GET /api/samotest z udawanymi liczbami (sym=1).
+    samotest(teraz = Date.now()) {
+      const dl = x.tl_selftest_json(teraz);
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_selftest_ptr(), dl));
+    },
     aktualizacja(teraz = Date.now()) {
       const dl = x.tl_akt_json(teraz);
       return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_akt_ptr(), dl));

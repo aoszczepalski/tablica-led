@@ -87,6 +87,15 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | Symulator pilota | Udawana aktualizacja | ten sam sterownik i przebieg co na tablicy, udawane wydanie i plik, potwierdzenie 30 s zamiast 5 min | pokazuje wszystkie etapy bez czekania; wyraznie opisana jako symulacja |
 | Symulator pilota | Druga siec w Diagnostyce | udawane nazwy SYMULACJA-DOM i SYMULACJA-TELEFON | symulator nie ma WiFi, a wiersz ma byc widoczny |
 | Symulator pilota | Test przed publikacja strony | w proby blokuje, w strona tylko ostrzega (continue-on-error) | blad strony pilota nie moze wstrzymac danych ani instalatora |
+| Test po wgraniu | Dlugosc ciszy (wlasciciel pisal 70 s) | 130 s | TIME_WAIT w lwIP trwa 120 s; tak samo mierzy `pilot_serwer.cpp` (kSettleMs) |
+| Test po wgraniu | Cisza takze przed pierwszym pomiarem | tak, 130 s (caly test 29 min 32 s zamiast ok. 27 min) | oba pomiary w tych samych warunkach; bez tego bloki z wczesniejszego uzywania pilota zawyzalyby netto i mogly ukryc ubytek |
+| Test po wgraniu | Ile probek w pomiarze | 3 co 3 s, liczy sie najwieksza wolna pamiec i blok | chwilowe pobieranie danych nie udaje ubytku; trwaly ubytek widac w kazdej probce |
+| Test po wgraniu | Netto "ok. +-1 KB" | dokladnie 1024 B w obie strony; duzy przyrost tez NIEZALICZONY z podpowiedzia powtorzenia | przyrost ponad prog znaczy zly punkt odniesienia |
+| Test po wgraniu | "Blok bez spadku" | zaden spadek, nawet o 1 B | doslownie wg wymagania; gdyby na sprzecie blok drgal, prog do decyzji po pomiarze |
+| Test po wgraniu | Zmiana pojemnosci bufora stanu i zapytania z innego telefonu | uwaga w wyniku, bez zmiany oceny | progi wlasciciela to pamiec i blok |
+| Test po wgraniu | Zgaszony ekran w czasie ciszy | tez przerywa test | jedna prosta zasada: strona zniknela, test niewazny |
+| Test po wgraniu | Podglad klatki w trakcie | wstrzymany razem z reszta strony | 500 zapytan stanu co 3 s to mniej niz zwykle uzycie (stan co 3 s i klatka co 1 s) |
+| Test po wgraniu | Symulator | cisza 5 s, zapytania co 20 ms, liczby udawane i stale | 30 minut czekania na udawane liczby nic by nie sprawdzilo |
 
 ## Blokady
 

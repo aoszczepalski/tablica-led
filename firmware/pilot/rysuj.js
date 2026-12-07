@@ -179,6 +179,7 @@ const RYS_MODEL = (() => {
 
   // sieć
   async function zapytanie(adres, metoda, tresc) {
+    if (typeof pilotWstrzymany !== 'undefined' && pilotWstrzymany) throw new Error('trwa test po wgraniu');
     const opcje = { method: metoda, credentials: 'same-origin', cache: 'no-store', headers: metoda === 'POST' ? { 'X-Pilot': '1' } : {} };
     if (tresc !== undefined) { opcje.body = tresc; opcje.headers['Content-Type'] = typeof tresc === 'string' ? 'text/plain; charset=utf-8' : 'application/octet-stream'; }
     return fetch(adres, opcje);

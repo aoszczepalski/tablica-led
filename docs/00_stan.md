@@ -64,3 +64,7 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 
 ## Pilot w symulatorze (7.12.2026)
 - Naprawiony edytor planu doby (brakujący `plan.js` i adresy planu); aktualizacja programu udawana i opisana jako symulacja. Sprawdzone lokalnie (kompilator zig): test `tests/sim/pilot_strona.mjs` i przeglądarka (plan, aktualizacja, sieci). Wersja z Emscriptena i publikacja niesprawdzone.
+
+## Test po wgraniu w pilocie (7.12.2026)
+- W kodzie (Diagnostyka strony pilota, `/api/samotest`, symulator); testy komputerowe zielone. Kompilacja firmware (CI), wynik na tablicy, kopiowanie na iPhonie i 30 minut z włączonym ekranem niesprawdzone. Opis i kroki: `docs/wydanie_lista_zmian_nastepne.md`.
+

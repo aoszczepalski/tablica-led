@@ -139,6 +139,7 @@ def buduj(kompilator=None, podglad=False):
     zrodla = [*sorted((KORZEN / "core").rglob("*.cpp")), KORZEN / "firmware" / "logika" / "pilot.cpp", KORZEN / "firmware" / "logika" / "rysunki.cpp",
               KORZEN / "firmware" / "logika" / "napis_zapis.cpp", KORZEN / "firmware" / "logika" / "plan_zapis.cpp",
               KORZEN / "firmware" / "logika" / "alarmy_zapis.cpp",
+              KORZEN / "firmware" / "logika" / "samotest.cpp",
               # Udawana aktualizacja w /pilot/ i ekran z kodem.
               *(KORZEN / "firmware" / "logika" / n for n in ("aktualizacja.cpp", "sha256.cpp", "ota_zasady.cpp",
                                                            "ekrany_pomocnicze.cpp", "uklad_paneli.cpp")), API]

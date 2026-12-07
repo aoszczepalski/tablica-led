@@ -472,6 +472,21 @@
       <summary>Diagnostyka</summary>
       <div>
         <p id="s-tablica" class="opis"></p>
+        <h3>Test po wgraniu</h3>
+        <p class="opis">Sprawdza, czy tablica nie gubi pamięci przy zwykłym używaniu pilota: cisza 130 s, pomiar, 500 zapytań o stan w tempie normalnego odświeżania, cisza 130 s, pomiar. Zaliczony, gdy wolna pamięć wewnętrzna zmieniła się najwyżej o 1 KB (1024 B), a największy wolny blok nie zmalał.</p>
+        <p id="st-czas" class="opis"></p>
+        <p class="opis"><b>Telefon musi przez cały test mieć włączony ekran i tę stronę na wierzchu.</b> Safari usypia kartę po zgaszeniu ekranu, a przerwany test nie może być zaliczony. W iPhonie: Ustawienia, Ekran i jasność, Autoblokada, Nigdy (po teście przywróć) i wyłączony tryb niskiego zużycia energii. W trakcie nie używaj pilota na żadnym telefonie; pozostałe przyciski na tej stronie nic wtedy nie wysyłają.</p>
+        <button type="button" id="st-start" class="glowny">Uruchom test po wgraniu</button>
+        <button type="button" id="st-anuluj" hidden>Anuluj test</button>
+        <p id="st-sym" class="komunikat" hidden>SYMULACJA: to nie jest pomiar tablicy. Liczby o pamięci i połączeniach są udawane, a czasy skrócone.</p>
+        <p id="st-postep" class="opis" role="status" hidden></p>
+        <div id="st-wynik" hidden>
+          <p id="st-ocena" role="status"></p>
+          <textarea id="st-tekst" class="st-tekst" rows="18" readonly aria-label="Wynik testu po wgraniu"></textarea>
+          <button type="button" id="st-kopiuj">Kopiuj wynik</button>
+          <p id="st-kopia" class="opis" role="status"></p>
+        </div>
+        <h3>Odczyty</h3>
         <button type="button" id="test-paneli">Test paneli 1 min</button>
         <p class="opis">Wzornik diod na minutę, potem tablica wraca do poprzedniego ekranu.</p>
         <ul id="diagnostyka" class="opis" role="status"></ul>
@@ -487,5 +502,6 @@
   <script src="/napis.js"></script>
   <script src="/alarmy.js"></script>
   <script src="/akt.js"></script>
+  <script src="/samotest.js"></script>
 </body>
 </html>

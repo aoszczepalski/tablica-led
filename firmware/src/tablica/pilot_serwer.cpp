@@ -29,6 +29,7 @@
 #include "napis_zapis.h"
 #include "plan_zapis.h"
 #include "rysowanie.h"
+#include "samotest.h"
 #include "stosy.h"
 #include "pilot_strona.h"
 #include "samoloty.h"
@@ -498,6 +499,44 @@ bool handleUpdateCommand(const char* query) {
 void handleUpdateGet() {
   if (!admit(false, true)) return;
   sendJson(200, updateStatusJson());
+}
+
+// "Test po wgraniu" (samotest.js): liczby o pamięci i połączeniach pod osobnym adresem. Bufor na stosie, bez alokacji.
+void handleSelfTest() {
+  if (!admit(false, true)) return;
+  fw::SelfTestSample sample;
+  sample.freeInternal = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  sample.largestBlock = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  sample.minFreeInternal = static_cast<uint32_t>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+  if (statusBuffer != nullptr) {
+    Guard guard;
+    const fw::ResponseBufferStats& stats = statusBuffer->stats();
+    sample.bufferCapacity = stats.capacity;
+    sample.bufferChanges = stats.capacityChanges;
+    sample.bufferPeak = stats.peakBytes;
+    sample.bufferBuilds = stats.builds;
+  }
+  int fds[kMaxSockets];
+  size_t clients = kMaxSockets;
+  if (httpServer != nullptr && httpd_get_client_list(httpServer, &clients, fds) == ESP_OK) {
+    sample.openSockets = static_cast<uint32_t>(clients);
+  }
+  sample.peakSockets = requestMemory.peakSockets > sample.openSockets ? requestMemory.peakSockets : sample.openSockets;
+  sample.closedByClient = closedByClient;
+  sample.closedByServer = closedByServer;
+  sample.closedOther = closedOther;
+  sample.requests = requestsHandled;
+  sample.uptimeS = esp_timer_get_time() / 1000000;
+  static const uint32_t bootId = esp_random();
+  sample.bootId = bootId;
+  sample.version = WERSJA;
+  sample.resetReason = resetReasonName(esp_reset_reason());
+  char text[fw::kSelfTestJsonCapacity];
+  if (fw::selfTestJson(text, sizeof text, sample) == 0) {
+    sendJson(500, "{\"blad\":\"za duzy\"}");
+    return;
+  }
+  sendJson(200, text);
 }
 
 void handleCommand() {
@@ -988,6 +1027,7 @@ void handlePlanJs() { servePage("text/javascript; charset=utf-8", kPilotPlanJs, 
 void handleTextJs() { servePage("text/javascript; charset=utf-8", kPilotTextJs, false); }
 void handleAlarmsJs() { servePage("text/javascript; charset=utf-8", kPilotAlarmsJs, false); }
 void handleUpdateJs() { servePage("text/javascript; charset=utf-8", kPilotUpdateJs, false); }
+void handleSelfTestJs() { servePage("text/javascript; charset=utf-8", kPilotSelfTestJs, false); }
 void handlePage() { servePage("text/html; charset=utf-8", kPilotIndex, true); }
 void handleCss() { servePage("text/css; charset=utf-8", kPilotCss, false); }
 void handleJs() { servePage("text/javascript; charset=utf-8", kPilotJs, false); }
@@ -1037,6 +1077,8 @@ bool startHttpServer() {
       {"/api/alarmy", HTTP_GET, handleAlarmsGet},
       {"/akt.js", HTTP_GET, handleUpdateJs},
       {"/api/akt", HTTP_GET, handleUpdateGet},
+      {"/samotest.js", HTTP_GET, handleSelfTestJs},
+      {"/api/samotest", HTTP_GET, handleSelfTest},
       {"/api/rysuj", HTTP_POST, handleDrawPacket},
       {"/api/rysuj/sesja", HTTP_POST, handleDrawSession},
       {"/api/plotno", HTTP_GET, handleCanvas},

@@ -45,3 +45,23 @@ Po wydaniu 7.12.2026 (które jest na main bez tych zmian). Na sprzęcie nieuruch
 1. `/pilot/`: rozwiń **Plan doby**, wybierz przykład, **Zapisz na tablicy**.
 2. **Aktualizacja programu**: Sprawdź, Zainstaluj, przepisz kod widoczny na udawanej tablicy u góry strony.
 3. Rysowanie, napis z odliczaniem, alarmy cen (alarm zapala dopiero nowy plik danych).
+
+## Test po wgraniu (Diagnostyka pilota, 7.12.2026, na sprzęcie nieuruchomione)
+
+**Zmiany:**
+- W sekcji **Diagnostyka** przycisk **Uruchom test po wgraniu**: cisza 130 s, pomiar, 500 zapytań o stan co 3 s (tempo zwykłego odświeżania), cisza 130 s, pomiar. Przewidywany czas **29 min 32 s** (liczony na stronie z tempa w `pilot.js`).
+- Wynik: **ZALICZONY**, gdy wolna pamięć wewnętrzna zmieniła się najwyżej o 1024 B (w obie strony), a największy wolny blok nie zmalał. Do tego bufor stanu, gniazda, zamknięcia połączeń, czas od startu, wersja i **Kopiuj wynik** (bez PIN-u, tokenów, nazw sieci i adresów).
+- **NIEZALICZONY** zawsze przy: anulowaniu, zniknięciu strony z ekranu, uśpieniu telefonu, braku łączności przez 90 s, restarcie tablicy.
+- W czasie testu strona nie wysyła nic poza zapytaniami testu (stoi też podgląd i odświeżanie), więc tablica ma mniej pracy niż przy zwykłym używaniu pilota.
+- Nowe adresy `/samotest.js` i `/api/samotest` (tras 33 z limitu 40). `/api/stan` bez zmian. Odpowiedź testu powstaje w buforze na stosie, bez alokacji; dwie nowe trasy zajmują trochę pamięci wewnętrznej w serwerze HTTP (niezmierzone).
+- W symulatorze (`/pilot/`) test działa skrócony, z udawanymi liczbami i czerwonym opisem SYMULACJA.
+
+**Co przetestować na iPhonie (Safari), po wgraniu:**
+1. Ustawienia, Ekran i jasność, Autoblokada: Nigdy. Wyłączony tryb niskiego zużycia energii. Pilot tylko na jednym telefonie.
+2. **Diagnostyka**, **Uruchom test po wgraniu**, poczekać ok. 30 minut z włączonym ekranem.
+3. **Kopiuj wynik** i wkleić do wiadomości. Telefon po http nie ma zwykłego schowka przeglądarki, więc działa sposób zapasowy: sprawdzić, czy wkleja się cały tekst. Gdy strona napisze, że się nie udało, przytrzymać zaznaczony tekst i wybrać Kopiuj.
+4. Osobno: uruchomić i po minucie zgasić ekran: po powrocie ma być NIEZALICZONY z powodem. To samo **Anuluj test**.
+5. Przed testem warto, żeby tablica popracowała kilka minut po wgraniu. Pobieranie danych w trakcie może zmienić wynik: przy NIEZALICZONY powtórzyć raz i przesłać oba.
+
+**Niekompilowane lokalnie:** zmiany w `pilot_serwer.cpp` (kompiluje je tylko workflow `firmware`).
+
