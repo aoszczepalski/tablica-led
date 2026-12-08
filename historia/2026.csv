@@ -515,3 +515,6 @@ data,klucz,wartosc,zrodlo
 2026-12-07,10y_DK,3.019,riksbank_DK
 2026-12-07,10y_FI,3.591,riksbank_FI
 2026-12-07,stopa_GB,4.0,boe_stopa
+2026-12-08,pasek_EURPLN,4.4382,nbp_eur
+2026-12-08,pasek_USDPLN,4.0913,nbp_usd
+2026-12-08,pasek_GBPPLN,5.3146,nbp_gbp
