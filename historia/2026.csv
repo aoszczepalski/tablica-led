@@ -525,3 +525,6 @@ data,klucz,wartosc,zrodlo
 2026-12-07,stopa_CA,2.5,boc_stopa
 2026-12-07,stopa_US,4.0,nyfed
 2026-12-08,pasek_EURUSD,1.0846,ebc_eurusd
+2026-12-08,10y_PL,6.08,bondspot
+2026-12-08,10y_BE,4.19,nbb
+2026-12-07,10y_CA,3.75,boc
