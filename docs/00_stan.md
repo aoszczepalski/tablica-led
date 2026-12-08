@@ -70,3 +70,5 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 
 
 - CI: C2 i symulator (047813d) zielone: rdzen, kompilacja, proby; RAM 86 004 B (26,2%), flash 2 021 709 B (60,5%).
+
+- CI: prog miesiecznych 10Y i pomiar ciszy pilota (30328ff): rdzen i kompilacja zielone, RAM 86 052 B (26,3%), flash 2 039 281 B (61,0%). Na sprzecie i w produkcji nieuruchomione (wejda z wydaniem 10.12).
