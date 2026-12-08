@@ -69,3 +69,7 @@ Po wydaniu 7.12.2026 (które jest na main bez tych zmian). Na sprzęcie nieuruch
 ## 10Y LT i próg dla serii miesięcznych (8.12.2026)
 
 Wartość 4,57 jest prawdziwa (EBC i Eurostat, szacunek, rewizja czerwca-października). Dla rentowności miesięcznych próg kwarantanny wynika teraz z historii serii (`docs/03_dane.md`). Zmiana tylko w automacie: zacznie działać po scaleniu do `main`.
+
+## Pomiar ciszy pilota (8.12.2026)
+
+Odczyt z 9c569bc: "po 130 s ciszy: -4620 B" przy 4 otwartych gniazdach, a cała pamięć stała, więc to nie wyciek. Wiersz "pamięć pilota" pokazuje teraz liczbę gniazd otwartych w chwili pomiaru i osobno wynik po zamknięciu wszystkich gniazd i 130 s. Telefon bywa, że trzyma połączenia długo: zamknij kartę pilota i poczekaj ok. 3 minuty, potem otwórz i odczytaj.

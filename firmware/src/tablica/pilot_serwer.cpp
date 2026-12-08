@@ -30,6 +30,7 @@
 #include "plan_zapis.h"
 #include "rysowanie.h"
 #include "samotest.h"
+#include "pomiar_ciszy.h"
 #include "stosy.h"
 #include "pilot_strona.h"
 #include "samoloty.h"
@@ -166,8 +167,6 @@ struct RequestMemory {
   int32_t worstDrop = 0;        // największe zajęcie w trakcie jednego zapytania (bajty)
   uint32_t worstBlockLoss = 0;  // największy spadek największego wolnego bloku w jednym zapytaniu
   uint32_t stackFree = 0xffffffffu;  // najmniej wolnego stosu zadania serwera (bajty)
-  int32_t settledNet = 0;       // wolne po 130 s ciszy (gniazda po zamknięciu zwolnione) minus wolne przed serią
-  uint32_t settledCount = 0;    // ile takich pomiarów
   uint32_t openSockets = 0;     // otwarte połączenia klientów teraz (po ostatnim zapytaniu)
   uint32_t peakSockets = 0;     // najwięcej naraz
 };
@@ -175,7 +174,8 @@ RequestMemory requestMemory;
 bool burstOpen = false;
 bool startFreeKnown = false;
 uint32_t burstStartFree = 0, startFree = 0, burstLastMs = 0, requestFree = 0, requestBlock = 0;
-bool settlePending = false;
+fw::SilenceMeter silence;                          // pamięć po 130 s ciszy: z liczbą otwartych gniazd i po ich zamknięciu
+volatile uint32_t socketsOpen = 0, lastCloseMs = 0;  // liczone przez open_fn i close_fn serwera
 // Połączenie zamknięte jako pierwsze przez tablicę zostaje po jej stronie w TIME_WAIT przez 2 x MSL. W lwIP (ESP-IDF)
 // MSL to CONFIG_LWIP_TCP_MSL, domyślnie 60 s, więc TIME_WAIT trwa 120 s, a nie 60 s: pomiar po 70 s ciszy (do 6.12.2026, kSettleMs 70000)
 // był za wczesny i pokazywał jeszcze nie zwolnione bloki (-4,8 KB po 93 zapytaniach). Okno pomiaru: 2 x 60 s plus zapas.
@@ -186,7 +186,13 @@ constexpr int kMaxSockets = 4;
 // ma TIME_WAIT) albo my (czas oczekiwania, wyparcie najstarszego gniazda przy pełnej tablicy, błąd: TIME_WAIT 120 s po
 // naszej stronie, kilkaset bajtów pamięci wewnętrznej na połączenie). Liczone z podglądu gniazda (MSG_PEEK) tuż przed close().
 volatile uint32_t closedByClient = 0, closedByServer = 0, closedOther = 0;
+esp_err_t openSession(httpd_handle_t, int) {
+  socketsOpen = socketsOpen + 1;
+  return ESP_OK;
+}
 void closeSession(httpd_handle_t, int fd) {
+  if (socketsOpen > 0) socketsOpen = socketsOpen - 1;
+  lastCloseMs = millis();
   char probe;
   const int got = recv(fd, &probe, 1, MSG_PEEK | MSG_DONTWAIT);
   if (got == 0) closedByClient = closedByClient + 1;
@@ -198,7 +204,7 @@ void closeSession(httpd_handle_t, int fd) {
 void noteRequestStart() {
   requestFree = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   requestBlock = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-  settlePending = false;  // nowa seria przed upływem 130 s: poprzedniej nie rozliczamy po ciszy
+  silence.cancel();  // nowa seria przed upływem 130 s: poprzedniej nie rozliczamy po ciszy
   if (!burstOpen) {
     burstOpen = true;
     burstStartFree = requestFree;
@@ -231,14 +237,12 @@ void noteRequestEnd() {
 
 // Wołane z zadania pilota co 50 ms: po pauzie bez zapytań zamyka serię i liczy stan netto.
 void noteQuietPeriod() {
-  if (!burstOpen && settlePending && millis() - burstLastMs >= kSettleMs) {
-    settlePending = false;
-    requestMemory.settledNet = static_cast<int32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) - static_cast<int32_t>(burstStartFree);
-    requestMemory.settledCount = requestMemory.settledCount + 1;
+  if (!burstOpen) {
+    silence.tick(millis(), static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), socketsOpen, lastCloseMs, kSettleMs);
   }
   if (!burstOpen || millis() - burstLastMs < kPauseMs) return;
   burstOpen = false;
-  settlePending = true;
+  silence.arm(burstStartFree, burstLastMs);
   const int32_t freeNow = static_cast<int32_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   requestMemory.bursts = requestMemory.bursts + 1;
   requestMemory.lastNet = freeNow - static_cast<int32_t>(burstStartFree);
@@ -374,15 +378,20 @@ void handleStatus() {
   memoryLines.clear();
   for (int i = 0; i < startStageCount; ++i) memoryLines.push_back(startStages[i]);
   {
-    char text[420];
+    char text[560];
+    char closedText[48] = "jeszcze nie było";
+    if (silence.closedCount > 0) {
+      snprintf(closedText, sizeof closedText, "%d B (serii %u)", static_cast<int>(silence.closedNet),
+               static_cast<unsigned>(silence.closedCount));
+    }
     snprintf(text, sizeof text,
              "zapytania %u w %u seriach; netto po pauzie 2 s: ostatnia seria %d B, od pierwszego zapytania %d B, najgorsza seria %d B; "
-             "po 130 s ciszy: %d B (serii %u); w trakcie zapytania najwięcej %d B, spadek bloku %u B; stos serwera wolny min %u B; "
+             "po 130 s ciszy: %d B przy otwartych gniazdach %u (serii %u), przy wszystkich zamkniętych: %s; w trakcie zapytania najwięcej %d B, spadek bloku %u B; stos serwera wolny min %u B; "
              "gniazda otwarte teraz %u, najwięcej %u",
              static_cast<unsigned>(requestMemory.count), static_cast<unsigned>(requestMemory.bursts),
              static_cast<int>(requestMemory.lastNet), static_cast<int>(requestMemory.sinceStartNet),
-             static_cast<int>(requestMemory.worstNet), static_cast<int>(requestMemory.settledNet),
-             static_cast<unsigned>(requestMemory.settledCount), static_cast<int>(requestMemory.worstDrop),
+             static_cast<int>(requestMemory.worstNet), static_cast<int>(silence.net), static_cast<unsigned>(silence.sockets),
+             static_cast<unsigned>(silence.count), closedText, static_cast<int>(requestMemory.worstDrop),
              static_cast<unsigned>(requestMemory.worstBlockLoss),
              static_cast<unsigned>(requestMemory.stackFree == 0xffffffffu ? 0 : requestMemory.stackFree),
              static_cast<unsigned>(requestMemory.openSockets), static_cast<unsigned>(requestMemory.peakSockets));
@@ -1113,6 +1122,8 @@ bool startHttpServer() {
   cfg.lru_purge_enable = true;   // pełna tablica gniazd: zamyka najdawniej używane zamiast odrzucać nowe
   cfg.recv_wait_timeout = 4;
   cfg.send_wait_timeout = 4;
+  cfg.open_fn = openSession;
+  socketsOpen = 0;
   cfg.close_fn = closeSession;  // jak domyślne close(), plus liczenie, kto zamknął pierwszy (Diagnostyka)
   if (httpd_start(&httpServer, &cfg) != ESP_OK) {
     httpServer = nullptr;
