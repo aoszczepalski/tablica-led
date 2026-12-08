@@ -520,3 +520,5 @@ data,klucz,wartosc,zrodlo
 2026-12-08,pasek_GBPPLN,5.3146,nbp_gbp
 2026-12-07,10y_IS,6.758,sedlabanki
 2026-12-08,10y_DE,3.28,bundesbank
+2026-12-08,pasek_SPX,7236.64,yahoo_^GSPC
+2026-12-08,pasek_NASDAQ,26540.357,yahoo_^NDX
