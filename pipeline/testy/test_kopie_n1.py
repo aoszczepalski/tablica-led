@@ -199,6 +199,66 @@ class KopieN1(unittest.TestCase):
         self.assertEqual(git(self.pub, "show", "dane:stan.json"), '{"v":50}')
         self.assertEqual(git(self.pub, "rev-list", "--count", "dane"), "4")
 
+    def galaz_prywatna(self, galaz, godzina, pliki):
+        """Gałąź prywatnego repo z jednym commitem o zadanym czasie (nadpisuje poprzednią)."""
+        r = self.baza / f"g-{galaz}-{godzina}"
+        git(self.baza, "init", "-q", str(r))
+        git(r, "switch", "-q", "-c", galaz)
+        for nazwa, tekst in pliki.items():
+            zapisz(r, nazwa, tekst)
+        git(r, "add", "-A")
+        data = f"2026-12-10T{godzina:02d}:00:00Z"
+        with mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": data, "GIT_AUTHOR_DATE": data}):
+            git(r, "commit", "-q", "-m", galaz)
+        git(r, "push", "-q", "--force", str(self.priv), f"HEAD:refs/heads/{galaz}")
+
+    def test_przywroc_po_etapie_2_bierze_stan_z_kalendarzem(self):
+        stan = '{"v":70,"kalendarz":{"pop":{"fomc_12":{"pop":1}},"komunikat":{},"dziennik":{}}}\n'
+        self.galaz_prywatna("stan", 9, {"stan.json": stan, "dane.json": '{"d":1}\n', "kalendarz.json": '{"k":1}\n',
+                                        "historia/2026.csv": "h\n", "README.md": "opis stanu\n"})
+        self.galaz_prywatna("main", 10, {"dane.json": '{"d":1}\n', "kalendarz.json": '{"k":1}\n'})  # bez stan.json
+        git(self.repo, "switch", "-q", "dane")
+        linie = kopie_n1.przywroc(str(self.repo), str(self.priv), "")
+        self.assertIn("gałąź stan, z kalendarzem", linie[0])
+        self.assertEqual(git(self.pub, "show", "dane:stan.json"), stan.strip())
+        self.assertEqual(git(self.pub, "show", "dane:kalendarz.json"), '{"k":1}')
+        self.assertEqual(git(self.pub, "show", "dane:dane.json"), '{"d":1}')
+        self.assertNotIn("README.md", git(self.pub, "ls-tree", "--name-only", "dane"))
+
+    def test_przywroc_po_cofnieciu_bierze_nowszy_main_a_nie_stara_galaz_stan(self):
+        self.galaz_prywatna("stan", 9, {"stan.json": '{"v":"stary"}\n'})
+        self.galaz_prywatna("main", 12, {"stan.json": '{"v":"nowy"}\n', "dane.json": "{}\n"})
+        git(self.repo, "switch", "-q", "dane")
+        self.assertIn("gałąź main", kopie_n1.przywroc(str(self.repo), str(self.priv), "")[0])
+        self.assertEqual(git(self.pub, "show", "dane:stan.json"), '{"v":"nowy"}')
+
+    def test_przywroc_nie_kasuje_kalendarza_gdy_zrodlo_go_nie_ma(self):
+        git(self.repo, "switch", "-q", "dane")
+        zapisz(self.repo, "kalendarz.json", '{"k":"z dane"}\n')
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "kal")
+        git(self.repo, "push", "-q", "origin", "dane")
+        self.galaz_prywatna("stan", 9, {"stan.json": '{"v":71}\n'})
+        self.galaz_prywatna("main", 8, {"dane.json": "{}\n"})
+        kopie_n1.przywroc(str(self.repo), str(self.priv), "")
+        self.assertEqual(git(self.pub, "show", "dane:kalendarz.json"), '{"k":"z dane"}')
+
+    def test_przywroc_bez_stanu_w_prywatnym_to_blad(self):
+        self.galaz_prywatna("main", 8, {"dane.json": "{}\n"})
+        git(self.repo, "switch", "-q", "dane")
+        przed = git(self.pub, "rev-parse", "dane")
+        with self.assertRaises(kopie_n1.Blad):
+            kopie_n1.przywroc(str(self.repo), str(self.priv), "")
+        self.assertEqual(git(self.pub, "rev-parse", "dane"), przed)
+
+    def test_kopie_po_etapie_2_mowia_wprost(self):
+        self.galaz_prywatna("stan", 9, {"stan.json": '{"v":2}\n'})
+        self.galaz_prywatna("main", 9, {"dane.json": "{}\n"})
+        with self.assertRaises(kopie_n1.Blad) as e:
+            self.uruchom(proby=1)
+        self.assertIn("etap 2 jest już wdrożony", str(e.exception))
+        self.assertNotIn("refs/heads/archiwum-dane", self.refy())
+
     def test_przywroc_nie_dziala_poza_galezia_dane(self):
         git(self.repo, "switch", "-q", "main")
         with self.assertRaises(kopie_n1.Blad):

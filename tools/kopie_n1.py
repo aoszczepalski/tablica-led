@@ -14,7 +14,10 @@ kopie (nic nie nadpisuje, żadnego --force, nie dotyka main prywatnego repo ani 
 Każdy błąd kończy program kodem 1 (fail closed).
 
 przywroc (wycofanie N1): kopiuje stan z prywatnego repo z powrotem na gałąź dane publicznego repo
-jednym zwykłym commitem (bez --force).
+jednym zwykłym commitem (bez --force). Źródłem jest ta z gałęzi "stan" i "main" prywatnego repo, która
+ma stan.json i nowszy commit (po etapie 2 stan.json jest tylko na "stan"; po cofnięciu etapu 2 stary
+automat znowu pisze go na "main", a gałąź "stan" zostaje ze starą zawartością). Razem ze stanem wraca
+kalendarz.json i pamięć kalendarza (pole "kalendarz" w stan.json).
 """
 import argparse
 import hashlib
@@ -98,6 +101,8 @@ def sprawdz_zgodnosc_stanu(repo, adres, srodowisko, baza: Path, proby=3, pauza=2
         a = sha_pliku(git(repo, "show", "refs/remotes/origin/dane:stan.json", bajty=True))
         klon = baza / f"prywatne-{nr}"
         sklonuj(adres, "main", klon, srodowisko)
+        if not (klon / "stan.json").is_file() and zdalna_galaz(adres, "stan", srodowisko):
+            raise Blad("etap 2 jest już wdrożony (stan jest na gałęzi stan): kopie etapu 1 robi się tylko przed nim")
         try:  # z obiektu git, nie z pliku: Windows mógłby zamienić końce linii
             b = sha_pliku(git(klon, "show", "HEAD:stan.json", bajty=True))
         except Blad:
@@ -173,22 +178,39 @@ def kopie(repo, adres, klucz, proby=3, pauza=20):
         return linie
 
 
+def najswiezsze_zrodlo(adres, srodowisko, baza: Path):
+    """(gałąź, klon) z nowszym stan.json w prywatnym repo: "stan" (układ etapu 2) albo "main" (stary układ).
+    Przy równym czasie commitu wygrywa "stan"."""
+    kandydaci = []
+    for galaz in ("stan", "main"):
+        if zdalna_galaz(adres, galaz, srodowisko) is None:
+            continue
+        klon = baza / f"zrodlo-{galaz}"
+        sklonuj(adres, galaz, klon, srodowisko)
+        if (klon / "stan.json").is_file():
+            kandydaci.append((int(git(klon, "log", "-1", "--format=%ct")), galaz == "stan", galaz, klon))
+    if not kandydaci:
+        raise Blad("w prywatnym repo nie ma stan.json ani na gałęzi stan, ani na main")
+    return max(kandydaci)[2:]
+
+
 def przywroc(repo, adres, klucz):
-    """Wycofanie N1: stan z prywatnego repo (gałąź stan, a gdy jej nie ma main) na gałąź dane, zwykły commit."""
+    """Wycofanie N1: stan z prywatnego repo (nowsza z gałęzi stan i main) na gałąź dane, zwykły commit."""
     with tempfile.TemporaryDirectory() as t:
         baza = Path(t)
         srodowisko = srodowisko_ssh(baza, klucz)
-        galaz = "stan" if zdalna_galaz(adres, "stan", srodowisko) else "main"
-        klon = baza / "prywatne"
-        sklonuj(adres, galaz, klon, srodowisko)
+        galaz, klon = najswiezsze_zrodlo(adres, srodowisko, baza)
         try:
             json.loads((klon / "stan.json").read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             raise Blad(f"stan.json z prywatnego repo jest nieczytelny: {type(e).__name__}")
         if git(repo, "rev-parse", "--abbrev-ref", "HEAD") != "dane":
             raise Blad("przywracanie działa tylko na wyciągniętej gałęzi dane")
+        ma_kalendarz = (klon / "kalendarz.json").is_file()
+        # Gdy w źródle nie ma kalendarz.json, nie kasujemy tego, co jest na dane.
+        zostaja = {".git", "README.md"} | (set() if ma_kalendarz else {"kalendarz.json"})
         for p in Path(repo).iterdir():
-            if p.name not in (".git", "README.md"):
+            if p.name not in zostaja:
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
         for p in klon.iterdir():
             if p.name not in (".git", "README.md"):
@@ -199,7 +221,8 @@ def przywroc(repo, adres, klucz):
         teraz = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
         git(repo, *TOZSAMOSC, "commit", "-q", "-m", f"dane przywrocone z prywatnego repo {teraz}")
         git(repo, "push", "-q", "origin", "HEAD:refs/heads/dane")  # zwykły zapis, bez --force
-        return [f"Przywrócono stan na gałąź dane z prywatnego repo (gałąź {galaz}), commit "
+        kalendarz = "z kalendarzem" if ma_kalendarz else "bez kalendarz.json w źródle"
+        return [f"Przywrócono stan na gałąź dane z prywatnego repo (gałąź {galaz}, {kalendarz}), commit "
                 f"{git(repo, 'rev-parse', 'HEAD')[:12]}."]
 
 
