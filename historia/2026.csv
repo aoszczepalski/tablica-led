@@ -503,3 +503,8 @@ data,klucz,wartosc,zrodlo
 2026-12-08,pasek_WIG20,4224.75,gpw_wig20
 2026-12-08,pasek_STOXX600,657.07,yahoo_^STOXX
 2026-12-08,pasek_MDAX,30453.52,yahoo_^MDAXI
+2026-12-07,10y_NO,4.195,norges
+2026-12-08,pasek_WIG,159156.31,gpw
+2026-12-08,pasek_MWIG40,10744.22,gpw_mwig40
+2026-12-08,pasek_SWIG80,29143.29,gpw_swig80
+2026-12-08,pasek_DAX,25898.42,yahoo_^GDAXI
