@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-08T12:11:18Z",
+"wygenerowano_utc":"2026-12-08T12:16:28Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-08","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-08T00:11:23Z"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-12-04","zrodlo":"nyfed","nowe_od_utc":"2026-12-07T14:36:05Z"},
@@ -45,7 +45,7 @@
 "rentownosci_10y":[
 {"kod":"PL","wartosc":6.11,"zmiana_1m":0.0,"data":"2026-12-07","zrodlo":"bondspot","nowe_od_utc":"2026-12-07T16:11:31Z","szara_od_utc":"2026-12-08T17:05:00Z","zolta_od_utc":"2026-12-09T17:05:00Z"},
 {"kod":"US","wartosc":5.01,"zmiana_1m":0.15,"data":"2026-12-07","zrodlo":"ustreasury","nowe_od_utc":"2026-12-07T22:51:11Z","szara_od_utc":"2026-12-09T00:35:00Z","zolta_od_utc":"2026-12-10T00:35:00Z"},
-{"kod":"DE","wartosc":3.29,"zmiana_1m":0.0,"data":"2026-12-07","zrodlo":"bundesbank","nowe_od_utc":"2026-12-07T11:36:02Z","szara_od_utc":"2026-12-08T13:05:00Z","zolta_od_utc":"2026-12-09T13:05:00Z"},
+{"kod":"DE","wartosc":3.28,"zmiana_1m":-0.01,"data":"2026-12-08","zrodlo":"bundesbank","nowe_od_utc":"2026-12-08T12:16:28Z","szara_od_utc":"2026-12-09T13:05:00Z","zolta_od_utc":"2026-12-10T13:05:00Z"},
 {"kod":"GB","wartosc":5.147,"zmiana_1m":-0.009,"data":"2026-12-07","zrodlo":"riksbank_GB","nowe_od_utc":"2026-12-08T09:26:20Z","szara_od_utc":"2026-12-09T12:05:00Z","zolta_od_utc":"2026-12-10T12:05:00Z"},
 {"kod":"JP","wartosc":2.771,"zmiana_1m":0.075,"data":"2026-12-07","zrodlo":"mof","nowe_od_utc":"2026-12-08T00:36:04Z","szara_od_utc":"2026-12-09T04:05:00Z","zolta_od_utc":"2026-12-10T04:05:00Z"},
 {"kod":"FR","wartosc":4.474,"zmiana_1m":-0.292,"data":"2026-12-07","zrodlo":"riksbank_FR","nowe_od_utc":"2026-12-08T09:26:20Z","szara_od_utc":"2026-12-09T12:05:00Z","zolta_od_utc":"2026-12-10T12:05:00Z"},
