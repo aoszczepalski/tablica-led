@@ -17,6 +17,7 @@ from pathlib import Path
 
 import jsonschema
 
+from .bez_wartosci import bez_wartosci
 from .plan_zrodel import DZIENNE, PASEK, wszystkie_zrodla
 from .pobieracz import CZAS, Pobieracz
 from .przycinanie import obetnij_do, przytnij
@@ -35,6 +36,7 @@ def sprawdz_schemat(dane):
 
 
 def raport(dane, wynik, pob, rozmiar):
+    """Raport do publicznego podsumowania i dziennika przebiegu: opisy źródeł i uwagi bez wartości liczbowych."""
     linie = [f"## Dane tablicy {dane['wygenerowano_utc']}", ""]
     ile = lambda lista: sum(e["wartosc"] is not None for e in lista)
     linie.append(f"Stopy {ile(dane['stopy'])}/38, 10Y {ile(dane['rentownosci_10y'])}/38, pasek "
@@ -44,7 +46,7 @@ def raport(dane, wynik, pob, rozmiar):
     teksty = [o["tekst"] for o in dane["ostrzezenia"]]
     linie += ["", "### Ostrzeżenia na tablicy", ""] + ([f"- {t}" for t in teksty] or ["brak"])
     linie += ["", "### Źródła", "", "| Źródło | Wynik |", "|---|---|"]
-    linie += [f"| {n} | {o.replace('|', '/')} |" for n, o in sorted(pob.dziennik.items())]
+    linie += [f"| {n} | {bez_wartosci(o).replace('|', '/')} |" for n, o in sorted(pob.dziennik.items())]
     pierwsze = pob.stan.dane.get("pierwsze_ceny", {})
     if pierwsze:
         linie += ["", "### Pierwsza cena dnia (czas warszawski, pierwszy przebieg z dzisiejszą ceną)", ""]
@@ -54,7 +56,7 @@ def raport(dane, wynik, pob, rozmiar):
     if decyzje:
         linie += ["", "### Decyzje banków (dziennik, docs/16_zywe_sprawdziany_decyzji.md)", ""] + [f"- {d}" for d in decyzje]
     if wynik.uwagi:
-        linie += ["", "### Uwagi", ""] + [f"- {u}" for u in wynik.uwagi]
+        linie += ["", "### Uwagi", ""] + [f"- {bez_wartosci(u)}" for u in wynik.uwagi]
     return "\n".join(linie) + "\n"
 
 
@@ -72,7 +74,7 @@ def uruchom(siec, teraz, stan_katalog=None, wyjscie=None, raport_plik=None, wymu
     dane, wynik = zloz(pob)
     bledy = sprawdz_schemat(dane)
     if bledy:
-        print("dane.json nie przeszedł schematu:\n  " + "\n  ".join(bledy[:20]), file=sys.stderr)
+        print("dane.json nie przeszedł schematu:\n  " + "\n  ".join(map(bez_wartosci, bledy[:20])), file=sys.stderr)
         return 2, dane, wynik, pob
     if kalendarz:  # osobny plik kalendarz.json obok dane.json; jego błąd nie psuje dane.json (pipeline/kalendarz_auto.py)
         from . import kalendarz_auto
@@ -148,7 +150,7 @@ def main():
         print(raport(dane, wynik, pob, Path(a.wyjscie).stat().st_size))
         for u in wynik.uwagi:  # ostrzeżenia kalendarza widać na stronie przebiegu (bez liczb z danych)
             if u.startswith("kalendarz:"):
-                print("::warning title=Kalendarz::" + u.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+                print("::warning title=Kalendarz::" + bez_wartosci(u).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
     sys.exit(kod)
 
 

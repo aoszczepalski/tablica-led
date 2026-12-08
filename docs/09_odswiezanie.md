@@ -1,6 +1,6 @@
 # 09. Odświeżanie danych
 
-Automat (`.github/workflows/strona.yml`) budzi zewnętrzny serwis cron-job.org: co 5 minut wysyła do GitHuba jedno zapytanie (zmierzona mediana odstępu między budzeniami: 5,0 min). Automat buduje nowy `dane.json` tylko wtedy, gdy opublikowany ma co najmniej 25 minut, więc dane odświeżają się mniej więcej co pół godziny. Oprócz tego automat rusza po każdym wypchnięciu zmian na `main` i ręcznie. Harmonogramu GitHuba nie używamy: od 29.11.2026 nie uruchomił się ani razu, a GitHub sam wyłącza takie harmonogramy po 60 dniach bez zmian w publicznym repo.
+Automat (`.github/workflows/strona.yml`) budzi zewnętrzny serwis cron-job.org: co 5 minut wysyła do GitHuba jedno zapytanie (zmierzona mediana odstępu między budzeniami: 5,0 min). Automat buduje nowy `dane.json` tylko wtedy, gdy czas z publicznego `odswiezono.json` (sam czas ostatniego odświeżenia) ma co najmniej 25 minut, więc dane odświeżają się mniej więcej co pół godziny. Oprócz tego automat rusza po każdym wypchnięciu zmian na `main` i ręcznie. Harmonogramu GitHuba nie używamy: od 29.11.2026 nie uruchomił się ani razu, a GitHub sam wyłącza takie harmonogramy po 60 dniach bez zmian w publicznym repo.
 
 ## Tokeny i daty ważności
 
@@ -55,7 +55,7 @@ Token trzymaj tylko w cron-job.org. Nie wklejaj go do czatu, pliku ani repo. Poz
 
 Objawy: żółta kropka w rogu i napis `! DANE Z dd.mm GG:MM, BRAK POLACZENIA` (od poniedziałku do piątku, po 3 godzinach; w weekend tablica o tym nie ostrzega) albo kolejne wartości robiące się żółte.
 
-1. **Otwórz plik:** https://aoszczepalski.github.io/tablica-led/dane.json i zobacz `wygenerowano_utc` (czas UTC: w Warszawie zimą godzina więcej, latem dwie). Młodszy niż ok. 45 minut: automat działa, problem jest po stronie tablicy (WiFi, zasilanie).
+1. **Otwórz plik:** https://aoszczepalski.github.io/tablica-led/odswiezono.json i zobacz `wygenerowano_utc` (publiczne `dane.json` to od N1 tylko przykład, prawdziwe są w prywatnym repo; czas UTC: w Warszawie zimą godzina więcej, latem dwie). Młodszy niż ok. 45 minut: automat działa, problem jest po stronie tablicy (WiFi, zasilanie).
 2. **Sprawdź budzik** w cron-job.org, historię zadania:
 
 | Co widać | Co to znaczy | Co zrobić |

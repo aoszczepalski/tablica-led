@@ -154,7 +154,8 @@ def main():
     krok("automat danych: testy na nagranych odpowiedziach",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne",
           "pipeline.testy.test_okna_otwarcia", "pipeline.testy.test_kalendarz", "pipeline.testy.test_kalendarz_auto", "pipeline.testy.test_komunikaty",
-          "pipeline.testy.test_fixtury_zmyslone"])
+          "pipeline.testy.test_fixtury_zmyslone",
+          "pipeline.testy.test_odswiezono", "pipeline.testy.test_n1_firmware"])
     krok("automat danych: ekrany SPOLKI (fixtury, bez sieci)",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_spolki"])
     krok("automat danych: heat mapy (zmyslony swiat, bez sieci)",
