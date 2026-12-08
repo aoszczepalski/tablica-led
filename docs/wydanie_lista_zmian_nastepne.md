@@ -65,3 +65,7 @@ Po wydaniu 7.12.2026 (które jest na main bez tych zmian). Na sprzęcie nieuruch
 
 **Niekompilowane lokalnie:** zmiany w `pilot_serwer.cpp` (kompiluje je tylko workflow `firmware`).
 
+
+## 10Y LT i próg dla serii miesięcznych (8.12.2026)
+
+Wartość 4,57 jest prawdziwa (EBC i Eurostat, szacunek, rewizja czerwca-października). Dla rentowności miesięcznych próg kwarantanny wynika teraz z historii serii (`docs/03_dane.md`). Zmiana tylko w automacie: zacznie działać po scaleniu do `main`.
