@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-08T11:31:35Z",
+"wygenerowano_utc":"2026-12-08T11:36:07Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-08","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-08T00:11:23Z"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-12-04","zrodlo":"nyfed","nowe_od_utc":"2026-12-07T14:36:05Z"},
@@ -80,7 +80,7 @@
 {"kod":"KR","wartosc":3.902,"zmiana_1m":-0.308,"data":"2026-11-30","zrodlo":"oecd_10y","nowe_od_utc":"2026-12-07T20:31:36Z"},
 {"kod":"IL","wartosc":4.25,"zmiana_1m":0.17,"data":"2026-10-31","zrodlo":"oecd_10y"},
 {"kod":"TR","wartosc":null},
-{"kod":"IS","wartosc":6.75,"zmiana_1m":-0.086,"data":"2026-12-04","zrodlo":"sedlabanki","nowe_od_utc":"2026-12-07T11:36:02Z","szara_od_utc":"2026-12-08T13:35:00Z","zolta_od_utc":"2026-12-09T13:35:00Z"}
+{"kod":"IS","wartosc":6.758,"zmiana_1m":-0.088,"data":"2026-12-07","zrodlo":"sedlabanki","nowe_od_utc":"2026-12-08T11:36:07Z","szara_od_utc":"2026-12-09T13:35:00Z","zolta_od_utc":"2026-12-10T13:35:00Z"}
 ],
 "pasek":[
 {"nazwa":"SPX","wartosc":7222.54,"zmiana_proc_1d":-1.02,"data":"2026-12-07","zrodlo":"yahoo_^GSPC","zmiana_proc_1m":-2.09,"zmiana_proc_1w":-1.66,"szara_od_utc":"2026-12-08T14:40:00Z","ath":7818.9302,"ath_data":"2026-10-06","od_szczytu_proc":-7.63},
