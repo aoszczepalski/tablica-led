@@ -2,11 +2,11 @@
 
 Cel: sprawdzić na prawdziwych zdarzeniach, czy WYN decyzji pojawia się w kalendarzu w minucie decyzji (komunikaty prasowe banków, `docs/03_dane.md`, "Komunikaty prasowe banków jako źródło WYN"). Pierwsze zdarzenia: FOMC 9.12.2026, EBC i BoE 17.12.2026.
 
-**Do wypełnienia po zdarzeniu. NIESPRAWDZONE: żadna komórka poniżej nie ma jeszcze wyniku.** Niczego nie wpisujemy z pamięci ani z założenia.
+**Do wypełnienia po zdarzeniu. FOMC 9.12.2026 wypełniony z odczytu 9.12.2026 (ok. 19:45Z); EBC i BoE NIESPRAWDZONE: komórki bez wyniku.** Niczego nie wpisujemy z pamięci ani z założenia.
 
 | Zdarzenie | Minuta decyzji (UTC, z YAML) | Minuta pojawienia się w RSS (UTC, +min) | Minuta WYN w kalendarz.json (UTC, +min) | Czy Actions dostał odpowiedź bez blokady | Uwagi |
 |---|---|---|---|---|---|
-| FOMC 9.12.2026 (`fomc_12`) | 19:00 (14:00 ET, 20:00 w Polsce), godzina zwyczajowa | | | | |
+| FOMC 9.12.2026 (`fomc_12`) | 19:00 (14:00 ET, 20:00 w Polsce), godzina zwyczajowa | 19:01:55Z (+2 min) | 19:01:55Z (+2 min); w `kalendarz.json` na gałęzi `dane` od commitu 19:02:18Z (wyn 4.25, pop 4.00) | tak (proby: ok 1, blokada 0, blad 0) | Źródło WYN: `komunikat`. Przebieg `strona` z 19:00:58Z (workflow_dispatch) zakończony sukcesem o 19:02:45Z; poprzedni przebieg 18:55:17Z nie miał jeszcze WYN. Brak ostrzeżenia `BRAK WYN po 30 min` w adnotacjach przebiegu, bbez ostrzeżenia o odrzuceniu komunikatu. Odczyt: 9.12.2026 ok. 19:45Z (+45 min). Niesprawdzone: czas publikacji w samym komunikacie banku, wiersz Diagnostyki na tablicy, pełny dziennik przebiegu (wymaga logowania). |
 | EBC 17.12.2026 (`ebc_12`) | 13:15 (14:15 CET), godzina zwyczajowa | | | | |
 | BoE 17.12.2026 (`boe_12`) | 12:00, godzina zwyczajowa | | | | |
 
