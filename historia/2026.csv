@@ -584,3 +584,5 @@ data,klucz,wartosc,zrodlo
 2026-12-09,10y_DE,3.24,bundesbank
 2026-12-08,10y_CA,3.71,boc
 2026-12-08,stopa_CA,2.5,boc_stopa
+2026-12-09,pasek_SPX,7245.52,yahoo_^GSPC
+2026-12-09,pasek_NASDAQ,26695.922,yahoo_^NDX
