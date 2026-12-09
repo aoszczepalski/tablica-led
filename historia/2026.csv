@@ -576,3 +576,7 @@ data,klucz,wartosc,zrodlo
 2026-12-09,pasek_DAX,25928.93,yahoo_^GDAXI
 2026-12-07,10y_ES,3.759,bde
 2026-12-08,10y_NO,4.156,norges
+2026-12-08,stopa_GB,4.0,boe_stopa
+2026-12-09,pasek_EURPLN,4.4513,nbp_eur
+2026-12-09,pasek_USDPLN,4.0958,nbp_usd
+2026-12-09,pasek_GBPPLN,5.3351,nbp_gbp
