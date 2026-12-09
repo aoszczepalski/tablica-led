@@ -587,3 +587,4 @@ data,klucz,wartosc,zrodlo
 2026-12-09,pasek_SPX,7245.52,yahoo_^GSPC
 2026-12-09,pasek_NASDAQ,26695.922,yahoo_^NDX
 2026-12-09,pasek_EURUSD,1.088,ebc_eurusd
+2026-12-09,10y_PL,6.05,bondspot
