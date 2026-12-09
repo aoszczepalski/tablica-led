@@ -530,3 +530,5 @@ data,klucz,wartosc,zrodlo
 2026-12-07,10y_CA,3.75,boc
 2026-12-08,10y_US,5.01,ustreasury
 2026-12-08,stopa_AU,4.85,rba
+2026-12-09,pasek_BTC,47299.0,coingecko
+2026-12-09,pasek_ETH,1428.58,coingecko_eth
