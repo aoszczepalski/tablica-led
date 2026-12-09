@@ -565,3 +565,6 @@ data,klucz,wartosc,zrodlo
 2026-12-08,10y_SE,2.94,riksbank
 2026-12-08,10y_DK,2.98,riksbank_DK
 2026-12-08,10y_FI,3.551,riksbank_FI
+2026-12-08,stopa_NO,4.5,norges_stopa
+2026-12-08,stopa_DK,2.1,dk_stopa
+2026-12-09,pasek_WIG20,4147.77,gpw_wig20
