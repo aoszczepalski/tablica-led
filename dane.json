@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-09T21:01:50Z",
+"wygenerowano_utc":"2026-12-09T21:31:21Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-09","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-09T00:06:26Z"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-12-08","zrodlo":"nyfed","nowe_od_utc":"2026-12-09T16:31:29Z"},
@@ -52,7 +52,7 @@
 {"kod":"IT","wartosc":4.68,"zmiana_1m":0.318,"data":"2026-10-31","zrodlo":"ebc_10y"},
 {"kod":"ES","wartosc":3.759,"zmiana_1m":-0.093,"data":"2026-12-07","zrodlo":"bde","nowe_od_utc":"2026-12-09T09:26:12Z","szara_od_utc":"2026-12-10T14:05:00Z","zolta_od_utc":"2026-12-11T14:05:00Z"},
 {"kod":"NL","wartosc":3.3,"zmiana_1m":-0.048,"data":"2026-12-08","zrodlo":"riksbank_NL","nowe_od_utc":"2026-12-09T07:06:05Z","szara_od_utc":"2026-12-10T12:05:00Z","zolta_od_utc":"2026-12-11T12:05:00Z"},
-{"kod":"CH","wartosc":0.51,"zmiana_1m":-0.08,"data":"2026-10-31","zrodlo":"oecd_10y"},
+{"kod":"CH","wartosc":0.58,"zmiana_1m":0.07,"data":"2026-11-30","zrodlo":"oecd_10y","nowe_od_utc":"2026-12-09T21:31:21Z"},
 {"kod":"SE","wartosc":2.94,"zmiana_1m":-0.034,"data":"2026-12-08","zrodlo":"riksbank","nowe_od_utc":"2026-12-09T07:06:05Z","szara_od_utc":"2026-12-10T11:35:00Z","zolta_od_utc":"2026-12-11T11:35:00Z"},
 {"kod":"NO","wartosc":4.156,"zmiana_1m":-0.139,"data":"2026-12-08","zrodlo":"norges","nowe_od_utc":"2026-12-09T09:26:12Z","szara_od_utc":"2026-12-10T09:25:00Z","zolta_od_utc":"2026-12-11T09:25:00Z"},
 {"kod":"DK","wartosc":2.98,"zmiana_1m":-0.106,"data":"2026-12-08","zrodlo":"riksbank_DK","nowe_od_utc":"2026-12-09T07:06:05Z","szara_od_utc":"2026-12-10T12:05:00Z","zolta_od_utc":"2026-12-11T12:05:00Z"},
@@ -78,7 +78,7 @@
 {"kod":"AU","wartosc":4.917,"zmiana_1m":-0.213,"data":"2026-12-02","zrodlo":"rba_f2","nowe_od_utc":"2026-12-04T06:50:46Z","szara_od_utc":"2026-12-07T07:05:00Z","zolta_od_utc":"2026-12-07T07:05:00Z"},
 {"kod":"NZ","wartosc":4.78,"zmiana_1m":-0.23,"data":"2026-11-30","zrodlo":"oecd_10y","nowe_od_utc":"2026-12-05T20:01:59Z"},
 {"kod":"KR","wartosc":3.902,"zmiana_1m":-0.308,"data":"2026-11-30","zrodlo":"oecd_10y","nowe_od_utc":"2026-12-07T20:31:36Z"},
-{"kod":"IL","wartosc":4.25,"zmiana_1m":0.17,"data":"2026-10-31","zrodlo":"oecd_10y"},
+{"kod":"IL","wartosc":4.23,"zmiana_1m":0.02,"data":"2026-11-30","zrodlo":"oecd_10y","nowe_od_utc":"2026-12-09T21:31:21Z"},
 {"kod":"TR","wartosc":null},
 {"kod":"IS","wartosc":6.763,"zmiana_1m":-0.084,"data":"2026-12-08","zrodlo":"sedlabanki","nowe_od_utc":"2026-12-09T11:36:10Z","szara_od_utc":"2026-12-10T13:35:00Z","zolta_od_utc":"2026-12-11T13:35:00Z"}
 ],
@@ -94,8 +94,8 @@
 {"nazwa":"SWIG80","wartosc":28948.8,"zmiana_proc_1d":-0.16,"data":"2026-12-09","zrodlo":"gpw_swig80","zmiana_proc_1m":-1.03,"zmiana_proc_1w":0.09,"szara_od_utc":"2026-12-10T08:25:00Z","ath":32380.61,"ath_data":"2026-06-01","od_szczytu_proc":-10.6},
 {"nazwa":"DAX","wartosc":25975.26,"zmiana_proc_1d":0.84,"data":"2026-12-09","zrodlo":"yahoo_^GDAXI","zmiana_proc_1m":-1.11,"zmiana_proc_1w":0.67,"szara_od_utc":"2026-12-10T08:25:00Z","ath":26771.8809,"ath_data":"2026-11-12","od_szczytu_proc":-2.98},
 {"nazwa":"MDAX","wartosc":30622.29,"zmiana_proc_1d":1.63,"data":"2026-12-09","zrodlo":"yahoo_^MDAXI","zmiana_proc_1m":-1.45,"zmiana_proc_1w":1.02,"szara_od_utc":"2026-12-10T08:25:00Z","ath":36275.6211,"ath_data":"2021-09-02","od_szczytu_proc":-15.58},
-{"nazwa":"BTC","wartosc":50143.0,"zmiana_proc_1d":5.76,"data":"2026-12-09","zrodlo":"coingecko","zmiana_proc_1m":-32.91,"zmiana_proc_1w":-15.91,"ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-59.8},
-{"nazwa":"ETH","wartosc":1503.23,"zmiana_proc_1d":4.98,"data":"2026-12-09","zrodlo":"coingecko_eth","zmiana_proc_1m":-29.24,"zmiana_proc_1w":-9.55,"ath":4831.24,"ath_data":"2025-08-21","od_szczytu_proc":-68.89},
+{"nazwa":"BTC","wartosc":50127.0,"zmiana_proc_1d":5.6,"data":"2026-12-09","zrodlo":"coingecko","zmiana_proc_1m":-32.93,"zmiana_proc_1w":-15.94,"ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-59.81},
+{"nazwa":"ETH","wartosc":1506.44,"zmiana_proc_1d":5.19,"data":"2026-12-09","zrodlo":"coingecko_eth","zmiana_proc_1m":-29.09,"zmiana_proc_1w":-9.35,"ath":4831.24,"ath_data":"2025-08-21","od_szczytu_proc":-68.82},
 {"nazwa":"EURUSD","wartosc":1.088,"zmiana_proc_1d":0.31,"data":"2026-12-09","zrodlo":"ebc_eurusd","zmiana_proc_1m":-2.8,"zmiana_proc_1w":0.22,"szara_od_utc":"2026-12-10T15:10:00Z"},
 {"nazwa":"EURPLN","wartosc":4.4513,"zmiana_proc_1d":0.3,"data":"2026-12-09","zrodlo":"nbp_eur","zmiana_proc_1m":1.46,"zmiana_proc_1w":0.44,"szara_od_utc":"2026-12-10T11:15:00Z"},
 {"nazwa":"USDPLN","wartosc":4.0958,"zmiana_proc_1d":0.11,"data":"2026-12-09","zrodlo":"nbp_usd","zmiana_proc_1m":4.49,"zmiana_proc_1w":0.37,"szara_od_utc":"2026-12-10T11:15:00Z"},
