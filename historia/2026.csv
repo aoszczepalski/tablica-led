@@ -651,3 +651,6 @@ data,klucz,wartosc,zrodlo
 2026-12-08,stopa_IS,8.0,bis
 2026-12-09,10y_IS,6.768,sedlabanki
 2026-12-10,10y_DE,3.24,bundesbank
+2026-12-10,pasek_STOXX600,652.05,yahoo_^STOXX
+2026-12-10,pasek_DAX,25811.52,yahoo_^GDAXI
+2026-12-10,pasek_MDAX,30475.12,yahoo_^MDAXI
