@@ -617,3 +617,5 @@ data,klucz,wartosc,zrodlo
 2026-12-10,stopa_LV,2.5,ebc_stopa
 2026-12-10,stopa_LT,2.5,ebc_stopa
 2026-12-10,stopa_LU,2.5,ebc_stopa
+2026-12-10,pasek_NIKKEI,59567.11,yahoo_^N225
+2026-12-10,pasek_KOSPI,5339.59,yahoo_^KS11
