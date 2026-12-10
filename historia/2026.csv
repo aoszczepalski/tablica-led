@@ -642,3 +642,10 @@ data,klucz,wartosc,zrodlo
 2026-12-10,pasek_EURPLN,4.4515,nbp_eur
 2026-12-10,pasek_USDPLN,4.0965,nbp_usd
 2026-12-10,pasek_GBPPLN,5.3388,nbp_gbp
+2026-12-08,stopa_JP,1.25,bis
+2026-12-08,stopa_MX,6.25,bis
+2026-12-07,stopa_CL,4.5,bis
+2026-12-02,stopa_CO,12.25,bis
+2026-12-04,stopa_NZ,2.75,bis
+2026-12-04,stopa_TR,36.0,bis
+2026-12-08,stopa_IS,8.0,bis
