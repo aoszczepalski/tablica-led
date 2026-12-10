@@ -654,3 +654,5 @@ data,klucz,wartosc,zrodlo
 2026-12-10,pasek_STOXX600,652.05,yahoo_^STOXX
 2026-12-10,pasek_DAX,25811.52,yahoo_^GDAXI
 2026-12-10,pasek_MDAX,30475.12,yahoo_^MDAXI
+2026-12-10,10y_BE,4.14,nbb
+2026-12-09,10y_CA,3.62,boc
