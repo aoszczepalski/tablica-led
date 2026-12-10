@@ -629,3 +629,12 @@ data,klucz,wartosc,zrodlo
 2026-12-10,pasek_SWIG80,28934.36,gpw_swig80
 2026-12-10,stopa_SE,2.0,riksbank_stopa
 2026-12-09,stopa_NO,4.5,norges_stopa
+2026-12-09,10y_GB,5.131,riksbank_GB
+2026-12-09,10y_FR,4.503,riksbank_FR
+2026-12-08,10y_ES,3.747,bde
+2026-12-09,10y_NL,3.298,riksbank_NL
+2026-12-09,10y_SE,2.945,riksbank
+2026-12-09,10y_NO,4.143,norges
+2026-12-09,10y_DK,2.987,riksbank_DK
+2026-12-09,10y_FI,3.561,riksbank_FI
+2026-12-09,10y_BE,4.17,nbb
