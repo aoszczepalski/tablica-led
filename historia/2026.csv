@@ -595,3 +595,6 @@ data,klucz,wartosc,zrodlo
 2026-12-09,10y_US,4.92,ustreasury
 2026-12-10,pasek_BTC,50423.0,coingecko
 2026-12-10,pasek_ETH,1509.98,coingecko_eth
+2026-12-10,stopa_PL,3.75,nbp_stopa
+2026-12-10,stopa_CZ,4.0,cnb_stopa
+2026-12-10,stopa_HU,5.5,mnb
