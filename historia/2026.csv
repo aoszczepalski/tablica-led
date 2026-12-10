@@ -627,3 +627,5 @@ data,klucz,wartosc,zrodlo
 2026-12-10,pasek_MWIG40,10560.41,gpw_mwig40
 2026-12-10,pasek_WIG,155325.42,gpw
 2026-12-10,pasek_SWIG80,28934.36,gpw_swig80
+2026-12-10,stopa_SE,2.0,riksbank_stopa
+2026-12-09,stopa_NO,4.5,norges_stopa
