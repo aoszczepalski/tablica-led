@@ -619,3 +619,6 @@ data,klucz,wartosc,zrodlo
 2026-12-10,stopa_LU,2.5,ebc_stopa
 2026-12-10,pasek_NIKKEI,59567.11,yahoo_^N225
 2026-12-10,pasek_KOSPI,5339.59,yahoo_^KS11
+2026-12-10,pasek_ZLOTO,3822.0,yahoo_GC=F
+2026-12-10,pasek_SREBRO,46.025,yahoo_SI=F
+2026-12-10,pasek_ROPA,87.92,yahoo_BZ=F
