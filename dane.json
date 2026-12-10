@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-10T07:06:00Z",
+"wygenerowano_utc":"2026-12-10T07:11:18Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-10","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-10T00:06:28Z"},
 {"kod":"US","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-12-08","zrodlo":"nyfed","nowe_od_utc":"2026-12-09T16:31:29Z"},
