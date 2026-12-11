@@ -89,10 +89,10 @@ constexpr Rgbf kCityLight[4] = {{0, 0, 0}, {176, 106, 24}, {240, 168, 48}, {255,
 constexpr double kDuskStartDeg = 1.0;
 constexpr double kDuskEndDeg = -12.0;
 
-void drawMap(Canvas& frame, int month, double sunLat, double sunLon, double moonLight) {
+void drawMapRows(Canvas& frame, int month, double sunLat, double sunLon, double moonLight, int y0, int y1) {
   const uint8_t* day = gen::kDayMaps[month - 1];
   const double sUp = std::sin(kDuskStartDeg * kRad), sDown = std::sin(kDuskEndDeg * kRad);
-  for (int y = 0; y < kHeight; ++y) {
+  for (int y = y0; y < y1; ++y) {
     for (int x = 0; x < kWidth; ++x) {
       const int i = y * kWidth + x;
       const Rgb d = gen::kMapPalette[day[i]];
@@ -112,6 +112,12 @@ void drawMap(Canvas& frame, int month, double sunLat, double sunLon, double moon
     }
   }
 }
+
+void drawMap(Canvas& frame, int month, double sunLat, double sunLon, double moonLight) {
+  drawMapRows(frame, month, sunLat, sunLon, moonLight, 0, kHeight);
+}
+
+double moonLightAt(int64_t moonMs) { return (1 - std::cos(2 * kPi * moonPhase(moonMs))) / 2; }
 
 Rgb dimmedIss(double k) {
   return Rgb{static_cast<uint8_t>(kIssColor.r * k), static_cast<uint8_t>(kIssColor.g * k),
@@ -179,6 +185,27 @@ void drawStation(Canvas& frame, int64_t nowMs, const GroundTrack& track, const R
 
 }  // namespace
 
+bool prewarmMap(RenderCache& cache, int64_t nowMs, int rows) {
+  const int64_t minute = nowMs / kMinuteMs;
+  const int64_t target = nowMs % kMinuteMs >= 15000 ? minute + 1 : minute;  // następną minutę zaczynamy od 15. sekundy
+  if (cache.mapMinute == target || cache.mapNextMinute == target) return false;
+  if (cache.mapBuildMinute != target) {
+    cache.mapBuildMinute = target;
+    cache.mapBuildRow = 0;
+  }
+  const int64_t ms = target * kMinuteMs;
+  const SubsolarPoint subsolar = subsolarPoint(ms);
+  const int to = std::min(kHeight, cache.mapBuildRow + (rows > 0 ? rows : 1));
+  drawMapRows(cache.mapNext, toWarsaw(ms).month, subsolar.latDeg, subsolar.lonDeg, moonLightAt(ms), cache.mapBuildRow, to);
+  cache.mapBuildRow = to;
+  if (to >= kHeight) {
+    cache.mapNextMinute = target;
+    cache.mapBuildMinute = RenderCache::kEmpty;
+    cache.mapBuildRow = 0;
+  }
+  return true;
+}
+
 SubsolarPoint subsolarPoint(int64_t utcMs) {
   const Equatorial sun = sunPosition(utcMs);
   const double gmst = 280.46061837 + 360.98564736629 * daysSinceJ2000(utcMs);
@@ -219,7 +246,12 @@ void drawMapScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const GroundT
     // Mapa z linią nocy zmienia się raz na minutę, a liczy się długo (8192 diody).
     const int64_t minute = nowMs / kMinuteMs;
     if (cache->mapMinute != minute) {
-      drawMap(cache->map, t.month, sunLat, sunLon, moonLight());
+      if (cache->mapNextMinute == minute) {  // gotowa z wyprzedzeniem: samo kopiowanie
+        cache->map.copy(cache->mapNext);
+      } else {
+        drawMap(cache->map, t.month, sunLat, sunLon, moonLight());
+        ++cache->mapFullBuilds;
+      }
       cache->mapMinute = minute;
     }
     frame.copy(cache->map);

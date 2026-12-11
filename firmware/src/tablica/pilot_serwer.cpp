@@ -174,7 +174,7 @@ RequestMemory requestMemory;
 bool burstOpen = false;
 bool startFreeKnown = false;
 uint32_t burstStartFree = 0, startFree = 0, burstLastMs = 0, requestFree = 0, requestBlock = 0;
-fw::SilenceMeter silence;                          // pamięć po 130 s ciszy: z liczbą otwartych gniazd i po ich zamknięciu
+fw::SilenceMeter silence;                          // pamięć po 130 s ciszy, tylko przy zamkniętych gniazdach (inaczej: pomiar niemożliwy)
 volatile uint32_t socketsOpen = 0, lastCloseMs = 0;  // liczone przez open_fn i close_fn serwera
 // Połączenie zamknięte jako pierwsze przez tablicę zostaje po jej stronie w TIME_WAIT przez 2 x MSL. W lwIP (ESP-IDF)
 // MSL to CONFIG_LWIP_TCP_MSL, domyślnie 60 s, więc TIME_WAIT trwa 120 s, a nie 60 s: pomiar po 70 s ciszy (do 6.12.2026, kSettleMs 70000)
@@ -379,19 +379,20 @@ void handleStatus() {
   for (int i = 0; i < startStageCount; ++i) memoryLines.push_back(startStages[i]);
   {
     char text[560];
-    char closedText[48] = "jeszcze nie było";
-    if (silence.closedCount > 0) {
-      snprintf(closedText, sizeof closedText, "%d B (serii %u)", static_cast<int>(silence.closedNet),
-               static_cast<unsigned>(silence.closedCount));
+    // Netto po ciszy tylko przy wszystkich gniazdach zamkniętych: przy otwartych pomiar jest niemożliwy (nie ma liczby).
+    char closedText[64] = "jeszcze nie było";
+    if (silence.blockedSockets > 0) {
+      snprintf(closedText, sizeof closedText, "pomiar niemożliwy: %u gniazd otwartych", static_cast<unsigned>(silence.blockedSockets));
+    } else if (silence.count > 0) {
+      snprintf(closedText, sizeof closedText, "%d B (serii %u)", static_cast<int>(silence.net), static_cast<unsigned>(silence.count));
     }
     snprintf(text, sizeof text,
              "zapytania %u w %u seriach; netto po pauzie 2 s: ostatnia seria %d B, od pierwszego zapytania %d B, najgorsza seria %d B; "
-             "po 130 s ciszy: %d B przy otwartych gniazdach %u (serii %u), przy wszystkich zamkniętych: %s; w trakcie zapytania najwięcej %d B, spadek bloku %u B; stos serwera wolny min %u B; "
+             "po 130 s ciszy (przy wszystkich gniazdach zamkniętych): %s; w trakcie zapytania najwięcej %d B, spadek bloku %u B; stos serwera wolny min %u B; "
              "gniazda otwarte teraz %u, najwięcej %u",
              static_cast<unsigned>(requestMemory.count), static_cast<unsigned>(requestMemory.bursts),
              static_cast<int>(requestMemory.lastNet), static_cast<int>(requestMemory.sinceStartNet),
-             static_cast<int>(requestMemory.worstNet), static_cast<int>(silence.net), static_cast<unsigned>(silence.sockets),
-             static_cast<unsigned>(silence.count), closedText, static_cast<int>(requestMemory.worstDrop),
+             static_cast<int>(requestMemory.worstNet), closedText, static_cast<int>(requestMemory.worstDrop),
              static_cast<unsigned>(requestMemory.worstBlockLoss),
              static_cast<unsigned>(requestMemory.stackFree == 0xffffffffu ? 0 : requestMemory.stackFree),
              static_cast<unsigned>(requestMemory.openSockets), static_cast<unsigned>(requestMemory.peakSockets));
@@ -401,6 +402,11 @@ void handleStatus() {
              "stronie), reset albo błąd %u; po serii zapytań pamięć wraca dopiero po %u s ciszy",
              static_cast<unsigned>(closedByClient), static_cast<unsigned>(closedByServer),
              static_cast<unsigned>(closedOther), static_cast<unsigned>(kSettleMs / 1000));
+    memoryLines.push_back(text);
+    snprintf(text, sizeof text,
+             "mDNS: ponowne uruchomienia zmierzone %d, razem wolna pamięć wewnętrzna %+d B, zajęte %+d B (po krótkich zerwaniach WiFi, do %u s, mDNS nie jest restartowany)",
+             static_cast<int>(mdnsMeasuredRestarts > 0 ? mdnsMeasuredRestarts - 1 : 0), static_cast<int>(mdnsRestartFreeDelta),
+             static_cast<int>(mdnsRestartBlockDelta), static_cast<unsigned>(fw::kMdnsRestartMinDownMs / 1000));
     memoryLines.push_back(text);
   }
   live.pilotMemory = &memoryLines;
@@ -1141,10 +1147,26 @@ bool startHttpServer() {
   return true;
 }
 
+// Pamięć wewnętrzna zmieniona przez ponowne uruchomienia mDNS (bez pierwszego): suma różnic wolnej pamięci i bloków (Diagnostyka).
+int32_t mdnsRestartFreeDelta = 0;
+int32_t mdnsRestartBlockDelta = 0;
+uint32_t mdnsMeasuredRestarts = 0;
+
 bool startMdns() {
+  const bool first = mdnsMeasuredRestarts == 0 && !mdnsRunning;
+  multi_heap_info_t before{}, after{};
+  heap_caps_get_info(&before, MALLOC_CAP_INTERNAL);
   MDNS.end();
   mdnsRunning = MDNS.begin("tablica");
   if (mdnsRunning) MDNS.addService("http", "tcp", 80);
+  heap_caps_get_info(&after, MALLOC_CAP_INTERNAL);
+  if (!first) {
+    mdnsRestartFreeDelta += static_cast<int32_t>(after.total_free_bytes) - static_cast<int32_t>(before.total_free_bytes);
+    mdnsRestartBlockDelta += static_cast<int32_t>(after.total_allocated_bytes) - static_cast<int32_t>(before.total_allocated_bytes);
+    ++mdnsMeasuredRestarts;
+  } else {
+    mdnsMeasuredRestarts = 1;
+  }
   else Serial.println("pilot: mDNS sie nie uruchomil, wejdz po adresie IP");
   return mdnsRunning;
 }

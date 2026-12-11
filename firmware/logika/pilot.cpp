@@ -374,6 +374,8 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     put(out, t.maxUs);
     out += ',';
     put(out, t.showAvgUs);
+    out += ',';
+    put(out, t.stackFree);
     out += ']';
   }
   out += ']';

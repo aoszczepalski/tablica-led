@@ -55,6 +55,10 @@ struct XmasInfo {
 };
 
 struct XmasLayers;  // bufory robocze (ok. 300 KB, na tablicy w PSRAM)
+// Składa niebo na bieżący krok (10 s) z wyprzedzeniem, po `rows` wierszy na wywołanie, w wolnych chwilach klatek innych
+// ekranów, żeby wejście na F5 nie liczyło całego nieba naraz (11.12.2026: pierwsza klatka 985 ms). true: zrobiła kawałek pracy.
+bool prewarmXmas(XmasLayers& layers, int64_t nowMs, const BoardData& data, const Settings& settings, int rows);
+int xmasFullPasses(const XmasLayers& layers);  // do testów
 XmasLayers* createXmasLayers(void* memory);  // memory == nullptr: z pamięci programu; może zwrócić nullptr
 std::size_t xmasLayersSize();
 void invalidate(XmasLayers& layers);

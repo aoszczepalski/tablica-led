@@ -136,6 +136,7 @@ struct ScreenStats {
   volatile uint32_t frames = 0;
   volatile uint64_t totalUs = 0, showUs = 0;
   volatile uint32_t maxUs = 0;
+  volatile uint32_t stackFree = 0;  // zapas stosu loopTask po ostatniej klatce tego ekranu, która go obniżyła (Diagnostyka)
 };
 ScreenStats screenStats[kScreenCount];  // czas klatek per ekran od startu (do Diagnostyki)
 // Pamięć wewnętrzna w punktach startu i co 10 minut (Diagnostyka): wolne KB, największy blok KB, bloki zajęte i wolne.
@@ -345,6 +346,7 @@ void fetchTask(void*) {
       mark("pobieranie 1: po WiFi");
       bool clockReady = false;
       std::string failure;  // przyczyna, gdy pobranie się nie udało (Diagnostyka w pilocie)
+      int httpStatus = 0;   // kod HTTP ostatniego pobrania dane.json (0: nie doszło do odpowiedzi)
       fetchNoWifi = !online;
       if (!online) {
         netStatus = "BRAK WIFI: SPRAWDZ HASLO";
@@ -365,6 +367,7 @@ void fetchTask(void*) {
         if (clockOk) {
           if (config.token.empty()) {
             outcome = fw::FetchOutcome::kAccessDenied;
+            failure = "brak tokenu dostępu do prywatnego repo (portal, sekcja Token)";
           } else {
             tlsLock();  // nigdy dwie sesje TLS naraz
             Download got = downloadData(config.token, etag);
@@ -378,6 +381,7 @@ void fetchTask(void*) {
               fetchTraceText.assign(fw::describeHeapTrace(got.trace));  // w zarezerwowaną pojemność, bez wymiany bufora
               xSemaphoreGive(boardLock);
             }
+            httpStatus = got.status;
             Serial.printf("pobieranie: HTTP %d\n", got.status);
             if (outcome == fw::FetchOutcome::kNewData) {
               std::unique_ptr<BoardData> fresh;
@@ -436,11 +440,13 @@ void fetchTask(void*) {
           xSemaphoreGive(boardLock);
         }
         // Pamięć po zakończeniu pobierania (po zwolnieniu TLS i WiFi): przy wycieku rośnie z każdym pobraniem.
-        char text[200];
+        char text[250];  // slot dziennika ma 256 B
         snprintf(text, sizeof text,
-                 "%lld s od startu: wynik %d, WiFi %u, czas %u, pobranie %u, parsowanie %u, zapis %u ms; po pobraniu wolne %u KB, "
+                 "%lld s od startu: wynik %s (HTTP %d), WiFi %u, czas %u, pobranie %u, parsowanie %u, zapis %u ms; po pobraniu wolne %u KB, "
                  "blok %u KB, najmniej %u KB, stos %u B",
-                 static_cast<long long>(millis() / 1000), outcome == fw::FetchOutcome::kNewData ? 1 : outcome == fw::FetchOutcome::kNotModified ? 2 : 0,
+                 static_cast<long long>(millis() / 1000),
+                 fw::outcomeLabel(outcome),
+                 httpStatus,
                  static_cast<unsigned>(tWifi), static_cast<unsigned>(tClock), static_cast<unsigned>(tDownload),
                  static_cast<unsigned>(tParse), static_cast<unsigned>(tStore),
                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
@@ -460,10 +466,12 @@ void fetchTask(void*) {
                                                                      : 0;
       lastFetchMs = utcNowMs();
       if (outcome == fw::FetchOutcome::kNewData || outcome == fw::FetchOutcome::kNotModified) failure.clear();
-      if (!failure.empty()) Serial.printf("pobieranie: przyczyna: %s\n", failure.c_str());
-      xSemaphoreTake(boardLock, portMAX_DELAY);
-      fetchFailureText.assign(failure);
-      xSemaphoreGive(boardLock);
+      if (!failure.empty()) {  // przyczyna ostatniego błędu zostaje w Diagnostyce także po późniejszych udanych pobraniach
+        Serial.printf("pobieranie: przyczyna: %s\n", failure.c_str());
+        xSemaphoreTake(boardLock, portMAX_DELAY);
+        fetchFailureText.assign(failure);
+        xSemaphoreGive(boardLock);
+      }
       fetchStackFree = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
       if (lastFetchState == 0 || lastFetchState == 3) lastFetchErrorMs = lastFetchMs;
       if (lastFetchState != 0) fetchAnswered = true;
@@ -775,6 +783,7 @@ void loop() {
   const uint32_t phaseRenderUs = micros();
   const uint32_t animAt = millis();  // chwila próbkowania zegara animacji: od niej liczymy sen do następnej diody paska
   const int64_t animMs = static_cast<int64_t>(animAt - screenStarted);
+  const int64_t frameWait0 = frameWaitMs(screen, settings, animMs);  // ile klatka ma trwać (potem liczone od nowa po rysowaniu)
   if (frameAlarms != nullptr) {  // ocena progów i banery: pod blokadą danych (kolejność blokad: dane, potem pilot)
     remoteUpdateAlarms(board, now, frameAlarms->banners, frameAlarms->status);
     board.alarms = &frameAlarms->banners;
@@ -803,6 +812,20 @@ void loop() {
   }
   drawingSetShown(screen == Screen::kDrawing && shown.timed && pin.empty() && !blanking && !showUpdateCode);
   board.alarms = nullptr;
+  // Wolna chwila klatki: długie obliczenia następnych ekranów (mapa na następną minutę, niebo F5) po jednym wierszu, dopóki
+  // zmieści się kolejny wiersz (oszacowanie z poprzedniego) przed końcem klatki. Ekrany z paskiem mają mało luzu: tam nic
+  // się nie zmieści i pasek zostaje równy. Poza tymi ekranami nic nie liczy się w jednej klatce po wejściu na ekran.
+  if (!blanking && cache != nullptr) {
+    static uint32_t rowUs = 20000;  // oszacowanie czasu jednego kawałka (najdłuższy dotąd, zaczynamy ostrożnie)
+    const uint32_t frameBudgetUs = static_cast<uint32_t>(frameWait0) * 1000;
+    while (micros() - phaseRenderUs + rowUs + 5000 < frameBudgetUs) {
+      const uint32_t stepStart = micros();
+      if (!prewarmCaches(settings, board, now, cache)) break;
+      const uint32_t took = micros() - stepStart;
+      rowUs = took > rowUs / 2 ? (took > rowUs ? took : rowUs - (rowUs - took) / 8) : rowUs - rowUs / 8;
+      if (rowUs < 2000) rowUs = 2000;
+    }
+  }
   xSemaphoreGive(boardLock);
   const uint32_t phaseRenderEndUs = micros();
   // Brak WiFi: mała pomarańczowa ikona w wolnym rogu każdego ekranu, dopiero po 60 s ciągłego braku. Pilot trzyma
@@ -938,6 +961,7 @@ void loop() {
       t.avgUs = static_cast<uint32_t>(st.totalUs / st.frames);
       t.maxUs = st.maxUs;
       t.showAvgUs = static_cast<uint32_t>(st.showUs / st.frames);
+      t.stackFree = st.stackFree;
       status.screenTimings.push_back(t);
     }
     frameMsMax = 0;
@@ -1027,6 +1051,13 @@ void loop() {
     st.totalUs = st.totalUs + (nowUs - startedUs);
     st.showUs = st.showUs + (nowUs - showStartUs);  // przybliżenie: panele plus to, co po nich (dziennik, potwierdzenie)
     if (nowUs - startedUs > st.maxUs) st.maxUs = nowUs - startedUs;
+    // Najmniejszy zapas stosu loopTask spada tylko w klatce, która poszła głębiej niż dotąd: zapisujemy, który to ekran.
+    static uint32_t lowestStack = 0xFFFFFFFFu;
+    const uint32_t stackNow = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
+    if (stackNow < lowestStack) {
+      lowestStack = stackNow;
+      st.stackFree = stackNow;
+    }
   }
   if (static_cast<int>(spent) > frameMsMax) frameMsMax = static_cast<int>(spent);
   if (spent >= 1000) {  // zacięcie: zapisujemy, na którym etapie klatka stała (Diagnostyka)

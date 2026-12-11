@@ -16,6 +16,16 @@ FetchOutcome classifyResponse(int status, int rateRemaining) {
   return FetchOutcome::kRetry;
 }
 
+const char* outcomeLabel(FetchOutcome outcome) {
+  switch (outcome) {
+    case FetchOutcome::kNewData: return "nowy plik";
+    case FetchOutcome::kNotModified: return "bez zmian (norma)";
+    case FetchOutcome::kAccessDenied: return "ODMOWA";
+    case FetchOutcome::kRetry: return "BLAD";
+  }
+  return "BLAD";
+}
+
 int minutesToNextFetch(FetchOutcome outcome, int failures, int regularMinutes) {
   if (outcome != FetchOutcome::kRetry) return regularMinutes;
   const int quick = failures <= 1 ? 2 : failures == 2 ? 5 : 10;

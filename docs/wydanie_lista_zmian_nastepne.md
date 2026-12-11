@@ -72,4 +72,21 @@ Wartość 4,57 jest prawdziwa (EBC i Eurostat, szacunek, rewizja czerwca-paździ
 
 ## Pomiar ciszy pilota (8.12.2026)
 
-Odczyt z 9c569bc: "po 130 s ciszy: -4620 B" przy 4 otwartych gniazdach, a cała pamięć stała, więc to nie wyciek. Wiersz "pamięć pilota" pokazuje teraz liczbę gniazd otwartych w chwili pomiaru i osobno wynik po zamknięciu wszystkich gniazd i 130 s. Telefon bywa, że trzyma połączenia długo: zamknij kartę pilota i poczekaj ok. 3 minuty, potem otwórz i odczytaj.
+Odczyt z 9c569bc: "po 130 s ciszy: -4620 B" przy 4 otwartych gniazdach, a cała pamięć stała, więc to nie wyciek. Od 11.12.2026 wiersz "pamięć pilota" podaje netto po ciszy tylko przy wszystkich zamkniętych gniazdach; przy otwartych pisze "pomiar niemożliwy: N gniazd otwartych" i nie podaje liczby. Telefon bywa, że trzyma połączenia długo: zamknij kartę pilota i poczekaj ok. 3 minuty, potem otwórz i odczytaj.
+
+## Kolejka z 11.12.2026 (na sprzęcie nieuruchomione, nic na main)
+
+Do wgrania po wdrożeniu N1 (okno do uzgodnienia, patrz raport). Szczegóły i powody: `docs/decyzje_bez_pytania.md`, sekcja "Kolejka z 11.12.2026".
+
+**Zmiany:**
+1. **Pasek (Notowania, WIG20, MAG 7):** jeden wspólny komponent ruchu; WIG20 i MAG 7 rysują klatkę na każdej granicy diody (45/46 ms zamiast 100 ms), więc przesuwają się o dokładnie jedną diodę, bez skoków o 2-3. Test 60 s dla trzech ekranów w `tests/test_pasek_ruch.cpp`.
+2. **Rysowanie z telefonu:** kreska pojawia się pod palcem od razu, niezależnie od sieci; sesja otwiera się w tle, paczki do tablicy co 60 ms. Test z udawanym dotykiem: `tests/pilot_js/rysuj_dotyk.test.js`.
+3. **Pierwsza klatka ekranu:** mapa na następną minutę i niebo F5 (w sezonie) składają się z wyprzedzeniem po jednym wierszu w wolnych chwilach klatek; wejście na ekran to kopiowanie. Nie dotyczy Księżyca i nieba oraz Układu Słonecznego (nadal liczą się w pierwszej klatce).
+4. **Stos loopTask:** Diagnostyka, wiersz "Stos rysowania (loopTask) per ekran" wskazuje ekran, który obniżył zapas (poniżej 4 KB: poprawka).
+5. **Pamięć po zerwaniu WiFi:** mDNS nie restartuje się po zerwaniu krótszym niż 10 s; nowy wiersz "mDNS: ponowne uruchomienia zmierzone N, razem wolna pamięć ... B".
+6. **Pomiar ciszy pilota:** liczba tylko przy zamkniętych gniazdach, inaczej "pomiar niemożliwy: N gniazd otwartych".
+7. **Błąd pobrania:** historia pisze "wynik: bez zmian (norma) (HTTP 304)" zamiast liczby; przyczyna ostatniego nieudanego pobrania zostaje w Diagnostyce po późniejszych sukcesach.
+
+**Czego nie sprawdzono na sprzęcie:** czas pierwszej klatki (pkt 3, cel poniżej 100 ms przy przełączeniu), gładkość paska na panelach (pkt 1), rysowanie na iPhonie z Safari (pkt 2), zachowanie mDNS po krótkim zerwaniu: czy `tablica.local` odpowiada po zerwaniu 2 s (pkt 5), liczby stosu (pkt 4).
+
+**Co odczytać po wgraniu:** Diagnostyka: czas klatki per ekran (pierwsze klatki F5, Mapa), stos per ekran, wiersz mDNS po zerwaniu WiFi, wiersz "pamięć pilota". Na iPhonie: narysować kreskę palcem w pełnym ekranie, także po obrocie.

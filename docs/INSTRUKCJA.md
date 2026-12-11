@@ -171,7 +171,7 @@ Pilot działa tylko w sieci domowej: z internetu się do niego nie dostaniesz i 
 
 Na sprzęcie niesprawdzone (`docs/11_odpornosc.md`, punkt 5). Włącz pilota, odczekaj 2 minuty. W Diagnostyce przeczytaj:
 
-1. **Przyczyna ostatniego nieudanego pobrania danych**: "brak" oznacza, że się udało. Jeśli jest tekst (kod HTTP, błąd TLS, brak WiFi), **przepisz go mi w całości**.
+1. **Przyczyna ostatniego nieudanego pobrania danych**: zostaje także po późniejszych udanych pobraniach (godzina błędu w wierszu "Ostatni błąd pobierania danych"); "brak od startu" oznacza, że od uruchomienia nie było błędu. W liście ostatnich pobrań "wynik: bez zmian (norma)" to odpowiedź 304, nie błąd. Jeśli jest tekst (kod HTTP, błąd TLS, brak WiFi), **przepisz go mi w całości**.
 2. **Bufory TLS w PSRAM**: ma być "tak". Jeśli "nie", napisz mi to.
 3. **Pamięć wewnętrzna przy ostatnim pobraniu** i **Alokacje bufory mbedTLS**: przepisz mi oba wiersze (pokazują, ile pamięci kosztuje połączenie i czy bufory TLS idą do PSRAM).
 4. Po godzinie pracy: **najmniejsza wolna pamięć wewnętrzna od startu** (cel: co najmniej 40 KB) i **największy wolny blok** (cel: co najmniej 17 KB).

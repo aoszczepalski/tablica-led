@@ -20,6 +20,12 @@ constexpr int kTleMaxAgeDays = 3;
 void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs, const BoardData& data,
                   const Settings& settings, RenderCache* cache = nullptr);
 
+// Jeden kawałek pracy z wyprzedzeniem dla ekranów, które liczą się długo (zadanie 3, 11.12.2026: pierwsza klatka po
+// wejściu na ekran nie ma przekraczać 100 ms): w sezonie świątecznym niebo F5 (po 1 wierszu), poza nim mapa na następną
+// minutę (po 1 wierszu). Wołać z pętli klatek w jej wolnej chwili, dopóki zwraca true i jest czas; zwraca false, gdy nie
+// ma nic do zrobienia. Wynik jest taki sam jak rysowanie bezpośrednie. Wołać pod blokadą danych (używa pogody).
+bool prewarmCaches(const Settings& settings, const BoardData& data, int64_t nowMs, RenderCache* cache);
+
 // Za ile milisekund (liczone od screenMs) rysować następną klatkę. Ekrany z przewijanym paskiem (Notowania przy
 // tempie 1x, WIG20, MAG 7) budzą się na granicach diod paska: każda klatka to dokładnie jedna dioda w równych
 // odstępach (zadanie 1, 11.12.2026). Reszta: Notowania przy pauzie i tempie 0,5x/2x 33 ms, świąteczny i Mandelbrot

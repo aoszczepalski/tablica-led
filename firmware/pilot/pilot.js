@@ -514,6 +514,16 @@ function opisKodu(kod) {
 
 const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysowanie'];
 
+// Który ekran zjada stos rysowania: najmniejszy zapas spada tylko w klatce, która poszła głębiej niż dotąd. Poniżej 4 KB zapasu to usterka.
+function stosyEkranow() {
+  const lista = (stan.klatkiEkranow || []).filter((w) => w[5] > 0);
+  if (lista.length === 0) return 'jeszcze brak spadku zapasu.';
+  const kb = (b) => (b / 1024).toFixed(1).replace('.', ',');
+  const najmniej = Math.min(...lista.map((w) => w[5]));
+  const wiersze = lista.slice().sort((a, b) => a[5] - b[5]).map((w) => `${NAZWY_EKRANOW[w[0]] || w[0]}: ${kb(w[5])} KB`);
+  return `${wiersze.join('; ')}. Najmniej ma ${NAZWY_EKRANOW[lista.find((w) => w[5] === najmniej)[0]] || '?'}: ${kb(najmniej)} KB${najmniej < 4096 ? ' (PONIŻEJ 4 KB: poprawka)' : ''}.`;
+}
+
 function czasyEkranow() {
   const lista = stan.klatkiEkranow || [];
   if (lista.length === 0) return 'jeszcze brak.';
@@ -595,6 +605,7 @@ function pokazDiagnostyke() {
   const wiersze = [
     `Czas klatki (najdłuższa z ostatnich sekund): ${stan.klatkaMs} ms.`,
     `Czas klatki per ekran od startu (średnia, najdłuższa, w tym wysłanie na panele): ${czasyEkranow()}`,
+    `Stos rysowania (loopTask) per ekran: ${stosyEkranow()}`,
     `Najmniejsza wolna pamięć wewnętrzna od startu: ${Math.round(stan.pamiecWewMin / 1024)} KB.`,
     `Największy wolny blok pamięci wewnętrznej: ${Math.round(stan.pamiecWewBlok / 1024)} KB. Bufory TLS w PSRAM: ${stan.tlsPsram ? 'tak' : 'nie'}. Wolny stos zadania pobierania: ${stan.stosPobierania > 0 ? Math.round(stan.stosPobierania / 1024) + ' KB' : 'jeszcze nie znany'}.`,
     `Pobrania danych od północy (czas Warszawy): ${(stan.pobraniaDzis || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200 nowy plik: ${(stan.pobraniaDzis || [])[0] || 0}, 304 bez zmian: ${(stan.pobraniaDzis || [])[1] || 0}, błąd: ${(stan.pobraniaDzis || [])[2] || 0}). Wczoraj: ${(stan.pobraniaWczoraj || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200: ${(stan.pobraniaWczoraj || [])[0] || 0}, 304: ${(stan.pobraniaWczoraj || [])[1] || 0}, błąd: ${(stan.pobraniaWczoraj || [])[2] || 0}). Liczone od uruchomienia tablicy, bez zapisu do pamięci.`,
@@ -607,7 +618,7 @@ function pokazDiagnostyke() {
     opisPobraniaPliku('Pobieranie kalendarz.json', stan.kalendarzPobranie),
     stan.heatWlaczone ? opisPobraniaPliku('Pobieranie heatmapy.json', stan.heatPobranie) : 'Heat mapy: wyłączone w ustawieniach, heatmapy.json nie jest pobierany (włączenie: portal albo ustawienia).',
     `Spółki WIG20 i MAG 7 (serie zamrożone, brak danych): ${opisSpolek()}`,
-    `Przyczyna ostatniego nieudanego pobrania danych: ${stan.pobranieBladOpis || 'brak (ostatnie się udało albo jeszcze nie było)'}.`,
+    `Przyczyna ostatniego nieudanego pobrania danych (zostaje po udanych, godzina w wierszu niżej): ${stan.pobranieBladOpis || 'brak od startu'}.`,
     `Adres tablicy: ${stan.ip ? 'http://' + stan.ip : 'brak (WiFi nie działa)'}. Siła WiFi: ${stan.rssi} dBm. WiFi nie działa od: ${stan.wifiBrakS > 0 ? czasTrwania(stan.wifiBrakS) : 'działa'}.`,
     opisSieciWifi(),
     `Rozłączenia WiFi od startu: ${stan.wifiRozlaczenia}` +

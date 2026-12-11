@@ -35,6 +35,10 @@ struct SubsolarPoint {
 };
 SubsolarPoint subsolarPoint(int64_t utcMs);
 
+// Składa z wyprzedzeniem mapę na bieżącą minutę (od 15. sekundy: na następną) po `rows` wierszy na wywołanie, do bufora
+// cache.mapNext. Zwraca true, gdy zrobiła kawałek pracy (false: nic do zrobienia). Ten sam obraz co bezpośrednie rysowanie.
+bool prewarmMap(RenderCache& cache, int64_t nowMs, int rows);
+
 constexpr int kCityPairMs = 10000;
 constexpr int kBlinkMs = 500;
 

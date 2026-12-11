@@ -70,6 +70,13 @@ struct RenderCache {
   TrailDot issTrail[kIssTrailMax];
   int solarListNext = 0;  // gdzie kończy się lista planet (dla zegara)
   FrameBuffer map, sky, solar;
+  // Mapa na następną minutę składana z wyprzedzeniem po kilka wierszy w wolnych chwilach klatek (prewarmMap), żeby wejście
+  // na ekran albo zmiana minuty nie liczyły 8192 diod naraz (11.12.2026: pierwsza klatka mapy 719 ms).
+  FrameBuffer mapNext;
+  int64_t mapNextMinute = kEmpty;   // minuta, dla której mapNext jest gotowa w całości
+  int64_t mapBuildMinute = kEmpty;  // minuta w składaniu
+  int mapBuildRow = 0;
+  int mapFullBuilds = 0;            // ile razy mapa poszła w całości w jednej klatce (test: po przygotowaniu nie rośnie)
   FrameBuffer skyNext;  // obraz nieba w trakcie składania
   SkyBuild skyBuild;
   bool skyValid = false;  // sky ma kompletny obraz (stary też się nadaje do pokazania w trakcie składania nowego)

@@ -1,9 +1,9 @@
 #pragma once
-// Pomiar pamięci po ciszy pilota (Diagnostyka). Dwa wyniki, oba względem wolnej pamięci sprzed serii zapytań:
-//  - net: po kSettleMs bez zapytań, razem z liczbą gniazd otwartych w chwili pomiaru (otwarte gniazdo trzyma pamięć,
-//    więc ujemny wynik przy otwartych gniazdach to nie wyciek; odczyt 8.12.2026: -4620 B przy 4 otwartych);
-//  - closedNet: dopiero gdy wszystkie gniazda są zamknięte i od ostatniego zamknięcia minęło kSettleMs (TIME_WAIT).
-// Nowe zapytanie przerywa czekanie. Bez Arduino, testy na komputerze.
+// Pomiar pamięci po ciszy pilota (Diagnostyka): wolna pamięć po kSettleMs bez zapytań względem sprzed serii zapytań.
+// Liczy się TYLKO, gdy wszystkie gniazda pilota są zamknięte i od ostatniego zamknięcia minęło kSettleMs (TIME_WAIT):
+// otwarte gniazdo trzyma pamięć, więc wynik przy otwartych dawał fałszywe liczby (odczyt 8.12.2026: -4620 B przy 4 otwartych,
+// 10.12.2026: +688 B). Gdy cisza już minęła, a gniazda stoją otwarte, wynikiem jest "pomiar niemożliwy: N gniazd otwartych"
+// (blockedSockets), a pomiar czeka na ich zamknięcie. Nowe zapytanie przerywa czekanie. Bez Arduino, testy na komputerze.
 #include <cstdint>
 
 namespace tablica {
@@ -11,39 +11,38 @@ namespace fw {
 
 class SilenceMeter {
  public:
-  int32_t net = 0;
-  uint32_t sockets = 0;  // otwarte w chwili pomiaru `net`
-  uint32_t count = 0;
-  int32_t closedNet = 0;
-  uint32_t closedCount = 0;
+  int32_t net = 0;               // ostatni pomiar przy wszystkich zamkniętych gniazdach
+  uint32_t count = 0;            // ile było takich pomiarów
+  uint32_t blockedSockets = 0;   // >0: cisza minęła, ale tyle gniazd stoi otwartych, więc pomiar jest niemożliwy
 
   // Seria zapytań się skończyła: `baseFree` sprzed serii, `lastRequestMs` ostatnie zapytanie.
   void arm(uint32_t baseFree, uint32_t lastRequestMs) {
     base_ = baseFree;
     last_ = lastRequestMs;
     waiting_ = true;
-    waitingClosed_ = true;
+    blockedSockets = 0;
   }
-  void cancel() { waiting_ = waitingClosed_ = false; }  // nowe zapytanie
-  // Co obieg zadania pilota. `lastCloseMs` liczy się tylko, gdy było po ostatnim zapytaniu.
+  void cancel() {  // nowe zapytanie
+    waiting_ = false;
+    blockedSockets = 0;
+  }
+  // Co obieg zadania pilota. `lastCloseMs` to ostatnie zamknięcie połączenia pilota.
   void tick(uint32_t nowMs, uint32_t freeNow, uint32_t openSockets, uint32_t lastCloseMs, uint32_t settleMs) {
-    if (waiting_ && nowMs - last_ >= settleMs) {
-      waiting_ = false;
-      net = difference(freeNow);
-      sockets = openSockets;
-      ++count;
+    if (!waiting_ || nowMs - last_ < settleMs) return;
+    if (openSockets > 0) {
+      blockedSockets = openSockets;
+      return;
     }
-    if (waitingClosed_ && openSockets == 0 && nowMs - last_ >= settleMs && nowMs - lastCloseMs >= settleMs) {
-      waitingClosed_ = false;
-      closedNet = difference(freeNow);
-      ++closedCount;
-    }
+    blockedSockets = 0;
+    if (nowMs - lastCloseMs < settleMs) return;  // zamknięte, ale TIME_WAIT jeszcze trwa
+    waiting_ = false;
+    net = static_cast<int32_t>(freeNow) - static_cast<int32_t>(base_);
+    ++count;
   }
 
  private:
-  int32_t difference(uint32_t freeNow) const { return static_cast<int32_t>(freeNow) - static_cast<int32_t>(base_); }
   uint32_t base_ = 0, last_ = 0;
-  bool waiting_ = false, waitingClosed_ = false;
+  bool waiting_ = false;
 };
 
 }  // namespace fw

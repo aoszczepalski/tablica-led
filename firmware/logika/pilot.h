@@ -113,6 +113,7 @@ struct ScreenTiming {
   uint32_t avgUs = 0;
   uint32_t maxUs = 0;
   uint32_t showAvgUs = 0;
+  uint32_t stackFree = 0;  // zapas stosu loopTask (B) po ostatniej klatce, w której ten ekran obniżył najmniejszy zapas; 0: jeszcze nie
 };
 
 // Kwarantanna z dane.json w postaci do Diagnostyki (brak liczby i czasu zostają jako "brak").

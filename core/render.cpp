@@ -94,6 +94,13 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
   }
 }
 
+bool prewarmCaches(const Settings& settings, const BoardData& data, int64_t nowMs, RenderCache* cache) {
+  if (cache == nullptr) return false;
+  const LocalTime t = toWarsaw(nowMs);
+  if (isHolidaySeason(t.month, t.day) && cache->xmas != nullptr) return prewarmXmas(*cache->xmas, nowMs, data, settings, 1);
+  return prewarmMap(*cache, nowMs, 1);
+}
+
 int64_t frameWaitMs(Screen screen, const Settings& settings, int64_t screenMs) {
   switch (screen) {
     case Screen::kDay:

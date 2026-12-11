@@ -20,6 +20,9 @@ enum class FetchOutcome : uint8_t {
 // x-ratelimit-remaining, -1 gdy go nie było.
 FetchOutcome classifyResponse(int status, int rateRemaining);
 
+// Wynik pobrania słowami do dziennika w Diagnostyce (zamiast numeru, który 10.12.2026 wzięto za błąd: 304 to norma).
+const char* outcomeLabel(FetchOutcome outcome);
+
 // Za ile minut następne pobranie. failures: liczba kolejnych nieudanych prób (0 po sukcesie).
 // Po chwilowym błędzie 2, 5, 10 minut, potem zwykły odstęp; po odmowie dostępu zwykły odstęp.
 int minutesToNextFetch(FetchOutcome outcome, int failures, int regularMinutes);

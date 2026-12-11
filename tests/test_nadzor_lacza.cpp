@@ -184,3 +184,34 @@ TEST(dziennik_wpisy_bez_czasu_dostaja_godzine_po_synchronizacji) {
   CHECK(lines[3] == "2026-12-03 08:00 UTC | juz z godzina | praca 5s | restart: x");
   CHECK(fillUntimedEntries(out, 0xa3f1, boot) == out);  // drugi raz nic nie zmienia
 }
+
+TEST(nadzor_krotkie_zerwanie_wifi_nie_restartuje_mdns) {
+  LinkSupervisor s;
+  s.step(0, true, kIpA, true);
+  s.step(1000, false, 0, true);
+  const uint32_t a = s.step(3000, true, kIpA, true);  // zerwanie 2 s, ten sam adres
+  CHECK(!has(a, kActionRestartMdns) && s.stats().mdnsRestarts == 0 && s.stats().linkDrops == 1);
+}
+
+TEST(nadzor_50_zerwan_wifi_nie_gromadzi_stanu_a_restarty_mdns_tylko_po_dlugich) {
+  LinkSupervisor s;
+  int64_t t = 0;
+  s.step(t, true, kIpA, true);
+  int restarts = 0;
+  for (int i = 0; i < 50; ++i) {  // 50 krótkich zerwań po 2 s: zero restartów mDNS
+    t += 60000;
+    s.step(t, false, 0, true);
+    t += 2000;
+    if (has(s.step(t, true, kIpA, true), kActionRestartMdns)) ++restarts;
+  }
+  CHECK(restarts == 0 && s.stats().linkDrops == 50 && s.stats().mdnsRestarts == 0);
+  for (int i = 0; i < 50; ++i) {  // 50 długich: dokładnie po jednym restarcie, bez dodatkowych
+    t += 60000;
+    s.step(t, false, 0, true);
+    t += 20000;
+    if (has(s.step(t, true, kIpA, true), kActionRestartMdns)) ++restarts;
+    CHECK(!has(s.step(t + 1000, true, kIpA, true), kActionRestartMdns));
+  }
+  CHECK(restarts == 50 && s.stats().mdnsRestarts == 50 && s.stats().downSinceMs == -1);
+  CHECK(s.reason().size() < 200);  // powód nie rośnie z liczbą zerwań
+}

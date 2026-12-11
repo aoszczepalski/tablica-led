@@ -223,6 +223,8 @@ struct XmasLayers {
   Pass pass[2];
   int front = 0;
   bool building = false;
+  int fullPasses = 0;  // przejścia nieba w całości w jednej klatce (po przygotowaniu z wyprzedzeniem nie rosną)
+  int prewarmed = 0;
   Noise noise;
   float work[kPix * 3];
   uint8_t land[kPix];  // numer farby + 1, 0 = nic
@@ -563,6 +565,7 @@ const Pass& currentPass(XmasLayers& layers, const XmasInput& in, bool incrementa
                     age < 2 * kXmasSkyStepMs;
   if (front.valid && sameSlow(front.input, in)) return front;
   if (!incremental || !near) {
+    ++layers.fullPasses;
     beginPass(front, in);
     skyRows(layers.noise, front, kHeight);
     finishPass(layers.noise, front);
@@ -1224,8 +1227,8 @@ void drawXmasScene(Canvas& frame, const XmasInput& in, XmasLayers& layers, bool 
   }
 }
 
-void drawXmasScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, const Settings& settings,
-                    XmasLayers& layers, bool incremental, XmasInfo* info) {
+namespace {
+XmasInput makeInput(int64_t nowMs, int64_t screenMs, const BoardData& data, const Settings& settings, XmasLayers& layers) {
   XmasInput in;
   in.nowMs = nowMs;
   in.animMs = screenMs > 0 ? screenMs : 0;
@@ -1241,6 +1244,33 @@ void drawXmasScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardD
   in.weather = xmasWeather(data.weather);
   in.temp = data.weather.temp;
   in.denied = data.accessDenied;
+  return in;
+}
+}  // namespace
+
+bool prewarmXmas(XmasLayers& layers, int64_t nowMs, const BoardData& data, const Settings& settings, int rows) {
+  const XmasInput in = makeInput(nowMs, 0, data, settings, layers);
+  Pass& front = layers.pass[layers.front];
+  if (front.valid && sameSlow(front.input, in)) return false;  // niebo na ten krok już jest
+  Pass& back = layers.pass[1 - layers.front];
+  if (!layers.building || !sameSlow(back.input, in)) {
+    beginPass(back, in);
+    layers.building = true;
+  }
+  skyRows(layers.noise, back, rows > 0 ? rows : 1);
+  if (back.rows < kHeight) return true;
+  finishPass(layers.noise, back);
+  layers.building = false;
+  layers.front = 1 - layers.front;
+  ++layers.prewarmed;
+  return true;
+}
+
+int xmasFullPasses(const XmasLayers& layers) { return layers.fullPasses; }
+
+void drawXmasScreen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data, const Settings& settings,
+                    XmasLayers& layers, bool incremental, XmasInfo* info) {
+  const XmasInput in = makeInput(nowMs, screenMs, data, settings, layers);
   drawXmasScene(frame, in, layers, incremental, info);
 }
 
