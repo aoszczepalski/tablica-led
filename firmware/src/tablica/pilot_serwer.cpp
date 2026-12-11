@@ -94,6 +94,11 @@ void (*refreshHook)() = nullptr;
 httpd_handle_t httpServer = nullptr;  // esp_http_server: kilka połączeń naraz, najstarsze nieużywane zamykane (lru_purge)
 httpd_req_t* req = nullptr;           // zapytanie obsługiwane teraz; wszystkie obsługuje jedno zadanie serwera
 volatile bool mdnsRunning = false;
+// Pamięć wewnętrzna zmieniona przez ponowne uruchomienia mDNS (bez pierwszego): suma różnic wolnej pamięci i bloków (Diagnostyka).
+int32_t mdnsRestartFreeDelta = 0;
+int32_t mdnsRestartBlockDelta = 0;
+uint32_t mdnsMeasuredRestarts = 0;
+
 fw::LinkSupervisor supervisor;  // używany w zadaniu nadzoru; odczyt w handleStatus pod blokadą
 // Zadanie serwera zwiększa licznik obiegów, nadzór patrzy, czy rośnie (bez żadnych zapytań HTTP do siebie).
 volatile uint32_t serverHeartbeat = 0;
@@ -1147,11 +1152,6 @@ bool startHttpServer() {
   return true;
 }
 
-// Pamięć wewnętrzna zmieniona przez ponowne uruchomienia mDNS (bez pierwszego): suma różnic wolnej pamięci i bloków (Diagnostyka).
-int32_t mdnsRestartFreeDelta = 0;
-int32_t mdnsRestartBlockDelta = 0;
-uint32_t mdnsMeasuredRestarts = 0;
-
 bool startMdns() {
   const bool first = mdnsMeasuredRestarts == 0 && !mdnsRunning;
   multi_heap_info_t before{}, after{};
@@ -1159,6 +1159,7 @@ bool startMdns() {
   MDNS.end();
   mdnsRunning = MDNS.begin("tablica");
   if (mdnsRunning) MDNS.addService("http", "tcp", 80);
+  else Serial.println("pilot: mDNS sie nie uruchomil, wejdz po adresie IP");
   heap_caps_get_info(&after, MALLOC_CAP_INTERNAL);
   if (!first) {
     mdnsRestartFreeDelta += static_cast<int32_t>(after.total_free_bytes) - static_cast<int32_t>(before.total_free_bytes);
@@ -1167,7 +1168,6 @@ bool startMdns() {
   } else {
     mdnsMeasuredRestarts = 1;
   }
-  else Serial.println("pilot: mDNS sie nie uruchomil, wejdz po adresie IP");
   return mdnsRunning;
 }
 
