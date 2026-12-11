@@ -737,3 +737,5 @@ data,klucz,wartosc,zrodlo
 2026-12-10,stopa_CA,2.75,boc_stopa
 2026-12-11,10y_PL,5.98,bondspot
 2026-12-11,10y_BE,4.08,nbb
+2026-12-11,pasek_SPX,7071.25,yahoo_^GSPC
+2026-12-11,pasek_NASDAQ,26274.225,yahoo_^NDX
