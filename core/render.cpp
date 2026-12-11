@@ -13,6 +13,7 @@
 #include "screens/test_card.h"
 #include "screens/text_screen.h"
 #include "screens/xmas_screen.h"
+#include "strip_motion.h"
 
 namespace tablica {
 
@@ -90,6 +91,19 @@ void renderScreen(Canvas& frame, Screen screen, int64_t nowMs, int64_t screenMs,
       if (layers != nullptr) drawXmasScreen(frame, nowMs, screenMs, data, settings, *layers, incremental);
       break;
     }
+  }
+}
+
+int64_t frameWaitMs(Screen screen, const Settings& settings, int64_t screenMs) {
+  switch (screen) {
+    case Screen::kDay:
+      if (!settings.tickerPaused && settings.tickerSpeed == 1) return stripStepWaitMs(screenMs, kTickerSpeed);
+      return 33;
+    case Screen::kWig20:
+    case Screen::kMag7: return stripStepWaitMs(screenMs, kSpolkiTickerSpeed);
+    case Screen::kXmas:
+    case Screen::kMandelbrot: return 50;
+    default: return 100;
   }
 }
 

@@ -8,6 +8,7 @@
 #include "../fonts/fonts_gen.h"
 #include "../format.h"
 #include "../market_clock.h"
+#include "../strip_motion.h"
 #include "../symbols.h"
 #include "../text.h"
 #include "alarm_banner.h"
@@ -398,65 +399,27 @@ int drawStrip(Canvas& frame, int origin, const std::vector<Warning>& warnings, c
   return x - origin;
 }
 
-// Przesunięcie paska względem wzoru bez pauzy i zmian tempa (diody, ułamek): rośnie przy tempie 2x, maleje przy
-// 0,5x i przy pauzie, więc pasek nie skacze przy przełączaniu. Rysowanie jest jednowątkowe.
-double gTickerShift = 0;
-int64_t gTickerLastMs = -1;
+// Ruch paska liczy wspólny komponent (core/strip_motion): przesunięcie za pauzę i zmiany tempa oraz ciągłość położenia
+// po zmianie długości paska (po pobraniu danych), tak samo jak na ekranach WIG20 i MAG 7.
+StripMotion gMotion(kTickerSpeed);
 bool gTickerPaused = false;
 int gTickerSpeed = 1;
 
-// Ciągłość położenia: pasek jest wyliczany ze wzoru (czas ekranu razy tempo, modulo długość paska), ale po pobraniu
-// nowych danych długość paska się zmienia (pozycje dochodzą, giną, zmienia się szerokość liczb), a wtedy samo modulo
-// dawało skok (np. z końca paska na jego początek: "znowu WIG od nowa"). Dlatego od drugiej klatki z rzędu położenie
-// jest całką z przyrostów wzoru, trzymaną w zakresie bieżącej długości paska: zmiana długości nie rusza położenia
-// (poza tym, że po wydłużeniu albo skróceniu zawija się o nową długość), a przy stałej długości wynik jest
-// dokładnie taki jak ze wzoru (wzorce golden). Przerwa w rysowaniu ekranu (ponad 2 s) zaczyna od wzoru.
-int64_t gTickerPrevPhase = 0;
-int gTickerOffset = 0;
-int gTickerLength = 0;
-bool gTickerContinuous = false;
-
-void advanceTickerShift(int64_t nowMs) {
-  const int64_t dt = gTickerLastMs < 0 || nowMs < gTickerLastMs ? 0 : nowMs - gTickerLastMs;
-  const bool restart = gTickerLastMs < 0 || nowMs < gTickerLastMs;
-  gTickerLastMs = nowMs;
-  if (restart) gTickerShift = 0;
-  // Przerwa w rysowaniu (inny ekran, nowy pokaz, kolejny test) kończy ciągłość: pasek wraca do wzoru bez przesunięcia.
-  if (dt > 2000) gTickerShift = 0;
-  if (restart || dt > 2000) gTickerContinuous = false;
-  const double base = dt > 2000 ? 0 : static_cast<double>(dt) * kTickerSpeed / 1000.0;  // diody przy tempie 1x
-  if (gTickerPaused) gTickerShift -= base;
-  else if (gTickerSpeed == 0) gTickerShift -= base / 2;
-  else if (gTickerSpeed == 2) gTickerShift += base;
-}
-
-int64_t floorMod(int64_t value, int64_t length) { return ((value % length) + length) % length; }
-
 void drawTicker(Canvas& frame, int64_t screenMs, int64_t nowMs, const std::vector<Warning>& warnings,
                 const BoardData& data) {
-  advanceTickerShift(nowMs);
+  gMotion.tick(nowMs, gTickerPaused, gTickerSpeed);
   // Długość paska: próbny przebieg daleko poza ekranem, gdzie nic się nie rysuje.
   constexpr int kOffScreen = 100000;
   const int length = drawStrip(frame, kOffScreen, warnings, data, 0, nowMs);
-  if (length <= 2) {
-    gTickerContinuous = false;
-    return;
-  }
+  const int offset = gMotion.place(screenMs, length);
+  if (offset < 0) return;
   const int64_t elapsed = screenMs > 0 ? screenMs : 0;
-  // Faza bez modulo: ile diod pasek przeszedł od początku ekranu, z przesunięciem za pauzę i zmiany tempa.
-  const int64_t phase = elapsed * kTickerSpeed / 1000 + static_cast<int64_t>(std::floor(gTickerShift));
-  const int offset = static_cast<int>(floorMod(gTickerContinuous ? gTickerOffset + (phase - gTickerPrevPhase) : phase, length));
-  gTickerPrevPhase = phase;
-  gTickerOffset = offset;
-  gTickerLength = length;
-  gTickerContinuous = true;
   for (int origin = -offset; origin < kWidth; origin += length) drawStrip(frame, origin, warnings, data, elapsed, nowMs);
 }
-
 }  // namespace
 
-int tickerOffsetNow() { return gTickerOffset; }
-int tickerLengthNow() { return gTickerLength; }
+int tickerOffsetNow() { return gMotion.offset(); }
+int tickerLengthNow() { return gMotion.length(); }
 
 bool yieldIsOutdated(const BoardData& data, const CountryData& country, int64_t nowMs) {
   const DataDate& d = country.yieldDate;

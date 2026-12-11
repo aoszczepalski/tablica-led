@@ -97,6 +97,15 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | Test po wgraniu | Podglad klatki w trakcie | wstrzymany razem z reszta strony | 500 zapytan stanu co 3 s to mniej niz zwykle uzycie (stan co 3 s i klatka co 1 s) |
 | Test po wgraniu | Symulator | cisza 5 s, zapytania co 20 ms, liczby udawane i stale | 30 minut czekania na udawane liczby nic by nie sprawdzilo |
 
+## Kolejka z 11.12.2026 (stan 9c569bc na tablicy, praca na gałęzi firmware, nic na main)
+
+| Punkt | Pytanie | Wybor | Powod |
+|---|---|---|---|
+| 1. Pasek | Przyczyna szarpania WIG20 i MAG 7 | Te ekrany rysowały 10 klatek/s (pętla: reszta ekranów 100 ms), a pasek idzie 22 diody/s: krok 2-3 diody naraz, nierówny. Pomiar czasów klatek (28 ms) był dobry, bo klatki były rzadkie, nie wolne | wzór położenia był poprawny; zła była częstotliwość klatek |
+| 1. Pasek | Wspólny komponent | `core/strip_motion` (klasa `StripMotion`: wzór z czasu ekranu, pauza i tempo, ciągłość po zmianie długości) dla Notowań, WIG20 i MAG 7; dawny kod z day_screen.cpp przeniesiony bez zmiany zachowania | jedna implementacja zamiast dwóch |
+| 1. Pasek | Prędkość | Notowania zostają 28 diod/s, WIG20 i MAG 7 22 diody/s (stałe `kTickerSpeed`, `kSpolkiTickerSpeed`), nie ujednolicam do 22 | 28 to wzorzec makiety F1 (wzorce golden piksel w piksel), 22 to makieta spółek; zmiana to decyzja o wyglądzie. Jedna stała w jednym miejscu, jeśli chcesz zmienić |
+| 1. Pasek | Równe odstępy | `frameWaitMs` (core/render): pętla klatek śpi do następnej granicy diody paska (`stripStepWaitMs`), czyli co 45/46 ms przy 22/s i 35/36 ms przy 28/s, zamiast stałych 33/100 ms. Pauza i tempo 0,5x/2x Notowań zostają przy 33 ms | każda klatka to dokładnie jedna dioda; stały odstęp nie dzieli się przez okres diody i daje kroki 0/1 w nierównych odstępach |
+| 1. Pasek | Własny napis na pasku | `drawStripText` (text_screen.cpp) zostaje osobną implementacją | to napis użytkownika, nie notowania; do ujednolicenia w etapie stabilizacji (raport) |
 ## Blokady
 
 Tu zapisuje sie punkty kolejki, ktore utknely (czerwone CI po 2 probach, brak dostepu, decyzja z listy "pytaj"). Punkt jest pomijany, praca idzie dalej.

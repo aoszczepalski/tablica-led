@@ -773,6 +773,8 @@ void loop() {
   const uint32_t phaseLockUs = micros();
   xSemaphoreTake(boardLock, portMAX_DELAY);
   const uint32_t phaseRenderUs = micros();
+  const uint32_t animAt = millis();  // chwila próbkowania zegara animacji: od niej liczymy sen do następnej diody paska
+  const int64_t animMs = static_cast<int64_t>(animAt - screenStarted);
   if (frameAlarms != nullptr) {  // ocena progów i banery: pod blokadą danych (kolejność blokad: dane, potem pilot)
     remoteUpdateAlarms(board, now, frameAlarms->banners, frameAlarms->status);
     board.alarms = &frameAlarms->banners;
@@ -792,12 +794,12 @@ void loop() {
     // Rysowanie: piksele z usługi pod jej mutexem (krótko, bez czekania na zapis rysunku). Bez blokady zostaje poprzednia klatka.
     if (drawingTryLock(5)) {
       board.drawingPixels = drawingPixels(shown.timed);
-      renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
+      renderScreen(frame, screen, screenTimeMs(remote, screen, now), animMs, board, drawing, cache);
       board.drawingPixels = nullptr;
       drawingUnlock();
     }
   } else {
-    renderScreen(frame, screen, screenTimeMs(remote, screen, now), static_cast<int64_t>(millis() - screenStarted), board, drawing, cache);
+    renderScreen(frame, screen, screenTimeMs(remote, screen, now), animMs, board, drawing, cache);
   }
   drawingSetShown(screen == Screen::kDrawing && shown.timed && pin.empty() && !blanking && !showUpdateCode);
   board.alarms = nullptr;
@@ -1015,11 +1017,9 @@ void loop() {
     pilotReport(status);
   }
 
-  // Ekran dzienny ok. 30 klatek/s (pasek notowań i minuty), świąteczny i Mandelbrot do 20, pozostałe 10.
-  const uint32_t interval = screen == Screen::kDay ? 33
-                            : screen == Screen::kXmas || screen == Screen::kMandelbrot ? 50
-                                                                                                       : 100;
+  // Tempo klatek wybiera rdzeń (core/render: frameWaitMs): ekrany z paskiem budzą się na granicach diod paska.
   const uint32_t spent = millis() - started;
+  const int64_t frameWait = frameWaitMs(screen, settings, animMs);  // od chwili animAt
   {
     const uint32_t nowUs = micros();
     ScreenStats& st = screenStats[static_cast<int>(screen) < kScreenCount ? static_cast<int>(screen) : 0];
@@ -1046,7 +1046,8 @@ void loop() {
                   static_cast<unsigned>(ESP.getFreeHeap()),
                   static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
   }
-  const uint32_t wanted = spent < interval ? interval - spent : 1;
+  const uint32_t sinceAnim = millis() - animAt;
+  const uint32_t wanted = frameWait > static_cast<int64_t>(sinceAnim) ? static_cast<uint32_t>(frameWait - sinceAnim) : 1;
   const uint32_t sleepStart = millis();
   delay(wanted);
   const uint32_t slept = millis() - sleepStart;
