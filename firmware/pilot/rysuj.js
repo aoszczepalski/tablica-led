@@ -35,7 +35,24 @@ const RYS_MODEL = (() => {
   // (tablica rozpoznaje powtórzony numer).
   class Kolejka {
     constructor() { this.zeruj(0); }
-    zeruj(seq) { this.pozycje = []; this.seq = seq & 65535; this.wLocie = null; }
+    // zachowaj: pociągnięcia jeszcze niewysłane zostają w kolejce (po pobraniu płótna z tablicy rysuje się je na nim
+    // ponownie, a potem lecą na tablicę), żeby sieć nigdy nie zabierała kresek z ekranu telefonu. Operacje (cofnij, wyczyść) giną.
+    zeruj(seq, zachowaj) {
+      this.pozycje = zachowaj && this.pozycje ? this.pozycje.filter((p) => p.linia) : [];
+      this.seq = seq & 65535;
+      this.wLocie = null;
+    }
+    // Rysuje na `piksele` pociągnięcia czekające w kolejce (kreska: M.kreska).
+    odtworz(piksele) {
+      for (const p of this.pozycje) {
+        if (!p.linia) continue;
+        const rgb = p.gumka ? [0, 0, 0] : p.rgb;
+        for (let i = 0; i < p.pkt.length; i++) {
+          const a = i === 0 ? p.pkt[0] : p.pkt[i - 1];
+          kreska(piksele, a[0], a[1], p.pkt[i][0], p.pkt[i][1], p.grubosc, rgb);
+        }
+      }
+    }
     poczatek(gumka, grubosc, rgb) {
       this.pozycje.push({ linia: true, gumka, grubosc, rgb, pkt: [], przeniesiony: false, koniec: false });
     }
@@ -125,6 +142,39 @@ const RYS_MODEL = (() => {
     }
   }
 
+  // Ruch palca na płótnie telefonu. Nic tu nie czeka na sieć: każdy punkt od razu rysuje się lokalnie (`maluj`, synchronicznie
+  // w zdarzeniu dotyku) i trafia do kolejki paczek, którą w tle wysyła pompa. `opcje`: pix, kolejka, parametry() ->
+  // {gumka, grubosc, rgb}, maluj(x0, y0, x1, y1, grubosc), zmiana(), odswiez().
+  class Pedzel {
+    constructor(opcje) { this.o = opcje; this.rysuje = false; this.ost = null; }
+    poczatek(p) {
+      const par = this.o.parametry();
+      this.rysuje = true;
+      this.ost = null;
+      this.o.kolejka.poczatek(par.gumka, par.grubosc, par.rgb);
+      this.ruch(p);
+    }
+    ruch(p) {
+      if (!this.rysuje) return;
+      if (this.ost && this.ost[0] === p[0] && this.ost[1] === p[1]) return;
+      const par = this.o.parametry();
+      const a = this.ost || p;
+      kreska(this.o.pix, a[0], a[1], p[0], p[1], par.grubosc, par.gumka ? [0, 0, 0] : par.rgb);
+      if (this.o.maluj) this.o.maluj(a[0], a[1], p[0], p[1], par.grubosc);
+      this.ost = p;
+      this.o.kolejka.punkt(p[0], p[1]);
+      this.o.zmiana();
+      this.o.odswiez();
+    }
+    koniec() {
+      if (!this.rysuje) return;
+      this.rysuje = false;
+      this.ost = null;
+      this.o.kolejka.zakoncz();
+      this.o.odswiez();
+    }
+  }
+
   // Tekst błędu (pole "kod" z odpowiedzi tablicy).
   const KODY = {
     zajete: 'Rysuje inny telefon.',
@@ -145,7 +195,7 @@ const RYS_MODEL = (() => {
   const tekstBledu = (kod) => KODY[kod] || 'Tablica odrzuciła polecenie.';
 
   return { W, H, MAX_PUNKTOW, MAX_PACZKA, KROKI, OP_COFNIJ, OP_PONOW, OP_WYCZYSC, MODEL_PRADU, hex, flagi, paczkaLinii, paczkaProsta, Kolejka,
-    sredniaMoc, prad, jasnoscPoLimicie, punktNaPlotnie, kreska, tekstBledu };
+    sredniaMoc, prad, jasnoscPoLimicie, punktNaPlotnie, kreska, tekstBledu, Pedzel };
 })();
 
 // strona
@@ -200,12 +250,26 @@ const RYS_MODEL = (() => {
     const bajty = new Uint8Array(await odp.arrayBuffer());
     if (bajty.length !== W * H * 3) return { ok: false, kod: 'blad' };
     pix.set(bajty);
-    kolejka.zeruj(Number(odp.headers.get('X-Seq')) || 0);
-    odswiez();
+    // Kreski narysowane, zanim płótno z tablicy doszło, zostają: rysujemy je na nim ponownie, a potem lecą na tablicę.
+    kolejka.zeruj(Number(odp.headers.get('X-Seq')) || 0, true);
+    kolejka.odtworz(pix);
+    odmaluj();
     return { ok: true };
   }
 
-  async function start() {
+  // Jedna próba otwarcia sesji naraz; po nieudanej następna najwcześniej po sekundzie (dotyk nie zalewa tablicy zapytaniami).
+  let startuje = null, ostatniStart = 0;
+  function start() {
+    if (sesja) return Promise.resolve(true);
+    if (!startuje) {
+      ostatniStart = Date.now();
+      startuje = otworzSesje().finally(() => { startuje = null; });
+    }
+    return startuje;
+  }
+  const mozeStartowac = () => !sesja && !startuje && Date.now() - ostatniStart > 1000;
+
+  async function otworzSesje() {
     if (sesja) return true;
     let odp;
     try { odp = await zapytanie(adres('/api/rysuj/sesja') + '&k=start', 'POST'); } catch { komunikat('Brak połączenia z tablicą.'); return false; }
@@ -238,6 +302,10 @@ const RYS_MODEL = (() => {
   // Wysyła paczki po jednej (następna dopiero po odpowiedzi). Zdalne odrzucenia: seq (pobranie płótna), brak sesji.
   async function pompa() {
     if (wysylanie) return;
+    if (!sesja) {  // sesja otwiera się w tle; do tego czasu kreski czekają w kolejce, a na ekranie telefonu już są
+      if (!kolejka.pusta() && mozeStartowac()) start().then((ok) => { if (ok) pompa(); });
+      return;
+    }
     wysylanie = true;
     try {
       for (;;) {
@@ -256,7 +324,7 @@ const RYS_MODEL = (() => {
         if (j.kod === 'za_czesto') { await new Promise((r) => setTimeout(r, 200)); continue; }
         if (j.kod === 'seq' || j.kod === 'brak_sesji') {
           komunikat(M.tekstBledu(j.kod), j.kod !== 'seq');
-          kolejka.zeruj(0);
+          kolejka.zeruj(0, true);
           sesja = false;
           if (await start()) komunikat(M.tekstBledu(j.kod), j.kod !== 'seq');
           break;
@@ -288,6 +356,21 @@ const RYS_MODEL = (() => {
     if (rafWisi) return;
     rafWisi = true;
     requestAnimationFrame(() => { rafWisi = false; narysuj(); pokazPrad(); pokazStan(); });
+  }
+  // Kreska od razu, synchronicznie w zdarzeniu dotyku, bez czekania na klatkę ani na sieć: przemalowuje tylko prostokąt
+  // odcinka (bez argumentów całe płótno). Pełne odświeżenie z odswiez() robi resztę (miernik prądu, stan).
+  function odmaluj(x0, y0, x1, y1, rozm) {
+    if (x0 === undefined) { narysuj(); odswiez(); return; }
+    const r = rozm + 1;
+    const xa = Math.max(0, Math.min(x0, x1) - r), ya = Math.max(0, Math.min(y0, y1) - r);
+    const xb = Math.min(W, Math.max(x0, x1) + r + 1), yb = Math.min(H, Math.max(y0, y1) + r + 1);
+    const w = xb - xa, h = yb - ya;
+    if (w <= 0 || h <= 0) return;
+    const img = cx.createImageData(w, h), d = img.data;
+    for (let y = 0, o = 0; y < h; y++) {
+      for (let x = 0, i = ((ya + y) * W + xa) * 3; x < w; x++, i += 3, o += 4) { d[o] = pix[i]; d[o + 1] = pix[i + 1]; d[o + 2] = pix[i + 2]; d[o + 3] = 255; }
+    }
+    cx.putImageData(img, xa, ya);
   }
 
   // prąd: tylko ostrzeżenie i miernik
@@ -342,7 +425,7 @@ const RYS_MODEL = (() => {
   }
 
   // układ: zwykły i pełny ekran z obrotem
-  let pelny = false, obrot = true, siatka = true, skala = 3, rotAkt = false;
+  let pelny = false, obrot = true, siatka = true, skala = 3, rotAkt = false, rect = null;
   const stage = $('rys-stage'), box = $('rys-box'), sg = $('rys-siatka');
   function rysujSiatke() {
     const g = sg.getContext('2d');
@@ -352,6 +435,7 @@ const RYS_MODEL = (() => {
     for (let y = 0; y <= H; y++) { g.strokeStyle = y % 8 === 0 ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.13)'; g.beginPath(); g.moveTo(0, y * 8); g.lineTo(1024, y * 8); g.stroke(); }
   }
   function uklad() {
+    rect = null;
     const wys = window.innerHeight > window.innerWidth;
     rotAkt = pelny && obrot && wys;
     const bw = box.clientWidth || 300, bh = pelny ? box.clientHeight : 1e9;
@@ -370,10 +454,6 @@ const RYS_MODEL = (() => {
     $('rys-fs-siatka').setAttribute('aria-pressed', String(siatka));
     $('rys-fs-obroc').setAttribute('aria-pressed', String(obrot));
     $('rys-fs-obroc').hidden = !wys;
-  }
-  function punkt(ev) {
-    const r = stage.getBoundingClientRect();
-    return M.punktNaPlotnie(ev.clientX - r.left - 1, ev.clientY - r.top - 1, skala, rotAkt);
   }
   function pelnyEkran(on) {
     pelny = on;
@@ -445,52 +525,69 @@ const RYS_MODEL = (() => {
     operacja(M.OP_WYCZYSC);
   });
 
-  // pociągnięcia: Pointer Events, paczki co 80 ms
-  let rysuje = false, ost = null, flushT = 0;
-  const rgbKreski = () => (gumka ? [0, 0, 0] : M.hex(kolor));
-  function ruch(p) {
-    if (ost && ost[0] === p[0] && ost[1] === p[1]) return;
-    if (ost) M.kreska(pix, ost[0], ost[1], p[0], p[1], grub, rgbKreski()); else M.kreska(pix, p[0], p[1], p[0], p[1], grub, rgbKreski());
-    ost = p;
-    kolejka.punkt(p[0], p[1]);
-    zmiany = true;
-    odswiez();
+  // pociągnięcia: Pointer Events (iOS Safari 13+), a bez nich zdarzenia dotyku. Kreska rysuje się lokalnie od razu
+  // w zdarzeniu, niezależnie od sieci; paczki idą w tle co 60 ms (limit tablicy: 20 na sekundę), pierwsza od razu.
+  let flushT = 0;
+  const pedzel = new M.Pedzel({
+    pix, kolejka,
+    parametry: () => ({ gumka, grubosc: grub, rgb: M.hex(kolor) }),
+    maluj: odmaluj,
+    zmiana: () => { zmiany = true; },
+    odswiez,
+  });
+  // Prostokąt sceny liczymy raz na dotknięcie (nie przy każdym punkcie: getBoundingClientRect wymusza układ strony).
+  function punktZ(x, y) {
+    const r = rect || (rect = stage.getBoundingClientRect());
+    return M.punktNaPlotnie(x - r.left - 1, y - r.top - 1, skala, rotAkt);
   }
-  stage.addEventListener('pointerdown', async (ev) => {
-    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-    ev.preventDefault();
-    if (!sesja) { await start(); return; }  // pierwsze dotknięcie otwiera sesję, rysuje się od następnego
-    try { stage.setPointerCapture(ev.pointerId); } catch { /* Safari bez przechwycenia też działa */ }
-    rysuje = true; ost = null;
-    kolejka.poczatek(gumka, grub, rgbKreski());
-    ruch(punkt(ev));
+  function dotkniecie(x, y) {
+    rect = null;
+    if (zajete && !sesja) { start(); return false; }  // ktoś inny rysuje: tylko próba otwarcia sesji
+    pedzel.poczatek(punktZ(x, y));
+    if (!sesja) start().then((ok) => { if (ok) pompa(); });
     clearInterval(flushT);
-    flushT = setInterval(pompa, 80);
-  });
-  stage.addEventListener('pointermove', (ev) => {
-    const p = punkt(ev);
-    $('rys-odczyt-poz').textContent = 'dioda x ' + p[0] + ', y ' + p[1];
-    if (!rysuje) return;
-    ev.preventDefault();
-    const lista2 = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
-    for (const e of (lista2.length ? lista2 : [ev])) ruch(punkt(e));
-  });
-  function koniecRysowania() {
-    if (!rysuje) return;
-    rysuje = false;
-    clearInterval(flushT);
-    kolejka.zakoncz();
-    ost = null;
+    flushT = setInterval(pompa, 60);
     pompa();
-    odswiez();
+    return true;
   }
-  stage.addEventListener('pointerup', koniecRysowania);
-  stage.addEventListener('pointercancel', koniecRysowania);
-  // Safari: bez tego strona potrafi się przewijać albo powiększać mimo touch-action.
+  function przesuniecie(x, y) {
+    const p = punktZ(x, y);
+    $('rys-odczyt-poz').textContent = 'dioda x ' + p[0] + ', y ' + p[1];
+    if (pedzel.rysuje) pedzel.ruch(p);
+  }
+  function koniecRysowania() {
+    if (!pedzel.rysuje) return;
+    pedzel.koniec();
+    clearInterval(flushT);
+    pompa();
+  }
+  if (window.PointerEvent) {
+    stage.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      ev.preventDefault();
+      if (dotkniecie(ev.clientX, ev.clientY)) {
+        try { stage.setPointerCapture(ev.pointerId); } catch { /* Safari bez przechwycenia też działa */ }
+      }
+    });
+    stage.addEventListener('pointermove', (ev) => {
+      if (pedzel.rysuje) ev.preventDefault();
+      const lista2 = pedzel.rysuje && ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+      for (const e of (lista2.length ? lista2 : [ev])) przesuniecie(e.clientX, e.clientY);
+    });
+    stage.addEventListener('pointerup', koniecRysowania);
+    stage.addEventListener('pointercancel', koniecRysowania);
+  } else {
+    stage.addEventListener('touchstart', (ev) => { const t = ev.changedTouches[0]; if (t) dotkniecie(t.clientX, t.clientY); });
+    stage.addEventListener('touchmove', (ev) => { for (const t of ev.changedTouches) przesuniecie(t.clientX, t.clientY); });
+    stage.addEventListener('touchend', koniecRysowania);
+    stage.addEventListener('touchcancel', koniecRysowania);
+  }
+  // Safari: bez tego strona potrafi się przewijać albo powiększać mimo touch-action: none.
   for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, (e) => e.preventDefault(), { passive: false });
   for (const t of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) stage.addEventListener(t, (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => { if (pelny && !e.target.closest('.pal')) e.preventDefault(); }, { passive: false });
-
+  // Pasek adresu Safari chowa się i wraca: układ liczymy od nowa także przy zmianie widocznego obszaru.
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { rect = null; uklad(); });
   // galeria: lista z tablicy, zapis, otwarcie, usunięcie
   async function odswiezListe() {
     try {

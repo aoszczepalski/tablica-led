@@ -147,6 +147,7 @@ def main():
     krok("strona pilota: sekcja Ekrany (wybór grup i widoków)", ["node", "tests/pilot_js/wybor.test.js"])
     krok("strona pilota: edytor planu doby (model, ładunek, zapis)", ["node", "tests/pilot_js/plan.test.js"])
     krok("strona pilota: rysowanie (paczki, kolejka, prąd, współrzędne)", ["node", "tests/pilot_js/rysuj.test.js"])
+    krok("strona pilota: rysowanie pod palcem (kreska od razu, bez sieci, dotyk)", ["node", "tests/pilot_js/rysuj_dotyk.test.js"])
     krok("strona pilota: napis i odliczania (normalizacja, polecenia)", ["node", "tests/pilot_js/napis.test.js"])
     krok("strona pilota: alarmy cen (tabela nazw, progi, polecenia)", ["node", "tests/pilot_js/alarmy.test.js"])
     krok("strona pilota: aktualizacja programu (etapy, błędy, kod)", ["node", "tests/pilot_js/akt.test.js"])
