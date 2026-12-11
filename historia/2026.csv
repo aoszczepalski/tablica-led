@@ -723,3 +723,6 @@ data,klucz,wartosc,zrodlo
 2026-12-10,10y_FI,3.517,riksbank_FI
 2026-12-11,pasek_WIG,150822.14,gpw
 2026-12-10,stopa_GB,4.0,boe_stopa
+2026-12-11,pasek_EURPLN,4.4788,nbp_eur
+2026-12-11,pasek_USDPLN,4.1325,nbp_usd
+2026-12-11,pasek_GBPPLN,5.3577,nbp_gbp
