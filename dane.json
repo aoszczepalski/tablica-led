@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-11T18:31:42Z",
+"wygenerowano_utc":"2026-12-11T19:01:52Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-11","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-11T00:11:29Z"},
 {"kod":"US","wartosc":4.25,"zmiana_1m":0.25,"data":"2026-12-10","zrodlo":"nyfed","nowe_od_utc":"2026-12-11T14:01:57Z"},
@@ -94,8 +94,8 @@
 {"nazwa":"SWIG80","wartosc":28787.29,"zmiana_proc_1d":-0.44,"data":"2026-12-11","zrodlo":"gpw_swig80","zmiana_proc_1m":-1.7,"zmiana_proc_1w":-1.4,"szara_od_utc":"2026-12-14T08:25:00Z","ath":32380.61,"ath_data":"2026-06-01","od_szczytu_proc":-11.1},
 {"nazwa":"DAX","wartosc":25194.44,"zmiana_proc_1d":-1.6,"data":"2026-12-11","zrodlo":"yahoo_^GDAXI","zmiana_proc_1m":-5.51,"zmiana_proc_1w":-2.79,"szara_od_utc":"2026-12-14T08:25:00Z","ath":26771.8809,"ath_data":"2026-11-12","od_szczytu_proc":-5.89},
 {"nazwa":"MDAX","wartosc":30177.52,"zmiana_proc_1d":-0.47,"data":"2026-12-11","zrodlo":"yahoo_^MDAXI","zmiana_proc_1m":-2.89,"zmiana_proc_1w":-1.2,"szara_od_utc":"2026-12-14T08:25:00Z","ath":36275.6211,"ath_data":"2021-09-02","od_szczytu_proc":-16.81},
-{"nazwa":"BTC","wartosc":46841.0,"zmiana_proc_1d":-1.28,"data":"2026-12-11","zrodlo":"coingecko","zmiana_proc_1m":-36.46,"zmiana_proc_1w":-11.43,"ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-62.44},
-{"nazwa":"ETH","wartosc":1444.62,"zmiana_proc_1d":-1.3,"data":"2026-12-11","zrodlo":"coingecko_eth","zmiana_proc_1m":-29.54,"zmiana_proc_1w":-10.52,"ath":4831.24,"ath_data":"2025-08-21","od_szczytu_proc":-70.1},
+{"nazwa":"BTC","wartosc":46766.0,"zmiana_proc_1d":-1.31,"data":"2026-12-11","zrodlo":"coingecko","zmiana_proc_1m":-36.56,"zmiana_proc_1w":-11.57,"ath":124720.09,"ath_data":"2025-10-05","od_szczytu_proc":-62.5},
+{"nazwa":"ETH","wartosc":1445.09,"zmiana_proc_1d":-1.18,"data":"2026-12-11","zrodlo":"coingecko_eth","zmiana_proc_1m":-29.52,"zmiana_proc_1w":-10.49,"ath":4831.24,"ath_data":"2025-08-21","od_szczytu_proc":-70.09},
 {"nazwa":"EURUSD","wartosc":1.082,"zmiana_proc_1d":-0.32,"data":"2026-12-11","zrodlo":"ebc_eurusd","zmiana_proc_1m":-2.76,"zmiana_proc_1w":0.18,"szara_od_utc":"2026-12-14T15:10:00Z"},
 {"nazwa":"EURPLN","wartosc":4.4788,"zmiana_proc_1d":0.61,"data":"2026-12-11","zrodlo":"nbp_eur","zmiana_proc_1m":2.03,"zmiana_proc_1w":0.67,"szara_od_utc":"2026-12-14T11:15:00Z"},
 {"nazwa":"USDPLN","wartosc":4.1325,"zmiana_proc_1d":0.88,"data":"2026-12-11","zrodlo":"nbp_usd","zmiana_proc_1m":5.69,"zmiana_proc_1w":0.36,"szara_od_utc":"2026-12-14T11:15:00Z"},
@@ -131,7 +131,7 @@
 {"kod":"EE","sesje_utc":[]},
 {"kod":"LV","sesje_utc":[]},
 {"kod":"LT","sesje_utc":[]},
-{"kod":"LU","sesje_utc":[["2026-12-11T08:00:00Z","2026-12-11T16:40:00Z"]]},
+{"kod":"LU","sesje_utc":[]},
 {"kod":"CA","sesje_utc":[["2026-12-11T14:30:00Z","2026-12-11T21:00:00Z"]]},
 {"kod":"MX","sesje_utc":[["2026-12-11T14:30:00Z","2026-12-11T21:00:00Z"]]},
 {"kod":"CL","sesje_utc":[["2026-12-11T12:30:00Z","2026-12-11T20:00:00Z"]]},
