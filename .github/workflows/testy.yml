@@ -25,3 +25,12 @@ jobs:
       - run: pip install Pillow==12.2.0 -r pipeline/requirements.txt
       # g++ to ten sam rodzaj kompilatora co dla ESP32; na Linuksie dochodzą kontrole pamięci.
       - run: python tools/testy.py --cxx g++
+
+  martwy_kod:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
+      - run: cppcheck --version
+      - run: python3 tools/dead_code.py

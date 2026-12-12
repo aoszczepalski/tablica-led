@@ -44,6 +44,14 @@ jobs:
             exit 1
           }
           echo "::notice title=Pamięć::$(grep -E "^(RAM|Flash):" build.log | awk '{printf "%s%%0A", $0}')"
+      - name: Nieużywany kod w naszych plikach (-Wunused)
+        run: |
+          znalezione=$(grep -E "warning: .*\[-Wunused" build.log | grep -E "^(src|logika|\.\./core|.*/firmware/(src|logika)|.*/core)/" | sort -u || true)
+          if [ -n "$znalezione" ]; then
+            echo "$znalezione"
+            echo "::error title=Wunused::$(echo "$znalezione" | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
       - name: Katalog instalatora
         run: python firmware/wydanie.py
       - uses: actions/upload-artifact@v4
