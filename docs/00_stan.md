@@ -4,9 +4,9 @@ Aktualizacja: 12.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła
 
 ## Stan na 12.12.2026
 - Na tablicy: 9c569bc (to samo co `main`: PR #3, 7.12.2026). Stabilna pod względem pamięci (odczyt z 10.12 23:31).
-- `firmware` (ab51359, CI testy i kompilacja zielone, na sprzęcie nieuruchomiony): kolejka z 11.12 (pasek, rysowanie pod palcem, przygotowanie mapy i F5 z wyprzedzeniem, stos per ekran, mDNS po krótkim zerwaniu, pomiar ciszy, przyczyna błędu pobrania). Lista: `docs/wydanie_lista_zmian_nastepne.md`. Wgranie po N1.
+- `firmware` (5302fbb, CI zielone, na sprzęcie nieuruchomiony): kolejka z 11.12 (pasek, rysowanie pod palcem, przygotowanie mapy i F5 z wyprzedzeniem, stos per ekran, mDNS po krótkim zerwaniu, pomiar ciszy, przyczyna błędu pobrania). Lista: `docs/wydanie_lista_zmian_nastepne.md`. Wgranie po N1.
 - N1: poniedziałek 14.12.2026, 9:45-11:45. Gałęzie `n1-etap1` (09c5fa4) i `n1-etap2` (7e8e83a), aktualne względem `main` na 11.12. Instrukcja: `docs/n1/INSTRUKCJA_WDROZENIA.md` (na gałęzi n1-etap1).
-- Stabilizacja (12-13.12): zaakceptowane punkty 1, 2, 5, 6, 8, 9, 10 z `docs/raport_stabilizacja_2026-12-11.md`. Punkty 3, 4, 7 czekają na pomiar na tablicy.
+- Stabilizacja (12.12): punkty 1, 2, 5, 6, 8, 9, 10 z `docs/raport_stabilizacja_2026-12-11.md` zrobione, raport `docs/raport_stabilizacja_2026-12-12.md`. Punkty 3, 4, 7 czekają na pomiar na tablicy. Punkt 1 (ten plik) domknąć po N1.
 - Do odczytu po następnym wgraniu: czas pierwszej klatki, stos per ekran, `tablica.local` po zerwaniu WiFi 2 s, wiersz "pamięć pilota", rysowanie na iPhonie.
 
 ## Tablica (historia)

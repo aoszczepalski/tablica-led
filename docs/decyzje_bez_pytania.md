@@ -119,6 +119,14 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | 7. Błąd pobrania | "wynik 2" w historii | to `kNotModified`, czyli HTTP 304: norma, nie błąd (parsowanie 0 jest wtedy oczekiwane); wiersz historii mówi teraz "wynik: bez zmian (norma) (HTTP 304)" | stary zapis liczbą 0/1/2 był nieczytelny |
 | 7. Błąd pobrania | Przyczyna ostatniego błędu | tekst przyczyny zostaje po późniejszych udanych pobraniach (Diagnostyka: "Przyczyna ostatniego nieudanego pobrania"), z kodem HTTP i brakiem tokenu jako osobną przyczyną | stary kod kasował przyczynę po pierwszym sukcesie; przyczyny błędu z 10.12 00:07 nie da się odtworzyć (zostało 5 ostatnich wierszy historii), poprawka działa od następnego błędu |
 
+## Stabilizacja 12.12.2026 (punkty 1, 2, 5, 6, 8, 9, 10)
+
+| Punkt | Pytanie | Wybor | Powod |
+|---|---|---|---|
+| 6 | Jak zwiekszyc zapas odpowiedzi stanu | listy Diagnostyki pod osobnym adresem `/api/diagnostyka`, pobierane tylko przy rozwinietej sekcji | zapas w tescie najwiekszego stanu 12 958 B (cel 4 KB), ten sam bufor, bez nowych alokacji |
+| 5 | Jak dzielic `main.cpp` | `main.cpp` (start), `fetch_task` (pobieranie), `frame_loop` (klatka), `frame_report` (stan dla pilota) | kazdy plik ma jedno zadanie, kod przeniesiony bez zmian logiki |
+| 8 | Ktore znaleziska cppcheck zatrzymuja CI | tylko martwy kod i bledy, bez uwag o stylu | prosba dotyczyla martwego kodu; reszta to szum |
+
 ## Blokady
 
 Tu zapisuje sie punkty kolejki, ktore utknely (czerwone CI po 2 probach, brak dostepu, decyzja z listy "pytaj"). Punkt jest pomijany, praca idzie dalej.
