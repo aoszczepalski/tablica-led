@@ -359,26 +359,6 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   out += s.f8Enabled ? "true" : "false";
   putKey(out, "klatkaMs");
   put(out, s.frameMs);
-  putKey(out, "klatkiEkranow");
-  out += '[';
-  for (size_t i = 0; i < s.screenTimings.size(); ++i) {
-    const ScreenTiming& t = s.screenTimings[i];
-    if (i > 0) out += ',';
-    out += '[';
-    put(out, t.screen);
-    out += ',';
-    put(out, t.frames);
-    out += ',';
-    put(out, t.avgUs);
-    out += ',';
-    put(out, t.maxUs);
-    out += ',';
-    put(out, t.showAvgUs);
-    out += ',';
-    put(out, t.stackFree);
-    out += ']';
-  }
-  out += ']';
   putKey(out, "odStartuS");
   put(out, s.uptimeS);
   putKey(out, "restart");
@@ -469,13 +449,6 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   put(out, s.serverProbeFails);
   putKey(out, "serwerZapytania");
   put(out, s.serverRequests);
-  putKey(out, "dziennik");
-  out += '[';
-  for (size_t i = 0; i < s.crashLog.size(); ++i) {
-    if (i > 0) out += ',';
-    putString(out, s.crashLog[i]);
-  }
-  out += ']';
   putKey(out, "kwarantanna");
   out += '[';
   for (size_t i = 0; i < s.quarantine.size(); ++i) {
@@ -569,25 +542,10 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
     putString(out, s.spolkiDiag[i]);
   }
   out += ']';
-  const auto list = [&](const char* key, const LineList& v) {
-    putKey(out, key);
-    out += '[';
-    for (size_t i = 0; i < v.size(); ++i) {
-      if (i > 0) out += ',';
-      putString(out, v[i]);
-    }
-    out += ']';
-  };
   putKey(out, "panelTryb");
   putString(out, s.panelMode);
-  list("pamiecStart", s.memStages);
-  list("pamiecCo10min", s.memHistory);
-  list("stosy", s.taskStacks);
-  list("pilotPamiec", s.pilotMemory);
-  list("zaciecia", s.stalls);
   putKey(out, "zaciecLacznie");
   put(out, s.stallCount);
-  list("pobraniaPamiec", s.fetchHistory);
   putKey(out, "panelRysUs");
   put(out, s.panelDrawUs);
   putKey(out, "panelZamianaUs");
@@ -603,6 +561,52 @@ void statusJsonInto(const PilotStatus& s, std::string& out) {
   putKey(out, "powrot");
   out += s.rolledBack ? "true" : "false";
   out += '}';
+}
+
+void diagnosticsJsonInto(const PilotStatus& s, std::string& out) {
+  out.clear();
+  out += "{\"klatkiEkranow\":[";
+  for (size_t i = 0; i < s.screenTimings.size(); ++i) {
+    const ScreenTiming& t = s.screenTimings[i];
+    if (i > 0) out += ',';
+    out += "{\"screen\":";
+    put(out, t.screen);
+    out += ",\"frames\":";
+    put(out, t.frames);
+    out += ",\"avgUs\":";
+    put(out, t.avgUs);
+    out += ",\"maxUs\":";
+    put(out, t.maxUs);
+    out += ",\"showUs\":";
+    put(out, t.showAvgUs);
+    out += ",\"stackFree\":";
+    put(out, t.stackFree);
+    out += '}';
+  }
+  out += ']';
+  const auto list = [&out](const char* key, const LineList& v) {
+    putKey(out, key);
+    out += '[';
+    for (size_t i = 0; i < v.size(); ++i) {
+      if (i > 0) out += ',';
+      putString(out, v[i]);
+    }
+    out += ']';
+  };
+  list("dziennik", s.crashLog);
+  list("pamiecStart", s.memStages);
+  list("pamiecCo10min", s.memHistory);
+  list("stosy", s.taskStacks);
+  list("pilotPamiec", s.pilotMemory);
+  list("zaciecia", s.stalls);
+  list("pobraniaPamiec", s.fetchHistory);
+  out += '}';
+}
+
+std::string diagnosticsJson(const PilotStatus& status) {
+  std::string out;
+  diagnosticsJsonInto(status, out);
+  return out;
 }
 
 std::vector<QuarantineEntry> quarantineEntries(const BoardData& data) {

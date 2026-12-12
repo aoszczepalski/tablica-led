@@ -143,6 +143,10 @@
       case '/api/stan':
         rysuj(teraz);
         return new Response(rdzen.stanPilota(teraz), { headers: { 'Content-Type': 'application/json' } });
+      case '/api/diagnostyka':
+        rysuj(teraz);
+        rdzen.stanPilota(teraz);
+        return new Response(rdzen.diagnostykaPilota(), { headers: { 'Content-Type': 'application/json' } });
       case '/api/alarmy':
         rysuj(teraz);
         return new Response(rdzen.alarmy(), { headers: { 'Content-Type': 'application/json' } });

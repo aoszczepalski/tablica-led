@@ -323,7 +323,7 @@ bool admit(bool post, bool needsAuth) {
 fw::LineList crashLogCached;
 volatile bool crashLogDirty = true;
 
-void handleStatus() {
+void sendStatusOrDiagnostics(bool diagnostics) {
   if (!admit(false, true)) return;
   if (statusBuffer == nullptr) {
     sendJson(503, "{\"blad\":\"brak stanu\"}");
@@ -425,10 +425,13 @@ void handleStatus() {
   const std::string* json = nullptr;
   {
     Guard guard;
-    json = &statusBuffer->build(live);
+    json = diagnostics ? &statusBuffer->buildDiagnostics(live) : &statusBuffer->build(live);
   }
   sendJson(200, *json);  // tekst w buforze czyta tylko zadanie serwera (jedno); pilotReport dotyka stanu, nie tekstu
 }
+
+void handleStatus() { sendStatusOrDiagnostics(false); }
+void handleDiagnostics() { sendStatusOrDiagnostics(true); }
 
 // Ustawienia z planem i treściami zapisanymi na tablicy (scratch: bez kopii na stosie zadania serwera).
 const Settings& liveSettingsCopy() {
@@ -1112,6 +1115,7 @@ bool startHttpServer() {
       {"/api/plan/podglad", HTTP_POST, handlePlanPreview},
       {"/api/plan/domyslny", HTTP_POST, handlePlanDefault},
       {"/api/stan", HTTP_GET, handleStatus},
+    {"/api/diagnostyka", HTTP_GET, handleDiagnostics},
       {"/api/klatka", HTTP_GET, handleFrame},
       {"/api/polecenie", HTTP_POST, handleCommand},
       {"/api/odswiez", HTTP_POST, handleRefresh},

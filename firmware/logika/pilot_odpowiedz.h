@@ -73,9 +73,13 @@ class StatusBuffer {
   void publish(const PilotStatus& status) { status_ = status; }
   // Zwraca JSON w stałym buforze; ważny do następnego wywołania.
   const std::string& build(const LiveFields& live);
+  // Jak build, ale rzadko czytane wiersze Diagnostyki (GET /api/diagnostyka), w tym samym buforze.
+  const std::string& buildDiagnostics(const LiveFields& live);
   const ResponseBufferStats& stats() const { return stats_; }
 
  private:
+  void apply(const LiveFields& live);
+  void trackCapacity();
   PilotStatus status_;
   std::string json_;
   ResponseBufferStats stats_;

@@ -119,7 +119,9 @@ TEST(dziennik_awarii_trzyma_10_ostatnich_wpisow_i_trafia_do_stanu) {
   status.crashLog = lines;
   status.serverRequests = 42;
   const std::string json = statusJson(status);
-  CHECK(json.find("\"dziennik\":[\"wpis 3\"") != std::string::npos && json.find("\"wpis 12\"]") != std::string::npos);
+  const std::string diag = diagnosticsJson(status);
+  CHECK(diag.find("\"dziennik\":[\"wpis 3\"") != std::string::npos && diag.find("\"wpis 12\"]") != std::string::npos);
+  CHECK(json.find("\"dziennik\"") == std::string::npos);  // rzadko czytane wiersze nie jadą z /api/stan
   CHECK(json.find("\"serwerZapytania\":42") != std::string::npos);
 }
 

@@ -61,6 +61,7 @@ int pinnedGroupSel = -1, pinnedViewSel = -1;  // wybór na stałe zapisany przez
 std::string choiceText;
 int changePaletteSel = 0;  // kolory zmian z pilota (przeżywają tl_settings)
 std::string pilotJson;  // ostatni stan pilota (JSON jak /api/stan tablicy)
+std::string pilotDiagnosticsJson;  // jak /api/diagnostyka
 bool limitPower = true;  // wyłączany tylko w symulatorze, żeby zobaczyć klatkę bez ogranicznika
 constexpr int kDataCapacity = 1000000;
 char dataText[kDataCapacity];  // tu strona wpisuje treść pliku
@@ -597,9 +598,13 @@ int tl_pilot_status(double nowMs) {
   st.lux = -1;
   st.autoPercent = autoLight.valid ? autoLight.percent : -1;
   fw::statusJsonInto(st, pilotJson);
+  fw::diagnosticsJsonInto(st, pilotDiagnosticsJson);
   return static_cast<int>(pilotJson.size());
 }
 TL_EXPORT(tl_pilot_json_ptr) const char* tl_pilot_json_ptr() { return pilotJson.data(); }
+// GET /api/diagnostyka: tekst z ostatniego tl_pilot_status (długość; wskaźnik: tl_pilot_diag_ptr).
+TL_EXPORT(tl_pilot_diag) int tl_pilot_diag() { return static_cast<int>(pilotDiagnosticsJson.size()); }
+TL_EXPORT(tl_pilot_diag_ptr) const char* tl_pilot_diag_ptr() { return pilotDiagnosticsJson.data(); }
 
 // GET /api/alarmy: zwraca długość tekstu; wskaźnik: tl_alarms_json_ptr.
 TL_EXPORT(tl_alarms_json)

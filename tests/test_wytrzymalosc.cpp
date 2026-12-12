@@ -572,6 +572,11 @@ TEST(pilot_500_zapytan_o_stan_netto_zero_i_stale_bufory) {
     CHECK(oneRequest(buffer, auth, cookie.c_str(), crash, memory, i, &json) == fw::RequestVerdict::kOk);
     requestAllocs += totalAllocs - a;
     CHECK(json->data() == firstData);  // ten sam bufor, nie nowy napis
+    if (i % 3 == 0) {  // rozwinięta Diagnostyka: druga odpowiedź z tego samego bufora, też bez alokacji
+      const std::size_t b = totalAllocs;
+      CHECK(buffer.buildDiagnostics(fw::LiveFields{}).data() == firstData);
+      requestAllocs += totalAllocs - b;
+    }
     if (liveBytes > worstBytes) worstBytes = liveBytes;
     if (liveBlocks > worstBlocks) worstBlocks = liveBlocks;
   }
@@ -592,7 +597,8 @@ TEST(pilot_500_zapytan_o_stan_netto_zero_i_stale_bufory) {
   CHECK(stats.capacity == capacityBefore && stats.capacity >= fw::kStatusJsonCapacity);
   CHECK(stats.capacityChanges == 0);
   CHECK(stats.peakBytes < fw::kStatusJsonCapacity);
-  CHECK(json->find("\"pilotPamiec\":[") != std::string::npos && json->find("bufor odpowiedzi stanu") != std::string::npos);
+  const std::string& diag = buffer.buildDiagnostics(fw::LiveFields{});
+  CHECK(diag.find("\"pilotPamiec\":[") != std::string::npos && diag.find("bufor odpowiedzi stanu") != std::string::npos);
 }
 
 // Dla porownania: dawny sposob (nowy obiekt stanu co obieg, kopia do wspolnego stanu) alokuje na kazdy obieg dziesiatki

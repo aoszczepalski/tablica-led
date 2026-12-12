@@ -197,9 +197,10 @@ TEST(pilot_stan_jako_json_czytelny_dla_rdzenia) {
   CHECK(reused.capacity() >= 8192);
   const size_t capacity = reused.capacity();
   status.pilotMemory = {"pilot: po WiFi: 1 B", "zapytania 3"};
-  statusJsonInto(status, reused);
+  diagnosticsJsonInto(status, reused);
   CHECK(reused.capacity() == capacity);
   CHECK(contains(reused, "\"pilotPamiec\":[\"pilot: po WiFi: 1 B\",\"zapytania 3\"]"));
+  CHECK(!contains(json, "\"pilotPamiec\""));
   status.pilotMemory.clear();
   status.frameMs = 87;
   status.uptimeS = 90061;

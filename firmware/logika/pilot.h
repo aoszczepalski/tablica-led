@@ -279,6 +279,10 @@ void fillCalendarStatus(const BoardData& data, PilotStatus& status, int64_t nowM
 std::string statusJson(const PilotStatus& status);
 // To samo do podanego bufora (czyszczonego): stały bufor w PSRAM, bez kopii przy każdym zapytaniu.
 void statusJsonInto(const PilotStatus& status, std::string& out);
+// Rzadko czytane wiersze Diagnostyki (czasy klatek, pamięć, stosy, zacięcia, dziennik): osobna odpowiedź
+// GET /api/diagnostyka, żeby /api/stan (co 3 s) miał zapas w stałym buforze.
+void diagnosticsJsonInto(const PilotStatus& status, std::string& out);
+std::string diagnosticsJson(const PilotStatus& status);
 
 }  // namespace fw
 }  // namespace tablica

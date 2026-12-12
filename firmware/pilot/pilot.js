@@ -300,11 +300,16 @@ function opisGodziny(ms) {
   return ms > 0 ? `${godzina.format(ms)} (${dzien.format(ms)})` : 'brak';
 }
 
+let ostatniaDiagnostyka = {};
+
 async function odswiezStan() {
   if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
   try {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
+    // Rzadko czytane wiersze Diagnostyki są pod osobnym adresem i tylko przy rozwiniętej sekcji.
+    if ($('diagnostyka').closest('details').open) ostatniaDiagnostyka = await (await wyslij('/api/diagnostyka')).json();
+    stan = { ...ostatniaDiagnostyka, ...stan };
   } catch {
     if (sparowany && bledyZRzedu >= 6) komunikat('Brak połączenia z tablicą. Czy telefon jest w sieci domowej?');
     return;
@@ -516,19 +521,19 @@ const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słonec
 
 // Który ekran zjada stos rysowania: najmniejszy zapas spada tylko w klatce, która poszła głębiej niż dotąd. Poniżej 4 KB zapasu to usterka.
 function stosyEkranow() {
-  const lista = (stan.klatkiEkranow || []).filter((w) => w[5] > 0);
+  const lista = (stan.klatkiEkranow || []).filter((w) => w.stackFree > 0);
   if (lista.length === 0) return 'jeszcze brak spadku zapasu.';
   const kb = (b) => (b / 1024).toFixed(1).replace('.', ',');
-  const najmniej = Math.min(...lista.map((w) => w[5]));
-  const wiersze = lista.slice().sort((a, b) => a[5] - b[5]).map((w) => `${NAZWY_EKRANOW[w[0]] || w[0]}: ${kb(w[5])} KB`);
-  return `${wiersze.join('; ')}. Najmniej ma ${NAZWY_EKRANOW[lista.find((w) => w[5] === najmniej)[0]] || '?'}: ${kb(najmniej)} KB${najmniej < 4096 ? ' (PONIŻEJ 4 KB: poprawka)' : ''}.`;
+  const najmniej = Math.min(...lista.map((w) => w.stackFree));
+  const wiersze = lista.slice().sort((a, b) => a.stackFree - b.stackFree).map((w) => `${NAZWY_EKRANOW[w.screen] || w.screen}: ${kb(w.stackFree)} KB`);
+  return `${wiersze.join('; ')}. Najmniej ma ${NAZWY_EKRANOW[lista.find((w) => w.stackFree === najmniej).screen] || '?'}: ${kb(najmniej)} KB${najmniej < 4096 ? ' (PONIŻEJ 4 KB: poprawka)' : ''}.`;
 }
 
 function czasyEkranow() {
   const lista = stan.klatkiEkranow || [];
   if (lista.length === 0) return 'jeszcze brak.';
   const ms = (us) => (us / 1000).toFixed(1);
-  return lista.map(([e, n, sr, max, pokaz]) => `${NAZWY_EKRANOW[e] || e}: ${ms(sr)} / ${ms(max)} ms (panele ${ms(pokaz)} ms, ${n} klatek)`).join('; ') + '.';
+  return lista.map((w) => `${NAZWY_EKRANOW[w.screen] || w.screen}: ${ms(w.avgUs)} / ${ms(w.maxUs)} ms (panele ${ms(w.showUs)} ms, ${w.frames} klatek)`).join('; ') + '.';
 }
 
 // Kwarantanna automatu: pozycje, których nowa wartość wyglądała na błąd źródła i nie trafiła na tablicę.

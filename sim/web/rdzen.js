@@ -234,6 +234,12 @@ export async function wczytajRdzen(bajty) {
       return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_pilot_json_ptr(), dl));
     },
 
+    // Jak /api/diagnostyka tablicy; wołać po stanPilota().
+    diagnostykaPilota() {
+      const dl = x.tl_pilot_diag();
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_pilot_diag_ptr(), dl));
+    },
+
     // Status wiersza tabeli wyboru: 0 dostępny, 1 niezaprogramowany, 2 wyłączony w ustawieniach, 3 brak danych.
     dostepnoscWyboru(wiersz) {
       return x.tl_choice_status(wiersz);
