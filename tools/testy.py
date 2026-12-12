@@ -143,6 +143,7 @@ def main():
     krok("dane F8 w C++ zgodne z makietą i słownikiem", ["node", "tools/zasoby/f8.js", "--sprawdz"])
     krok("mapy i Księżyc w C++ zgodne z assets", [sys.executable, "tools/zasoby/mapy.py", "--sprawdz"])
     krok("strona pilota w firmware zgodna z firmware/pilot", [sys.executable, "tools/zasoby/pilot.py", "--sprawdz"])
+    krok("lista wierszy Diagnostyki w INSTRUKCJI zgodna ze stroną", ["node", "tools/zasoby/diagnostyka_doc.js", "--sprawdz"])
     krok("transport strony pilota (kolejka, ponowienia)", ["node", "tests/pilot_js/transport.test.js"])
     krok("strona pilota: sekcja Ekrany (wybór grup i widoków)", ["node", "tests/pilot_js/wybor.test.js"])
     krok("strona pilota: edytor planu doby (model, ładunek, zapis)", ["node", "tests/pilot_js/plan.test.js"])

@@ -162,6 +162,49 @@ Pilot trzyma WiFi włączone cały czas, więc najpierw trzeba sprawdzić, czy n
 5. **Miganie paneli:** patrz na tablicę przez kilka minut przy pokazie z szybką animacją (Mandelbrot, dzień) i z telefonem odświeżającym podgląd. Panele nie mogą migać ani gasnąć. Jeśli migają, wyłącz pilota w ustawieniach i napisz.
 6. **Godzina pracy:** zostaw tablicę na godzinę z włączonym pilotem. Potem w pilocie (sekcja Tablica) sprawdź najmniejszą wolną pamięć wewnętrzną: poniżej 40 KB napisz. Sprawdź też, czy pilot nadal odpowiada, i dotknij płytki: ma być co najwyżej ciepła. Prąd płytki z miernika w ładowarce zapisz.
 7. **Diagnostyka:** sekcja na dole pilota pokazuje czas klatki, najmniejszą wolną pamięć wewnętrzną, siłę WiFi, czas od uruchomienia, powód ostatniego restartu oraz ostatni błąd pobierania danych i zapytań o samoloty. Po godzinie pracy przepisz mi te liczby. Restart z powodem "watchdog", "panic" albo "spadek napiecia" bez Twojego udziału to sygnał do zgłoszenia.
+<!-- DIAGNOSTYKA:START (generuje tools/zasoby/diagnostyka_doc.js, nie edytować ręcznie) -->
+
+   Wiersze Diagnostyki w kolejności na stronie:
+
+   - Czas klatki (najdłuższa z ostatnich sekund)
+   - Czas klatki per ekran od startu (średnia, najdłuższa, w tym wysłanie na panele)
+   - Stos rysowania (loopTask) per ekran
+   - Najmniejsza wolna pamięć wewnętrzna od startu
+   - Największy wolny blok pamięci wewnętrznej
+   - Pobrania danych od północy (czas Warszawy)
+   - Pamięć wewnętrzna przy ostatnim pobraniu
+   - Kwarantanna automatu danych (wartość odrzucona jako podejrzany skok, tablica pokazuje ostatnią dobrą)
+   - Kontrola serii automatu danych
+   - Kalendarz
+   - Decyzje banków bez WYN po terminie
+   - Pobieranie spolki.json
+   - Pobieranie kalendarz.json
+   - Pobieranie heatmapy.json
+   - Spółki WIG20 i MAG 7 (serie zamrożone, brak danych)
+   - Przyczyna ostatniego nieudanego pobrania danych (zostaje po udanych, godzina w wierszu niżej)
+   - Adres tablicy
+   - WiFi (znane sieci, wynik ostatniej próby)
+   - Rozłączenia WiFi od startu
+   - Serwer pilota
+   - Wersja
+   - Powrót do poprzedniej wersji po nieudanej aktualizacji
+   - Światło w pokoju
+   - Od uruchomienia
+   - Powód ostatniego restartu
+   - Ostatni błąd pobierania danych
+   - Samoloty, ostatnie zapytanie
+   - Samoloty, ostatni błąd
+   - Tryb pamięci paneli
+   - Pamięć wewnętrzna w punktach startu (wolne / największy blok / bloki zajęte / bloki wolne)
+   - Pamięć wewnętrzna co 10 minut (najnowsza pierwsza; rosnące "bloki zajęte" to narastanie, rosnące "bloki wolne" to fragmentacja)
+   - Zadania (rozmiar stosu, najmniejszy wolny zapas od startu; httpd to serwer pilota)
+   - Pilot
+   - Panele
+   - Zacięcia klatki powyżej 1 s od startu
+   - Pamięć po ostatnich pobraniach (5, najnowsze pierwsze; przy wycieku "wolne" maleje z każdym)
+   - Dziennik awarii (10 ostatnich, najnowszy pierwszy)
+
+<!-- DIAGNOSTYKA:KONIEC -->
 7a. **Gdy pilot przestanie się otwierać:** wejdź po adresie IP (napis "IP ..." na ekranie przy starcie i na 6 s po starcie, albo w ustawieniach po BOOT 3 s: ostatni znany adres). Jeśli działa pod IP, a nie pod `tablica.local`, to zawiódł mDNS: przepisz mi z Diagnostyki wiersz o serwerze i mDNS. Tablica sama próbuje podnieść serwer i mDNS bez restartu. Ekran F5 pokazuje czerwony napis BRAK WIFI, gdy sieci nie ma.
 8. Telefon zgubiony albo oddany? **Wyloguj wszystkie telefony** na dole pilota (każdy sparuje się potem od nowa).
 
