@@ -203,7 +203,6 @@ void reportStatus(const FrameReport& in) {
 
 void recordFrame(const FrameTiming& in, Screen screen, double brightness) {
   const uint32_t spent = in.spent;
-  const uint32_t started = in.started;
   const uint32_t startedUs = in.startedUs;
   const uint32_t phaseLockUs = in.phaseLockUs;
   const uint32_t phaseRenderUs = in.phaseRenderUs;

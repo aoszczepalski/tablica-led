@@ -83,11 +83,9 @@ class DrawingService {
   int undoCount() const { return live_.undoCount(); }
   int redoCount() const { return live_.redoCount(); }
   bool dirty() const { return live_.dirty(); }
-  uint32_t liveRevision() const { return live_.revision(); }
   int savedCount() const;  // rysunki 1-16
   const DrawSlotInfo& info(int slot) const { return infos_[slot >= 0 && slot <= kDrawSlots ? slot : 0]; }
   uint32_t freeBytes() { return files_.freeBytes(); }
-  int32_t fileSize(int slot) { return files_.size(slot); }
   bool readFile(int slot, uint32_t offset, uint8_t* dst, size_t count) { return files_.read(slot, offset, dst, count); }
 
   // Odczyt nagłówków wszystkich plików (start tablicy, potem tylko po zmianach).

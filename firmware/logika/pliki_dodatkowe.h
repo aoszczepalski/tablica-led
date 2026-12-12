@@ -75,9 +75,6 @@ enum class FileResult : uint8_t {
 // (np. automat go nie opublikował), a nie brak dostępu. 403 przy wyczerpanym limicie zapytań to zwykły błąd.
 FileResult classifyExtraResponse(int status, int rateRemaining);
 
-// Czy wynik jest odpowiedzią serwera o treści pliku (200 albo 304), a nie błędem i nie odłożeniem.
-bool isAnswered(FileResult result);
-
 // ---------- czy przyjąć nową treść ----------
 enum class LoadVerdict : uint8_t { kAccepted, kBad, kStale };
 // Wczytuje treść do `fresh` (nowy, pusty obiekt) i sprawdza, czy wolno nią zastąpić plik z `heldGeneratedMs`
@@ -165,7 +162,6 @@ class ExtraFilePlanner {
   // Wyłączony plik (np. heat mapy przy heatEnabled == false) nie ma terminu: next() i nextDueMs() go pomijają,
   // nic się nie pobiera. Włączenie przywraca termin "od razu".
   void setEnabled(ExtraFile file, bool enabled);
-  bool enabled(ExtraFile file) const { return !disabled_[static_cast<int>(file)]; }
   // Czy o pliku wiadomo już, co z nim jest (jest wczytany albo serwer odpowiedział 200, 304, 404, odmową):
   // do rozstrzygnięcia "brak danych" w wyborze ekranu (core/screen_choice).
   bool settled(ExtraFile file) const;

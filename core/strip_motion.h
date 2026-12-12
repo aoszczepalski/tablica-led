@@ -23,7 +23,6 @@ class StripMotion {
 
   int offset() const { return offset_; }
   int length() const { return length_; }
-  int speed() const { return speed_; }
 
  private:
   int speed_;

@@ -223,7 +223,7 @@ void runFrame() {
   // Tempo klatek wybiera rdzeń (core/render: frameWaitMs): ekrany z paskiem budzą się na granicach diod paska.
   const uint32_t spent = millis() - started;
   const int64_t frameWait = frameWaitMs(screen, settings, animMs);  // od chwili animAt
-  recordFrame(FrameTiming{spent, started, startedUs, phaseLockUs, phaseRenderUs, phaseRenderEndUs, showStartUs,
+  recordFrame(FrameTiming{spent, startedUs, phaseLockUs, phaseRenderUs, phaseRenderEndUs, showStartUs,
                           phaseShowEndUs},
               screen, brightness);
   const uint32_t sinceAnim = millis() - animAt;

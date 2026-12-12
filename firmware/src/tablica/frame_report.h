@@ -19,7 +19,7 @@ struct FrameReport {
 };
 
 struct FrameTiming {
-  uint32_t spent, started, startedUs;
+  uint32_t spent, startedUs;
   uint32_t phaseLockUs, phaseRenderUs, phaseRenderEndUs, showStartUs, phaseShowEndUs;
 };
 

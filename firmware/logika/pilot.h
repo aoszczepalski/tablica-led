@@ -67,7 +67,6 @@ bool originAllowed(std::string_view origin, std::string_view host);
 class RefreshLimiter {
  public:
   bool allow(int64_t nowMs);
-  int64_t nextAllowedMs() const { return nextMs_; }
 
  private:
   int64_t nextMs_ = 0;

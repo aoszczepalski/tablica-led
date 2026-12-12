@@ -16,8 +16,6 @@ FileResult classifyExtraResponse(int status, int rateRemaining) {
   return FileResult::kError;
 }
 
-bool isAnswered(FileResult result) { return result == FileResult::kNew || result == FileResult::kNotModified; }
-
 LoadVerdict judgeSpolki(std::string_view body, int64_t heldGeneratedMs, SpolkiData& fresh) {
   if (parseSpolki(body, fresh) != ParseStatus::kOk) return LoadVerdict::kBad;
   if (heldGeneratedMs != kNoTime && fresh.generatedMs != kNoTime && fresh.generatedMs < heldGeneratedMs) {

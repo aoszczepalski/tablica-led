@@ -52,7 +52,6 @@ class Drawing {
 
   DrawResult apply(const uint8_t* data, size_t size);
   uint16_t lastSeq() const { return seq_; }
-  void resetSeq() { seq_ = 0; }
 
   const Rgb* pixels() const { return canvas_; }
   // Bufor roboczy kodeka (po bitmapie kroku): kRysScratchBytes i więcej; nullptr bez sesji.
@@ -61,7 +60,6 @@ class Drawing {
   // Zapis obrazu z zewnątrz (otwarcie rysunku): czyści historię, obraz uznany za niezmieniony.
   Rgb* writablePixels() { return canvas_; }
   void afterExternalLoad();
-  void clearCanvas();  // czarne płótno, bez historii
 
   int undoCount() const { return static_cast<int>(cur_); }
   int redoCount() const { return static_cast<int>(steps_ - cur_); }

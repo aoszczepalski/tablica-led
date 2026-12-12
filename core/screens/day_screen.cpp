@@ -464,6 +464,8 @@ int pickWeighted(const int64_t (&weight)[kRotationCountries], uint64_t& rng, con
   };
   int64_t total = 0;
   for (int i = 0; i < kRotationCountries; ++i) total += skipped(i) ? 0 : weight[i];
+  // total > 0: krajów w rotacji jest dużo więcej niż miejsc na liście pomijanych, a wagi są dodatnie.
+  // cppcheck-suppress zerodiv
   int64_t r = static_cast<int64_t>(splitmix(rng) % static_cast<uint64_t>(total));
   for (int i = 0; i < kRotationCountries; ++i) {
     if (skipped(i)) continue;

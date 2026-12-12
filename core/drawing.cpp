@@ -95,11 +95,6 @@ void Drawing::afterExternalLoad() {
   ++revision_;
 }
 
-void Drawing::clearCanvas() {
-  if (canvas_ != nullptr) std::memset(canvas_, 0, kDrawCanvasBytes);
-  afterExternalLoad();
-}
-
 void Drawing::dropOldest() {
   if (steps_ == 0) return;
   const size_t cut = offsets_[1];
