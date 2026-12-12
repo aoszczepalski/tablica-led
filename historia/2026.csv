@@ -761,3 +761,9 @@ data,klucz,wartosc,zrodlo
 2026-12-12,stopa_LV,2.5,ebc_stopa
 2026-12-12,stopa_LT,2.5,ebc_stopa
 2026-12-12,stopa_LU,2.5,ebc_stopa
+2026-12-11,10y_GB,5.032,riksbank_GB
+2026-12-11,10y_FR,4.413,riksbank_FR
+2026-12-11,10y_NL,3.24,riksbank_NL
+2026-12-11,10y_SE,2.867,riksbank
+2026-12-11,10y_DK,2.95,riksbank_DK
+2026-12-11,10y_FI,3.501,riksbank_FI
