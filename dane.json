@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-12T12:16:19Z",
+"wygenerowano_utc":"2026-12-12T12:46:27Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-12","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-12T00:35:57Z"},
 {"kod":"US","wartosc":4.25,"zmiana_1m":0.25,"data":"2026-12-10","zrodlo":"nyfed","nowe_od_utc":"2026-12-11T14:01:57Z"},
@@ -134,7 +134,7 @@
 {"kod":"LU","sesje_utc":[["2026-12-14T08:00:00Z","2026-12-14T16:40:00Z"]]},
 {"kod":"CA","sesje_utc":[]},
 {"kod":"MX","sesje_utc":[]},
-{"kod":"CL","sesje_utc":[]},
+{"kod":"CL","sesje_utc":[["2026-12-14T12:30:00Z","2026-12-14T20:00:00Z"]]},
 {"kod":"CO","sesje_utc":[]},
 {"kod":"AU","sesje_utc":[["2026-12-13T23:00:00Z","2026-12-14T05:00:00Z"]]},
 {"kod":"NZ","sesje_utc":[["2026-12-13T21:00:00Z","2026-12-14T03:45:00Z"]]},
