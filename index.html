@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <!-- Strona łączy się tylko sama ze sobą i z API GitHuba (odczyt prywatnych danych tokenem). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <title>Tablica LED: symulator</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <p id="baner-proby" class="baner-proby" role="status" hidden></p>
+  <header>
+    <h1>Tablica LED <span>symulator</span></h1>
+    <span class="naglowek-akcje">
+      <button type="button" id="tylko-tablica">Tylko tablica (pełny ekran)</button>
+      <strong id="znacznik-danych" class="znacznik">DANE: wczytuję</strong>
+    </span>
+  </header>
+
+  <p id="blad" class="komunikat zly" role="alert" hidden></p>
+
+  <div class="rama" id="rama">
+    <canvas id="diody" role="img" aria-label="Podgląd tablicy, 128 na 64 diody"></canvas>
+  </div>
+  <div id="nakladka" class="nakladka" hidden>
+    <label>Ekran <select id="n-ekran" aria-label="Pokazywany ekran"></select></label>
+    <button type="button" id="n-dane">Odśwież dane</button>
+    <button type="button" id="n-wyjdz">Wyjdź</button>
+    <span id="n-znacznik" class="n-znacznik"></span>
+  </div>
+  <div id="rog-wersji" class="rog-wersji" aria-label="Wersja rdzenia"></div>
+  <p class="opis" id="f8-zrodla" hidden>Samoloty: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>.
+    Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</p>
+
+  <dl class="stan">
+    <div><dt>Ekran</dt><dd id="s-ekran">-</dd></div>
+    <div><dt>Czas w Warszawie</dt><dd id="s-czas">-</dd></div>
+    <div><dt>Jasność</dt><dd id="s-jasnosc">-</dd></div>
+    <div id="s-prad-pole"><dt>Prąd paneli (szacunek)</dt><dd id="s-prad">-</dd></div>
+  </dl>
+  <p id="ostrzezenie-pradu" class="komunikat zly" role="alert" hidden></p>
+
+  <main>
+    <fieldset>
+      <legend>Czas</legend>
+      <div class="wiersz">
+        <label>Data <input type="date" id="data" min="2024-01-01" max="2040-12-31"></label>
+        <label>Godzina <input type="time" id="godzina"></label>
+      </div>
+      <label class="szeroka">Przewijanie doby <input type="range" id="suwak" min="0" max="1439" step="1"></label>
+      <div class="przyciski" role="group" aria-label="Upływ czasu">
+        <button type="button" id="pauza" aria-pressed="false">Pauza</button>
+        <button type="button" data-predkosc="1" aria-pressed="true">x1</button>
+        <button type="button" data-predkosc="60" aria-pressed="false">x60</button>
+        <button type="button" data-predkosc="600" aria-pressed="false">x600</button>
+        <button type="button" id="teraz">Teraz</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Ekran i plan doby</legend>
+      <label class="szeroka">Pokazywany ekran
+        <select id="ekran"><option value="-1">Według planu</option></select>
+      </label>
+      <p class="opis" id="wybor-info" role="status"></p>
+      <label class="szeroka">Jak długo
+        <select id="czas-reczny">
+          <option value="15">15 minut</option>
+          <option value="60">1 godzinę</option>
+          <option value="180">3 godziny</option>
+          <option value="0">na stałe (do odwołania)</option>
+        </select>
+      </label>
+      <div class="przyciski" role="group" aria-label="Pilot">
+        <button type="button" data-pilot="ciemniej">Ciemniej</button>
+        <button type="button" data-pilot="jasniej">Jaśniej</button>
+        <button type="button" data-pilot="wygas" id="pilot-wygas" aria-pressed="false">Wygaś</button>
+        <button type="button" data-pilot="plan">Wróć do planu doby</button>
+      </div>
+      <p class="opis" id="pilot-stan"></p>
+      <p class="opis"><a class="przycisk" href="pilot/">Pilot w symulatorze</a>
+        Ta sama strona pilota, którą tablica serwuje telefonowi (lista kafli, tryb Na stałe, 15 min, 1 h, 3 h), tylko zamiast
+        tablicy odpowiada rdzeń w przeglądarce. Do oglądania z telefonu poza domem.</p>
+      <p class="opis"><a class="przycisk" href="http://tablica.local" target="_blank" rel="noopener">Steruj tablicą</a>
+        Otwiera pilota prawdziwej tablicy (<code>http://tablica.local</code>) w nowej karcie. Działa tylko w sieci domowej
+        i gdy w ustawieniach tablicy włączony jest "Pilot z telefonu". To zwykłe przejście na inną stronę: ta strona nie łączy się z tablicą.</p>
+      <label class="szeroka">Plansza heat map
+        <select id="heat-plansza">
+          <option value="-1">Rotacja co 15 s</option>
+          <option value="0">S&amp;P500</option>
+          <option value="1">WIG</option>
+          <option value="2">STOXX600</option>
+          <option value="3">KRYPTO</option>
+        </select>
+      </label>
+      <label class="szeroka">Widok kalendarza
+        <select id="kalendarz-widok">
+          <option value="0">Dzień</option>
+          <option value="1">Tydzień</option>
+          <option value="2">Miesiąc</option>
+        </select>
+      </label>
+      <div id="f8-wybor" hidden>
+        <label class="szeroka">Nagranie samolotów
+          <select id="nagranie"></select>
+        </label>
+        <p class="opis">Samoloty z nagrania, odtwarzane w pętli; zegar na tablicy pokazuje godzinę nagrania.
+          Strona nie może pobierać ich na żywo. Trasy i nazwy miast w napisach są zmyślone na potrzeby testu.</p>
+        <p class="opis" id="f8-blad" hidden></p>
+      </div>
+      <label class="szeroka">Paleta Mandelbrota
+        <select id="paleta">
+          <option value="0">złoto i błękit</option>
+          <option value="1">lód</option>
+          <option value="2">szarości</option>
+        </select>
+      </label>
+      <div id="os" class="os" role="button" tabindex="0" aria-label="Plan doby. Kliknij, aby przejść do wybranej godziny."></div>
+      <div class="godziny" id="os-godziny" aria-hidden="true"></div>
+      <ul class="legenda">
+        <li class="e0">Notowania</li><li class="e1">Mapa</li><li class="e2">Księżyc</li><li class="e3">Układ</li><li class="e5">Święta</li>
+      </ul>
+      <p id="co-dalej" class="opis"></p>
+      <button type="button" id="nastepna">Skocz tuż przed następną zmianę</button>
+      <div class="wiersz">
+        <label>Początek dnia <input type="time" id="poczatek-dnia"></label>
+        <label>Początek nocy <input type="time" id="poczatek-nocy"></label>
+      </div>
+      <p id="blad-planu" class="opis zly" hidden>Dzień musi zaczynać się przed nocą. Plan używa godzin domyślnych.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Jasność i panel</legend>
+      <label class="szeroka">Która jasność
+        <select id="tryb-jasnosci">
+          <option value="0">Według planu</option>
+          <option value="1">Zawsze dzienna</option>
+          <option value="2">Zawsze nocna</option>
+        </select>
+      </label>
+      <label class="szeroka">Dzienna: <output id="o-dzien"></output>
+        <input type="range" id="jasnosc-dzien" min="0" max="100" step="1"></label>
+      <label class="szeroka">Nocna: <output id="o-noc"></output>
+        <input type="range" id="jasnosc-noc" min="0" max="100" step="1"></label>
+      <label class="haczyk"><input type="checkbox" id="jasnosc-slonce"> Jasność według Słońca (płynnie między nocną a dzienną, plan ekranów bez zmian)</label>
+      <div class="wiersz">
+        <label>Pełna dzienna od wysokości Słońca (stopnie)
+          <input type="number" id="slonce-dzien" min="-17" max="40" step="1"></label>
+        <label>Nocna poniżej (stopnie)
+          <input type="number" id="slonce-noc" min="-18" max="39" step="1"></label>
+      </div>
+      <label class="haczyk"><input type="checkbox" id="auto-jasnosc"> Automatyczna jasność z czujnika światła (domyślnie wyłączona)</label>
+      <label class="szeroka">Światło w pokoju: <output id="o-swiatlo"></output>
+        <input type="range" id="swiatlo-pokoju" min="0" max="50" step="1"></label>
+      <div class="wiersz">
+        <label>Głębia koloru
+          <select id="bity">
+            <option value="8">8 bitów</option>
+            <option value="6">6 bitów</option>
+            <option value="5">5 bitów</option>
+            <option value="4">4 bity</option>
+          </select>
+        </label>
+        <label>Zmiana ekranu
+          <select id="wygaszenie">
+            <option value="0">zwykłe przełączenie</option>
+            <option value="300">krótkie wygaszenie</option>
+          </select>
+        </label>
+      </div>
+      <label class="haczyk"><input type="checkbox" id="ogranicznik"> Przyciemniaj klatki ponad 3,5 A (tak jak tablica)</label>
+      <label class="haczyk"><input type="checkbox" id="wyglad-panelu"> Jak na panelu (gamma, głębia koloru, jasność)</label>
+      <p class="opis">Przybliżenie do potwierdzenia na prawdziwych panelach. Bez haczyka widać surowe kolory z makiet.</p>
+      <div class="wiersz">
+        <label>Watomierz: czarny ekran [W]
+          <input type="number" id="waty-czarny" min="0" max="15" step="0.1" inputmode="decimal"></label>
+        <label>Watomierz: szary wzór [W]
+          <input type="number" id="waty-szary" min="0" max="80" step="0.1" inputmode="decimal"></label>
+      </div>
+      <p class="opis">Pomiary z programu testowego paneli (docs/INSTRUKCJA.md) poprawiają szacunek prądu. 0 = wartości
+        domyślne.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Widok</legend>
+      <label class="haczyk"><input type="checkbox" id="kropki"> Okrągłe diody (bez haczyka płasko)</label>
+      <label class="haczyk"><input type="checkbox" id="poswiata"> Poświata</label>
+      <label class="haczyk"><input type="checkbox" id="panele"> Linie podziału na 4 panele</label>
+      <div class="przyciski">
+        <button type="button" id="png-klatka">PNG 128x64</button>
+        <button type="button" id="png-widok">PNG z diodami</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Dane</legend>
+      <label class="haczyk"><input type="radio" name="zrodlo" value="siec" checked> Prawdziwe (z automatu)</label>
+      <label class="haczyk"><input type="radio" name="zrodlo" value="mock"> Przykładowe (mock)</label>
+      <label class="haczyk"><input type="radio" name="zrodlo" value="prywatne"> Prywatne (z tokenem)</label>
+      <label class="haczyk"><input type="radio" name="zrodlo" value="plik"> Z pliku</label>
+      <input type="file" id="plik" accept=".json,application/json" aria-label="Plik dane.json" hidden>
+      <div id="pole-tokenu" hidden>
+        <label class="szeroka">Token tylko do odczytu
+          <input type="password" id="token" autocomplete="off" spellcheck="false" placeholder="wklej token"></label>
+        <div class="przyciski">
+          <button type="button" id="zapisz-token">Zapisz token</button>
+          <button type="button" id="usun-token">Usuń token</button>
+          <button type="button" id="pobierz-teraz">Pobierz teraz</button>
+        </div>
+        <p id="stan-tokenu" class="opis"></p>
+        <p class="opis">Token zostaje tylko w tej przeglądarce i idzie wyłącznie do api.github.com. Nie wklejaj go na
+          cudzym komputerze.</p>
+      </div>
+      <p id="opis-danych" class="opis"></p>
+      <p id="opis-plikow" class="opis"></p>
+      <p class="opis">Prawdziwe dane obejmują sesje giełd na ok. 48 godzin i prognozę na jedną noc. Po przestawieniu
+        zegara daleko w przód tablica pokaże, że dane są stare, tak jak na ścianie bez internetu.</p>
+      <p class="opis">Przykładowe liczby pochodzą z makiet. Godziny giełd (bez świąt) i jedna powtarzana prognoza nieba
+        obejmują dni od 23.11.2026 do 31.01.2027. Orbita ISS w nich też jest przykładowa.</p>
+    </fieldset>
+  </main>
+
+  <p class="opis nota">Część notowań pochodzi z FRED. This product uses the FRED® API but is not endorsed or certified by the
+    Federal Reserve Bank of St. Louis.</p>
+  <p class="opis nota">Źródła rentowności i stóp: BondSpot, U.S. Treasury, Deutsche Bundesbank, Ministry of Finance Japan,
+    Bank of Canada, Sveriges Riksbank, Norges Bank, Bank of England, Banco de España, National Bank of Belgium,
+    Banco Central de Chile, Seðlabanki Íslands, Magyar Nemzeti Bank, Reserve Bank of Australia (CC BY 4.0),
+    Bank of Korea, Federal Reserve Bank of New York, ECB, OECD, BIS, NBP, FRED. Źródło każdej liczby jest w pliku
+    danych.</p>
+
+  <footer id="wersja"></footer>
+  <noscript><p class="komunikat zly">Symulator wymaga włączonego JavaScriptu.</p></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
