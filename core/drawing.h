@@ -66,7 +66,6 @@ class Drawing {
   size_t undoBytes() const { return used_; }
   bool dirty() const { return dirty_; }
   void markClean() { dirty_ = false; }
-  uint32_t revision() const { return revision_; }  // rośnie z każdą zmianą obrazu (do odświeżania ekranu)
 
  private:
   bool takeCanvas();
@@ -92,7 +91,6 @@ class Drawing {
   size_t openEntries_ = 0;
   uint16_t seq_ = 0;
   bool dirty_ = false;
-  uint32_t revision_ = 0;
 };
 
 }  // namespace tablica
