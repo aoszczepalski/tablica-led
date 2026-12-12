@@ -6,7 +6,7 @@ name: proby
 on:
   push:
     branches: [firmware]
-    paths: [".github/workflows/proby.yml", "core/**", "sim/**", "tools/buduj_symulator.py", "mock/**", "tests/sim/**"]
+    paths: [".github/workflows/proby.yml", "core/**", "sim/**", "firmware/pilot/**", "tools/buduj_symulator.py", "mock/**", "tests/sim/**"]
   workflow_dispatch:
 
 permissions:
