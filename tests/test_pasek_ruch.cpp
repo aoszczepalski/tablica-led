@@ -15,6 +15,9 @@
 #include "render.h"
 #include "screens/day_screen.h"
 #include "screens/spolki_screen.h"
+#include "screens/text_screen.h"
+#include "text.h"
+#include "fonts/fonts_gen.h"
 #include "spolki_data.h"
 #include "strip_motion.h"
 #include "testing.h"
@@ -149,4 +152,45 @@ TEST(sen_do_nastepnej_diody_trafia_w_granice_wzoru) {
       CHECK(wait == 1 || (ms + wait - 1) * speed / 1000 == ms * speed / 1000);
     }
   }
+}
+
+// Własny napis na pasku (wspólny StripMotion, 12.12.2026): przez 60 s pętli klatek Notowań każda klatka to przesunięcie
+// o 0 albo 1 diodę (porównanie obrazów), a położenie jest to samo co ze starego wzoru.
+TEST(napis_na_pasku_idzie_o_jedna_diode_przez_60_s_i_zgodnie_ze_wzorem) {
+  CustomText text;
+  const char* long_text = "DLUGI WLASNY NAPIS KTORY SIE PRZEWIJA";
+  for (int i = 0; long_text[i] != '\0'; ++i) text.text[i] = long_text[i];
+  const Settings settings;
+  static FrameBuffer now, before, reference;
+  uint32_t rng = 7;
+  int64_t t = 0;
+  int frames = 0, moved = 0, jumps = 0, formulaDiff = 0;
+  const int width = textWidth(text.text, kF5, 1);
+  while (t <= 60000) {
+    now.clear();
+    drawStripText(now, t, text, kTickerSpeed);
+    reference.clear();
+    const int offset = static_cast<int>(t * kTickerSpeed / 1000 % (width + 128));
+    drawText(reference, 128 - offset, 55, text.text, kF5, customColor(text.color), 1);
+    bool same = frames > 0, shifted = frames > 0;
+    for (int y = 53; y < kHeight; ++y) {
+      for (int x = 0; x < kWidth; ++x) {
+        formulaDiff += now.get(x, y) != reference.get(x, y);
+        if (now.get(x, y) != before.get(x, y)) same = false;
+        if (x < kWidth - 1 && now.get(x, y) != before.get(x + 1, y)) shifted = false;
+      }
+    }
+    // Początek nowego okrążenia: napis wraca na prawą krawędź z pustego paska, obraz pusty w obu klatkach.
+    if (frames > 0 && !same && !shifted) ++jumps;
+    if (shifted && !same) ++moved;
+    before.copy(now);
+    ++frames;
+    const int64_t spent = 23 + static_cast<int64_t>(nextRandom(rng) % 9);
+    const int64_t wait = frameWaitMs(Screen::kDay, settings, t);
+    t += spent + (wait > spent ? wait - spent : 1) + static_cast<int64_t>(nextRandom(rng) % 2);
+  }
+  std::printf("  napis: %d klatek, z ruchem %d, skoki %d\n", frames, moved, jumps);
+  CHECK(jumps == 0);
+  CHECK(formulaDiff == 0);
+  CHECK(moved > frames / 2);
 }
