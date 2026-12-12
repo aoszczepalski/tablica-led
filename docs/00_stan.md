@@ -1,12 +1,18 @@
 # Stan projektu
 
-Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
+Aktualizacja: 12.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela. Finalnie uzupełnić po N1.
 
-## Tablica
-- Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgra nową wersję po powrocie i odeśle odczyty z `docs/wydanie_lista_zmian_2026-12-05.md`.
-- Ostatnie wydanie na main: PR #1 firmware -> main (5.12.2026, cdb59ff): nadzór pętli, F8 wg pamięci, stosy, licznik pobrań, pilot z sekcją Ekrany, heat mapy (domyślnie wyłączone), astronomia, kolory, N2-N11 automatu. Lista: `docs/wydanie_lista_zmian_2026-12-05.md`. Niewgrane na tablicę, niesprawdzone na sprzęcie.
-- Druga sieć WiFi z wyprzedzeniem (6.12.2026, na gałęzi, na sprzęcie nieuruchomiona): portal ma sekcję "Druga sieć (z wyprzedzeniem)", tablica próbuje ostatniej działającej sieci, potem drugiej, bez restartu i bez kasowania zapisu; stary zapis jednej sieci działa bez zmian. Opis: `docs/INSTRUKCJA.md` (przeprowadzka 1.01.2027), `docs/11_odpornosc.md` punkt 7. Zmiana sieci nie jest już cofana samoczynnie; przy każdej sieci wynik ostatniej próby (złe hasło, sieci nie widać, połączono, inny błąd) w Diagnostyce i portalu. Do sprawdzenia na sprzęcie: prawdziwa zmiana sieci i kody powodów.
+## Stan na 12.12.2026
+- Na tablicy: 9c569bc (to samo co `main`: PR #3, 7.12.2026). Stabilna pod względem pamięci (odczyt z 10.12 23:31).
+- `firmware` (ab51359, CI testy i kompilacja zielone, na sprzęcie nieuruchomiony): kolejka z 11.12 (pasek, rysowanie pod palcem, przygotowanie mapy i F5 z wyprzedzeniem, stos per ekran, mDNS po krótkim zerwaniu, pomiar ciszy, przyczyna błędu pobrania). Lista: `docs/wydanie_lista_zmian_nastepne.md`. Wgranie po N1.
+- N1: poniedziałek 14.12.2026, 9:45-11:45. Gałęzie `n1-etap1` (09c5fa4) i `n1-etap2` (7e8e83a), aktualne względem `main` na 11.12. Instrukcja: `docs/n1/INSTRUKCJA_WDROZENIA.md` (na gałęzi n1-etap1).
+- Stabilizacja (12-13.12): zaakceptowane punkty 1, 2, 5, 6, 8, 9, 10 z `docs/raport_stabilizacja_2026-12-11.md`. Punkty 3, 4, 7 czekają na pomiar na tablicy.
+- Do odczytu po następnym wgraniu: czas pierwszej klatki, stos per ekran, `tablica.local` po zerwaniu WiFi 2 s, wiersz "pamięć pilota", rysowanie na iPhonie.
 
+## Tablica (historia)
+- Ostatni wcześniej zapisany odczyt: 9ed7016. Lista wydania 5.12: `docs/wydanie_lista_zmian_2026-12-05.md`.
+- Wydanie PR #1 firmware -> main (5.12.2026, cdb59ff): nadzór pętli, F8 wg pamięci, stosy, licznik pobrań, pilot z sekcją Ekrany, heat mapy (domyślnie wyłączone), astronomia, kolory, N2-N11 automatu.
+- Druga sieć WiFi z wyprzedzeniem (6.12.2026): portal ma sekcję "Druga sieć (z wyprzedzeniem)", tablica próbuje ostatniej działającej sieci, potem drugiej, bez restartu i bez kasowania zapisu. Opis: `docs/INSTRUKCJA.md`, `docs/11_odpornosc.md` punkt 7. Do sprawdzenia na sprzęcie: prawdziwa zmiana sieci i kody powodów.
 ## Symulator
 - Strona główna: https://aoszczepalski.github.io/tablica-led/ (z main). Podgląd prób z gałęzi firmware: https://aoszczepalski.github.io/tablica-led/proby/ (baner z gałęzią, commitem i datą budowy; powstaje workflow `proby`, który wywołuje `strona`).
 - Przycisk "Tylko tablica (pełny ekran)": sam obraz, dotknięcie pokazuje wybór ekranu i odświeżenie danych. Numer wersji rdzenia w prawym dolnym rogu.
