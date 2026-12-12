@@ -38,6 +38,7 @@ Domowa tablica LED 128x64 (4 panele P5 64x32, układ 2x2) na ESP32-S3. Brief: `S
 
 ## Praca z kodem
 
+- Nazwy: identyfikatory w kodzie po angielsku, komentarze po polsku. Stare polskie nazwy (np. w stronie pilota) poprawiaj tylko przy okazji zmian w danym miejscu, bez osobnej masowej zmiany.
 - Wszystkie testy: `.\.venv\Scripts\python.exe tools\testy.py` (kompilator z pakietu `ziglang`, w CI g++).
 - `core/fonts/*_gen.*` i `core/assets/symbols_gen.*` generuje `node tools/zasoby/generuj.js`, mapy i Księżyc (`maps_gen.*`, `moon_gen.*`) `tools/zasoby/mapy.py`. Nie edytować ręcznie.
 - Ekrany: `core/screens/` (wejście `renderScreen` w `core/render.h`). Dane: `core/data_model` i `core/json_reader`. Liczby z makiet dla mocka i testów: `tools/mock/dane_makiet.js`.
