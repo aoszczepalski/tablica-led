@@ -471,7 +471,7 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
       </div>
     </details>
 
-    <details class="sekcja">
+    <details class="sekcja" id="sekcja-diagnostyki">
       <summary>Diagnostyka</summary>
       <div>
         <p id="s-tablica" class="opis"></p>
@@ -997,6 +997,28 @@ function opisGodziny(ms) {
 }
 
 let ostatniaDiagnostyka = {};
+let diagnostykaWDrodze = null;
+
+// Jedno zapytanie o Diagnostykę naraz: szybkie klikanie i zwykły cykl czekają na to samo.
+function pobierzDiagnostyke() {
+  diagnostykaWDrodze ||= wyslij('/api/diagnostyka')
+    .then((odpowiedz) => odpowiedz.json())
+    .then((dane) => { ostatniaDiagnostyka = dane; })
+    .finally(() => { diagnostykaWDrodze = null; });
+  return diagnostykaWDrodze;
+}
+
+// Po rozwinięciu sekcji listy są od razu, bez czekania na następne odświeżenie.
+async function poRozwinieciuDiagnostyki() {
+  if (!$('sekcja-diagnostyki').open || !sparowany || pilotWstrzymany || !stan) return;
+  try {
+    await pobierzDiagnostyke();
+  } catch {
+    return;  // następny cykl odświeżania spróbuje ponownie
+  }
+  stan = { ...stan, ...ostatniaDiagnostyka };
+  pokazDiagnostyke();
+}
 
 async function odswiezStan() {
   if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
@@ -1004,7 +1026,7 @@ async function odswiezStan() {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
     // Rzadko czytane wiersze Diagnostyki są pod osobnym adresem i tylko przy rozwiniętej sekcji.
-    if ($('diagnostyka').closest('details').open) ostatniaDiagnostyka = await (await wyslij('/api/diagnostyka')).json();
+    if ($('sekcja-diagnostyki').open) await pobierzDiagnostyke();
     stan = { ...ostatniaDiagnostyka, ...stan };
   } catch {
     if (sparowany && bledyZRzedu >= 6) komunikat('Brak połączenia z tablicą. Czy telefon jest w sieci domowej?');
@@ -1482,7 +1504,8 @@ function start() {
     if (o.ok) { pokazPilota(); return odswiezStan(); }
     pokazParowanie();
   }).catch(() => { $('parowanie').hidden = false; $('parowanie-opis').textContent = 'Brak połączenia z tablicą.'; });
-  setInterval(odswiezStan, ODSTEP_STANU_MS);
+  $('sekcja-diagnostyki').addEventListener('toggle', poRozwinieciuDiagnostyki);
+setInterval(odswiezStan, ODSTEP_STANU_MS);
   setInterval(odswiezKlatke, 1000);
 }
 
