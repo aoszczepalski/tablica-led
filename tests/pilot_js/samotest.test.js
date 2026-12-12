@@ -11,7 +11,7 @@ const korzen = path.join(__dirname, '..', '..');
 const czytaj = (p) => fs.readFileSync(path.join(korzen, p), 'utf8').replace(/\r\n/g, '\n');
 const kod = czytaj('firmware/pilot/samotest.js');
 const pilot = czytaj('firmware/pilot/pilot.js');
-const serwer = czytaj('firmware/src/tablica/pilot_serwer.cpp');
+const serwer = ['pilot_stan.h', 'pilot_trasy.cpp', 'pilot_serwer.cpp'].map((p) => czytaj('firmware/src/tablica/' + p)).join('\n');
 
 const sam = { document: { getElementById: () => null } };
 vm.createContext(sam);

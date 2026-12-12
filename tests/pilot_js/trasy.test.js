@@ -7,7 +7,8 @@ const path = require('node:path');
 
 const korzen = path.join(__dirname, '..', '..');
 const czytaj = (p) => fs.readFileSync(path.join(korzen, p), 'utf8');
-const serwer = czytaj('firmware/src/tablica/pilot_serwer.cpp');
+// Serwer (tabela tras, start) i obsługa tras są w osobnych plikach.
+const serwer = czytaj('firmware/src/tablica/pilot_serwer.cpp') + czytaj('firmware/src/tablica/pilot_trasy.cpp');
 
 const tabela = serwer.slice(serwer.indexOf('kRoutes[] = {'), serwer.indexOf('};', serwer.indexOf('kRoutes[] = {')));
 const trasy = [...tabela.matchAll(/\{"([^"]+)", HTTP_(GET|POST), (\w+)\}/g)].map((m) => ({ adres: m[1], metoda: m[2] }));
