@@ -789,3 +789,6 @@ data,klucz,wartosc,zrodlo
 2026-12-13,stopa_LU,2.5,ebc_stopa
 2026-12-13,pasek_ETH,1471.04,coingecko_eth
 2026-12-11,stopa_AU,4.85,rba
+2026-12-13,pasek_ZLOTO,3743.7,yahoo_GC=F
+2026-12-13,pasek_SREBRO,43.682,yahoo_SI=F
+2026-12-13,pasek_ROPA,83.04,yahoo_BZ=F
