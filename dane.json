@@ -1,7 +1,7 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-14T09:21:18Z",
+"wygenerowano_utc":"2026-12-14T09:25:59Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-14","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-14T00:36:15Z"},
 {"kod":"US","wartosc":4.25,"zmiana_1m":0.25,"data":"2026-12-10","zrodlo":"nyfed","nowe_od_utc":"2026-12-11T14:01:57Z"},
@@ -50,11 +50,11 @@
 {"kod":"JP","wartosc":2.586,"zmiana_1m":-0.254,"data":"2026-12-11","zrodlo":"mof","nowe_od_utc":"2026-12-14T00:36:15Z","szara_od_utc":"2026-12-15T04:05:00Z","zolta_od_utc":"2026-12-16T04:05:00Z"},
 {"kod":"FR","wartosc":4.413,"zmiana_1m":-0.364,"data":"2026-12-11","zrodlo":"riksbank_FR","nowe_od_utc":"2026-12-12T13:55:57Z","szara_od_utc":"2026-12-15T12:05:00Z","zolta_od_utc":"2026-12-16T12:05:00Z"},
 {"kod":"IT","wartosc":4.497,"zmiana_1m":-0.183,"data":"2026-11-30","zrodlo":"ebc_10y","nowe_od_utc":"2026-12-10T21:31:39Z"},
-{"kod":"ES","wartosc":3.721,"zmiana_1m":-0.103,"data":"2026-12-09","zrodlo":"bde","nowe_od_utc":"2026-12-11T09:26:00Z","szara_od_utc":"2026-12-14T14:05:00Z","zolta_od_utc":"2026-12-14T14:05:00Z"},
+{"kod":"ES","wartosc":3.712,"zmiana_1m":-0.112,"data":"2026-12-10","zrodlo":"bde","nowe_od_utc":"2026-12-14T09:25:59Z","szara_od_utc":"2026-12-14T14:05:00Z","zolta_od_utc":"2026-12-16T14:05:00Z"},
 {"kod":"NL","wartosc":3.24,"zmiana_1m":-0.154,"data":"2026-12-11","zrodlo":"riksbank_NL","nowe_od_utc":"2026-12-12T13:55:57Z","szara_od_utc":"2026-12-15T12:05:00Z","zolta_od_utc":"2026-12-16T12:05:00Z"},
 {"kod":"CH","wartosc":0.58,"zmiana_1m":0.07,"data":"2026-11-30","zrodlo":"oecd_10y","nowe_od_utc":"2026-12-09T21:31:21Z"},
 {"kod":"SE","wartosc":2.867,"zmiana_1m":-0.198,"data":"2026-12-11","zrodlo":"riksbank","nowe_od_utc":"2026-12-12T13:55:57Z","szara_od_utc":"2026-12-15T11:35:00Z","zolta_od_utc":"2026-12-16T11:35:00Z"},
-{"kod":"NO","wartosc":4.119,"zmiana_1m":-0.199,"data":"2026-12-10","zrodlo":"norges","nowe_od_utc":"2026-12-11T09:26:00Z","szara_od_utc":"2026-12-14T09:25:00Z","zolta_od_utc":"2026-12-15T09:25:00Z"},
+{"kod":"NO","wartosc":4.093,"zmiana_1m":-0.204,"data":"2026-12-11","zrodlo":"norges","nowe_od_utc":"2026-12-14T09:25:59Z","szara_od_utc":"2026-12-15T09:25:00Z","zolta_od_utc":"2026-12-16T09:25:00Z"},
 {"kod":"DK","wartosc":2.95,"zmiana_1m":-0.201,"data":"2026-12-11","zrodlo":"riksbank_DK","nowe_od_utc":"2026-12-12T13:55:57Z","szara_od_utc":"2026-12-15T12:05:00Z","zolta_od_utc":"2026-12-16T12:05:00Z"},
 {"kod":"FI","wartosc":3.501,"zmiana_1m":-0.213,"data":"2026-12-11","zrodlo":"riksbank_FI","nowe_od_utc":"2026-12-12T13:55:57Z","szara_od_utc":"2026-12-15T12:05:00Z","zolta_od_utc":"2026-12-16T12:05:00Z"},
 {"kod":"AT","wartosc":3.553,"zmiana_1m":-0.137,"data":"2026-11-30","zrodlo":"ebc_10y","nowe_od_utc":"2026-12-10T21:31:39Z"},
