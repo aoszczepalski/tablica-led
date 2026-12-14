@@ -833,3 +833,7 @@ data,klucz,wartosc,zrodlo
 2026-12-11,10y_NO,4.093,norges
 2026-12-11,stopa_GB,4.0,boe_stopa
 2026-12-11,stopa_CH,0.0,snb_stopa
+2026-12-14,stopa_CZ,4.0,cnb_stopa
+2026-12-14,pasek_EURPLN,4.4621,nbp_eur
+2026-12-14,pasek_USDPLN,4.1458,nbp_usd
+2026-12-14,pasek_GBPPLN,5.3432,nbp_gbp
