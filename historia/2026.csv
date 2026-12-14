@@ -831,3 +831,5 @@ data,klucz,wartosc,zrodlo
 2026-12-14,pasek_SWIG80,28851.68,gpw_swig80
 2026-12-10,10y_ES,3.712,bde
 2026-12-11,10y_NO,4.093,norges
+2026-12-11,stopa_GB,4.0,boe_stopa
+2026-12-11,stopa_CH,0.0,snb_stopa
