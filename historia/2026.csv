@@ -822,3 +822,7 @@ data,klucz,wartosc,zrodlo
 2026-12-14,stopa_SE,2.0,riksbank_stopa
 2026-12-11,stopa_DK,2.1,dk_stopa
 2026-12-14,pasek_WIG20,4034.7,gpw_wig20
+2026-12-14,pasek_STOXX600,644.06,yahoo_^STOXX
+2026-12-14,pasek_MWIG40,10486.53,gpw_mwig40
+2026-12-14,pasek_DAX,25376.38,yahoo_^GDAXI
+2026-12-14,pasek_MDAX,30348.06,yahoo_^MDAXI
