@@ -1,10 +1,10 @@
 {
 "wersja":2,
 "mock":false,
-"wygenerowano_utc":"2026-12-14T16:16:10Z",
+"wygenerowano_utc":"2026-12-14T16:21:28Z",
 "stopy":[
 {"kod":"PL","wartosc":3.75,"zmiana_1m":0.0,"data":"2026-12-14","zrodlo":"nbp_stopa","nowe_od_utc":"2026-12-14T00:36:15Z"},
-{"kod":"US","wartosc":4.25,"zmiana_1m":0.25,"data":"2026-12-10","zrodlo":"nyfed","nowe_od_utc":"2026-12-11T14:01:57Z"},
+{"kod":"US","wartosc":4.25,"zmiana_1m":0.25,"data":"2026-12-11","zrodlo":"nyfed","nowe_od_utc":"2026-12-14T16:21:28Z"},
 {"kod":"DE","wartosc":2.5,"zmiana_1m":0.0,"data":"2026-12-14","zrodlo":"ebc_stopa","nowe_od_utc":"2026-12-14T00:36:15Z"},
 {"kod":"GB","wartosc":4.0,"zmiana_1m":0.0,"data":"2026-12-11","zrodlo":"boe_stopa","nowe_od_utc":"2026-12-14T09:36:13Z"},
 {"kod":"JP","wartosc":1.25,"zmiana_1m":0.0,"data":"2026-12-10","zrodlo":"bis","nowe_od_utc":"2026-12-14T14:21:36Z"},
