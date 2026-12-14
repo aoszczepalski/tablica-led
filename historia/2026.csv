@@ -792,3 +792,5 @@ data,klucz,wartosc,zrodlo
 2026-12-13,pasek_ZLOTO,3743.7,yahoo_GC=F
 2026-12-13,pasek_SREBRO,43.682,yahoo_SI=F
 2026-12-13,pasek_ROPA,83.04,yahoo_BZ=F
+2026-12-14,pasek_BTC,47621.0,coingecko
+2026-12-14,pasek_ETH,1469.39,coingecko_eth
