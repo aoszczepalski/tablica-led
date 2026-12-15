@@ -1,0 +1,34 @@
+{
+ "uwaga": "Trasy ZMYŚLONE na potrzeby testu reguły EPWA: kody XT.. i nazwy miast nie istnieją i nie pochodzą z adsbdb ani innej bazy. Prawdziwe trasy tablica pobiera w trakcie pracy z adsbdb i trzyma tylko w RAM; nie trafiają do repo.",
+ "trasy": {
+  "DLH7KJ": [
+   "XTAC",
+   "XTAD"
+  ],
+  "SEH4WA": [
+   "XTAA",
+   "EPWA"
+  ],
+  "LOT2NU": [
+   "EPWA",
+   "XTAB"
+  ],
+  "WZZ4109": [
+   "XTAE",
+   "XTAF"
+  ],
+  "LOT66": [
+   "XTAG",
+   "EPWA"
+  ]
+ },
+ "miasta": {
+  "XTAA": "TESTOWO",
+  "XTAB": "PROBKOWO",
+  "XTAC": "FIKCYJNO",
+  "XTAD": "ZMYSLINY",
+  "XTAE": "MAKIETOWO",
+  "XTAF": "NIBYLANDIA",
+  "XTAG": "ATRAPOWO"
+ }
+}
