@@ -854,3 +854,5 @@ data,klucz,wartosc,zrodlo
 2026-12-11,stopa_US,4.25,nyfed
 2026-12-14,10y_US,4.86,ustreasury
 2026-12-14,stopa_AU,4.85,rba
+2026-12-15,pasek_BTC,45709.0,coingecko
+2026-12-15,pasek_ETH,1384.02,coingecko_eth
