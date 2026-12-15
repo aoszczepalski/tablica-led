@@ -1,8 +1,11 @@
 name: strona
 
-# Jedna publikacja na GitHub Pages: symulator i dane.json. Dane odświeżają się co pół godziny.
+# Jedna publikacja na GitHub Pages: symulator. Dane odświeżają się co pół godziny.
+# Stan i prawdziwe dane leżą TYLKO w prywatnym repo tablica-led-dane (docs/10_prywatne_repo.md, docs/n1/):
+# gałąź stan (pamięć automatu), main (dane.json i kalendarz.json dla tablicy), kopie (raz na dobę).
+# Publiczne dane.json i kalendarz.json na Pages to przykłady (mock), odswiezono.json to sam czas odświeżenia.
 # Budzi go z zewnątrz cron-job.org co 5 minut (zmierzona mediana odstępu 5,0 min, docs/09_odswiezanie.md),
-# bo harmonogram GitHuba nie uruchamiał przebiegów. Zadanie "sprawdz" kończy przebieg, gdy opublikowane dane są młodsze
+# bo harmonogram GitHuba nie uruchamiał przebiegów. Zadanie "sprawdz" kończy przebieg, gdy dane (odswiezono.json) są młodsze
 # niż 25 minut, chyba że trwa okno po otwarciu rynku z paska, po fixingu kursów albo po terminie publikacji rentowności (pierwsze 35 minut: pipeline/okna_otwarcia.py).
 on:
   push:
@@ -49,7 +52,7 @@ jobs:
           ZDARZENIE: ${{ github.event_name }}
           WYMUS: ${{ inputs.wymus }}
           PRZEBUDUJ: ${{ inputs.przebuduj }}
-          ADRES: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/dane.json?przebieg=${{ github.run_id }}
+          ADRES: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/odswiezono.json?przebieg=${{ github.run_id }}
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import datetime as dt, json, os, urllib.request
@@ -83,7 +86,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write  # zapis pamięci automatu na gałęzi "dane"
+      contents: read  # stan jest w prywatnym repo (klucz DANE_DEPLOY_KEY), nie na gałęzi tego repo
     outputs:
       kopia: ${{ steps.kopia.outcome }}
     steps:
@@ -98,16 +101,14 @@ jobs:
           node-version: "24"
       - run: pip install -r pipeline/requirements.txt
 
-      - name: Pamięć automatu (gałąź dane)
-        run: |
-          set -euo pipefail
-          if [ -n "$(git ls-remote --heads origin dane)" ]; then
-            git fetch --depth=2 origin dane  # drugi commit: kopia, gdyby stan.json był uszkodzony
-            git worktree add --detach build/stan FETCH_HEAD
-          else
-            git worktree add --detach build/stan
-            git -C build/stan switch --orphan dane
-          fi
+      # Stan z prywatnego repo. Błąd klonu albo odczytu stanu to czerwony przebieg i żaden zapis: pusty stan
+      # nie może nadpisać szczytów ani historii. Przebieg z gałęzi roboczej też to czyta (próba bez zapisu).
+      - name: Pamięć automatu (prywatne repo)
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
+        run: >
+          python tools/prywatne_repo.py pobierz build/stan
+          --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
 
       - name: Pobranie danych
         env:
@@ -121,44 +122,46 @@ jobs:
           ${{ needs.sprawdz.outputs.okno_10y == 'true' && '--wymus-10y' || '' }}
           ${{ needs.sprawdz.outputs.okno_kalendarz == 'true' && '--wymus-kalendarz' || '' }}
 
-      - name: Zapis pamięci automatu
+      # Zapisy tylko na main. Najpierw pamięć automatu (gałąź stan, zwykłe commity). Błąd to czerwony przebieg.
+      - name: Zapis stanu w prywatnym repo
         if: github.ref == 'refs/heads/main'
-        run: |
-          set -euo pipefail
-          cd build/stan
-          git add -A
-          if ! git diff --cached --quiet; then
-            git -c user.name="automat danych" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "dane $(date -u +%Y-%m-%dT%H:%MZ)"
-            git push -q origin HEAD:refs/heads/dane
-          fi
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
+        run: >
+          python tools/prywatne_repo.py zapisz build/stan
+          --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
 
-      # Kopia w prywatnym repo (docs/10_prywatne_repo.md, etap 1): stamtąd czyta TABLICA (Contents API), publiczne
-      # Pages służą symulatorowi i jako kopia. Bez sekretu krok nic nie robi. Jego błąd nie wstrzymuje publikacji
-      # strony, ale nie jest cichy: znacznik w pamięci automatu daje ostrzeżenie w `ostrzezenia` następnego
-      # pliku, a zadanie "kopia_kontrola" po publikacji kończy przebieg na czerwono.
-      - name: Kopia danych w prywatnym repo
+      # dane.json i kalendarz.json na main prywatnego repo: stamtąd czyta TABLICA (Contents API). Błąd tego kroku
+      # nie wstrzymuje strony, ale nie jest cichy: znacznik w pamięci automatu daje ostrzeżenie w `ostrzezenia`
+      # następnego pliku, a zadanie "kopia_kontrola" po publikacji kończy przebieg na czerwono (audyt B11).
+      - name: Pliki dla tablicy (main prywatnego repo)
         id: kopia
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
         run: >
-          python tools/prywatne_repo.py build/stan
+          python tools/prywatne_repo.py publikuj build/stan
           --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
 
       - name: Znacznik kopii w pamięci automatu
         if: always() && github.ref == 'refs/heads/main' && (steps.kopia.outcome == 'failure' || steps.kopia.outcome == 'success')
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
         run: |
           set -euo pipefail
           python -m pipeline.kopia_znacznik build/stan "${{ steps.kopia.outcome }}"
-          cd build/stan
-          git add -A
-          if ! git diff --cached --quiet; then
-            git -c user.name="automat danych" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "znacznik kopii $(date -u +%Y-%m-%dT%H:%MZ)"
-            git push -q origin HEAD:refs/heads/dane
-          fi
+          python tools/prywatne_repo.py zapisz build/stan --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
+
+      # Dodatkowa kopia stanu raz na dobę (gałąź kopie). Jej błąd nie wstrzymuje publikacji, widać go jako adnotację.
+      - name: Dobowa kopia stanu (gałąź kopie)
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
+        run: >
+          python tools/prywatne_repo.py kopia build/stan
+          --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git
 
       # Symulator buduje się tylko po zmianie jego źródeł; przy odświeżaniu danych bierzemy gotowy.
       - name: Gotowy symulator z poprzednich przebiegów
@@ -180,9 +183,8 @@ jobs:
         run: |
           set -euo pipefail
           cp -r build/pages build/strona
-          cp build/stan/dane.json build/strona/dane.json
-          # Kalendarz (osobny plik, dane publiczne; docs/03_dane.md). Brak pliku nie wstrzymuje strony.
-          if [ -f build/stan/kalendarz.json ]; then cp build/stan/kalendarz.json build/strona/kalendarz.json; fi
+          # Publicznie tylko przykłady (mock) z paczki symulatora i sam czas odświeżenia.
+          python tools/odswiezono.py build/stan build/strona
           cp pipeline/schemat.json build/strona/schemat.json
       # Pliki programu tablicy i instalator w przeglądarce (workflow "firmware" kładzie je na gałęzi "wydanie").
       - name: Instalator firmware

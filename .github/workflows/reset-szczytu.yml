@@ -2,10 +2,10 @@ name: reset-szczytu
 
 # Ręczny reset szczytu (ATH) jednej pozycji paska: przelicza go od nowa z historii źródła (bez świec odstających, ta sama
 # funkcja co w automacie) i zapisuje w pamięci automatu. Uruchamiany tylko ręcznie: Actions, reset-szczytu, Run workflow,
-# pole "pozycja" (np. SPX). Stary i nowy szczyt widać w dzienniku przebiegu. Opis: docs/03_dane.md, "Reset szczytu".
+# pole "pozycja" (np. SPX). Stary i nowy szczyt są tylko w pamięci automatu, nie w dzienniku. Opis: docs/03_dane.md, "Reset szczytu".
 #
-# Pamięć automatu: dziś gałąź `dane` tego repo, po wdrożeniu N1 prywatne repo (gałąź `stan`, tools/prywatne_repo.py
-# pobierz i zapisz). Krok "Pamięć automatu" sam wybiera układ po tym, czy tools/prywatne_repo.py zna komendę `pobierz`.
+# Pamięć automatu: po N1 prywatne repo (gałąź `stan`, tools/prywatne_repo.py pobierz i zapisz), przed N1 gałąź `dane`
+# tego repo. Krok "Pamięć automatu" sam wybiera układ po tym, czy tools/prywatne_repo.py zna komendę `pobierz`.
 # Ta sama grupa `pages` co strona.yml: reset nie biegnie naraz z odświeżaniem danych i nie nadpisuje jego stanu.
 # Zapis tylko z gałęzi main (z innej gałęzi przebieg tylko liczy i pokazuje wynik).
 on:

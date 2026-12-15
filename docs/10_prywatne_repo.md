@@ -7,7 +7,7 @@ Plan zatwierdzony przez właściciela 29.11.2026 (etapy 0-3; etap 4 osobno, jesz
 | 0 | prywatne repo `tablica-led-dane`, klucz zapisu, token odczytu | repo, klucz wdrożeniowy (Read/write) i sekret dodane 30.11.2026; pliki klucza usunięte z komputera; token wygasa 29.11.2027 |
 | 1 | automat zapisuje tam równolegle: `dane.json` i pamięć, jeden nadpisywany commit | działa od 30.11.2026 |
 | 2 | symulator czyta z prywatnego repo tokenem | działa na prawdziwym repo, sprawdzone przez właściciela 30.11.2026 |
-| 3 | dane znikają z publicznego repo i strony | **nie zaczynać, dopóki właściciel nie potwierdzi** (warunek z 30.11.2026) |
+| 3 | dane znikają z publicznego repo i strony | N1 etap 2 (gałąź `n1-etap2`), decyzja właściciela z 5-6.12.2026; wdrożenie wg `docs/n1/INSTRUKCJA_WDROZENIA.md`, działa od scalenia PR |
 | 4 | czyszczenie historii git | osobno, później |
 
 ## Etap 0: kroki
@@ -121,3 +121,32 @@ Tablica czyta `dane.json` z tego prywatnego repo (Contents API), a publiczne Pag
 - po publikacji strony zadanie `kopia_kontrola` kończy cały przebieg na czerwono.
 
 Niesprawdzone w prawdziwym przebiegu Actions (lokalnie testowane: znacznik, ostrzeżenie, schemat, składnia workflow).
+
+## N1 etap 2: stan automatu w prywatnym repo
+
+Po wdrożeniu `strona.yml` czyta i zapisuje stan tylko w prywatnym repo (`tools/prywatne_repo.py`).
+
+| Gałąź prywatnego repo | Co | Jak zapisywana |
+|---|---|---|
+| `stan` | pamięć automatu: `stan.json`, `historia/`, `dane.json`, `kalendarz.json` | zwykłe commity, nic ich nie nadpisuje |
+| `main` | `dane.json`, `kalendarz.json`, README: to czyta tablica | jeden nadpisywany commit |
+| `kopie` | raz na dobę (data UTC) cały stan | zwykłe commity |
+| `spolki`, `heatmapy` | osobne automaty (`spolki.yml`, `heatmapy.yml`) | bez zmian, N1 ich nie dotyka |
+| `archiwum-dane`, `nagrania` | jednorazowe kopie z etapu 1 (`kopie-n1`) | zwykłe commity |
+
+Skąd czyta program tablicy (sprawdza to `pipeline/testy/test_n1_firmware.py`):
+
+| Adres | Gałąź i plik | Po etapie 2 |
+|---|---|---|
+| `contents/dane.json` (`siec.cpp`) | domyślna (`main`), `dane.json` | zapisuje krok "Pliki dla tablicy" |
+| `contents/kalendarz.json` (`pliki_dodatkowe.h`) | domyślna (`main`), `kalendarz.json` | zapisuje krok "Pliki dla tablicy"; gdy w stanie go brak, zostaje poprzedni |
+| `contents/spolki.json?ref=spolki` | `spolki` | bez zmian |
+| `contents/heatmapy.json?ref=heatmapy` | `heatmapy` | bez zmian |
+| `aoszczepalski.github.io/tablica-led/instalator/` (`portal.cpp`) | publiczne Pages z gałęzi `wydanie` | bez zmian |
+
+- Źródłem stanu jest ta z gałęzi `stan` i `main`, która ma `stan.json` i nowszy commit (pierwsze wdrożenie i powrót po cofnięciu czytają `main`).
+- Błąd klonu albo odczytu stanu to czerwony przebieg i żaden zapis. Uszkodzony najnowszy `stan.json`: automat bierze poprzedni commit (B3). Bez czytelnej poprzedniej wersji przebieg się zatrzymuje, nie zaczyna od pustego stanu.
+- Nieudany zapis plików dla tablicy: znacznik w pamięci, ostrzeżenie w następnym `dane.json` i czerwone `kopia_kontrola` (B11).
+- Publiczne `dane.json` i `kalendarz.json` to przykłady z paczki symulatora, `odswiezono.json` ma sam czas (`tools/odswiezono.py`).
+- Gałąź `dane` w publicznym repo przestaje być zapisywana (zostaje z liczbami z chwili wdrożenia); jej skasowanie i historia git osobno.
+- Cofnięcie: `docs/n1/INSTRUKCJA_WDROZENIA.md`.
