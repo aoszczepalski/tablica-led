@@ -878,3 +878,8 @@ data,klucz,wartosc,zrodlo
 2026-12-15,stopa_LV,2.5,ebc_stopa
 2026-12-15,stopa_LT,2.5,ebc_stopa
 2026-12-15,stopa_LU,2.5,ebc_stopa
+2026-12-15,pasek_NIKKEI,58345.63,yahoo_^N225
+2026-12-15,pasek_KOSPI,4964.0,yahoo_^KS11
+2026-12-15,pasek_ZLOTO,3720.1,yahoo_GC=F
+2026-12-15,pasek_SREBRO,42.835,yahoo_SI=F
+2026-12-15,pasek_ROPA,85.07,yahoo_BZ=F
