@@ -2,6 +2,7 @@
 // specyfikacji (docs/F5_niebo_geochron.md): pozycje ciał, chwile pojawiania się, napis i sanie.
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -230,6 +231,48 @@ TEST(swieta_pierwsza_gwiazdka_i_pojawianie_sie_obiektow) {
   CHECK(!sees(wigilia(17, 0), kSirius) && sees(wigilia(21, 0), kSirius));
   // Wenus rano przed przesileniem: widoczna o świcie, znika w pełnym dniu.
   CHECK(sees(warsaw(2026, 12, 21, 7, 0), kVenus) && !sees(warsaw(2026, 12, 21, 9, 0), kVenus));
+}
+
+// Ogon iskier (37 diod za saniami) nie może zniknąć naraz z ekranu: w ostatniej klatce przelotu i w pierwszej po nim
+// obraz ma być taki sam jak bez sań, a w ostatniej klatce przed ostatnim ogonem sanie lub iskry jeszcze widać.
+TEST(swieta_sanie_i_iskry_zjezdzaja_za_brzeg_przed_koncem_przelotu) {
+  static FrameBuffer withSleigh, withoutSleigh;
+  BoardData data;
+  data.weather.temp = -4;
+  data.weather.icon = "sun";
+  Settings settings;
+  settings.latitude = kLat;
+  settings.longitude = kLon;
+  int checked = 0;
+  for (const bool event : {false, true}) {
+    const int64_t now = warsaw(2026, 12, event ? 24 : 21, 11, 30);
+    const int64_t period = event ? 14000 : 24000, flight = xmasSleighFlightMs(event);
+    CHECK(flight > period / 2 && flight < period);  // przelot dłuższy niż dawniej, ale przerwa zostaje
+    for (int n = 0; n < 4; ++n) {                    // oba kierunki, po dwa przeloty
+      const int64_t start = n * period;
+      for (const int64_t offset : {flight - 1, flight, flight + 1}) {
+        XmasInput in;
+        in.nowMs = now;
+        in.animMs = start + offset;
+        in.cloudMs = in.animMs;
+        in.temp = -4;
+        in.sky.latitude = kLat;
+        in.sleigh = XmasSleigh::kEvery;
+        XmasInfo info;
+        drawXmasScene(withSleigh, in, layersA(), false, &info);
+        in.sleigh = XmasSleigh::kHidden;
+        drawXmasScene(withoutSleigh, in, layersA(), false);
+        const bool flying = info.sleighDirection != 0;
+        CHECK(flying == (offset < flight));  // ostatnia klatka przelotu jeszcze leci, pierwsza po nim już nie
+        if (offset == flight - 1) CHECK(info.sleighDirection == (n % 2 == 0 ? 1 : -1));
+        const bool same = std::memcmp(withSleigh.data(), withoutSleigh.data(), kBytes) == 0;
+        if (!same) std::printf("  sanie lub iskry jeszcze na ekranie: swieto %d, przelot %d, +%lld ms\n", event, n, static_cast<long long>(offset));
+        CHECK(same);
+        ++checked;
+      }
+    }
+  }
+  CHECK(checked == 24);
 }
 
 TEST(swieta_sanie_kierunek_i_swiatlo) {

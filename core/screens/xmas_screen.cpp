@@ -27,6 +27,8 @@ void prepareConstants(XmasLayers& l) {
 
 std::size_t xmasLayersSize() { return sizeof(XmasLayers); }
 
+int64_t xmasSleighFlightMs(bool event) { return xmas_detail::sleighFlightMs(event); }
+
 XmasLayers* createXmasLayers(void* memory) {
   XmasLayers* layers = memory != nullptr ? new (memory) XmasLayers() : new (std::nothrow) XmasLayers();
   if (layers != nullptr) prepareConstants(*layers);

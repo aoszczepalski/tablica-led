@@ -309,13 +309,16 @@ void lightLandscape(Surface& s, XmasLayers& layers, const Pass& p) {
 
 void drawSleigh(Surface& s, const Pass& p, int64_t animMs, bool event, XmasSleigh mode, XmasInfo* info) {
   if (mode == XmasSleigh::kHidden) return;
-  const int64_t period = event ? 14000 : 24000, flight = event ? 9500 : 15500;
+  const int64_t period = event ? 14000 : 24000, ride = event ? kSleighRideEventMs : kSleighRideMs;
+  // kAlways (makieta): przelot za przelotem bez ogona. Zwykły tryb: przelot dłuższy o ogon iskier, żeby ostatnia iskra
+  // zjechała za brzeg (prędkość ta sama, więc pierwsza część przelotu jest identyczna jak w makiecie).
+  const int64_t flight = mode == XmasSleigh::kAlways ? ride : sleighFlightMs(event);
   const int64_t length = mode == XmasSleigh::kAlways ? flight : period;
   const int64_t n = animMs / length, q = animMs % length;
   if (q >= flight) return;
   // Co drugi przelot w przeciwną stronę, trochę wyżej.
   const int dir = n % 2 == 0 ? 1 : -1;
-  const double u = static_cast<double>(q) / static_cast<double>(flight);
+  const double u = static_cast<double>(q) / static_cast<double>(ride);  // może przekroczyć 1 w ogonie przelotu
   const int baseX = dir > 0 ? jsRound(-62 + u * 196) : jsRound(132 - u * 196);
   const int top = jsRound((dir > 0 ? 17 : 13) + 4 * std::sin(static_cast<double>(q) / 1500));
   const double t = static_cast<double>(animMs);

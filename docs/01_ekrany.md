@@ -205,6 +205,7 @@ W skrócie: niebo i światło krajobrazu zależą od wysokości Słońca nad War
 
 - Niebo, ciała niebieskie i światło są liczone co 10 s, na tablicy po 8 wierszy na klatkę (obraz po przeliczeniu taki sam jak liczony od razu); co klatkę (20 na sekundę) tylko migotanie gwiazd, sanie, płatki, lampki, dym, gwiazdka i baner. Bufory ok. 300 KB w PSRAM.
 - Zegar animacji (sanie, płatki, lampki) rusza od zera przy każdym pokazie, więc pierwszy przelot jest zawsze w prawo.
+- Sanie (decyzja właściciela, 15.12.2026): przelot trwa dłużej o ogon iskier (38 diod drogi przy tej samej prędkości: 18,5 s, w święta 11,3 s), żeby ostatnia iskra zjechała za brzeg ekranu. Okres przelotów bez zmian. Test: swieta_sanie_i_iskry_zjezdzaja_za_brzeg_przed_koncem_przelotu; odstępstwo od makiety w 	ools/podglad/makieta_f5.js.
 - Pogoda: opad (ikona `snow`/`rain` albo opad > 0,1 mm: śnieg do 0,5 stopnia, wyżej deszcz), potem mgła (ikona `fog`, czyli kody 45 i 48), potem zachmurzenie efektywne `1 - (1-niskie)(1-0,85·średnie)(1-0,45·wysokie)`: poniżej 20% pogodnie, 20-80% chmury kłębiaste (tym gęstsze, im większy procent; przy 55% jak w makiecie), od 80% zakryte niebo. Bez warstw w danych decyduje sama ikona. Chmury przesuwają się co 10 s o ok. 1,5 diody.
 - Prawy górny róg: temperatura (przy odrzuconym tokenie żółta), termometr i ikona zgodna z niebem (słońce albo księżyc według tego, czy Słońce jest nad horyzontem).
 

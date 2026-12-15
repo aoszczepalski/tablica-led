@@ -18,6 +18,14 @@
 namespace tablica {
 namespace xmas_detail {
 
+// Sanie: przelot przez ekran trwa 15,5 s (w święta 9,5 s), 196 diod drogi. Ogon iskier sięga 37 diod za sanie, a przelot
+// kończy się dopiero, gdy ostatnia iskra zjedzie za brzeg: dodatkowa droga kSleighTailPx (z zapasem) przy tej samej prędkości.
+constexpr int64_t kSleighRideMs = 15500, kSleighRideEventMs = 9500;
+constexpr int kSleighTravelPx = 196, kSleighTailPx = 38;
+constexpr int64_t sleighFlightMs(bool event) {
+  const int64_t ride = event ? kSleighRideEventMs : kSleighRideMs;
+  return ride + (ride * kSleighTailPx + kSleighTravelPx - 1) / kSleighTravelPx;
+}
 inline constexpr double kPiX = 3.14159265358979323846;
 inline constexpr double kDeg2Rad = kPiX / 180, kRad2Deg = 180 / kPiX;
 inline constexpr int kPix = kWidth * kHeight;
