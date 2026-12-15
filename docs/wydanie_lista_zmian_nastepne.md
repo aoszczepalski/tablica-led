@@ -113,3 +113,9 @@ Lista dla PR firmware -> main (zakres 9c569bc..firmware, 30 commitów plus poni�
 **Czego nie sprawdzono na sprzęcie:** sanie z ogonem na panelach, kompilacja po podziale plików działa w CI, ale zachowanie pętli rysowania i pilota po podziale trzeba zobaczyć na tablicy (czas klatki per ekran, stos, pilot po wgraniu: Test po wgraniu).
 
 **Co odczytać po wgraniu:** Diagnostyka rozwinięta: czy wszystkie listy się wypełniają; czas klatki per ekran bez pogorszenia względem 9c569bc; ekran świąteczny przez kilka przelotów sań (iskry znikają za brzegiem).
+
+## N1 na main (15.12.2026) i scalenie do firmware
+
+`main` ma od 15.12.2026 N1 (PR #4 i #5, 6d6abdb): kopie w prywatnym repo (`kopie-n1`, `przywroc-dane-n1`), stan automatu w prywatnym repo (publicznie tylko przykłady), nowy `strona.yml`, `tools/prywatne_repo.py`, `tools/kopie_n1.py`, `tools/odswiezono.py`, instrukcja `docs/n1/INSTRUKCJA_WDROZENIA.md`. Gałąź `firmware` ma to scalone (6cd59ab, jedyny konflikt: wiersz o resecie szczytu w `docs/03_dane.md`, zostało sformułowanie z `main` plus wiersz o rentownościach miesięcznych z `firmware`). **Zachowanie bez zmian**: PR firmware -> main zmienia z plików N1 tylko `strona.yml` (jeden dodatkowy krok: test pilota w symulatorze, `continue-on-error`, tylko ostrzega) i dokumentację.
+
+**Przed PR:** właściciel potwierdza "kalendarz OK" (`kalendarz.json` z prywatnego main po próbie 07:51 i po godzinie). Dopiero wtedy otworzyć PR, nie scalać bez zgody.

@@ -1,14 +1,15 @@
 # Stan projektu
 
-Aktualizacja: 12.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela. Finalnie uzupełnić po N1.
+Aktualizacja: 15.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
 
-## Stan na 12.12.2026
-- Na tablicy: 9c569bc (to samo co `main`: PR #3, 7.12.2026). Stabilna pod względem pamięci (odczyt z 10.12 23:31).
-- `firmware` (5302fbb, CI zielone, na sprzęcie nieuruchomiony): kolejka z 11.12 (pasek, rysowanie pod palcem, przygotowanie mapy i F5 z wyprzedzeniem, stos per ekran, mDNS po krótkim zerwaniu, pomiar ciszy, przyczyna błędu pobrania). Lista: `docs/wydanie_lista_zmian_nastepne.md`. Wgranie po N1.
-- N1: poniedziałek 14.12.2026, 9:45-11:45. Gałęzie `n1-etap1` (09c5fa4) i `n1-etap2` (7e8e83a), aktualne względem `main` na 11.12. Instrukcja: `docs/n1/INSTRUKCJA_WDROZENIA.md` (na gałęzi n1-etap1).
-- Stabilizacja (12.12): punkty 1, 2, 5, 6, 8, 9, 10 z `docs/raport_stabilizacja_2026-12-11.md` zrobione, raport `docs/raport_stabilizacja_2026-12-12.md`. Punkty 3, 4, 7 czekają na pomiar na tablicy. Punkt 1 (ten plik) domknąć po N1.
-- Do odczytu po następnym wgraniu: czas pierwszej klatki, stos per ekran, `tablica.local` po zerwaniu WiFi 2 s, wiersz "pamięć pilota", rysowanie na iPhonie.
-
+## Stan na 15.12.2026
+- Na tablicy: 9c569bc (program). Stabilna pod względem pamięci (odczyt z 15.12 07:06: 6 d 23 h, pamięć 45/29 KB, najmniej 23 KB, 0 błędów, 0 zacięć).
+- **N1 wdrożone 15.12.2026 rano** (przeklikał Claude w Chrome): PR #4 (etap 1, kopie i przywracanie stanu) i PR #5 (etap 2, stan automatu w prywatnym repo, publicznie tylko przykłady) scalone na `main` (6d6abdb). Przebieg `kopie-n1` zielony, `strona` zielona dwa razy (drugi z "Odśwież teraz" czyta stan z gałęzi `stan`, `kalendarz.json` na prywatnym `main`). Tablica pobrała `dane.json` o 07:37 (200). `kalendarz.json` do sprawdzenia po próbie 07:51 i po godzinie (czeka na właściciela: "kalendarz OK"). Instrukcja i cofnięcie: `docs/n1/INSTRUKCJA_WDROZENIA.md`, opis: `docs/10_prywatne_repo.md`.
+- `firmware` (scalone z `main` 15.12, CI zielone, na sprzęcie nieuruchomiony): kolejka z 11.12, stabilizacja 12.12, Diagnostyka po rozwinięciu, sanie z ogonem iskier (15.12). Lista: `docs/wydanie_lista_zmian_nastepne.md`. PR firmware -> main przygotowany, **do otwarcia dopiero po "kalendarz OK" właściciela**, bez scalania bez zgody.
+- Kalendarz: 8 pozycji bez daty zostaje bez zgadywania (adnotacje w `pipeline/kalendarz_terminy.yaml`). Spółek PL (PKO BP, Orlen, Allegro, dywidendy WIG20) nie sprawdzać, dopóki właściciel nie poda adresów.
+- Ticker "u8": czeka na zdjęcie od właściciela, nic nie zmieniać (hipotezy w rozmowie z 15.12).
+- Stabilizacja: punkty 1, 2, 5, 6, 8, 9, 10 z `docs/raport_stabilizacja_2026-12-11.md` zrobione, raport `docs/raport_stabilizacja_2026-12-12.md`. Punkty 3, 4, 7 czekają na pomiar na tablicy.
+- Do odczytu po następnym wgraniu: czas pierwszej klatki, stos per ekran, `tablica.local` po zerwaniu WiFi 2 s, wiersz "pamięć pilota", rysowanie na iPhonie, Diagnostyka po rozwinięciu, sanie na ekranie świątecznym.
 ## Tablica (historia)
 - Ostatni wcześniej zapisany odczyt: 9ed7016. Lista wydania 5.12: `docs/wydanie_lista_zmian_2026-12-05.md`.
 - Wydanie PR #1 firmware -> main (5.12.2026, cdb59ff): nadzór pętli, F8 wg pamięci, stosy, licznik pobrań, pilot z sekcją Ekrany, heat mapy (domyślnie wyłączone), astronomia, kolory, N2-N11 automatu.
