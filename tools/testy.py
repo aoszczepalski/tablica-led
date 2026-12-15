@@ -161,11 +161,14 @@ def main():
     krok("automat danych: testy na nagranych odpowiedziach",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_automat", "pipeline.testy.test_prywatne",
           "pipeline.testy.test_okna_otwarcia", "pipeline.testy.test_kalendarz", "pipeline.testy.test_kalendarz_auto", "pipeline.testy.test_komunikaty",
-          "pipeline.testy.test_fixtury_zmyslone"])
+          "pipeline.testy.test_fixtury_zmyslone",
+          "pipeline.testy.test_odswiezono", "pipeline.testy.test_n1_firmware"])
     krok("automat danych: ekrany SPOLKI (fixtury, bez sieci)",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_spolki"])
     krok("automat danych: heat mapy (zmyslony swiat, bez sieci)",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_heatmapy"])
+    krok("N1: kopie w prywatnym repo (lokalne repo zamiast GitHuba)",
+         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_kopie_n1"])
     krok("nagrywarka F8: przerabianie odpowiedzi", [sys.executable, "-m", "unittest", "-q", "tools.f8.test_nagraj"])
     krok("automat danych: plik z nagrań dla testu rdzenia",
          [sys.executable, "-m", "pipeline", "--odtworz", "pipeline/testy/nagrania", "--teraz", "2026-11-29T18:40:00Z",

@@ -3,7 +3,7 @@
 //
 // Kolejność, taka sama jak dla dane.json na stronie symulatora:
 //   1. z zapisanym tokenem: prywatne repo (tak samo jak firmware, ten sam adres i ten sam token),
-//   2. plik publikowany obok strony (automat dopisuje go tylko tam, gdzie dane są publiczne, np. kalendarz),
+//   2. plik publikowany obok strony (po N1 to przykłady: dane.json i kalendarz.json z "mock": true),
 //   3. przykładowy z paczki (mock, liczby zmyślone, oznaczone w pliku).
 // Token idzie wyłącznie w nagłówku Authorization (prywatne.js). Bez tokenu nic prywatnego nie jest pobierane.
 import { ADRES_KALENDARZ, ADRES_SPOLKI, pamiec, pobierzPlikPrywatny, pobierzPrywatne } from './prywatne.js';
