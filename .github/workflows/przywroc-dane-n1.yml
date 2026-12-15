@@ -1,0 +1,43 @@
+name: przywroc-dane-n1
+
+# N1, wycofanie: kopiuje stan z prywatnego repo z powrotem na gałąź dane tego repo (jeden zwykły
+# commit, bez --force). Używać PRZED cofnięciem PR etapu 2 (docs/n1/INSTRUKCJA_WDROZENIA.md).
+# Ręcznie, z wpisaniem TAK. Opis: tools/kopie_n1.py.
+on:
+  workflow_dispatch:
+    inputs:
+      potwierdz:
+        description: "Wpisz TAK, żeby skopiować stan z prywatnego repo na gałąź dane"
+        type: string
+        default: ""
+
+permissions:
+  contents: write  # jedyny zapis: zwykły commit na gałęzi dane
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  przywroc:
+    if: inputs.potwierdz == 'TAK'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dane
+          path: dane
+      - uses: actions/checkout@v7
+        with:
+          path: narzedzia
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Stan z prywatnego repo na gałąź dane
+        env:
+          DANE_DEPLOY_KEY: ${{ secrets.DANE_DEPLOY_KEY }}
+        run: >
+          python narzedzia/tools/kopie_n1.py przywroc --repo dane
+          --adres git@github.com:${{ github.repository_owner }}/tablica-led-dane.git

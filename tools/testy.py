@@ -159,6 +159,8 @@ def main():
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_spolki"])
     krok("automat danych: heat mapy (zmyslony swiat, bez sieci)",
          [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_heatmapy"])
+    krok("N1: kopie w prywatnym repo (lokalne repo zamiast GitHuba)",
+         [sys.executable, "-m", "unittest", "-q", "pipeline.testy.test_kopie_n1"])
     krok("nagrywarka F8: przerabianie odpowiedzi", [sys.executable, "-m", "unittest", "-q", "tools.f8.test_nagraj"])
     krok("automat danych: plik z nagrań dla testu rdzenia",
          [sys.executable, "-m", "pipeline", "--odtworz", "pipeline/testy/nagrania", "--teraz", "2026-11-29T18:40:00Z",
