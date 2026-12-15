@@ -44,6 +44,11 @@ LIMITY_SKOKU = {
     "kontrakt": ("proc", 30),
 }
 KWARANTANNA = timedelta(hours=24)
+# Rentowności MIESIĘCZNE (8.12.2026, przypadek 10Y LT: EBC poprawił wstecz czerwiec-październik, 2,88 -> 4,57, wartość
+# prawdziwa, a limit 1,5 pp ją wstrzymał): próg wynika z historii samej serii, czyli MNOZNIK_HISTORII x największa zmiana
+# między kolejnymi obserwacjami (bez najnowszej), nie mniej niż limit "10y" i nie więcej niż SUFIT_MIESIECZNY_PP.
+MNOZNIK_HISTORII = 2
+SUFIT_MIESIECZNY_PP = 5.0
 # Stopy zmieniają się skokiem i nie wracają (decyzja właściciela 5.12.2026): kwarantanna kończy się wcześniej, gdy ta sama
 # wartość przyjdzie w ODCZYTACH_STOPY kolejnych świeżych odczytach w odstępie co najmniej ODSTEP_ODCZYTOW. Odczyt z pamięci
 # automatu (źródło nie pobrane w tym przebiegu) się nie liczy. "Ta sama" to różnica do TOLERANCJA_STOPY pp.
@@ -72,20 +77,29 @@ def _blad_schematu(nazwa, pozycja):
     return f"{'/'.join(map(str, bledy[0].absolute_path))}: {bledy[0].message}"[:120] if bledy else None
 
 
-def _poza_limitem(typ, stara, nowa):
+def limit_miesieczny(szereg):
+    """Próg skoku w pp dla miesięcznej serii rentowności [(data, wartość), ...] z ostatnią obserwacją jako sprawdzaną."""
+    historia = [v for _, v in szereg[:-1]]
+    najwieksza = max((abs(b - a) for a, b in zip(historia, historia[1:])), default=0.0)
+    return min(max(MNOZNIK_HISTORII * najwieksza, LIMITY_SKOKU["10y"][1]), SUFIT_MIESIECZNY_PP)
+
+
+def _poza_limitem(typ, stara, nowa, limit_pp=None):
     rodzaj, limit = LIMITY_SKOKU[typ]
+    if limit_pp is not None:
+        limit = limit_pp
     if rodzaj == "pp":
         return abs(nowa - stara) > limit
     return nowa <= 0 or stara <= 0 or abs(nowa / stara - 1) * 100 > limit
 
 
-def _kontrola_skoku(pob, klucz, typ, dzien, wartosc, swiezy=True):
+def _kontrola_skoku(pob, klucz, typ, dzien, wartosc, swiezy=True, limit_pp=None):
     """BladZrodla, gdy wartość skoczyła ponad limit typu względem ostatniej dobrej i nie minęła kwarantanna.
     `swiezy`: odczyt pobrany w tym przebiegu (dla stóp tylko taki liczy się do ODCZYTOW_STOPY)."""
     ostatnia = pob.stan.dane["ostatnie"].get(klucz)
     kwarantanna = pob.stan.dane.setdefault("kwarantanna", {})
     if (not ostatnia or (dzien - ostatnia["data"]).days > MAX_ODNIESIENIE_DNI
-            or not _poza_limitem(typ, ostatnia["wartosc"], wartosc)):
+            or not _poza_limitem(typ, ostatnia["wartosc"], wartosc, limit_pp)):
         kwarantanna.pop(klucz, None)
         return
     wpis = kwarantanna.get(klucz)
@@ -103,7 +117,7 @@ def _kontrola_skoku(pob, klucz, typ, dzien, wartosc, swiezy=True):
                 return
         else:
             kwarantanna[klucz] = {"od": teraz, "wartosc": wartosc, "potw": 1, "ostatni": teraz}
-    elif wpis and not _poza_limitem(typ, wpis["wartosc"], wartosc):
+    elif wpis and not _poza_limitem(typ, wpis["wartosc"], wartosc, limit_pp):
         if pob.teraz - datetime.strptime(wpis["od"], CZAS).replace(tzinfo=timezone.utc) >= KWARANTANNA:
             del kwarantanna[klucz]  # utrzymuje się dłużej niż doba: uznajemy za prawdziwą zmianę
             return
@@ -190,7 +204,8 @@ def _wartosc(pob: Pobieracz, wynik: Wynik, klucz, lancuch, rodzaj):
                     wynik.notuj(f"{kategoria} {kod}", "COFNIETA", szereg[-1][0])
                 raise BladZrodla(f"data {szereg[-1][0]} starsza niż pokazywana {ostatnia['data']}, pominięte")
             # Kwarantanna pojedynczej pozycji: skok względem poprzedniej wartości ponad limit typu (audyt B2).
-            _kontrola_skoku(pob, klucz, rodzaj, szereg[-1][0], szereg[-1][1], pob.dziennik.get(z.nazwa) == "pobrane")
+            prog = limit_miesieczny(szereg) if rodzaj == "10y" and z.miesieczne else None
+            _kontrola_skoku(pob, klucz, rodzaj, szereg[-1][0], szereg[-1][1], pob.dziennik.get(z.nazwa) == "pobrane", prog)
             wpis = _wpis_wartosci(pob, klucz, rodzaj, z, szereg, ostatnia)
         except BladZrodla as e:
             wynik.uwagi.append(f"{klucz}: {z.nazwa}: {e}"[:200])

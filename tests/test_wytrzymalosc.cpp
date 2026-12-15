@@ -5,12 +5,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <memory>
 #include <new>
 #include <string>
 
+#include "akt_pomoc.h"
+#include "aktualizacja.h"
 #include "alarmy_zapis.h"
 #include "civil_time.h"
 #include "data_model.h"
@@ -27,6 +30,7 @@
 #include "render.h"
 #include "rys_pomoc.h"
 #include "rysunki.h"
+#include "samotest.h"
 #include "scheduler.h"
 #include "screens/alarm_banner.h"
 #include "screens/text_screen.h"
@@ -568,6 +572,11 @@ TEST(pilot_500_zapytan_o_stan_netto_zero_i_stale_bufory) {
     CHECK(oneRequest(buffer, auth, cookie.c_str(), crash, memory, i, &json) == fw::RequestVerdict::kOk);
     requestAllocs += totalAllocs - a;
     CHECK(json->data() == firstData);  // ten sam bufor, nie nowy napis
+    if (i % 3 == 0) {  // rozwinięta Diagnostyka: druga odpowiedź z tego samego bufora, też bez alokacji
+      const std::size_t b = totalAllocs;
+      CHECK(buffer.buildDiagnostics(fw::LiveFields{}).data() == firstData);
+      requestAllocs += totalAllocs - b;
+    }
     if (liveBytes > worstBytes) worstBytes = liveBytes;
     if (liveBlocks > worstBlocks) worstBlocks = liveBlocks;
   }
@@ -588,7 +597,8 @@ TEST(pilot_500_zapytan_o_stan_netto_zero_i_stale_bufory) {
   CHECK(stats.capacity == capacityBefore && stats.capacity >= fw::kStatusJsonCapacity);
   CHECK(stats.capacityChanges == 0);
   CHECK(stats.peakBytes < fw::kStatusJsonCapacity);
-  CHECK(json->find("\"pilotPamiec\":[") != std::string::npos && json->find("bufor odpowiedzi stanu") != std::string::npos);
+  const std::string& diag = buffer.buildDiagnostics(fw::LiveFields{});
+  CHECK(diag.find("\"pilotPamiec\":[") != std::string::npos && diag.find("bufor odpowiedzi stanu") != std::string::npos);
 }
 
 // Dla porownania: dawny sposob (nowy obiekt stanu co obieg, kopia do wspolnego stanu) alokuje na kazdy obieg dziesiatki
@@ -1154,4 +1164,92 @@ TEST(alarmy_500_polecen_i_100_plikow_netto_zero_bez_alokacji) {
   CHECK(liveBytes <= baseBytes && liveBlocks <= baseBlocks && liveInternal <= internal0);
   CHECK(totalAllocs == allocsBefore);
   CHECK(shown > 0 && json.data() == firstData);
+}
+
+// ---------- C2: 500 polecen aktualizacji z pelnymi przebiegami bez wzrostu pamieci ----------
+// Ta sama sciezka co na tablicy: polecenie z adresu, stan, przebieg (sprawdzenie, instalacje udane, zle sumy, zerwana siec,
+// za malo pamieci, przerwania) i odpowiedz /api/akt w zarezerwowanym buforze. Parser wersja.json alokuje chwilowo, wiec
+// warunkiem jest netto zero. Nie da sie tu sprawdzic: esp_http_client, TLS i esp_ota_* (pamiec tylko na sprzecie).
+TEST(aktualizacja_500_polecen_netto_zero_bez_wzrostu_pamieci) {
+  static akt_test::FakePort port;
+  port.imageSize = 12000;
+  fw::UpdateController controller;
+  std::string json;
+  json.reserve(fw::kOtaJsonCapacity);
+  const char* firstData = json.data();
+  int installs = 0, restarts = 0, failures = 0;
+  int64_t number = 100;
+  const auto once = [&](int i) {
+    port.now += 11 * 60000LL;  // za wszystkimi przerwami miedzy probami
+    const int scenario = i % 5;
+    port.corruptAt = scenario == 1 ? 6000u : 0xffffffffu;
+    port.dropAt = scenario == 2 ? 5000u : 0xffffffffu;
+    port.block = scenario == 3 ? 1000u : 40000u;
+    ++number;
+    port.publish("def5678", number);
+    fw::UpdateController& c = controller;
+    c = fw::UpdateController();  // po udanej instalacji tablica sie restartuje
+    fw::UpdateReply reply = fw::UpdateReply::kOk;
+    fw::UpdateRun run(c, port, 10, "abc1234");
+    fw::applyUpdateCommand("c=aktsprawdz", c, port.now, 1, false, reply);
+    while (run.step()) {
+    }
+    char query[80] = {};
+    std::snprintf(query, sizeof query, "c=aktkod&v=%lld", static_cast<long long>(number));
+    fw::applyUpdateCommand(query, c, port.now, 4821, false, reply);
+    std::snprintf(query, sizeof query, "c=aktinstaluj&v=%lld&kod=0000", static_cast<long long>(number));
+    fw::applyUpdateCommand(query, c, port.now, 1, false, reply);
+    std::snprintf(query, sizeof query, "c=aktinstaluj&v=%lld&kod=4821", static_cast<long long>(number));
+    fw::applyUpdateCommand(query, c, port.now, 1, false, reply);
+    ++installs;
+    int steps = 0;
+    while (run.step()) {
+      c.jsonInto(json, port.now);
+      if (scenario == 4 && ++steps == 2) fw::applyUpdateCommand("c=aktprzerwij", c, port.now, 1, false, reply);
+    }
+    c.jsonInto(json, port.now);
+    if (run.restartWanted()) ++restarts;
+    else if (c.stage() == fw::UpdateStage::kFailed) ++failures;
+  };
+  for (int i = 0; i < 5; ++i) once(i);  // rozgrzewka
+  const std::size_t baseBytes = liveBytes, baseBlocks = liveBlocks, internal0 = liveInternal;
+  const int commands = 5;  // polecen z telefonu na obieg
+  for (int i = 5; i < 105; ++i) once(i);
+  std::printf("  aktualizacja, %d polecen i %d prob instalacji: netto %lld B, wewnetrzna %+lld B, restarty %d, nieudane %d, "
+              "bufor w pamieci wewnetrznej najwiecej %zu B\n",
+              commands * 100, installs, static_cast<long long>(liveBytes) - static_cast<long long>(baseBytes),
+              static_cast<long long>(liveInternal) - static_cast<long long>(internal0), restarts, failures,
+              port.peakInternalBytes);
+  CHECK(liveBytes <= baseBytes && liveBlocks <= baseBlocks && liveInternal <= internal0);
+  CHECK(port.liveBuffers == 0 && port.liveInternalBytes == 0 && port.peakInternalBytes == fw::kOtaBufferBytes);
+  CHECK(restarts == 21 && failures == 84);  // co piaty obieg udany
+  CHECK(json.data() == firstData);
+}
+
+// ---------- Test po wgraniu: 500 odpowiedzi /api/samotest bez alokacji, bez sekretow, mieszcza sie w buforze ----------
+// Ta sama funkcja co na tablicy (pilot_serwer.cpp, handleSelfTest). Nie da sie tu sprawdzic: odczytow sterty i gniazd.
+TEST(samotest_500_odpowiedzi_bez_alokacji_i_najwiekszy_stan_w_buforze) {
+  fw::SelfTestSample s;
+  s.freeInternal = s.largestBlock = s.minFreeInternal = s.bufferCapacity = s.bufferChanges = s.bufferPeak = 0xffffffffu;
+  s.bufferBuilds = s.openSockets = s.peakSockets = s.closedByClient = s.closedByServer = s.closedOther = 0xffffffffu;
+  s.requests = s.bootId = 0xffffffffu;
+  s.uptimeS = 9223372036854775807LL;
+  s.version = "0123456789abcdef0123456789\"}";
+  s.resetReason = "spadek napiecia (brownout) i bardzo dlugi opis \\ z \"cudzyslowem\"";
+  s.simulated = true;
+  char text[fw::kSelfTestJsonCapacity];
+  const std::size_t allocsBefore = totalAllocs;
+  std::size_t length = 0;
+  for (int i = 0; i < 500; ++i) length = fw::selfTestJson(text, sizeof text, s);
+  CHECK(totalAllocs == allocsBefore);
+  CHECK(length > 0 && length < sizeof text && std::strlen(text) == length);
+  std::printf("  samotest: najwieksza odpowiedz %zu B z %zu B bufora na stosie\n", length, sizeof text);
+  const std::string json = text;
+  CHECK(json.front() == '{' && json.back() == '}');
+  CHECK(json.find("\"wersja\":\"0123456789abcdef012345") != std::string::npos);
+  CHECK(json.find('\\') == std::string::npos);  // znaki psujace JSON sa pominiete
+  CHECK(json.find("cudzyslowem\"") == std::string::npos);
+  for (const char* secret : {"\"ip\"", "\"pin\"", "token", "wifi", "siec", "ssid"}) CHECK(json.find(secret) == std::string::npos);
+  char small[40];
+  CHECK(fw::selfTestJson(small, sizeof small, s) == 0 && small[0] == '\0');
 }

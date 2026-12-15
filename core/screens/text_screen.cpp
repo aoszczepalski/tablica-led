@@ -4,6 +4,7 @@
 
 #include "../civil_time.h"
 #include "../fonts/fonts_gen.h"
+#include "../strip_motion.h"
 #include "../text.h"
 
 namespace tablica {
@@ -151,8 +152,10 @@ void drawStripText(Canvas& frame, int64_t screenMs, const CustomText& text, int 
     drawTextCentered(frame, 64, 55, text.text, kF5, c, 1);
     return;
   }
-  const int64_t elapsed = screenMs > 0 ? screenMs : 0;
-  const int offset = static_cast<int>(elapsed * pixelsPerSecond / 1000 % (width + 128));
+  // Wspólny ruch paska. Świeży obiekt w każdej klatce: położenie wprost ze wzoru, bez stanu (napis nie staje na pauzie
+  // Notowań i po zmianie treści liczy się od nowa z czasu ekranu, jak dotąd).
+  StripMotion motion(pixelsPerSecond);
+  const int offset = motion.place(screenMs, width + 128);
   drawText(frame, 128 - offset, 55, text.text, kF5, c, 1);
 }
 

@@ -925,6 +925,29 @@ class Kwarantanna(unittest.TestCase):
         self.assertNotIn("pasek_BTC", stan.dane["kwarantanna"])
 
 
+    def test_miesieczne_10y_prog_z_historii_serii(self):
+        # 10Y LT, 7.12.2026: EBC poprawił wstecz czerwiec-październik; ostatnia dobra 2,88, nowa 4,57 z tą samą datą.
+        from pipeline.pobieracz import Pobieracz
+        from pipeline.skladanie import SUFIT_MIESIECZNY_PP, _kontrola_skoku, limit_miesieczny
+        daty = [date(2026, m, 28) for m in range(5, 11)]
+        lt = list(zip(daty, [2.88, 3.79, 3.69, 3.69, 3.69, 4.57]))
+        self.assertAlmostEqual(limit_miesieczny(lt), 1.82)
+        stan = Stan()
+        stan.dane["ostatnie"]["10y_LT"] = {"wartosc": 2.88, "data": daty[-1]}
+        stan.dane["kwarantanna"] = {"10y_LT": {"od": "2026-12-07T20:31:36Z", "wartosc": 4.57}}
+        pob = Pobieracz(None, stan, datetime(2026, 12, 7, 21, 0, tzinfo=timezone.utc))
+        _kontrola_skoku(pob, "10y_LT", "10y", daty[-1], 4.57, True, limit_miesieczny(lt))
+        self.assertNotIn("10y_LT", stan.dane["kwarantanna"])
+        # Płaska historia: zostaje zwykłe 1,5 pp, a błąd (np. 45,7 zamiast 4,57) dalej trafia do kwarantanny.
+        plaska = list(zip(daty, [2.88] * 5 + [45.7]))
+        self.assertEqual(limit_miesieczny(plaska), 1.5)
+        with self.assertRaises(BladZrodla):
+            _kontrola_skoku(pob, "10y_LT", "10y", daty[-1], 45.7, True, limit_miesieczny(plaska))
+        # Najnowsza obserwacja nie podnosi własnego progu, a rozchwiana historia nie przekracza sufitu.
+        self.assertEqual(limit_miesieczny(list(zip(daty, [3.0, 3.0, 3.0, 3.0, 3.0, 9.0]))), 1.5)
+        self.assertEqual(limit_miesieczny(list(zip(daty, [3.0, 9.0, 3.0, 9.0, 3.0, 3.0]))), SUFIT_MIESIECZNY_PP)
+        self.assertEqual(limit_miesieczny(lt[-1:]), 1.5)
+
     def _stopa(self, stara=36.0):
         from pipeline.pobieracz import Pobieracz
         from pipeline.skladanie import _kontrola_skoku

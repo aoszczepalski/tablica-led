@@ -17,6 +17,9 @@ constexpr int64_t kServerCheckEveryMs = 60 * 1000;      // jak często sprawdzam
 constexpr int kServerFailsToRestart = 3;                // tyle porażek z rzędu uruchamia serwer od nowa
 constexpr int64_t kServerRestartMinGapMs = 10 * 60 * 1000;  // restart serwera nie częściej niż co 10 minut
 constexpr int64_t kMdnsRetryMs = 30 * 1000;         // gdy mDNS się nie uruchomił, próbujemy co 30 s
+// Krótkie zerwanie WiFi (poniżej tego czasu, ten sam adres) nie restartuje mDNS: ESP-IDF sam ogłasza się po powrocie interfejsu,
+// a każde MDNS.end()+begin() zostawiało bloki (10.12.2026: jedno zerwanie 2 s, bloki 507 -> 541, wolne 46 -> 44 KB na stałe).
+constexpr int64_t kMdnsRestartMinDownMs = 10 * 1000;
 
 enum LinkAction : uint32_t {
   kActionNone = 0,

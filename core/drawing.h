@@ -52,7 +52,6 @@ class Drawing {
 
   DrawResult apply(const uint8_t* data, size_t size);
   uint16_t lastSeq() const { return seq_; }
-  void resetSeq() { seq_ = 0; }
 
   const Rgb* pixels() const { return canvas_; }
   // Bufor roboczy kodeka (po bitmapie kroku): kRysScratchBytes i więcej; nullptr bez sesji.
@@ -61,14 +60,12 @@ class Drawing {
   // Zapis obrazu z zewnątrz (otwarcie rysunku): czyści historię, obraz uznany za niezmieniony.
   Rgb* writablePixels() { return canvas_; }
   void afterExternalLoad();
-  void clearCanvas();  // czarne płótno, bez historii
 
   int undoCount() const { return static_cast<int>(cur_); }
   int redoCount() const { return static_cast<int>(steps_ - cur_); }
   size_t undoBytes() const { return used_; }
   bool dirty() const { return dirty_; }
   void markClean() { dirty_ = false; }
-  uint32_t revision() const { return revision_; }  // rośnie z każdą zmianą obrazu (do odświeżania ekranu)
 
  private:
   bool takeCanvas();
@@ -94,7 +91,6 @@ class Drawing {
   size_t openEntries_ = 0;
   uint16_t seq_ = 0;
   bool dirty_ = false;
-  uint32_t revision_ = 0;
 };
 
 }  // namespace tablica

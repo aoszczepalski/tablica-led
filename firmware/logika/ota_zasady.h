@@ -3,6 +3,9 @@
 // programu, czy oferowana wersja jest nowsza, czy wymaga potwierdzenia powrotu do starszej (docs/22_c2_aktualizacja_z_pilota.md).
 #include <cstdint>
 
+// Jedyny adres naszych wydań (GitHub Pages z gałęzi "wydanie"): używa go portal i aktualizacja z pilota.
+#define TABLICA_INSTALLER "https://aoszczepalski.github.io/tablica-led/instalator/"
+
 namespace tablica {
 namespace fw {
 

@@ -416,10 +416,77 @@
       </div>
     </details>
 
-    <details class="sekcja">
+    <details class="sekcja" id="akt-sek">
+      <summary>Aktualizacja programu</summary>
+      <div>
+        <p id="akt-sym" class="komunikat" hidden>SYMULACJA: to udawana aktualizacja w przeglądarce. Nic nie jest pobierane ani instalowane, wersja, rozmiar i suma są przykładowe.</p>
+        <dl class="stan">
+          <div><dt>Wersja obecna</dt><dd id="akt-obecna">-</dd></div>
+          <div><dt>Wersja dostępna</dt><dd id="akt-dost">(nie sprawdzono)</dd></div>
+          <div><dt>Stan wersji</dt><dd id="akt-stan">-</dd></div>
+        </dl>
+        <p id="akt-opis-obecna" class="opis" hidden></p>
+        <button type="button" id="akt-sprawdz" class="glowny">Sprawdź aktualizacje</button>
+        <p id="akt-komunikat" class="dobry" role="status" hidden></p>
+        <p id="akt-blad" class="komunikat" role="alert" hidden></p>
+        <p id="akt-ostrz" class="komunikat" role="status" hidden></p>
+
+        <div id="akt-nowa" hidden>
+          <h3>Dostępna nowa wersja</h3>
+          <dl class="stan">
+            <div><dt>Wersja</dt><dd id="akt-d-wersja"></dd></div>
+            <div><dt>Z dnia</dt><dd id="akt-d-data"></dd></div>
+            <div><dt>Rozmiar</dt><dd id="akt-d-rozmiar"></dd></div>
+            <div><dt>Suma SHA-256</dt><dd id="akt-d-suma"></dd></div>
+          </dl>
+          <p id="akt-d-opis" class="opis"></p>
+          <button type="button" id="akt-instaluj" class="glowny">Zainstaluj</button>
+          <p class="opis">Panele zgasną na czas zapisu. Tablica uruchomi się ponownie sama.</p>
+        </div>
+
+        <div id="akt-kod-blok" hidden>
+          <h3>Potwierdź na tablicy</h3>
+          <p class="opis">Na tablicy świeci czterocyfrowy kod (ważny 60 s). Przepisz go tutaj: aktualizację uruchomi tylko ktoś, kto widzi tablicę.</p>
+          <label>Kod z tablicy
+            <input id="akt-kod" class="akt-kod" type="text" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*" placeholder="0000">
+          </label>
+          <div class="wiersz">
+            <button type="button" id="akt-kod-ok" class="glowny">Rozpocznij instalację</button>
+            <button type="button" id="akt-kod-anuluj">Anuluj</button>
+          </div>
+          <p id="akt-kod-czas" class="opis"></p>
+        </div>
+
+        <div id="akt-postep" hidden>
+          <h3>Instalacja <span id="akt-procent"></span></h3>
+          <progress id="akt-pasek" max="100" value="0" aria-label="Postęp instalacji"></progress>
+          <ul id="akt-kroki" class="akt-kroki"></ul>
+          <p id="akt-postep-opis" class="opis" role="status"></p>
+          <button type="button" id="akt-przerwij">Przerwij</button>
+        </div>
+        <p class="opis">Tablica pobiera program sama, tylko z naszych wydań, i sprawdza rozmiar oraz sumę kontrolną. Starszej wersji stąd nie zainstalujesz. Nowa wersja potwierdza się po kilku minutach pracy: restart wcześniej przywraca poprzednią.</p>
+      </div>
+    </details>
+
+    <details class="sekcja" id="sekcja-diagnostyki">
       <summary>Diagnostyka</summary>
       <div>
         <p id="s-tablica" class="opis"></p>
+        <h3>Test po wgraniu</h3>
+        <p class="opis">Sprawdza, czy tablica nie gubi pamięci przy zwykłym używaniu pilota: cisza 130 s, pomiar, 500 zapytań o stan w tempie normalnego odświeżania, cisza 130 s, pomiar. Zaliczony, gdy wolna pamięć wewnętrzna zmieniła się najwyżej o 1 KB (1024 B), a największy wolny blok nie zmalał.</p>
+        <p id="st-czas" class="opis"></p>
+        <p class="opis"><b>Telefon musi przez cały test mieć włączony ekran i tę stronę na wierzchu.</b> Safari usypia kartę po zgaszeniu ekranu, a przerwany test nie może być zaliczony. W iPhonie: Ustawienia, Ekran i jasność, Autoblokada, Nigdy (po teście przywróć) i wyłączony tryb niskiego zużycia energii. W trakcie nie używaj pilota na żadnym telefonie; pozostałe przyciski na tej stronie nic wtedy nie wysyłają.</p>
+        <button type="button" id="st-start" class="glowny">Uruchom test po wgraniu</button>
+        <button type="button" id="st-anuluj" hidden>Anuluj test</button>
+        <p id="st-sym" class="komunikat" hidden>SYMULACJA: to nie jest pomiar tablicy. Liczby o pamięci i połączeniach są udawane, a czasy skrócone.</p>
+        <p id="st-postep" class="opis" role="status" hidden></p>
+        <div id="st-wynik" hidden>
+          <p id="st-ocena" role="status"></p>
+          <textarea id="st-tekst" class="st-tekst" rows="18" readonly aria-label="Wynik testu po wgraniu"></textarea>
+          <button type="button" id="st-kopiuj">Kopiuj wynik</button>
+          <p id="st-kopia" class="opis" role="status"></p>
+        </div>
+        <h3>Odczyty</h3>
         <button type="button" id="test-paneli">Test paneli 1 min</button>
         <p class="opis">Wzornik diod na minutę, potem tablica wraca do poprzedniego ekranu.</p>
         <ul id="diagnostyka" class="opis" role="status"></ul>
@@ -434,5 +501,7 @@
   <script src="/rysuj.js"></script>
   <script src="/napis.js"></script>
   <script src="/alarmy.js"></script>
+  <script src="/akt.js"></script>
+  <script src="/samotest.js"></script>
 </body>
 </html>

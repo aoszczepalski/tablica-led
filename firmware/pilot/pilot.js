@@ -58,6 +58,10 @@ let wKolejce = 0;
 let lancuch = Promise.resolve();
 let bledyZRzedu = 0;
 const CZEKANIA_PONOWIEN = [250, 600, 1200];
+// Tempo normalnego odświeżania stanu; "Test po wgraniu" (samotest.js) pyta w tym samym tempie.
+const ODSTEP_STANU_MS = 3000;
+// "Test po wgraniu" włącza wstrzymanie: tablica ma dostawać tylko zapytania testu, także w ciszy żadnych innych.
+let pilotWstrzymany = false;
 
 async function wyslijRaz(adres, metoda, tresc) {
   const opcje = {
@@ -105,6 +109,7 @@ async function zPonowieniami(adres, metoda, tresc) {
 }
 
 function wyslij(adres, metoda = 'GET', tresc) {
+  if (pilotWstrzymany) return Promise.reject(new Error('trwa test po wgraniu'));
   if (metoda !== 'POST') return zPonowieniami(adres, metoda);
   wKolejce++;
   const wynik = lancuch.then(() => zPonowieniami(adres, metoda, tresc));
@@ -295,11 +300,38 @@ function opisGodziny(ms) {
   return ms > 0 ? `${godzina.format(ms)} (${dzien.format(ms)})` : 'brak';
 }
 
+let ostatniaDiagnostyka = {};
+let diagnostykaWDrodze = null;
+
+// Jedno zapytanie o Diagnostykę naraz: szybkie klikanie i zwykły cykl czekają na to samo.
+function pobierzDiagnostyke() {
+  diagnostykaWDrodze ||= wyslij('/api/diagnostyka')
+    .then((odpowiedz) => odpowiedz.json())
+    .then((dane) => { ostatniaDiagnostyka = dane; })
+    .finally(() => { diagnostykaWDrodze = null; });
+  return diagnostykaWDrodze;
+}
+
+// Po rozwinięciu sekcji listy są od razu, bez czekania na następne odświeżenie.
+async function poRozwinieciuDiagnostyki() {
+  if (!$('sekcja-diagnostyki').open || !sparowany || pilotWstrzymany || !stan) return;
+  try {
+    await pobierzDiagnostyke();
+  } catch {
+    return;  // następny cykl odświeżania spróbuje ponownie
+  }
+  stan = { ...stan, ...ostatniaDiagnostyka };
+  pokazDiagnostyke();
+}
+
 async function odswiezStan() {
-  if (!sparowany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
+  if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
   try {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
+    // Rzadko czytane wiersze Diagnostyki są pod osobnym adresem i tylko przy rozwiniętej sekcji.
+    if ($('sekcja-diagnostyki').open) await pobierzDiagnostyke();
+    stan = { ...ostatniaDiagnostyka, ...stan };
   } catch {
     if (sparowany && bledyZRzedu >= 6) komunikat('Brak połączenia z tablicą. Czy telefon jest w sieci domowej?');
     return;
@@ -509,11 +541,21 @@ function opisKodu(kod) {
 
 const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysowanie'];
 
+// Który ekran zjada stos rysowania: najmniejszy zapas spada tylko w klatce, która poszła głębiej niż dotąd. Poniżej 4 KB zapasu to usterka.
+function stosyEkranow() {
+  const lista = (stan.klatkiEkranow || []).filter((w) => w.stackFree > 0);
+  if (lista.length === 0) return 'jeszcze brak spadku zapasu.';
+  const kb = (b) => (b / 1024).toFixed(1).replace('.', ',');
+  const najmniej = Math.min(...lista.map((w) => w.stackFree));
+  const wiersze = lista.slice().sort((a, b) => a.stackFree - b.stackFree).map((w) => `${NAZWY_EKRANOW[w.screen] || w.screen}: ${kb(w.stackFree)} KB`);
+  return `${wiersze.join('; ')}. Najmniej ma ${NAZWY_EKRANOW[lista.find((w) => w.stackFree === najmniej).screen] || '?'}: ${kb(najmniej)} KB${najmniej < 4096 ? ' (PONIŻEJ 4 KB: poprawka)' : ''}.`;
+}
+
 function czasyEkranow() {
   const lista = stan.klatkiEkranow || [];
   if (lista.length === 0) return 'jeszcze brak.';
   const ms = (us) => (us / 1000).toFixed(1);
-  return lista.map(([e, n, sr, max, pokaz]) => `${NAZWY_EKRANOW[e] || e}: ${ms(sr)} / ${ms(max)} ms (panele ${ms(pokaz)} ms, ${n} klatek)`).join('; ') + '.';
+  return lista.map((w) => `${NAZWY_EKRANOW[w.screen] || w.screen}: ${ms(w.avgUs)} / ${ms(w.maxUs)} ms (panele ${ms(w.showUs)} ms, ${w.frames} klatek)`).join('; ') + '.';
 }
 
 // Kwarantanna automatu: pozycje, których nowa wartość wyglądała na błąd źródła i nie trafiła na tablicę.
@@ -590,6 +632,7 @@ function pokazDiagnostyke() {
   const wiersze = [
     `Czas klatki (najdłuższa z ostatnich sekund): ${stan.klatkaMs} ms.`,
     `Czas klatki per ekran od startu (średnia, najdłuższa, w tym wysłanie na panele): ${czasyEkranow()}`,
+    `Stos rysowania (loopTask) per ekran: ${stosyEkranow()}`,
     `Najmniejsza wolna pamięć wewnętrzna od startu: ${Math.round(stan.pamiecWewMin / 1024)} KB.`,
     `Największy wolny blok pamięci wewnętrznej: ${Math.round(stan.pamiecWewBlok / 1024)} KB. Bufory TLS w PSRAM: ${stan.tlsPsram ? 'tak' : 'nie'}. Wolny stos zadania pobierania: ${stan.stosPobierania > 0 ? Math.round(stan.stosPobierania / 1024) + ' KB' : 'jeszcze nie znany'}.`,
     `Pobrania danych od północy (czas Warszawy): ${(stan.pobraniaDzis || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200 nowy plik: ${(stan.pobraniaDzis || [])[0] || 0}, 304 bez zmian: ${(stan.pobraniaDzis || [])[1] || 0}, błąd: ${(stan.pobraniaDzis || [])[2] || 0}). Wczoraj: ${(stan.pobraniaWczoraj || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200: ${(stan.pobraniaWczoraj || [])[0] || 0}, 304: ${(stan.pobraniaWczoraj || [])[1] || 0}, błąd: ${(stan.pobraniaWczoraj || [])[2] || 0}). Liczone od uruchomienia tablicy, bez zapisu do pamięci.`,
@@ -602,7 +645,7 @@ function pokazDiagnostyke() {
     opisPobraniaPliku('Pobieranie kalendarz.json', stan.kalendarzPobranie),
     stan.heatWlaczone ? opisPobraniaPliku('Pobieranie heatmapy.json', stan.heatPobranie) : 'Heat mapy: wyłączone w ustawieniach, heatmapy.json nie jest pobierany (włączenie: portal albo ustawienia).',
     `Spółki WIG20 i MAG 7 (serie zamrożone, brak danych): ${opisSpolek()}`,
-    `Przyczyna ostatniego nieudanego pobrania danych: ${stan.pobranieBladOpis || 'brak (ostatnie się udało albo jeszcze nie było)'}.`,
+    `Przyczyna ostatniego nieudanego pobrania danych (zostaje po udanych, godzina w wierszu niżej): ${stan.pobranieBladOpis || 'brak od startu'}.`,
     `Adres tablicy: ${stan.ip ? 'http://' + stan.ip : 'brak (WiFi nie działa)'}. Siła WiFi: ${stan.rssi} dBm. WiFi nie działa od: ${stan.wifiBrakS > 0 ? czasTrwania(stan.wifiBrakS) : 'działa'}.`,
     opisSieciWifi(),
     `Rozłączenia WiFi od startu: ${stan.wifiRozlaczenia}` +
@@ -641,7 +684,7 @@ function pokazDiagnostyke() {
 }
 
 async function odswiezKlatke() {
-  if (!sparowany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
+  if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
   czasKlatki = performance.now();
   try {
     const bajty = new Uint8Array(await (await wyslij('/api/klatka')).arrayBuffer());
@@ -755,6 +798,7 @@ function start() {
     } catch { /* komunikat pokazuje wyslij() */ }
   });
   $('wyloguj').addEventListener('click', async () => {
+    if (pilotWstrzymany) { komunikat('Trwa test po wgraniu. Najpierw go anuluj.'); return; }
     if (!confirm('Wylogować wszystkie telefony? Każdy będzie musiał się sparować ponownie.')) return;
     try { await wyslij('/api/wyloguj', 'POST'); } catch { /* i tak wracamy do parowania */ }
     pokazParowanie();
@@ -764,7 +808,8 @@ function start() {
     if (o.ok) { pokazPilota(); return odswiezStan(); }
     pokazParowanie();
   }).catch(() => { $('parowanie').hidden = false; $('parowanie-opis').textContent = 'Brak połączenia z tablicą.'; });
-  setInterval(odswiezStan, 3000);
+  $('sekcja-diagnostyki').addEventListener('toggle', poRozwinieciuDiagnostyki);
+setInterval(odswiezStan, ODSTEP_STANU_MS);
   setInterval(odswiezKlatke, 1000);
 }
 

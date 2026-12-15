@@ -72,6 +72,14 @@ TEST(kolejnosc_kolorow) {
   }
 }
 
+TEST(wynik_pobrania_slowami_304_to_norma_a_nie_blad) {
+  // 10.12.2026 "wynik 2" w dzienniku pobrań wzięto za błąd: to było 304 (bez zmian). Dziennik pisze słowa.
+  CHECK(std::string(outcomeLabel(FetchOutcome::kNewData)) == "nowy plik");
+  CHECK(std::string(outcomeLabel(FetchOutcome::kNotModified)) == "bez zmian (norma)");
+  CHECK(std::string(outcomeLabel(FetchOutcome::kAccessDenied)) == "ODMOWA");
+  CHECK(std::string(outcomeLabel(FetchOutcome::kRetry)) == "BLAD");
+  CHECK(classifyResponse(304, -1) == FetchOutcome::kNotModified);
+}
 TEST(odpowiedzi_github_i_kolejne_pobrania) {
   CHECK(classifyResponse(200, 10) == FetchOutcome::kNewData);
   CHECK(classifyResponse(304, -1) == FetchOutcome::kNotModified);

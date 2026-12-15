@@ -6,7 +6,7 @@ name: proby
 on:
   push:
     branches: [firmware]
-    paths: [".github/workflows/proby.yml", "core/**", "sim/**", "tools/buduj_symulator.py", "mock/**", "tests/sim/**"]
+    paths: [".github/workflows/proby.yml", "core/**", "sim/**", "firmware/pilot/**", "tools/buduj_symulator.py", "mock/**", "tests/sim/**"]
   workflow_dispatch:
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
           docker run --rm -e GITHUB_SHA -e GITHUB_REF_NAME -v "$PWD:/src" -w /src emscripten/emsdk:7.0.1
           python3 tools/buduj_symulator.py --kompilator emcc --podglad
       - name: Test zbudowanego symulatora
-        run: node tests/sim/dymny.mjs && node tests/sim/prywatne.mjs
+        run: node tests/sim/dymny.mjs && node tests/sim/pilot_strona.mjs && node tests/sim/prywatne.mjs
       - name: Gałąź proby (jeden nadpisywany commit)
         run: |
           set -euo pipefail

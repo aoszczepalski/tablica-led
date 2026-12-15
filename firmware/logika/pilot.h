@@ -67,7 +67,6 @@ bool originAllowed(std::string_view origin, std::string_view host);
 class RefreshLimiter {
  public:
   bool allow(int64_t nowMs);
-  int64_t nextAllowedMs() const { return nextMs_; }
 
  private:
   int64_t nextMs_ = 0;
@@ -113,6 +112,7 @@ struct ScreenTiming {
   uint32_t avgUs = 0;
   uint32_t maxUs = 0;
   uint32_t showAvgUs = 0;
+  uint32_t stackFree = 0;  // zapas stosu loopTask (B) po ostatniej klatce, w której ten ekran obniżył najmniejszy zapas; 0: jeszcze nie
 };
 
 // Kwarantanna z dane.json w postaci do Diagnostyki (brak liczby i czasu zostają jako "brak").
@@ -278,6 +278,10 @@ void fillCalendarStatus(const BoardData& data, PilotStatus& status, int64_t nowM
 std::string statusJson(const PilotStatus& status);
 // To samo do podanego bufora (czyszczonego): stały bufor w PSRAM, bez kopii przy każdym zapytaniu.
 void statusJsonInto(const PilotStatus& status, std::string& out);
+// Rzadko czytane wiersze Diagnostyki (czasy klatek, pamięć, stosy, zacięcia, dziennik): osobna odpowiedź
+// GET /api/diagnostyka, żeby /api/stan (co 3 s) miał zapas w stałym buforze.
+void diagnosticsJsonInto(const PilotStatus& status, std::string& out);
+std::string diagnosticsJson(const PilotStatus& status);
 
 }  // namespace fw
 }  // namespace tablica

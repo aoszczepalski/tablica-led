@@ -5,6 +5,7 @@
 
 #include "../data_model.h"
 #include "../framebuffer.h"
+#include "../strip_motion.h"
 
 namespace tablica {
 
@@ -16,5 +17,8 @@ constexpr int kSpolkiWifiX = 84, kSpolkiWifiY = 1;
 
 void drawWig20Screen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data);
 void drawMag7Screen(Canvas& frame, int64_t nowMs, int64_t screenMs, const BoardData& data);
+
+// Ruch paska z ostatniej klatki (testy): mag7 = false WIG20, true MAG 7.
+const StripMotion& spolkiStrip(bool mag7);
 
 }  // namespace tablica

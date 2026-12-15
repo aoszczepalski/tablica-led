@@ -8,6 +8,8 @@
 // także przy chmurach, według pierwszego obiektu, który byłoby widać na czystym niebie.
 // Trzecie odstępstwo (decyzja właściciela, 3.12.2026): napis odliczania na dole (bez wydarzenia) na ciemnogranatowej
 // podkładce z jasnobursztynowymi literami i czerwonym obramowaniem, bo czerwień ginęła na śniegu.
+// Czwarte odstępstwo (decyzja właściciela, 15.12.2026): przelot sań (poza trybem 'bez przerwy') trwa dłużej o ogon iskier,
+// przy tej samej prędkości, żeby ostatnia iskra zjechała za brzeg ekranu zamiast zniknąć razem z saniami (core/screens/xmas_internal.h).
 // BEZ_ODSTEPSTW=1 daje makietę bez zmian (do porównania z obrazkami od właściciela).
 const fs = require('fs');
 const path = require('path');
@@ -46,6 +48,11 @@ const NAPIS_NA_PODKLADCE = `} else if (msg.length > 0) {
         L.text(fb, tx, 57, msg, L.F3, '#ffe9a8');
       }`;
 ZAMIANY.push([NAPIS_ODLICZANIA, NAPIS_NA_PODKLADCE]);
+
+// Sanie: przelot dłuższy o 38 diod drogi (ogon iskier ma 37), prędkość bez zmian (u liczone od dawnego czasu przelotu).
+ZAMIANY.push(['const period = event ? 14000 : 24000, flight = event ? 9500 : 15500;',
+  "const period = event ? 14000 : 24000, ride = event ? 9500 : 15500, flight = P === 'bez przerwy' ? ride : ride + Math.ceil(ride * 38 / 196);"]);
+ZAMIANY.push(['u = q / flight, GW = 56;', 'u = q / ride, GW = 56;']);
 
 const MORZE = `
   function morze(px, py, mx, my, nx, ny) {

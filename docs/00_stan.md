@@ -1,12 +1,19 @@
 # Stan projektu
 
-Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
+Aktualizacja: 15.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji właściciela.
 
-## Tablica
-- Wersja na tablicy (ostatni odczyt Diagnostyki): 9ed7016. Właściciel wgra nową wersję po powrocie i odeśle odczyty z `docs/wydanie_lista_zmian_2026-12-05.md`.
-- Ostatnie wydanie na main: PR #1 firmware -> main (5.12.2026, cdb59ff): nadzór pętli, F8 wg pamięci, stosy, licznik pobrań, pilot z sekcją Ekrany, heat mapy (domyślnie wyłączone), astronomia, kolory, N2-N11 automatu. Lista: `docs/wydanie_lista_zmian_2026-12-05.md`. Niewgrane na tablicę, niesprawdzone na sprzęcie.
-- Druga sieć WiFi z wyprzedzeniem (6.12.2026, na gałęzi, na sprzęcie nieuruchomiona): portal ma sekcję "Druga sieć (z wyprzedzeniem)", tablica próbuje ostatniej działającej sieci, potem drugiej, bez restartu i bez kasowania zapisu; stary zapis jednej sieci działa bez zmian. Opis: `docs/INSTRUKCJA.md` (przeprowadzka 1.01.2027), `docs/11_odpornosc.md` punkt 7. Zmiana sieci nie jest już cofana samoczynnie; przy każdej sieci wynik ostatniej próby (złe hasło, sieci nie widać, połączono, inny błąd) w Diagnostyce i portalu. Do sprawdzenia na sprzęcie: prawdziwa zmiana sieci i kody powodów.
-
+## Stan na 15.12.2026
+- Na tablicy: 9c569bc (program). Stabilna pod względem pamięci (odczyt z 15.12 07:06: 6 d 23 h, pamięć 45/29 KB, najmniej 23 KB, 0 błędów, 0 zacięć).
+- **N1 wdrożone 15.12.2026 rano** (przeklikał Claude w Chrome): PR #4 (etap 1, kopie i przywracanie stanu) i PR #5 (etap 2, stan automatu w prywatnym repo, publicznie tylko przykłady) scalone na `main` (6d6abdb). Przebieg `kopie-n1` zielony, `strona` zielona dwa razy (drugi z "Odśwież teraz" czyta stan z gałęzi `stan`, `kalendarz.json` na prywatnym `main`). Tablica pobrała `dane.json` o 07:37 (200). `kalendarz.json` do sprawdzenia po próbie 07:51 i po godzinie (czeka na właściciela: "kalendarz OK"). Instrukcja i cofnięcie: `docs/n1/INSTRUKCJA_WDROZENIA.md`, opis: `docs/10_prywatne_repo.md`.
+- `firmware` (scalone z `main` 15.12, CI zielone, na sprzęcie nieuruchomiony): kolejka z 11.12, stabilizacja 12.12, Diagnostyka po rozwinięciu, sanie z ogonem iskier (15.12). Lista: `docs/wydanie_lista_zmian_nastepne.md`. PR firmware -> main przygotowany, **do otwarcia dopiero po "kalendarz OK" właściciela**, bez scalania bez zgody.
+- Kalendarz: 8 pozycji bez daty zostaje bez zgadywania (adnotacje w `pipeline/kalendarz_terminy.yaml`). Spółek PL (PKO BP, Orlen, Allegro, dywidendy WIG20) nie sprawdzać, dopóki właściciel nie poda adresów.
+- Ticker "u8": czeka na zdjęcie od właściciela, nic nie zmieniać (hipotezy w rozmowie z 15.12).
+- Stabilizacja: punkty 1, 2, 5, 6, 8, 9, 10 z `docs/raport_stabilizacja_2026-12-11.md` zrobione, raport `docs/raport_stabilizacja_2026-12-12.md`. Punkty 3, 4, 7 czekają na pomiar na tablicy.
+- Do odczytu po następnym wgraniu: czas pierwszej klatki, stos per ekran, `tablica.local` po zerwaniu WiFi 2 s, wiersz "pamięć pilota", rysowanie na iPhonie, Diagnostyka po rozwinięciu, sanie na ekranie świątecznym.
+## Tablica (historia)
+- Ostatni wcześniej zapisany odczyt: 9ed7016. Lista wydania 5.12: `docs/wydanie_lista_zmian_2026-12-05.md`.
+- Wydanie PR #1 firmware -> main (5.12.2026, cdb59ff): nadzór pętli, F8 wg pamięci, stosy, licznik pobrań, pilot z sekcją Ekrany, heat mapy (domyślnie wyłączone), astronomia, kolory, N2-N11 automatu.
+- Druga sieć WiFi z wyprzedzeniem (6.12.2026): portal ma sekcję "Druga sieć (z wyprzedzeniem)", tablica próbuje ostatniej działającej sieci, potem drugiej, bez restartu i bez kasowania zapisu. Opis: `docs/INSTRUKCJA.md`, `docs/11_odpornosc.md` punkt 7. Do sprawdzenia na sprzęcie: prawdziwa zmiana sieci i kody powodów.
 ## Symulator
 - Strona główna: https://aoszczepalski.github.io/tablica-led/ (z main). Podgląd prób z gałęzi firmware: https://aoszczepalski.github.io/tablica-led/proby/ (baner z gałęzią, commitem i datą budowy; powstaje workflow `proby`, który wywołuje `strona`).
 - Przycisk "Tylko tablica (pełny ekran)": sam obraz, dotknięcie pokazuje wybór ekranu i odświeżenie danych. Numer wersji rdzenia w prawym dolnym rogu.
@@ -58,3 +65,17 @@ Aktualizacja: 5.12.2026. Prowadzony przy każdym wydaniu i każdej decyzji wła�
 - W kodzie rdzenia, firmware, strony pilota i symulatora; testy komputerowe zielone. Kompilacja g++ (CI), panel, NVS, zachowanie na żywych danych i iPhone niesprawdzone. Histereza 0,5% i 6 godzin to propozycje bez danych o zmienności.
 
 - CI: pilne poprawki pamieci, rdzen zielony na 74b3bd7, kompilacja zielona (RAM 85 460 B 26,1%, flash 1 953 957 B 58,5%). C5 (7850304): rdzen i kompilacja zielone, RAM 85 940 B (26,2%), flash 1 978 257 B (59,2%).
+
+## Aktualizacja programu z pilota (C2, 7.12.2026)
+- W kodzie (logika, firmware, strona pilota, opis wydania); testy komputerowe zielone. Pełna kompilacja firmware (CI), zapis do partycji, panel, stos zadania pobierania, próg 21 KB i iPhone niesprawdzone. Pierwsze wydanie z C2 trzeba wgrać portalem albo kablem. Szczegóły: `docs/wydanie_lista_zmian_nastepne.md`.
+
+## Pilot w symulatorze (7.12.2026)
+- Naprawiony edytor planu doby (brakujący `plan.js` i adresy planu); aktualizacja programu udawana i opisana jako symulacja. Sprawdzone lokalnie (kompilator zig): test `tests/sim/pilot_strona.mjs` i przeglądarka (plan, aktualizacja, sieci). Wersja z Emscriptena i publikacja niesprawdzone.
+
+## Test po wgraniu w pilocie (7.12.2026)
+- W kodzie (Diagnostyka strony pilota, `/api/samotest`, symulator); testy komputerowe zielone. Kompilacja firmware (CI), wynik na tablicy, kopiowanie na iPhonie i 30 minut z włączonym ekranem niesprawdzone. Opis i kroki: `docs/wydanie_lista_zmian_nastepne.md`.
+
+
+- CI: C2 i symulator (047813d) zielone: rdzen, kompilacja, proby; RAM 86 004 B (26,2%), flash 2 021 709 B (60,5%).
+
+- CI: prog miesiecznych 10Y i pomiar ciszy pilota (30328ff): rdzen i kompilacja zielone, RAM 86 052 B (26,3%), flash 2 039 281 B (61,0%). Na sprzecie i w produkcji nieuruchomione (wejda z wydaniem 10.12).

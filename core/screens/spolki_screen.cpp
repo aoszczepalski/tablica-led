@@ -8,6 +8,7 @@
 #include "../fonts/fonts_gen.h"
 #include "../format.h"
 #include "../spolki_data.h"
+#include "../strip_motion.h"
 #include "../text.h"
 
 namespace tablica {
@@ -163,23 +164,27 @@ int drawStrip(Canvas& f, int origin, const SpolkiBoard& board, int64_t nowMs) {
   return x - origin;
 }
 
-void drawStripLine(Canvas& f, int64_t screenMs, const SpolkiBoard& board, int64_t nowMs) {
+// Ruch paska: wspólny komponent z ekranem Notowania, po jednym egzemplarzu na ekran (osobna ciągłość położenia).
+StripMotion gWigMotion(kSpolkiTickerSpeed);
+StripMotion gMagMotion(kSpolkiTickerSpeed);
+
+void drawStripLine(Canvas& f, StripMotion& motion, int64_t screenMs, const SpolkiBoard& board, int64_t nowMs) {
   f.rect(0, 52, 128, 1, color::kSep);
+  motion.tick(nowMs, false, 1);
   constexpr int kOffScreen = 100000;
   const int length = drawStrip(f, kOffScreen, board, nowMs);  // próbny przebieg poza ekranem (nic się nie rysuje)
-  if (length <= 2) return;
-  const int64_t elapsed = screenMs > 0 ? screenMs : 0;
-  const int offset =
-      static_cast<int>(elapsed % (static_cast<int64_t>(length) * 1000) * kSpolkiTickerSpeed / 1000 % length);
+  const int offset = motion.place(screenMs, length);
+  if (offset < 0) return;
   for (int origin = -offset; origin < kWidth; origin += length) drawStrip(f, origin, board, nowMs);
 }
-
 void drawNoData(Canvas& f, const char* name, int64_t nowMs) {
   drawHeader(f, name, nullptr, nowMs);
   drawText(f, 0, 20, "BRAK DANYCH", kF5, color::kBeige);
 }
 
 }  // namespace
+
+const StripMotion& spolkiStrip(bool mag7) { return mag7 ? gMagMotion : gWigMotion; }
 
 void drawWig20Screen(Canvas& f, int64_t nowMs, int64_t screenMs, const BoardData& data) {
   if (data.spolki == nullptr || data.spolki->wig20.items.empty()) return drawNoData(f, "WIG20", nowMs);
@@ -200,7 +205,7 @@ void drawWig20Screen(Canvas& f, int64_t nowMs, int64_t screenMs, const BoardData
     const Percent pc = percent(p.change[kChangeM], false);
     drawTextRight(f, x0 + 29, y, pc.text, kF3, signColor(pc.sign));
   }
-  drawStripLine(f, screenMs, board, nowMs);
+  drawStripLine(f, gWigMotion, screenMs, board, nowMs);
 }
 
 void drawMag7Screen(Canvas& f, int64_t nowMs, int64_t screenMs, const BoardData& data) {
@@ -238,7 +243,7 @@ void drawMag7Screen(Canvas& f, int64_t nowMs, int64_t screenMs, const BoardData&
     drawText(f, 65 + (62 - w) / 2, 16 + 3 * 9 + 1, cap, kF3,
              priceColor(oldest != nullptr ? spolkiFreshness(*oldest, nowMs) : 0));
   }
-  drawStripLine(f, screenMs, board, nowMs);
+  drawStripLine(f, gMagMotion, screenMs, board, nowMs);
 }
 
 }  // namespace tablica

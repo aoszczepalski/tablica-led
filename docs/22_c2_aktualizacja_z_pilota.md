@@ -1,6 +1,6 @@
 # 22. Pilot 2.0, C2: aktualizacja programu z pilota (makieta do akceptacji)
 
-Stan 6.12.2026: **tylko makieta i opis, kodu firmware nie ma.** To najbardziej ryzykowna pozycja Pilota 2.0 (zapis pamięci programu), więc kod dopiero po akceptacji, najpierw próby na gałęzi `firmware`, na `main` po udanych próbach na sprzęcie. Rekomendacje z końca dokumentu są wpisane do `docs/decyzje_bez_pytania.md` jako przyjęte.
+Stan 7.12.2026: **kod napisany** (`firmware/logika/aktualizacja`, `firmware/src/tablica/aktualizacja_sprzet.cpp`, `firmware/pilot/akt.js`), testy komputerowe `tests/test_aktualizacja.cpp`; **na sprzęcie nieuruchomione**. Różnice względem tego opisu (stos, SHA-256, `esp_app_desc_t`, data i opis obecnej wersji): wiersze "C2 kod" w `docs/decyzje_bez_pytania.md`. Poniżej stan z 6.12.2026, przed kodem.
 
 - Makieta strony: `docs/makiety/pilot_aktualizacja.html` (jeden plik, bez zewnętrznych zasobów, niczego nie instaluje; wersje, sumy, rozmiary i godziny zmyślone). Stan z adresu: `#s=start|aktualna|dostepna|kod|pobieranie|zapis|restart|potwierdzona|wifi|suma|blokada|pamiec|powrot|stara`.
 - Zrzuty 390 px (skala 2) w `docs/img/`: `pilot_akt_start.png`, `pilot_akt_aktualna.png`, `pilot_akt_dostepna.png`, `pilot_akt_kod.png`, `pilot_akt_pobieranie.png`, `pilot_akt_zapis.png`, `pilot_akt_restart.png`, `pilot_akt_potwierdzona.png`, `pilot_akt_wifi.png`, `pilot_akt_suma.png`, `pilot_akt_blokada.png`, `pilot_akt_pamiec.png`, `pilot_akt_powrot.png`, `pilot_akt_stara.png`.

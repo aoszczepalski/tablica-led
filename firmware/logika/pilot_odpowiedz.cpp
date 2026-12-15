@@ -19,7 +19,7 @@ StatusBuffer::StatusBuffer() {
   stats_.capacity = static_cast<uint32_t>(json_.capacity());
 }
 
-const std::string& StatusBuffer::build(const LiveFields& live) {
+void StatusBuffer::apply(const LiveFields& live) {
   status_.nowMs = live.nowMs;
   status_.freeHeap = live.freeHeap;
   status_.minFreeInternal = live.minFreeInternal;
@@ -70,16 +70,30 @@ const std::string& StatusBuffer::build(const LiveFields& live) {
                 static_cast<unsigned>(stats_.capacity), static_cast<unsigned>(stats_.capacityChanges),
                 static_cast<unsigned>(stats_.builds), static_cast<unsigned>(stats_.linesReserved));
   status_.pilotMemory.push_back(line);
+}
 
-  statusJsonInto(status_, json_);
-  ++stats_.builds;
-  stats_.lastBytes = static_cast<uint32_t>(json_.size());
-  if (stats_.lastBytes > stats_.peakBytes) stats_.peakBytes = stats_.lastBytes;
+const std::string& StatusBuffer::buildDiagnostics(const LiveFields& live) {
+  apply(live);
+  diagnosticsJsonInto(status_, json_);
+  trackCapacity();
+  return json_;
+}
+
+void StatusBuffer::trackCapacity() {
   const uint32_t capacity = static_cast<uint32_t>(json_.capacity());
   if (capacity != stats_.capacity) {
     stats_.capacity = capacity;
     ++stats_.capacityChanges;
   }
+}
+
+const std::string& StatusBuffer::build(const LiveFields& live) {
+  apply(live);
+  statusJsonInto(status_, json_);
+  ++stats_.builds;
+  stats_.lastBytes = static_cast<uint32_t>(json_.size());
+  if (stats_.lastBytes > stats_.peakBytes) stats_.peakBytes = stats_.lastBytes;
+  trackCapacity();
   return json_;
 }
 

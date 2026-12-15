@@ -176,6 +176,34 @@ export async function wczytajRdzen(bajty) {
       return x.tl_content_command(bajty.length, teraz);
     },
 
+    // Edytor planu doby: odpowiedzi jak /api/plan tablicy. op: 0 odczyt, 1 zapis, 2 podgląd, 3 plan domyślny.
+    planPilota(op, tresc = '', teraz = Date.now()) {
+      const b = new TextEncoder().encode(tresc);
+      if (b.length && b.length <= x.tl_data_capacity()) new Uint8Array(x.memory.buffer, x.tl_data_ptr(), b.length).set(b);
+      const status = x.tl_plan(op, b.length, teraz);
+      return { status, tekst: new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_plan_json_ptr(), x.tl_plan_json_length())) };
+    },
+
+    // Udawana aktualizacja programu (nic nie jest pobierane): polecenie z adresu i odpowiedź GET /api/akt.
+    // polecenie: status 0 znaczy "to nie polecenie aktualizacji". los: liczba na kod pokazywany na tablicy.
+    polecenieAktualizacji(zapytanie, teraz, los) {
+      const b = new TextEncoder().encode(zapytanie);
+      if (b.length > 400) return { status: 0, tekst: '' };
+      new Uint8Array(x.memory.buffer, x.tl_data_ptr(), b.length).set(b);
+      const status = x.tl_akt_command(b.length, teraz, los);
+      const dl = status ? x.tl_akt_length() : 0;
+      return { status, tekst: new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_akt_ptr(), dl)) };
+    },
+    // "Test po wgraniu": GET /api/samotest z udawanymi liczbami (sym=1).
+    samotest(teraz = Date.now()) {
+      const dl = x.tl_selftest_json(teraz);
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_selftest_ptr(), dl));
+    },
+    aktualizacja(teraz = Date.now()) {
+      const dl = x.tl_akt_json(teraz);
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_akt_ptr(), dl));
+    },
+
     // Alarmy cen: odpowiedź GET /api/alarmy tym samym kodem co w tablicy.
     alarmy() {
       const dl = x.tl_alarms_json();
@@ -204,6 +232,12 @@ export async function wczytajRdzen(bajty) {
     stanPilota(teraz) {
       const dl = x.tl_pilot_status(teraz);
       return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_pilot_json_ptr(), dl));
+    },
+
+    // Jak /api/diagnostyka tablicy; wołać po stanPilota().
+    diagnostykaPilota() {
+      const dl = x.tl_pilot_diag();
+      return new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.tl_pilot_diag_ptr(), dl));
     },
 
     // Status wiersza tabeli wyboru: 0 dostępny, 1 niezaprogramowany, 2 wyłączony w ustawieniach, 3 brak danych.

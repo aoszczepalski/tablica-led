@@ -30,8 +30,10 @@ uint32_t LinkSupervisor::step(int64_t nowMs, bool wifiUp, uint32_t ip, bool mdns
     if (everUp_ && stats_.downSinceMs >= 0) {
       const int64_t down = nowMs - stats_.downSinceMs;
       if (down > stats_.longestDownMs) stats_.longestDownMs = down;
-      mdnsPending_ = true;  // po powrocie sieci ogłaszamy się od nowa
-      mdnsWhy_ = "powrot WiFi po " + std::to_string(static_cast<long long>(down / 1000)) + " s";
+      if (down >= kMdnsRestartMinDownMs) {  // po długiej przerwie ogłaszamy się od nowa, po krótkiej wystarczy IDF
+        mdnsPending_ = true;
+        mdnsWhy_ = "powrot WiFi po " + std::to_string(static_cast<long long>(down / 1000)) + " s";
+      }
     }
     stats_.downSinceMs = -1;
     wasUp_ = true;

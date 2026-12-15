@@ -32,7 +32,6 @@ class TextRing {
     next_ = 0;
     total_ = 0;
   }
-  bool ready() const { return !slots_.empty(); }
 
   // Dopisuje wpis (najstarszy znika, gdy pierścień pełny). Tekst dłuższy niż slot jest skracany. Bez alokacji.
   void push(std::string_view text) {

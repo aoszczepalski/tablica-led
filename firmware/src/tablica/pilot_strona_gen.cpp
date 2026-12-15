@@ -419,10 +419,77 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
       </div>
     </details>
 
-    <details class="sekcja">
+    <details class="sekcja" id="akt-sek">
+      <summary>Aktualizacja programu</summary>
+      <div>
+        <p id="akt-sym" class="komunikat" hidden>SYMULACJA: to udawana aktualizacja w przeglądarce. Nic nie jest pobierane ani instalowane, wersja, rozmiar i suma są przykładowe.</p>
+        <dl class="stan">
+          <div><dt>Wersja obecna</dt><dd id="akt-obecna">-</dd></div>
+          <div><dt>Wersja dostępna</dt><dd id="akt-dost">(nie sprawdzono)</dd></div>
+          <div><dt>Stan wersji</dt><dd id="akt-stan">-</dd></div>
+        </dl>
+        <p id="akt-opis-obecna" class="opis" hidden></p>
+        <button type="button" id="akt-sprawdz" class="glowny">Sprawdź aktualizacje</button>
+        <p id="akt-komunikat" class="dobry" role="status" hidden></p>
+        <p id="akt-blad" class="komunikat" role="alert" hidden></p>
+        <p id="akt-ostrz" class="komunikat" role="status" hidden></p>
+
+        <div id="akt-nowa" hidden>
+          <h3>Dostępna nowa wersja</h3>
+          <dl class="stan">
+            <div><dt>Wersja</dt><dd id="akt-d-wersja"></dd></div>
+            <div><dt>Z dnia</dt><dd id="akt-d-data"></dd></div>
+            <div><dt>Rozmiar</dt><dd id="akt-d-rozmiar"></dd></div>
+            <div><dt>Suma SHA-256</dt><dd id="akt-d-suma"></dd></div>
+          </dl>
+          <p id="akt-d-opis" class="opis"></p>
+          <button type="button" id="akt-instaluj" class="glowny">Zainstaluj</button>
+          <p class="opis">Panele zgasną na czas zapisu. Tablica uruchomi się ponownie sama.</p>
+        </div>
+
+        <div id="akt-kod-blok" hidden>
+          <h3>Potwierdź na tablicy</h3>
+          <p class="opis">Na tablicy świeci czterocyfrowy kod (ważny 60 s). Przepisz go tutaj: aktualizację uruchomi tylko ktoś, kto widzi tablicę.</p>
+          <label>Kod z tablicy
+            <input id="akt-kod" class="akt-kod" type="text" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*" placeholder="0000">
+          </label>
+          <div class="wiersz">
+            <button type="button" id="akt-kod-ok" class="glowny">Rozpocznij instalację</button>
+            <button type="button" id="akt-kod-anuluj">Anuluj</button>
+          </div>
+          <p id="akt-kod-czas" class="opis"></p>
+        </div>
+
+        <div id="akt-postep" hidden>
+          <h3>Instalacja <span id="akt-procent"></span></h3>
+          <progress id="akt-pasek" max="100" value="0" aria-label="Postęp instalacji"></progress>
+          <ul id="akt-kroki" class="akt-kroki"></ul>
+          <p id="akt-postep-opis" class="opis" role="status"></p>
+          <button type="button" id="akt-przerwij">Przerwij</button>
+        </div>
+        <p class="opis">Tablica pobiera program sama, tylko z naszych wydań, i sprawdza rozmiar oraz sumę kontrolną. Starszej wersji stąd nie zainstalujesz. Nowa wersja potwierdza się po kilku minutach pracy: restart wcześniej przywraca poprzednią.</p>
+      </div>
+    </details>
+
+    <details class="sekcja" id="sekcja-diagnostyki">
       <summary>Diagnostyka</summary>
       <div>
         <p id="s-tablica" class="opis"></p>
+        <h3>Test po wgraniu</h3>
+        <p class="opis">Sprawdza, czy tablica nie gubi pamięci przy zwykłym używaniu pilota: cisza 130 s, pomiar, 500 zapytań o stan w tempie normalnego odświeżania, cisza 130 s, pomiar. Zaliczony, gdy wolna pamięć wewnętrzna zmieniła się najwyżej o 1 KB (1024 B), a największy wolny blok nie zmalał.</p>
+        <p id="st-czas" class="opis"></p>
+        <p class="opis"><b>Telefon musi przez cały test mieć włączony ekran i tę stronę na wierzchu.</b> Safari usypia kartę po zgaszeniu ekranu, a przerwany test nie może być zaliczony. W iPhonie: Ustawienia, Ekran i jasność, Autoblokada, Nigdy (po teście przywróć) i wyłączony tryb niskiego zużycia energii. W trakcie nie używaj pilota na żadnym telefonie; pozostałe przyciski na tej stronie nic wtedy nie wysyłają.</p>
+        <button type="button" id="st-start" class="glowny">Uruchom test po wgraniu</button>
+        <button type="button" id="st-anuluj" hidden>Anuluj test</button>
+        <p id="st-sym" class="komunikat" hidden>SYMULACJA: to nie jest pomiar tablicy. Liczby o pamięci i połączeniach są udawane, a czasy skrócone.</p>
+        <p id="st-postep" class="opis" role="status" hidden></p>
+        <div id="st-wynik" hidden>
+          <p id="st-ocena" role="status"></p>
+          <textarea id="st-tekst" class="st-tekst" rows="18" readonly aria-label="Wynik testu po wgraniu"></textarea>
+          <button type="button" id="st-kopiuj">Kopiuj wynik</button>
+          <p id="st-kopia" class="opis" role="status"></p>
+        </div>
+        <h3>Odczyty</h3>
         <button type="button" id="test-paneli">Test paneli 1 min</button>
         <p class="opis">Wzornik diod na minutę, potem tablica wraca do poprzedniego ekranu.</p>
         <ul id="diagnostyka" class="opis" role="status"></ul>
@@ -437,6 +504,8 @@ const char kPilotIndex[] = R"PILOT(<!doctype html>
   <script src="/rysuj.js"></script>
   <script src="/napis.js"></script>
   <script src="/alarmy.js"></script>
+  <script src="/akt.js"></script>
+  <script src="/samotest.js"></script>
 </body>
 </html>
 )PILOT";
@@ -556,6 +625,7 @@ label.cb input { width: 24px; height: 24px; min-height: 0; margin: 0; flex: none
 .zasady { font-size: .85rem; color: var(--przygaszony); padding-left: 20px; margin: 6px 0; }
 .zasady li { margin: 3px 0; }
 .glowny { background: var(--akcent); color: #06121f; border-color: var(--akcent); font-weight: 700; }
+.st-tekst { width: 100%; max-width: 100%; margin-top: 8px; padding: 8px; background: var(--panel); color: var(--tekst); border: 1px solid var(--linia); border-radius: 8px; font: 16px/1.35 ui-monospace, monospace; -webkit-user-select: text; user-select: text; }
 .glowny[disabled] { background: var(--panel); color: var(--przygaszony); border-color: var(--linia); font-weight: 400; }
 button[disabled] { opacity: .45; cursor: default; }
 /* Rysowanie z telefonu (rysuj.js, makieta docs/makiety/pilot_rysowanie.html). Uwaga: w pełnym ekranie strona jest zablokowana (body.blok). */
@@ -616,6 +686,12 @@ button.ostrozny.potw { background: #3a1f1a; border-color: var(--zly); font-weigh
 .rys .meta { font-size: .74rem; color: var(--przygaszony); margin-bottom: 6px; }
 .rys .akcje { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .rys .akcje button { margin: 0; padding: 6px 4px; font-size: .85rem; min-height: 44px; }
+
+/* Aktualizacja programu (C2) */
+progress { width: 100%; height: 18px; accent-color: #5ab4ff; }
+.akt-kod { width: 100%; font-size: 1.4rem; text-align: center; letter-spacing: .3em; }
+.akt-kroki { list-style: none; padding: 0; font-size: .9rem; }
+.akt-kroki .teraz { color: #ffc400; font-weight: 700; }
 )PILOT";
 
 const char kPilotJs[] = R"PILOT(// Pilot tablicy. Strona nie liczy niczego sama: wysyła polecenia i pokazuje stan oraz klatkę z tablicy.
@@ -678,6 +754,10 @@ let wKolejce = 0;
 let lancuch = Promise.resolve();
 let bledyZRzedu = 0;
 const CZEKANIA_PONOWIEN = [250, 600, 1200];
+// Tempo normalnego odświeżania stanu; "Test po wgraniu" (samotest.js) pyta w tym samym tempie.
+const ODSTEP_STANU_MS = 3000;
+// "Test po wgraniu" włącza wstrzymanie: tablica ma dostawać tylko zapytania testu, także w ciszy żadnych innych.
+let pilotWstrzymany = false;
 
 async function wyslijRaz(adres, metoda, tresc) {
   const opcje = {
@@ -725,6 +805,7 @@ async function zPonowieniami(adres, metoda, tresc) {
 }
 
 function wyslij(adres, metoda = 'GET', tresc) {
+  if (pilotWstrzymany) return Promise.reject(new Error('trwa test po wgraniu'));
   if (metoda !== 'POST') return zPonowieniami(adres, metoda);
   wKolejce++;
   const wynik = lancuch.then(() => zPonowieniami(adres, metoda, tresc));
@@ -915,11 +996,38 @@ function opisGodziny(ms) {
   return ms > 0 ? `${godzina.format(ms)} (${dzien.format(ms)})` : 'brak';
 }
 
+let ostatniaDiagnostyka = {};
+let diagnostykaWDrodze = null;
+
+// Jedno zapytanie o Diagnostykę naraz: szybkie klikanie i zwykły cykl czekają na to samo.
+function pobierzDiagnostyke() {
+  diagnostykaWDrodze ||= wyslij('/api/diagnostyka')
+    .then((odpowiedz) => odpowiedz.json())
+    .then((dane) => { ostatniaDiagnostyka = dane; })
+    .finally(() => { diagnostykaWDrodze = null; });
+  return diagnostykaWDrodze;
+}
+
+// Po rozwinięciu sekcji listy są od razu, bez czekania na następne odświeżenie.
+async function poRozwinieciuDiagnostyki() {
+  if (!$('sekcja-diagnostyki').open || !sparowany || pilotWstrzymany || !stan) return;
+  try {
+    await pobierzDiagnostyke();
+  } catch {
+    return;  // następny cykl odświeżania spróbuje ponownie
+  }
+  stan = { ...stan, ...ostatniaDiagnostyka };
+  pokazDiagnostyke();
+}
+
 async function odswiezStan() {
-  if (!sparowany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
+  if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0) return;  // ukryta karta i kolejka poleceń nie męczą tablicy
   try {
     const odpowiedz = await wyslij('/api/stan');
     stan = await odpowiedz.json();
+    // Rzadko czytane wiersze Diagnostyki są pod osobnym adresem i tylko przy rozwiniętej sekcji.
+    if ($('sekcja-diagnostyki').open) await pobierzDiagnostyke();
+    stan = { ...ostatniaDiagnostyka, ...stan };
   } catch {
     if (sparowany && bledyZRzedu >= 6) komunikat('Brak połączenia z tablicą. Czy telefon jest w sieci domowej?');
     return;
@@ -1129,11 +1237,21 @@ function opisKodu(kod) {
 
 const NAZWY_EKRANOW = ['Notowania', 'Mapa', 'Księżyc i niebo', 'Układ Słoneczny', 'Wzornik', 'F5 święta', 'F7 Mandelbrot', 'F8 Warszawa', 'Heat mapy', 'WIG20', 'MAG 7', 'Kalendarz', 'Rysowanie'];
 
+// Który ekran zjada stos rysowania: najmniejszy zapas spada tylko w klatce, która poszła głębiej niż dotąd. Poniżej 4 KB zapasu to usterka.
+function stosyEkranow() {
+  const lista = (stan.klatkiEkranow || []).filter((w) => w.stackFree > 0);
+  if (lista.length === 0) return 'jeszcze brak spadku zapasu.';
+  const kb = (b) => (b / 1024).toFixed(1).replace('.', ',');
+  const najmniej = Math.min(...lista.map((w) => w.stackFree));
+  const wiersze = lista.slice().sort((a, b) => a.stackFree - b.stackFree).map((w) => `${NAZWY_EKRANOW[w.screen] || w.screen}: ${kb(w.stackFree)} KB`);
+  return `${wiersze.join('; ')}. Najmniej ma ${NAZWY_EKRANOW[lista.find((w) => w.stackFree === najmniej).screen] || '?'}: ${kb(najmniej)} KB${najmniej < 4096 ? ' (PONIŻEJ 4 KB: poprawka)' : ''}.`;
+}
+
 function czasyEkranow() {
   const lista = stan.klatkiEkranow || [];
   if (lista.length === 0) return 'jeszcze brak.';
   const ms = (us) => (us / 1000).toFixed(1);
-  return lista.map(([e, n, sr, max, pokaz]) => `${NAZWY_EKRANOW[e] || e}: ${ms(sr)} / ${ms(max)} ms (panele ${ms(pokaz)} ms, ${n} klatek)`).join('; ') + '.';
+  return lista.map((w) => `${NAZWY_EKRANOW[w.screen] || w.screen}: ${ms(w.avgUs)} / ${ms(w.maxUs)} ms (panele ${ms(w.showUs)} ms, ${w.frames} klatek)`).join('; ') + '.';
 }
 
 // Kwarantanna automatu: pozycje, których nowa wartość wyglądała na błąd źródła i nie trafiła na tablicę.
@@ -1210,6 +1328,7 @@ function pokazDiagnostyke() {
   const wiersze = [
     `Czas klatki (najdłuższa z ostatnich sekund): ${stan.klatkaMs} ms.`,
     `Czas klatki per ekran od startu (średnia, najdłuższa, w tym wysłanie na panele): ${czasyEkranow()}`,
+    `Stos rysowania (loopTask) per ekran: ${stosyEkranow()}`,
     `Najmniejsza wolna pamięć wewnętrzna od startu: ${Math.round(stan.pamiecWewMin / 1024)} KB.`,
     `Największy wolny blok pamięci wewnętrznej: ${Math.round(stan.pamiecWewBlok / 1024)} KB. Bufory TLS w PSRAM: ${stan.tlsPsram ? 'tak' : 'nie'}. Wolny stos zadania pobierania: ${stan.stosPobierania > 0 ? Math.round(stan.stosPobierania / 1024) + ' KB' : 'jeszcze nie znany'}.`,
     `Pobrania danych od północy (czas Warszawy): ${(stan.pobraniaDzis || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200 nowy plik: ${(stan.pobraniaDzis || [])[0] || 0}, 304 bez zmian: ${(stan.pobraniaDzis || [])[1] || 0}, błąd: ${(stan.pobraniaDzis || [])[2] || 0}). Wczoraj: ${(stan.pobraniaWczoraj || [0, 0, 0]).reduce((a, b) => a + b, 0)} (200: ${(stan.pobraniaWczoraj || [])[0] || 0}, 304: ${(stan.pobraniaWczoraj || [])[1] || 0}, błąd: ${(stan.pobraniaWczoraj || [])[2] || 0}). Liczone od uruchomienia tablicy, bez zapisu do pamięci.`,
@@ -1222,7 +1341,7 @@ function pokazDiagnostyke() {
     opisPobraniaPliku('Pobieranie kalendarz.json', stan.kalendarzPobranie),
     stan.heatWlaczone ? opisPobraniaPliku('Pobieranie heatmapy.json', stan.heatPobranie) : 'Heat mapy: wyłączone w ustawieniach, heatmapy.json nie jest pobierany (włączenie: portal albo ustawienia).',
     `Spółki WIG20 i MAG 7 (serie zamrożone, brak danych): ${opisSpolek()}`,
-    `Przyczyna ostatniego nieudanego pobrania danych: ${stan.pobranieBladOpis || 'brak (ostatnie się udało albo jeszcze nie było)'}.`,
+    `Przyczyna ostatniego nieudanego pobrania danych (zostaje po udanych, godzina w wierszu niżej): ${stan.pobranieBladOpis || 'brak od startu'}.`,
     `Adres tablicy: ${stan.ip ? 'http://' + stan.ip : 'brak (WiFi nie działa)'}. Siła WiFi: ${stan.rssi} dBm. WiFi nie działa od: ${stan.wifiBrakS > 0 ? czasTrwania(stan.wifiBrakS) : 'działa'}.`,
     opisSieciWifi(),
     `Rozłączenia WiFi od startu: ${stan.wifiRozlaczenia}` +
@@ -1261,7 +1380,7 @@ function pokazDiagnostyke() {
 }
 
 async function odswiezKlatke() {
-  if (!sparowany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
+  if (!sparowany || pilotWstrzymany || document.hidden || wKolejce > 0 || performance.now() - czasKlatki < 900) return;
   czasKlatki = performance.now();
   try {
     const bajty = new Uint8Array(await (await wyslij('/api/klatka')).arrayBuffer());
@@ -1375,6 +1494,7 @@ function start() {
     } catch { /* komunikat pokazuje wyslij() */ }
   });
   $('wyloguj').addEventListener('click', async () => {
+    if (pilotWstrzymany) { komunikat('Trwa test po wgraniu. Najpierw go anuluj.'); return; }
     if (!confirm('Wylogować wszystkie telefony? Każdy będzie musiał się sparować ponownie.')) return;
     try { await wyslij('/api/wyloguj', 'POST'); } catch { /* i tak wracamy do parowania */ }
     pokazParowanie();
@@ -1384,7 +1504,8 @@ function start() {
     if (o.ok) { pokazPilota(); return odswiezStan(); }
     pokazParowanie();
   }).catch(() => { $('parowanie').hidden = false; $('parowanie-opis').textContent = 'Brak połączenia z tablicą.'; });
-  setInterval(odswiezStan, 3000);
+  $('sekcja-diagnostyki').addEventListener('toggle', poRozwinieciuDiagnostyki);
+setInterval(odswiezStan, ODSTEP_STANU_MS);
   setInterval(odswiezKlatke, 1000);
 }
 
@@ -1938,7 +2059,24 @@ const RYS_MODEL = (() => {
   // (tablica rozpoznaje powtórzony numer).
   class Kolejka {
     constructor() { this.zeruj(0); }
-    zeruj(seq) { this.pozycje = []; this.seq = seq & 65535; this.wLocie = null; }
+    // zachowaj: pociągnięcia jeszcze niewysłane zostają w kolejce (po pobraniu płótna z tablicy rysuje się je na nim
+    // ponownie, a potem lecą na tablicę), żeby sieć nigdy nie zabierała kresek z ekranu telefonu. Operacje (cofnij, wyczyść) giną.
+    zeruj(seq, zachowaj) {
+      this.pozycje = zachowaj && this.pozycje ? this.pozycje.filter((p) => p.linia) : [];
+      this.seq = seq & 65535;
+      this.wLocie = null;
+    }
+    // Rysuje na `piksele` pociągnięcia czekające w kolejce (kreska: M.kreska).
+    odtworz(piksele) {
+      for (const p of this.pozycje) {
+        if (!p.linia) continue;
+        const rgb = p.gumka ? [0, 0, 0] : p.rgb;
+        for (let i = 0; i < p.pkt.length; i++) {
+          const a = i === 0 ? p.pkt[0] : p.pkt[i - 1];
+          kreska(piksele, a[0], a[1], p.pkt[i][0], p.pkt[i][1], p.grubosc, rgb);
+        }
+      }
+    }
     poczatek(gumka, grubosc, rgb) {
       this.pozycje.push({ linia: true, gumka, grubosc, rgb, pkt: [], przeniesiony: false, koniec: false });
     }
@@ -2028,6 +2166,39 @@ const RYS_MODEL = (() => {
     }
   }
 
+  // Ruch palca na płótnie telefonu. Nic tu nie czeka na sieć: każdy punkt od razu rysuje się lokalnie (`maluj`, synchronicznie
+  // w zdarzeniu dotyku) i trafia do kolejki paczek, którą w tle wysyła pompa. `opcje`: pix, kolejka, parametry() ->
+  // {gumka, grubosc, rgb}, maluj(x0, y0, x1, y1, grubosc), zmiana(), odswiez().
+  class Pedzel {
+    constructor(opcje) { this.o = opcje; this.rysuje = false; this.ost = null; }
+    poczatek(p) {
+      const par = this.o.parametry();
+      this.rysuje = true;
+      this.ost = null;
+      this.o.kolejka.poczatek(par.gumka, par.grubosc, par.rgb);
+      this.ruch(p);
+    }
+    ruch(p) {
+      if (!this.rysuje) return;
+      if (this.ost && this.ost[0] === p[0] && this.ost[1] === p[1]) return;
+      const par = this.o.parametry();
+      const a = this.ost || p;
+      kreska(this.o.pix, a[0], a[1], p[0], p[1], par.grubosc, par.gumka ? [0, 0, 0] : par.rgb);
+      if (this.o.maluj) this.o.maluj(a[0], a[1], p[0], p[1], par.grubosc);
+      this.ost = p;
+      this.o.kolejka.punkt(p[0], p[1]);
+      this.o.zmiana();
+      this.o.odswiez();
+    }
+    koniec() {
+      if (!this.rysuje) return;
+      this.rysuje = false;
+      this.ost = null;
+      this.o.kolejka.zakoncz();
+      this.o.odswiez();
+    }
+  }
+
   // Tekst błędu (pole "kod" z odpowiedzi tablicy).
   const KODY = {
     zajete: 'Rysuje inny telefon.',
@@ -2048,7 +2219,7 @@ const RYS_MODEL = (() => {
   const tekstBledu = (kod) => KODY[kod] || 'Tablica odrzuciła polecenie.';
 
   return { W, H, MAX_PUNKTOW, MAX_PACZKA, KROKI, OP_COFNIJ, OP_PONOW, OP_WYCZYSC, MODEL_PRADU, hex, flagi, paczkaLinii, paczkaProsta, Kolejka,
-    sredniaMoc, prad, jasnoscPoLimicie, punktNaPlotnie, kreska, tekstBledu };
+    sredniaMoc, prad, jasnoscPoLimicie, punktNaPlotnie, kreska, tekstBledu, Pedzel };
 })();
 
 // strona
@@ -2082,6 +2253,7 @@ const RYS_MODEL = (() => {
 
   // sieć
   async function zapytanie(adres, metoda, tresc) {
+    if (typeof pilotWstrzymany !== 'undefined' && pilotWstrzymany) throw new Error('trwa test po wgraniu');
     const opcje = { method: metoda, credentials: 'same-origin', cache: 'no-store', headers: metoda === 'POST' ? { 'X-Pilot': '1' } : {} };
     if (tresc !== undefined) { opcje.body = tresc; opcje.headers['Content-Type'] = typeof tresc === 'string' ? 'text/plain; charset=utf-8' : 'application/octet-stream'; }
     return fetch(adres, opcje);
@@ -2102,12 +2274,26 @@ const RYS_MODEL = (() => {
     const bajty = new Uint8Array(await odp.arrayBuffer());
     if (bajty.length !== W * H * 3) return { ok: false, kod: 'blad' };
     pix.set(bajty);
-    kolejka.zeruj(Number(odp.headers.get('X-Seq')) || 0);
-    odswiez();
+    // Kreski narysowane, zanim płótno z tablicy doszło, zostają: rysujemy je na nim ponownie, a potem lecą na tablicę.
+    kolejka.zeruj(Number(odp.headers.get('X-Seq')) || 0, true);
+    kolejka.odtworz(pix);
+    odmaluj();
     return { ok: true };
   }
 
-  async function start() {
+  // Jedna próba otwarcia sesji naraz; po nieudanej następna najwcześniej po sekundzie (dotyk nie zalewa tablicy zapytaniami).
+  let startuje = null, ostatniStart = 0;
+  function start() {
+    if (sesja) return Promise.resolve(true);
+    if (!startuje) {
+      ostatniStart = Date.now();
+      startuje = otworzSesje().finally(() => { startuje = null; });
+    }
+    return startuje;
+  }
+  const mozeStartowac = () => !sesja && !startuje && Date.now() - ostatniStart > 1000;
+
+  async function otworzSesje() {
     if (sesja) return true;
     let odp;
     try { odp = await zapytanie(adres('/api/rysuj/sesja') + '&k=start', 'POST'); } catch { komunikat('Brak połączenia z tablicą.'); return false; }
@@ -2140,6 +2326,10 @@ const RYS_MODEL = (() => {
   // Wysyła paczki po jednej (następna dopiero po odpowiedzi). Zdalne odrzucenia: seq (pobranie płótna), brak sesji.
   async function pompa() {
     if (wysylanie) return;
+    if (!sesja) {  // sesja otwiera się w tle; do tego czasu kreski czekają w kolejce, a na ekranie telefonu już są
+      if (!kolejka.pusta() && mozeStartowac()) start().then((ok) => { if (ok) pompa(); });
+      return;
+    }
     wysylanie = true;
     try {
       for (;;) {
@@ -2158,7 +2348,7 @@ const RYS_MODEL = (() => {
         if (j.kod === 'za_czesto') { await new Promise((r) => setTimeout(r, 200)); continue; }
         if (j.kod === 'seq' || j.kod === 'brak_sesji') {
           komunikat(M.tekstBledu(j.kod), j.kod !== 'seq');
-          kolejka.zeruj(0);
+          kolejka.zeruj(0, true);
           sesja = false;
           if (await start()) komunikat(M.tekstBledu(j.kod), j.kod !== 'seq');
           break;
@@ -2190,6 +2380,21 @@ const RYS_MODEL = (() => {
     if (rafWisi) return;
     rafWisi = true;
     requestAnimationFrame(() => { rafWisi = false; narysuj(); pokazPrad(); pokazStan(); });
+  }
+  // Kreska od razu, synchronicznie w zdarzeniu dotyku, bez czekania na klatkę ani na sieć: przemalowuje tylko prostokąt
+  // odcinka (bez argumentów całe płótno). Pełne odświeżenie z odswiez() robi resztę (miernik prądu, stan).
+  function odmaluj(x0, y0, x1, y1, rozm) {
+    if (x0 === undefined) { narysuj(); odswiez(); return; }
+    const r = rozm + 1;
+    const xa = Math.max(0, Math.min(x0, x1) - r), ya = Math.max(0, Math.min(y0, y1) - r);
+    const xb = Math.min(W, Math.max(x0, x1) + r + 1), yb = Math.min(H, Math.max(y0, y1) + r + 1);
+    const w = xb - xa, h = yb - ya;
+    if (w <= 0 || h <= 0) return;
+    const img = cx.createImageData(w, h), d = img.data;
+    for (let y = 0, o = 0; y < h; y++) {
+      for (let x = 0, i = ((ya + y) * W + xa) * 3; x < w; x++, i += 3, o += 4) { d[o] = pix[i]; d[o + 1] = pix[i + 1]; d[o + 2] = pix[i + 2]; d[o + 3] = 255; }
+    }
+    cx.putImageData(img, xa, ya);
   }
 
   // prąd: tylko ostrzeżenie i miernik
@@ -2244,7 +2449,7 @@ const RYS_MODEL = (() => {
   }
 
   // układ: zwykły i pełny ekran z obrotem
-  let pelny = false, obrot = true, siatka = true, skala = 3, rotAkt = false;
+  let pelny = false, obrot = true, siatka = true, skala = 3, rotAkt = false, rect = null;
   const stage = $('rys-stage'), box = $('rys-box'), sg = $('rys-siatka');
   function rysujSiatke() {
     const g = sg.getContext('2d');
@@ -2254,6 +2459,7 @@ const RYS_MODEL = (() => {
     for (let y = 0; y <= H; y++) { g.strokeStyle = y % 8 === 0 ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.13)'; g.beginPath(); g.moveTo(0, y * 8); g.lineTo(1024, y * 8); g.stroke(); }
   }
   function uklad() {
+    rect = null;
     const wys = window.innerHeight > window.innerWidth;
     rotAkt = pelny && obrot && wys;
     const bw = box.clientWidth || 300, bh = pelny ? box.clientHeight : 1e9;
@@ -2272,10 +2478,6 @@ const RYS_MODEL = (() => {
     $('rys-fs-siatka').setAttribute('aria-pressed', String(siatka));
     $('rys-fs-obroc').setAttribute('aria-pressed', String(obrot));
     $('rys-fs-obroc').hidden = !wys;
-  }
-  function punkt(ev) {
-    const r = stage.getBoundingClientRect();
-    return M.punktNaPlotnie(ev.clientX - r.left - 1, ev.clientY - r.top - 1, skala, rotAkt);
   }
   function pelnyEkran(on) {
     pelny = on;
@@ -2347,52 +2549,69 @@ const RYS_MODEL = (() => {
     operacja(M.OP_WYCZYSC);
   });
 
-  // pociągnięcia: Pointer Events, paczki co 80 ms
-  let rysuje = false, ost = null, flushT = 0;
-  const rgbKreski = () => (gumka ? [0, 0, 0] : M.hex(kolor));
-  function ruch(p) {
-    if (ost && ost[0] === p[0] && ost[1] === p[1]) return;
-    if (ost) M.kreska(pix, ost[0], ost[1], p[0], p[1], grub, rgbKreski()); else M.kreska(pix, p[0], p[1], p[0], p[1], grub, rgbKreski());
-    ost = p;
-    kolejka.punkt(p[0], p[1]);
-    zmiany = true;
-    odswiez();
+  // pociągnięcia: Pointer Events (iOS Safari 13+), a bez nich zdarzenia dotyku. Kreska rysuje się lokalnie od razu
+  // w zdarzeniu, niezależnie od sieci; paczki idą w tle co 60 ms (limit tablicy: 20 na sekundę), pierwsza od razu.
+  let flushT = 0;
+  const pedzel = new M.Pedzel({
+    pix, kolejka,
+    parametry: () => ({ gumka, grubosc: grub, rgb: M.hex(kolor) }),
+    maluj: odmaluj,
+    zmiana: () => { zmiany = true; },
+    odswiez,
+  });
+  // Prostokąt sceny liczymy raz na dotknięcie (nie przy każdym punkcie: getBoundingClientRect wymusza układ strony).
+  function punktZ(x, y) {
+    const r = rect || (rect = stage.getBoundingClientRect());
+    return M.punktNaPlotnie(x - r.left - 1, y - r.top - 1, skala, rotAkt);
   }
-  stage.addEventListener('pointerdown', async (ev) => {
-    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-    ev.preventDefault();
-    if (!sesja) { await start(); return; }  // pierwsze dotknięcie otwiera sesję, rysuje się od następnego
-    try { stage.setPointerCapture(ev.pointerId); } catch { /* Safari bez przechwycenia też działa */ }
-    rysuje = true; ost = null;
-    kolejka.poczatek(gumka, grub, rgbKreski());
-    ruch(punkt(ev));
+  function dotkniecie(x, y) {
+    rect = null;
+    if (zajete && !sesja) { start(); return false; }  // ktoś inny rysuje: tylko próba otwarcia sesji
+    pedzel.poczatek(punktZ(x, y));
+    if (!sesja) start().then((ok) => { if (ok) pompa(); });
     clearInterval(flushT);
-    flushT = setInterval(pompa, 80);
-  });
-  stage.addEventListener('pointermove', (ev) => {
-    const p = punkt(ev);
-    $('rys-odczyt-poz').textContent = 'dioda x ' + p[0] + ', y ' + p[1];
-    if (!rysuje) return;
-    ev.preventDefault();
-    const lista2 = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
-    for (const e of (lista2.length ? lista2 : [ev])) ruch(punkt(e));
-  });
-  function koniecRysowania() {
-    if (!rysuje) return;
-    rysuje = false;
-    clearInterval(flushT);
-    kolejka.zakoncz();
-    ost = null;
+    flushT = setInterval(pompa, 60);
     pompa();
-    odswiez();
+    return true;
   }
-  stage.addEventListener('pointerup', koniecRysowania);
-  stage.addEventListener('pointercancel', koniecRysowania);
-  // Safari: bez tego strona potrafi się przewijać albo powiększać mimo touch-action.
+  function przesuniecie(x, y) {
+    const p = punktZ(x, y);
+    $('rys-odczyt-poz').textContent = 'dioda x ' + p[0] + ', y ' + p[1];
+    if (pedzel.rysuje) pedzel.ruch(p);
+  }
+  function koniecRysowania() {
+    if (!pedzel.rysuje) return;
+    pedzel.koniec();
+    clearInterval(flushT);
+    pompa();
+  }
+  if (window.PointerEvent) {
+    stage.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      ev.preventDefault();
+      if (dotkniecie(ev.clientX, ev.clientY)) {
+        try { stage.setPointerCapture(ev.pointerId); } catch { /* Safari bez przechwycenia też działa */ }
+      }
+    });
+    stage.addEventListener('pointermove', (ev) => {
+      if (pedzel.rysuje) ev.preventDefault();
+      const lista2 = pedzel.rysuje && ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+      for (const e of (lista2.length ? lista2 : [ev])) przesuniecie(e.clientX, e.clientY);
+    });
+    stage.addEventListener('pointerup', koniecRysowania);
+    stage.addEventListener('pointercancel', koniecRysowania);
+  } else {
+    stage.addEventListener('touchstart', (ev) => { const t = ev.changedTouches[0]; if (t) dotkniecie(t.clientX, t.clientY); });
+    stage.addEventListener('touchmove', (ev) => { for (const t of ev.changedTouches) przesuniecie(t.clientX, t.clientY); });
+    stage.addEventListener('touchend', koniecRysowania);
+    stage.addEventListener('touchcancel', koniecRysowania);
+  }
+  // Safari: bez tego strona potrafi się przewijać albo powiększać mimo touch-action: none.
   for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, (e) => e.preventDefault(), { passive: false });
   for (const t of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) stage.addEventListener(t, (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => { if (pelny && !e.target.closest('.pal')) e.preventDefault(); }, { passive: false });
-
+  // Pasek adresu Safari chowa się i wraca: układ liczymy od nowa także przy zmianie widocznego obszaru.
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { rect = null; uklad(); });
   // galeria: lista z tablicy, zapis, otwarcie, usunięcie
   async function odswiezListe() {
     try {
@@ -3017,6 +3236,504 @@ const ALARMY_MODEL = (() => {
   });
   $('alarmy-zapisz').addEventListener('click', zapisz);
   setInterval(() => { if (typeof sparowany !== 'undefined' && sparowany) pokazStan(); }, 1000);
+})();
+)PILOT";
+
+const char kPilotUpdateJs[] = R"PILOT('use strict';
+// Aktualizacja programu (sekcja "Aktualizacja programu" strony pilota, C2). Układ: docs/makiety/pilot_aktualizacja.html,
+// opis: docs/22_c2_aktualizacja_z_pilota.md. Strona niczego nie pobiera ani nie wysyła na tablicę: mówi tylko "sprawdź",
+// "pokaż kod", "instaluj" (numer wydania i kod z tablicy) i "przerwij", a potem pokazuje GET /api/akt.
+// Wymaga pilot.js (globalne: $, wyslij, stan, zaplanujStan, sparowany).
+const AKT_MODEL = (() => {
+  // Etapy jak UpdateStage w firmware/logika/aktualizacja.h.
+  const E = { bezczynny: 0, sprawdzam: 1, dostepna: 2, aktualna: 3, starsza: 4, przygotowanie: 5, pobieranie: 6, zapis: 7, sprawdzanie: 8, restart: 9, blad: 10 };
+  const KROKI = ['Pobieranie', 'Zapis', 'Sprawdzanie', 'Restart'];
+  const KROK_ETAPU = { 5: 0, 6: 0, 7: 1, 8: 2, 9: 3 };
+  const BEZ_ZMIAN = ' Nic nie zostało zmienione, tablica działa dalej na tej samej wersji.';
+  const BLEDY = {
+    siec: () => 'tablica nie ma połączenia z internetem albo nie zna godziny.',
+    brak_wydania: () => 'nie udało się pobrać opisu wydania z naszej strony.',
+    zly_opis: () => 'opis wydania jest niepełny (brak sumy, rozmiaru albo numeru), więc nie instaluję.',
+    pamiec: (a) => `za mało wolnej pamięci na bezpieczne pobieranie (potrzeba bloku 21 KB, jest ${a.blok} KB). Spróbuj po restarcie tablicy albo użyj ustawień (BOOT 3 s).`,
+    niepotwierdzona: () => 'obecna wersja jest jeszcze sprawdzana, a poprzednia jest jej kopią zapasową.',
+    nie_nowsza: () => 'wydanie w internecie nie jest nowsze od tego na tablicy.',
+    zmienione: () => 'w międzyczasie pojawiło się inne wydanie. Sprawdź aktualizacje jeszcze raz.',
+    za_duzy: () => 'program z wydania nie mieści się w pamięci tablicy.',
+    serwer: () => 'serwer nie oddał pliku programu.',
+    rozmiar: () => 'plik ma inny rozmiar niż w opisie wydania. Odrzucony.',
+    zerwane: (a) => `połączenie z siecią zniknęło w trakcie pobierania (przy ${a.pct}%).`,
+    czas: () => 'pobieranie trwało za długo.',
+    zapis: () => 'zapis do pamięci tablicy się nie udał.',
+    suma: () => 'pobrany plik nie zgadza się z sumą kontrolną z opisu wydania. Odrzucony.',
+    obraz: () => 'tablica odrzuciła obraz programu.',
+    przelaczenie: () => 'nie udało się przełączyć na nową wersję.',
+  };
+  const ODMOWY = {
+    zajete: 'Aktualizacja już trwa.',
+    za_czesto: 'Za często. Sprawdzać można co 30 s, a po nieudanej instalacji odczekaj 2 minuty (po trzech złych kodach minutę).',
+    niepotwierdzona: 'Obecna wersja jest jeszcze sprawdzana. Spróbuj po potwierdzeniu.',
+    brak_wydania: 'Najpierw sprawdź aktualizacje.',
+    brak_kodu: 'Kod już nie działa. Naciśnij "Zainstaluj" jeszcze raz.',
+    zly_kod: 'Kod się nie zgadza. Przepisz kod z tablicy.',
+  };
+
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const dataPl = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? `${Number(m[3])}.${m[2]}.${m[1]}` : 'brak';
+  };
+  const rozmiar = (b) => `${(b / 1048576).toFixed(2).replace('.', ',')} MB`;
+  const tylkoCyfry = (t) => String(t || '').replace(/\D/g, '').slice(0, 4);
+  const odmowa = (kod) => ODMOWY[kod] || 'Tablica odrzuciła polecenie.';
+  const zajety = (s) => s === E.sprawdzam || (s >= E.przygotowanie && s <= E.restart);
+
+  // Co pokazać. a: GET /api/akt, s: GET /api/stan, cel: wersja, na którą trwała instalacja ('' gdy żadna).
+  function widok(a, s, cel) {
+    const etap = a && a.s !== undefined ? a.s : 0;
+    const czeka = !!(s && s.aktualizacjaCzeka);
+    const w = {
+      sym: !!(a && a.sym),
+      obecna: s && s.wersja ? s.wersja : '-',
+      dostepna: '(nie sprawdzono)',
+      stanWersji: czeka ? `czeka na potwierdzenie (jeszcze ${mmss(s.doPotwierdzeniaS)})` : s ? 'potwierdzona' : '-',
+      opisObecnej: '', komunikat: '', blad: '', ostrz: '', karta: null, kod: 0, postep: null,
+      mozeSprawdzic: !zajety(etap), mozeInstalowac: false,
+    };
+    if (a && a.w) {
+      w.dostepna = etap === E.starsza ? `${a.w} (starsza)` : a.w;
+      if (a.nowsza) w.karta = { wersja: a.w, numer: a.num, data: dataPl(a.data), rozmiar: rozmiar(a.roz), suma: a.sha, opis: a.opis ? `Zmiany: ${a.opis}` : '' };
+    }
+    if (etap === E.sprawdzam) w.komunikat = 'Sprawdzam...';
+    if (etap === E.aktualna) {
+      w.komunikat = 'Masz najnowszą wersję.';
+      if (a.opis) w.opisObecnej = `Zmiany w tej wersji: ${a.opis}`;
+    }
+    if (etap === E.starsza) w.komunikat = `Wydanie w internecie (${a.w}) jest starsze niż Twoja wersja. Nie instaluję.`;
+    if (etap === E.blad) {
+      if (a.e === 'przerwane') w.komunikat = 'Przerwano. Nic nie zostało zmienione.';
+      else w.blad = `Błąd: ${(BLEDY[a.e] || (() => 'operacja się nie udała.'))(a)}${BEZ_ZMIAN}`;
+    }
+    if (KROK_ETAPU[etap] !== undefined) {
+      const pct = etap >= E.sprawdzanie ? 100 : a.pct || 0;
+      const opisy = {
+        5: 'Przygotowanie i łączenie z serwerem wydań.',
+        6: 'Łączenie z serwerem wydań.',
+        7: 'Pobieranie i zapis. Panele są zgaszone, to normalne. Nie wyłączaj zasilania i nie naciskaj BOOT.',
+        8: 'Sprawdzanie sumy kontrolnej i obrazu. Teraz nie da się już przerwać.',
+        9: 'Tablica uruchamia się ponownie z nową wersją. Strona połączy się sama.',
+      };
+      w.postep = { pct, krok: KROK_ETAPU[etap], opis: opisy[etap], przerwij: etap < E.sprawdzanie };
+    }
+    if (czeka && w.karta) {
+      w.ostrz = `Nie można teraz instalować: obecna wersja jest dopiero sprawdzana (jeszcze ${mmss(s.doPotwierdzeniaS)}). Poprzednia wersja jest jej kopią zapasową i nie wolno jej nadpisać.`;
+    }
+    w.mozeInstalowac = !!w.karta && !czeka && !zajety(etap) && !(a.za > 0);
+    if (w.karta && a.za > 0 && !czeka) w.ostrz = `Następna próba za ${mmss(a.za)}.`;
+    w.kod = w.mozeInstalowac && a.kodS > 0 ? a.kodS : 0;
+    // Po restarcie tablica zapomina o operacji (etap 0): wynik poznajemy po numerze wersji w stanie.
+    if (cel && etap === E.bezczynny && s) {
+      if (s.wersja === cel) {
+        if (czeka) w.ostrz = `Nowa wersja ${cel} działa i czeka na potwierdzenie (jeszcze ${mmss(s.doPotwierdzeniaS)}). Restart przed tym przywróci poprzednią.`;
+        else w.komunikat = `OK: nowa wersja ${cel} działa i jest potwierdzona.`;
+      } else if (s.powrot && s.odStartuS < 600) {
+        w.blad = `Błąd: wersja ${cel} nie przeszła sprawdzenia i tablica wróciła do wersji ${s.wersja}.`;
+      } else {
+        w.komunikat = 'Czekam na tablicę po restarcie...';
+      }
+    }
+    return w;
+  }
+
+  return { E, KROKI, widok, tylkoCyfry, odmowa, zajety, mmss, dataPl };
+})();
+
+(() => {
+  if (!document.getElementById('akt-sek')) return;
+  const M = AKT_MODEL;
+  let akt = null;
+  let cel = '';       // wersja, na którą trwa instalacja (do potwierdzenia po restarcie)
+  let odmowa = '';
+  let pytam = false;
+
+  const ustaw = (id, tekst) => { const e = $(id); e.textContent = tekst; e.hidden = !tekst; };
+
+  function pokaz() {
+    const w = M.widok(akt, stan, cel);
+    $('akt-sym').hidden = !w.sym;
+    $('akt-obecna').textContent = w.obecna;
+    $('akt-dost').textContent = w.dostepna;
+    $('akt-stan').textContent = w.stanWersji;
+    ustaw('akt-opis-obecna', w.opisObecnej);
+    ustaw('akt-komunikat', w.komunikat);
+    ustaw('akt-blad', odmowa || w.blad);
+    ustaw('akt-ostrz', w.ostrz);
+    $('akt-sprawdz').disabled = !w.mozeSprawdzic;
+    $('akt-nowa').hidden = !w.karta || !!w.postep;
+    if (w.karta) {
+      $('akt-d-wersja').textContent = w.karta.wersja;
+      $('akt-d-data').textContent = w.karta.data;
+      $('akt-d-rozmiar').textContent = w.karta.rozmiar;
+      $('akt-d-suma').textContent = w.karta.suma;
+      $('akt-d-opis').textContent = w.karta.opis;
+    }
+    $('akt-instaluj').disabled = !w.mozeInstalowac || w.kod > 0;
+    $('akt-kod-blok').hidden = !w.kod;
+    $('akt-kod-czas').textContent = w.kod ? `Pozostało ${w.kod} s.` : '';
+    $('akt-postep').hidden = !w.postep;
+    if (w.postep) {
+      $('akt-pasek').value = w.postep.pct;
+      $('akt-procent').textContent = `${w.postep.pct}%`;
+      $('akt-kroki').replaceChildren(...M.KROKI.map((nazwa, i) => {
+        const li = document.createElement('li');
+        const stanKroku = i < w.postep.krok ? 'GOTOWE' : i === w.postep.krok ? 'TERAZ' : 'CZEKA';
+        li.className = stanKroku === 'TERAZ' ? 'teraz' : '';
+        li.textContent = `${stanKroku}: ${nazwa}`;
+        return li;
+      }));
+      $('akt-postep-opis').textContent = w.postep.opis;
+      $('akt-przerwij').hidden = !w.postep.przerwij;
+    }
+  }
+
+  async function pobierz() {
+    if (pytam || !sparowany) return;
+    pytam = true;
+    try {
+      const r = await wyslij('/api/akt');
+      if (r.ok) {
+        akt = await r.json();
+        if (akt.s >= M.E.przygotowanie && akt.s <= M.E.restart && akt.w) cel = akt.w;
+        if (akt.s === M.E.blad) cel = '';
+        pokaz();
+      }
+    } catch { /* tablica restartuje albo nie ma sieci: następna próba za chwilę */ }
+    pytam = false;
+  }
+
+  async function polecenie(adres) {
+    odmowa = '';
+    try {
+      const r = await wyslij(adres, 'POST');
+      if (!r.ok) {
+        let kod = '';
+        try { kod = (await r.json()).kod || ''; } catch { /* bez treści */ }
+        odmowa = M.odmowa(kod);
+      }
+    } catch { odmowa = 'Brak połączenia z tablicą.'; }
+    zaplanujStan();
+    await pobierz();
+    pokaz();
+    return !odmowa;
+  }
+
+  $('akt-sprawdz').addEventListener('click', () => { cel = ''; polecenie('/api/polecenie?c=aktsprawdz'); });
+  $('akt-instaluj').addEventListener('click', () => {
+    if (!akt || !akt.num) return;
+    $('akt-kod').value = '';
+    polecenie(`/api/polecenie?c=aktkod&v=${akt.num}`);
+  });
+  $('akt-kod').addEventListener('input', () => { $('akt-kod').value = M.tylkoCyfry($('akt-kod').value); });
+  $('akt-kod-ok').addEventListener('click', () => {
+    const kod = M.tylkoCyfry($('akt-kod').value);
+    if (kod.length !== 4) { odmowa = 'Wpisz cztery cyfry z tablicy.'; pokaz(); return; }
+    polecenie(`/api/polecenie?c=aktinstaluj&v=${akt.num}&kod=${kod}`);
+  });
+  $('akt-kod-anuluj').addEventListener('click', () => { polecenie('/api/polecenie?c=aktprzerwij'); });
+  $('akt-przerwij').addEventListener('click', () => { polecenie('/api/polecenie?c=aktprzerwij'); });
+  $('akt-sek').addEventListener('toggle', () => { if ($('akt-sek').open) pobierz(); });
+  // Pytamy tylko przy otwartej sekcji i w trakcie operacji (także po jej zwinięciu).
+  setInterval(() => {
+    if (document.hidden) return;
+    if ($('akt-sek').open || (akt && (M.zajety(akt.s) || akt.kodS > 0)) || cel) pobierz();
+  }, 1500);
+})();
+)PILOT";
+
+const char kPilotSelfTestJs[] = R"PILOT('use strict';
+// "Test po wgraniu" (sekcja Diagnostyka). Przebieg: cisza, pomiar, 500 zapytań o stan w tempie normalnego
+// odświeżania, cisza, pomiar. Pomiar to GET /api/samotest (firmware/logika/samotest). Na czas testu pilot.js nie
+// wysyła nic innego (pilotWstrzymany). Przerwany test, restart tablicy albo brak pomiaru nigdy nie dają ZALICZONY.
+// SAMOTEST_MODEL: przebieg, ocena i tekst wyniku bez przeglądarki (tests/pilot_js/samotest.test.js).
+// Wymaga pilot.js (globalne: $, zPonowieniami, pilotWstrzymany, ODSTEP_STANU_MS, zaplanujStan, czasTrwania).
+const SAMOTEST_MODEL = (() => {
+  // Cisza 130 s: połączenie zamknięte przez tablicę zostaje w TIME_WAIT lwIP 120 s (jak kSettleMs w pilot_serwer.cpp).
+  // Cisza jest też przed pierwszym pomiarem, żeby oba pomiary były w takich samych warunkach.
+  const parametry = (odstepMs) => ({
+    zapytan: 500, odstepMs, ciszaMs: 130000, pomiarow: 3, progB: 1024,
+    lukaMs: 10000,           // o tyle spóźniony zegar strony znaczy, że telefon ją uśpił
+    najdluzejMs: 60000,      // jedno zapytanie trwające dłużej: jak wyżej
+    bezLacznosciMs: 90000,   // tyle samych nieudanych zapytań kończy test
+  });
+  // W symulatorze nie ma czego mierzyć: te same kroki, tylko szybko.
+  const skrocone = (p) => ({ ...p, odstepMs: 20, ciszaMs: 5000 });
+  const przewidywanyMs = (p) => 2 * p.ciszaMs + p.zapytan * p.odstepMs + 2 * (p.pomiarow - 1) * p.odstepMs;
+
+  class Stop extends Error {
+    constructor(powod, restart = false) {
+      super(powod);
+      this.restart = restart;
+    }
+  }
+
+  // io: teraz() w ms, spij(ms), probka() i stan() (obiekty z tablicy, błąd: wyjątek), postep(opis).
+  // sygnal.powod: niepusty, gdy użytkownik anulował albo strona zniknęła z ekranu.
+  async function przebieg(parametryTablicy, io, sygnal) {
+    let p = parametryTablicy;
+    const w = { p, przed: null, po: null, start: null, udane: 0, nieudane: 0, obce: 0, czasMs: 0, przerwany: '', restart: false, sym: false, odStartuS: 0 };
+    const poczatek = io.teraz();
+    let koniecSerii = 0;
+    const pilnuj = () => { if (sygnal.powod) throw new Stop(sygnal.powod); };
+
+    async function czekaj(ms, faza) {
+      const koniec = io.teraz() + ms;
+      for (;;) {
+        pilnuj();
+        const zostalo = koniec - io.teraz();
+        if (zostalo <= 0) return;
+        if (faza) io.postep({ faza, zostaloMs: zostalo, udane: w.udane, p });
+        const kawalek = Math.min(zostalo, 1000);
+        const przed = io.teraz();
+        await io.spij(kawalek);
+        pilnuj();
+        if (io.teraz() - przed > kawalek + p.lukaMs) throw new Stop('telefon uśpił stronę (zgaszony ekran albo inna aplikacja)');
+      }
+    }
+
+    // Zapytanie z powtarzaniem; restart tablicy rozpoznajemy po numerze uruchomienia i czasie od startu.
+    async function zapytaj(co) {
+      let pierwszyBlad = 0;
+      for (;;) {
+        pilnuj();
+        const przed = io.teraz();
+        let o = null;
+        try {
+          o = await co();
+        } catch (blad) {
+          if (blad && blad.message === 'brak parowania') throw new Stop('telefon nie jest już sparowany z tablicą');
+        }
+        pilnuj();
+        if (io.teraz() - przed > p.najdluzejMs) throw new Stop('telefon uśpił stronę albo tablica nie odpowiadała ponad minutę');
+        if (o) {
+          if (o.odStartuS < w.odStartuS || (w.start !== null && o.start !== undefined && o.start !== w.start)) {
+            w.odStartuS = o.odStartuS;
+            throw new Stop('tablica uruchomiła się ponownie w trakcie testu', true);
+          }
+          w.odStartuS = o.odStartuS;
+          return o;
+        }
+        w.nieudane++;
+        if (!pierwszyBlad) pierwszyBlad = przed;
+        if (io.teraz() - pierwszyBlad >= p.bezLacznosciMs) throw new Stop('brak łączności z tablicą (tak wygląda też jej restart albo zawieszenie)');
+        await czekaj(p.odstepMs);
+      }
+    }
+
+    // Kilka próbek: bierzemy największą wolną pamięć i blok, żeby chwilowe pobieranie danych nie udawało ubytku.
+    async function pomiar() {
+      const probki = [];
+      for (let i = 0; i < p.pomiarow; i++) {
+        if (i) await czekaj(p.odstepMs);
+        io.postep({ faza: 'pomiar', udane: w.udane, p });
+        probki.push(await zapytaj(io.probka));
+      }
+      const ostatnia = probki[probki.length - 1];
+      return {
+        ...ostatnia,
+        wolna: Math.max(...probki.map((s) => s.wolna)),
+        blok: Math.max(...probki.map((s) => s.blok)),
+        zapytaniaPierwsze: probki[0].zapytania,
+      };
+    }
+
+    try {
+      // Rozpoznanie przed ciszą: wersja, numer uruchomienia i czy to symulator.
+      const pierwsza = await zapytaj(io.probka);
+      w.start = pierwsza.start;
+      w.sym = !!pierwsza.sym;
+      w.wersja = pierwsza.wersja;
+      w.restartPowod = pierwsza.restart;
+      if (w.sym) p = w.p = skrocone(p);
+      await czekaj(p.ciszaMs, 'cisza-przed');
+      w.przed = await pomiar();
+      let nastepne = io.teraz() + p.odstepMs;
+      const nieudanePrzed = w.nieudane;
+      while (w.udane < p.zapytan) {
+        await czekaj(nastepne - io.teraz());
+        nastepne = io.teraz() + p.odstepMs;
+        await zapytaj(io.stan);
+        w.udane++;
+        io.postep({ faza: 'zapytania', udane: w.udane, p });
+      }
+      koniecSerii = w.udane + w.nieudane - nieudanePrzed;
+      await czekaj(p.ciszaMs, 'cisza-po');
+      w.po = await pomiar();
+      // Zapytania obsłużone przez tablicę między pomiarami, których nie wysłał ten test (zapas na ciche ponowienia).
+      w.obce = Math.max(0, w.po.zapytaniaPierwsze - w.przed.zapytania - koniecSerii - 1);
+    } catch (blad) {
+      if (!(blad instanceof Stop)) throw blad;
+      w.przerwany = blad.message;
+      w.restart = blad.restart;
+    }
+    w.czasMs = io.teraz() - poczatek;
+    return w;
+  }
+
+  const znak = (n) => (n > 0 ? '+' : '') + n;
+
+  function ocen(w) {
+    const powody = [];
+    const uwagi = [];
+    let netto = null;
+    let blok = null;
+    if (w.restart) powody.push('Tablica uruchomiła się ponownie w trakcie testu.');
+    else if (w.przerwany) powody.push(`Test przerwany: ${w.przerwany}.`);
+    if (w.przed && w.po) {
+      netto = w.po.wolna - w.przed.wolna;
+      blok = w.po.blok - w.przed.blok;
+      if (netto < -w.p.progB) powody.push(`Ubyło ${-netto} B pamięci wewnętrznej (próg ${w.p.progB} B).`);
+      if (netto > w.p.progB) powody.push(`Przybyło ${netto} B, więcej niż próg ${w.p.progB} B: pierwszy pomiar był zaniżony (np. trwało pobieranie danych). Powtórz test.`);
+      if (blok < 0) powody.push(`Największy wolny blok zmalał o ${-blok} B.`);
+      if (w.po.buforZmian > w.przed.buforZmian) uwagi.push('Bufor odpowiedzi stanu zmienił pojemność w trakcie testu.');
+      if (w.obce > 5) uwagi.push(`Tablica obsłużyła ${w.obce} zapytań spoza testu (inny telefon albo karta): wynik może być zakłócony.`);
+    } else if (!powody.length) {
+      powody.push('Brak obu pomiarów.');
+    }
+    if (w.udane < w.p.zapytan && !powody.length) powody.push(`Przeszło tylko ${w.udane} z ${w.p.zapytan} zapytań.`);
+    if (w.nieudane > 0) uwagi.push(`Nieudane zapytania po drodze: ${w.nieudane}.`);
+    return { zaliczony: powody.length === 0, powody, uwagi, netto, blok };
+  }
+
+  const trwanie = (ms) => {
+    const s = Math.round(ms / 1000);
+    return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  };
+
+  // Samowystarczalny wynik do skopiowania. Tylko pola z /api/samotest: bez PIN-u, tokenów, nazw sieci i adresów.
+  function tekst(w, o, data) {
+    const p = w.p;
+    const linie = [`TEST PO WGRANIU: ${o.zaliczony ? 'ZALICZONY' : 'NIEZALICZONY'}`];
+    if (w.sym) linie.push('SYMULACJA: to nie jest pomiar tablicy, liczby są udawane, a czasy skrócone.');
+    for (const x of o.powody) linie.push('Powód: ' + x);
+    for (const x of o.uwagi) linie.push('Uwaga: ' + x);
+    linie.push(`Data (zegar telefonu): ${data}`);
+    linie.push(`Wersja programu: ${w.wersja || 'nieznana'}`);
+    linie.push(`Od startu tablicy: ${w.start === null ? 'nieznane' : trwanie(w.odStartuS * 1000)}; powód ostatniego restartu: ${w.restartPowod || 'nieznany'}`);
+    linie.push(`Zapytania o stan: ${w.udane} z ${p.zapytan}, co ${p.odstepMs / 1000} s; cisza przed i po: ${p.ciszaMs / 1000} s; czas testu: ${trwanie(w.czasMs)}`);
+    const para = (nazwa, klucz, jedn = ' B') => {
+      const a = w.przed ? w.przed[klucz] + jedn : 'brak';
+      const b = w.po ? w.po[klucz] + jedn : 'brak';
+      linie.push(`${nazwa}: przed ${a}, po ${b}`);
+    };
+    para('Wolna pamięć wewnętrzna', 'wolna');
+    linie.push(`Netto po ciszy: ${o.netto === null ? 'brak' : znak(o.netto) + ' B'} (próg +-${p.progB} B)`);
+    para('Największy wolny blok', 'blok');
+    linie.push(`Zmiana bloku: ${o.blok === null ? 'brak' : znak(o.blok) + ' B'} (nie może zmaleć)`);
+    para('Najmniej wolnej od startu', 'minimum');
+    para('Bufor stanu, pojemność', 'buforPoj');
+    para('Bufor stanu, zmiany pojemności od startu', 'buforZmian', '');
+    para('Bufor stanu, największa odpowiedź', 'buforSzczyt');
+    para('Bufor stanu, zbudowane odpowiedzi', 'buforZbudowano', '');
+    para('Gniazda otwarte', 'gniazda', '');
+    para('Gniazda, najwięcej od startu', 'gniazdaMax', '');
+    para('Zamknięcia przez telefon (od startu)', 'zamkKlient', '');
+    para('Zamknięcia przez tablicę, z TIME_WAIT (od startu)', 'zamkSerwer', '');
+    para('Zamknięcia: reset albo błąd (od startu)', 'zamkInne', '');
+    return linie.join('\n');
+  }
+
+  return { parametry, skrocone, przewidywanyMs, przebieg, ocen, tekst, trwanie };
+})();
+
+(() => {
+  if (!document.getElementById('st-start')) return;
+  const M = SAMOTEST_MODEL;
+  let sygnal = null;  // niepusty obiekt: test trwa
+
+  $('st-czas').textContent = `Przewidywany czas: ${M.trwanie(M.przewidywanyMs(M.parametry(ODSTEP_STANU_MS)))} ` +
+    `(zapytanie o stan co ${ODSTEP_STANU_MS / 1000} s, jak przy zwykłym odświeżaniu).`;
+
+  async function pobierz(adres) {
+    const odpowiedz = await zPonowieniami(adres, 'GET');
+    if (!odpowiedz.ok) throw new Error('błąd ' + odpowiedz.status);
+    return odpowiedz.json();
+  }
+
+  function postep(x) {
+    const e = $('st-postep');
+    $('st-sym').hidden = x.p.odstepMs >= ODSTEP_STANU_MS;
+    if (x.faza === 'cisza-przed') e.textContent = `Cisza przed pomiarem: jeszcze ${M.trwanie(x.zostaloMs)}. Strona nic nie wysyła.`;
+    else if (x.faza === 'cisza-po') e.textContent = `Cisza po zapytaniach: jeszcze ${M.trwanie(x.zostaloMs)}. Strona nic nie wysyła.`;
+    else if (x.faza === 'zapytania') e.textContent = `Zapytania: ${x.udane} z ${x.p.zapytan}, zostało ok. ${M.trwanie((x.p.zapytan - x.udane) * x.p.odstepMs + x.p.ciszaMs)}.`;
+    else e.textContent = 'Pomiar...';
+  }
+
+  function przyciski(trwa) {
+    $('st-start').hidden = trwa;
+    $('st-anuluj').hidden = !trwa;
+    $('st-postep').hidden = !trwa;
+  }
+
+  async function uruchom() {
+    if (sygnal) return;
+    sygnal = { powod: '' };
+    pilotWstrzymany = true;
+    przyciski(true);
+    $('st-wynik').hidden = true;
+    $('st-sym').hidden = true;
+    $('st-kopia').textContent = '';
+    $('st-postep').textContent = 'Zaczynam...';
+    let w = null;
+    try {
+      w = await M.przebieg(M.parametry(ODSTEP_STANU_MS), {
+        teraz: () => Date.now(),
+        spij: (ms) => new Promise((r) => setTimeout(r, ms)),
+        probka: () => pobierz('/api/samotest'),
+        stan: () => pobierz('/api/stan'),
+        postep,
+      }, sygnal);
+    } catch (blad) {
+      $('st-postep').textContent = 'Test się nie udał: ' + blad.message;
+    }
+    sygnal = null;
+    pilotWstrzymany = false;
+    przyciski(false);
+    zaplanujStan();
+    if (!w) { $('st-postep').hidden = false; return; }
+    const o = M.ocen(w);
+    $('st-sym').hidden = !w.sym;
+    $('st-ocena').textContent = (o.zaliczony ? 'ZALICZONY' : 'NIEZALICZONY') + (w.sym ? ' (symulacja)' : '') +
+      (o.powody.length ? '. ' + o.powody.join(' ') : '.');
+    $('st-ocena').className = o.zaliczony ? 'dobry' : 'komunikat';
+    $('st-tekst').value = M.tekst(w, o, new Date().toLocaleString('pl-PL'));
+    $('st-wynik').hidden = false;
+  }
+
+  // iPhone po http nie ma navigator.clipboard (tylko https), więc zaznaczamy tekst i kopiujemy starym sposobem.
+  // Musi to nastąpić od razu w obsłudze dotknięcia. Gdy i to się nie uda, tekst zostaje zaznaczony do ręcznej kopii.
+  function kopiujZaznaczone() {
+    const pole = $('st-tekst');
+    pole.focus();
+    pole.select();
+    pole.setSelectionRange(0, pole.value.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    $('st-kopia').textContent = ok ? 'Skopiowano.' : 'Nie udało się skopiować samo. Tekst jest zaznaczony: przytrzymaj go i wybierz Kopiuj.';
+  }
+
+  function kopiuj() {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText($('st-tekst').value).then(() => { $('st-kopia').textContent = 'Skopiowano.'; }, kopiujZaznaczone);
+    } else {
+      kopiujZaznaczone();
+    }
+  }
+
+  $('st-start').addEventListener('click', () => { uruchom(); });
+  $('st-anuluj').addEventListener('click', () => { if (sygnal) sygnal.powod = 'anulowany przyciskiem'; });
+  $('st-kopiuj').addEventListener('click', kopiuj);
+  const zniknela = () => { if (sygnal && !sygnal.powod) sygnal.powod = 'strona zniknęła z ekranu (zgaszony ekran albo inna aplikacja)'; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) zniknela(); });
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', zniknela);
 })();
 )PILOT";
 

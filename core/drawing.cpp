@@ -92,12 +92,6 @@ void Drawing::afterExternalLoad() {
   offsets_[0] = 0;
   open_ = false;
   dirty_ = false;
-  ++revision_;
-}
-
-void Drawing::clearCanvas() {
-  if (canvas_ != nullptr) std::memset(canvas_, 0, kDrawCanvasBytes);
-  afterExternalLoad();
 }
 
 void Drawing::dropOldest() {
@@ -245,14 +239,12 @@ DrawResult Drawing::apply(const uint8_t* data, size_t size) {
     for (int i = 1; i < points; ++i) line(data[8 + 2 * (i - 1)], data[9 + 2 * (i - 1)], data[8 + 2 * i], data[9 + 2 * i], thick, color);
     if ((flags & 1) != 0) closeStep();
     dirty_ = true;
-    ++revision_;
   } else if (op == 0x02) {
     closeStep();
     if (cur_ > 0) {
       swapStep(cur_ - 1);
       --cur_;
       dirty_ = true;
-      ++revision_;
     }
   } else if (op == 0x03) {
     closeStep();
@@ -260,7 +252,6 @@ DrawResult Drawing::apply(const uint8_t* data, size_t size) {
       swapStep(cur_);
       ++cur_;
       dirty_ = true;
-      ++revision_;
     }
   } else {
     closeStep();
@@ -270,7 +261,6 @@ DrawResult Drawing::apply(const uint8_t* data, size_t size) {
     }
     closeStep();
     dirty_ = true;
-    ++revision_;
   }
   return DrawResult::kOk;
 }
