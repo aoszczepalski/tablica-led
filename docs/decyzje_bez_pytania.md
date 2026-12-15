@@ -127,6 +127,16 @@ Tryb pracy od 6.12.2026: kolejka zadan bez pytania o kazdy krok (polecenie wlasc
 | 5 | Jak dzielic `main.cpp` | `main.cpp` (start), `fetch_task` (pobieranie), `frame_loop` (klatka), `frame_report` (stan dla pilota) | kazdy plik ma jedno zadanie, kod przeniesiony bez zmian logiki |
 | 8 | Ktore znaleziska cppcheck zatrzymuja CI | tylko martwy kod i bledy, bez uwag o stylu | prosba dotyczyla martwego kodu; reszta to szum |
 
+## Zlecenie z 15.12.2026 (sanie, kalendarz, lista wydania)
+
+| Punkt | Pytanie | Wybor | Powod |
+|---|---|---|---|
+| Sanie | O ile wydluzyc przelot | o 38 diod drogi przy tej samej predkosci (ogon iskier ma 37 diod): 18,5 s zamiast 15,5 s, w swieta 11,3 s zamiast 9,5 s | ostatnia iskra zjezdza za brzeg przed koncem przelotu; okres bez zmian |
+| Sanie | Tryb makiety (przelot za przelotem) | bez zmian | wydluzenie nakladaloby kolejne przeloty, a wzorzec golden dla tego trybu jest z makiety |
+| Sanie | Wzorzec golden w zwyklym trybie | odstepstwo w `tools/podglad/makieta_f5.js` (czwarte), makieta w design/ nietknieta | przelot w kilku wzorcach swiatecznych wypada w nowym ogonie |
+| Kalendarz | Fed: data protokolu 9.12 | zostaje bez daty z `oczekiwana` 30.12 | strona Fed podaje regule (3 tygodnie po decyzji), ale nie date; przypomnienie dziala dalej |
+| Kalendarz | Pozostale 7 pozycji | tylko adnotacja zrodla i terminu ponownego sprawdzenia | oficjalne strony nie mialy dat na 15.12.2026; PKO BP, Orlen, Allegro i spolki WIG20 (dywidendy) nie sprawdzone, brak adresow w repo |
+
 ## Blokady
 
 Tu zapisuje sie punkty kolejki, ktore utknely (czerwone CI po 2 probach, brak dostepu, decyzja z listy "pytaj"). Punkt jest pomijany, praca idzie dalej.

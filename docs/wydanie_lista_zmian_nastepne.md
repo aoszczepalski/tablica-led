@@ -90,3 +90,26 @@ Do wgrania po wdrożeniu N1 (okno do uzgodnienia, patrz raport). Szczegóły i p
 **Czego nie sprawdzono na sprzęcie:** czas pierwszej klatki (pkt 3, cel poniżej 100 ms przy przełączeniu), gładkość paska na panelach (pkt 1), rysowanie na iPhonie z Safari (pkt 2), zachowanie mDNS po krótkim zerwaniu: czy `tablica.local` odpowiada po zerwaniu 2 s (pkt 5), liczby stosu (pkt 4).
 
 **Co odczytać po wgraniu:** Diagnostyka: czas klatki per ekran (pierwsze klatki F5, Mapa), stos per ekran, wiersz mDNS po zerwaniu WiFi, wiersz "pamięć pilota". Na iPhonie: narysować kreskę palcem w pełnym ekranie, także po obrocie.
+
+## Stabilizacja i poprawki z 12-15.12.2026 (na sprzęcie nieuruchomione, nic na main)
+
+Lista dla PR firmware -> main (zakres 9c569bc..firmware, 30 commitów plus poniższe). **PR otworzyć dopiero, gdy N1 będzie zielone, nie scalać bez zgody.** Powody i alternatywy: `docs/decyzje_bez_pytania.md`, raporty `docs/raport_stabilizacja_2026-12-11.md` i `docs/raport_stabilizacja_2026-12-12.md`.
+
+**Zmiany widoczne na tablicy:**
+1. **Sanie na ekranie świątecznym:** przelot trwa dłużej o ogon iskier (38 diod drogi, ta sama prędkość), więc ostatnia iskra zjeżdża za brzeg ekranu zamiast znikać razem z saniami. Okres przelotów bez zmian (24 s, w święta 14 s), przerwa między przelotami krótsza o ok. 3 s (w święta o ok. 2 s). Test: w ostatniej klatce przelotu i w pierwszej po nim ekran jest taki sam jak bez sań, w obu kierunkach. Tryb makiety (przelot za przelotem) bez zmian. Odstępstwo od makiety zapisane w `tools/podglad/makieta_f5.js` (czwarte).
+2. **Napis użytkownika na pasku** idzie tym samym komponentem ruchu co paski (po jednej diodzie, test 60 s).
+3. Pozostałe zmiany ekranów i pilota z kolejki 11.12 (pasek WIG20 i MAG 7, rysowanie pod palcem, przygotowanie mapy i F5 z wyprzedzeniem): sekcja wyżej.
+
+**Zmiany tylko na stronie pilota:**
+4. **Diagnostyka:** długie listy (czasy per ekran, pamięć co 10 min, stosy, zacięcia, dziennik awarii) są pod osobnym adresem `/api/diagnostyka` i pobierają się po rozwinięciu sekcji, od razu i jednym zapytaniem naraz, potem w zwykłym cyklu. `/api/stan` ma zapas 13 KB w teście największego stanu (cel był 4 KB).
+5. Lista wierszy Diagnostyki w `docs/INSTRUKCJA.md` jest generowana ze strony i sprawdzana testem.
+
+**Bez zmian zachowania (podział kodu):** `pilot_serwer.cpp` (stan, trasy, serwer), ekran świąteczny (niebo, krajobraz, ekran), `main.cpp` (start, pobieranie, klatka, stan dla pilota). Golden i testy identyczne. **Kompilację i działanie tych plików potwierdza tylko CI i sprzęt.**
+
+**CI i narzędzia:** `-Wunused` w kompilacji firmware i cppcheck (martwy kod) w workflow `testy`, usunięty martwy kod; podgląd `/proby/` buduje się też po zmianie samej strony pilota; zasada nazw w `CLAUDE.md`.
+
+**Dane (automat):** adnotacje 8 pozycji kalendarza bez daty (źródło i kiedy sprawdzić ponownie), bez nowych dat: oficjalne strony nie podają ich na 15.12.2026 (`pipeline/kalendarz_terminy.yaml`).
+
+**Czego nie sprawdzono na sprzęcie:** sanie z ogonem na panelach, kompilacja po podziale plików działa w CI, ale zachowanie pętli rysowania i pilota po podziale trzeba zobaczyć na tablicy (czas klatki per ekran, stos, pilot po wgraniu: Test po wgraniu).
+
+**Co odczytać po wgraniu:** Diagnostyka rozwinięta: czy wszystkie listy się wypełniają; czas klatki per ekran bez pogorszenia względem 9c569bc; ekran świąteczny przez kilka przelotów sań (iskry znikają za brzegiem).
